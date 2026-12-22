@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% import "base.html" as b with context %}{% block title %}File {{ file.id }}{% endblock %}
+{% set words = {"ready": "Ready", "held": "Held", "refused": "Refused", "batched": "Waiting for approval", "sending": "Being paid", "paid": "Paid"} %}
+{% block main %}<h1>File {{ file.id }}: {{ file.filename }}</h1>
+<p>Number in the file: {{ file.msg_id or "none" }}. Uploaded {{ file.uploaded_at }} UTC by {{ file.uploaded_by }}.</p>
+{% if file.state == "refused" %}<p class="error">The whole file was refused and nothing will be paid. {{ file.reason }}</p>
+{% elif file.state == "columns" %}<p class="todo">Nothing is read yet. First {% if user.role == "preparer" %}<a href="/files/{{ file.id }}/columns">say which column is which</a>{% else %}a preparer must say which column is which{% endif %}.</p>
+{% else %}
+{% for n in notes %}<p class="quiet">Note: {{ n }}</p>{% endfor %}
+{% for x in batches if x.state != "cancelled" or approvals[x.id] %}<section class="batch"><h2>Batch {{ x.id }}: {{ x.count }} {{ "line" if x.count == 1 else "lines" }}, {{ company.currency }} {{ x.total|money }}</h2>
+{% if x.state == "waiting" %}<p>Needs {{ x.approvals_needed }} {{ "approval" if x.approvals_needed == 1 else "approvals from different people" }}. Ends {{ x.expires|day }}.</p>
+{% elif x.state == "approved" %}<p>Approved. The server is paying now. <a href="">Look again</a></p>
+{% else %}<p>{{ {"done": "Finished.", "expired": "The approval time is over. Unpaid lines went back.", "cancelled": "Cancelled. Unpaid lines went back."}[x.state] }}</p>{% endif %}
+{% if x.problem %}<p class="error">{{ x.problem }}</p>{% endif %}
+{% for a in approvals[x.id] %}<p>Approved by {{ a.who }} {% if a.tx %}{{ b.tx(a.tx) }}{% endif %}</p>{% endfor %}
+{% if user.role == "approver" and x.state == "waiting" and user.address not in approvals[x.id]|map(attribute="address")|list %}<button data-sign="approve" data-subject="{{ x.id }}">Approve {{ x.total|money }}</button>{% endif %}
+{% if user.role == "approver" and x.state in ("waiting", "approved") and approvals[x.id] %}<button data-sign="cancel" data-subject="{{ x.id }}" class="danger">Cancel this batch</button>{% endif %}
+{% if user.role == "preparer" and x.state == "waiting" and not approvals[x.id] %}{% call b.post("/batches/%d/withdraw"|format(x.id), "Take back", "small") %}{% endcall %}{% endif %}</section>{% endfor %}
+{% set ready = lines|selectattr("state", "equalto", "ready")|list %}
+{% if ready %}<section class="batch"><p><strong>{{ ready|length }}</strong> of {{ lines|length }} lines ready, {{ company.currency }} {{ ready|sum(attribute="cents")|money }} in total.
+{% if user.role == "preparer" %}{% call b.post("/files/%d/batch"|format(file.id), "Send for approval") %}{% endcall %}{% endif %}</p></section>{% endif %}
+<div class="scroll"><table><tr><th>Line</th><th>Supplier</th><th>Invoice</th><th class="number">Amount</th><th>State</th><th>Why, and what to do</th></tr>
+{% for l in lines %}<tr class="{{ l.state }}"><td>{{ l.number }}{% if l.part %}, part {{ l.part }}{% endif %}</td><td>{{ l.name or "(no name)" }}<br><span class="quiet">{{ l.account }}</span></td><td>{{ l.reference or "(none)" }}{% if l.original_text and l.original_text != l.reference %}<br><span class="quiet">In the file: {{ l.original_text }}</span>{% endif %}</td>
+<td class="number">{{ l.cents|money if l.cents is not none else l.amount_text }} {{ l.currency }}</td><td><span class="state">{{ words[l.state] }}</span></td>
+<td>{{ l.reason }}{% if l.warning %} <em>{{ l.warning }}</em>{% endif %}{% if l.state == "paid" %}{{ b.tx(l.tx) }}{% endif %}
+{% if l.state == "held" %}
+{% if l.hold in ("reference", "unclear", "many") %}{% set found = l.reference|numbers_in %}<form method="post" action="/lines/{{ l.id }}/reference" class="parts"><input type="hidden" name="csrf" value="{{ csrf }}">
+<p class="quiet">For one invoice, fill the first row and leave the amount empty. To split, give each invoice its amount; together {{ l.cents|money }}.</p>
+{% for i in range([found|length + 1, 3]|max if l.hold == "many" else 2) %}<div><label>Invoice number <input name="reference" maxlength="140" value="{{ found[i] if i < found|length else "" }}"></label> <label>Amount <input name="amount" inputmode="decimal" size="10"></label></div>{% endfor %}
+<button class="small">Release</button></form>{% endif %}
+{% if l.hold == "doubt" and user.role == "approver" %}{% call b.post("/lines/%d/clear"|format(l.id), "Release", "small") %}<label>Reason <input name="reason" required maxlength="200"></label>
+<label><input type="checkbox" name="expected" value="1"> Equal payments to this supplier are normal, such as rent</label> {% endcall %}{% endif %}
+{% if l.hold == "supplier" %}<a href="/suppliers">Go to suppliers</a>{% endif %}
+{% if l.hold == "ledger" %}{% call b.post("/lines/%d/again"|format(l.id), "Try again", "small") %}{% endcall %}{% endif %}
+{% if l.hold == "repeat" and user.role == "approver" %}<button class="small" data-sign="repeat" data-subject="{{ l.id }}">Allow paying it again</button>{% endif %}
+{% endif %}
+{% if l.state in ("held", "ready") %}{% call b.post("/lines/%d/reject"|format(l.id), "Reject", "small") %}{% endcall %}{% endif %}</td></tr>{% endfor %}</table></div>
+<p>{% call b.post("/files/%d/check"|format(file.id), "Check the lines again", "small") %}{% endcall %}{% if file.mapping and user.role == "preparer" and not batches %}{% call b.post("/files/%d/columns/again"|format(file.id), "Choose the columns again", "small") %}{% endcall %}{% endif %}</p>
+{% if file.mapping %}<p><a href="/files/{{ file.id }}/results">Download this file with Status, Date and Receipt added</a></p>{% endif %}
+{% endif %}
+{% if file.msg_id and file.version.startswith("pain.001") %}<p><a href="/files/{{ file.id }}/status.xml">Download the status report (pain.002)</a> for the accounting system</p>{% endif %}
+{% endblock %}
+{% block script %}{% if user.role == "approver" %}{% include "signing.html" %}{% endif %}{% endblock %}

@@ -1,0 +1,9 @@
+793653cbc3de88ebceaac1b348d77d609840581dbd1a77264560fc33c4da352b  cases.py
+664919c386ad620d835deef3ecfee9c904507b680d7cb69d3768187596b1c1f3  files.py
+Tue Dec 22 08:43:35 UTC 2026
+Changed after reading the servers: P04 to P08 and P14 put the attack between the two approvals, because the
+new server pays when the last approval arrives; the rule each one tests is the same. Added: K10 and K11.
+Everything else in cases.py is as frozen.
+Added later, on the lead's rule about several invoices in one text: M01 to M07, written from that rule before they were run on any server.
+Added later, on the lead's rules about possible repeats and statements: R01 to R07, S01 to S04. Because of the first, F29 and K01 to K03 now use different amounts within the case.
+Rewritten on the lead's second rule about lists, before running on any server: M01 to M03, M06, M07. New: M08 to M12, K12, K13.

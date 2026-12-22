@@ -1,0 +1,30 @@
+avail 2460 after 1
+Setting up a throwaway company on testnet
+contract CDSJHVCVNZUBQBEK3RINVDTLFQPS5OEPLKYPIILNFZMJEQARA4JM6CTK token CBGKLQK6EYKLNL4JSOG22F5N2CSGFBPS5UBEE4DJ4NPWNXG45KVTTTX7 sponsor GD76MA3PXQ3QEBYU674K33DTHSFDMDTOOUMVBA3W4KX3IOAAXX57BRAY
+browser 153.0.8010.12
+PASS  1 wallet created with a passkey  CCH6LVJOF2JNJDAYMTMTFGGUBMA4DOZKYZVDPXXNZQ2NLKJAGH2MY5ZW
+PASS  2 link signed by passkey and approver  661dbcb0544d791e33e5e28672e7e8811fda7bb2bee5dbc9fb82f721be816751
+PASS  3 BankFile paid the wallet 125  5267f8f53032a841c360d3e635fe7ba35178dd36effa2cc4db3db48381c97eed
+PASS  4 passkey spent 25  Sent. Receipt: 4ade37a0b965a27980b00d2c3850019b682ec9d51b7f2add4096910f175fa872
+PASS  5 wrong passkey refused, same call with the right one accepted  dry run: The network refused it: Error(Auth, InvalidAction); sent anyway: GetTransactionStatus.FAILED 0011f31acbb3a1a355d18066d4db1b3efeeee93610deafe22b526ff5cf9bc5a2; right: 923ade8bd885a72d09a005791c50c9875d6f95db49dbf4654cddfaf27f358b09
+PASS  6 wallet never held lumens  create=0.0955369 7f7d07ca8966ba0c22014f690982b73d763b21a3578fe993b65c86abec8677e8 link=0.6050650 661dbcb0544d791e33e5e28672e7e8811fda7bb2bee5dbc9fb82f721be816751 spend=0.0013162 4ade37a0b965a27980b00d2c3850019b682ec9d51b7f2add4096910f175fa872 spend=0.0013162 923ade8bd885a72d09a005791c50c9875d6f95db49dbf4654cddfaf27f358b09
+      other contract -> 400 The company does not pay for this call.
+      sponsor's own lumens -> 400 The company does not pay for this call.
+      BankFile pause -> 400 The company does not pay for this call.
+PASS  7 sponsor refuses anything else
+NOTE  second passkey added: ['5cdd624c818adf2b100c54726a64d156c12a461d345642761de01cfa1fc516b4', 'sICtrgLCcgDBQ-mGutF3j4w9120568bvCyyTtHc-q40']
+NOTE  same passkey, empty browser (stands in for a synced new phone): opened CCH6LVJOF2JNJDAYMTMTFGGUBMA4DOZKYZVDPXXNZQ2NLKJAGH2MY5ZW
+NOTE  and it spends: Sent. Receipt: 0f098c1d3e1a99bdb69dbd05b4809a8942aeb4e5496ea914e6212d07f571f044
+NOTE  first passkey gone, second one spends on chain: b320746f3e230d4ed7e2e3b833de8d22d5878cd8c53d043f0e0951f0d6f6218d
+NOTE  phone lost, not synced: first passkey: refused NotAllowedError: The operation either timed out or was not allowed. See: https://www.w3.org/TR/webauthn-2/#sctn-privacy-considerations-client.
+NOTE  phone lost, not synced: second passkey opens it on a new phone: ERROR WalletProvenanceError: Wallet CCH6LVJOF2JNJDAYMTMTFGGUBMA4DOZKYZVDPXXNZQ2NLKJAGH2MY5ZW has unverified birth provenance. No immutable birth claim matches this address.
+NOTE  right passkey, wrong finger: ERROR NotAllowedError: The operation either timed out or was not allowed. See: https://www.w3.org/TR/webauthn-2/#sctn-privacy-considerations-client.
+NOTE  plain IP, http://127.0.0.1: #create: Stopped: 127.0.0.1 is an invalid domain
+NOTE  another computer's view, http://<LAN IP>: #create: Stopped: WebAuthn is not supported in this browser
+NOTE  own certificate, warning clicked through: wallet made CBOLJT6SY7TKRKGVXPD6BKWSGBTFSQHAOG7RVA2TRAHZQGH77GCJ23X4
+NOTE  domain old.localhost: wallet made CBYCBBSYYJO5QZCWEVMDNLO5SGOZ6BROVDSZ3KA6N7QQZYUEMDHPTFS7
+NOTE  page moved to new.localhost, normal use: refused NotAllowedError: The operation either timed out or was not allowed. See: https://www.w3.org/TR/webauthn-2/#sctn-privacy-considerations-client.
+NOTE  new.localhost asks for the old name's passkey: ERROR SecurityError: The relying party ID is not a registrable domain suffix of, nor equal to the current domain. Subsequently, an attempt to fetch the .well-known/webauthn resource of the claimed RP ID failed.
+seconds {"open page": 1.4, "#create": 3.8, "#link": 0.8, "company approves link": 3.6, "#send": 4.2}
+sponsor lumens left 9998.8336742
+7 of 7 passed

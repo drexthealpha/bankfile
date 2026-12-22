@@ -1,0 +1,11 @@
+[package]
+name = "test-wallet"
+version = "0.1.0"
+edition = "2021"
+description = "Smallest contract wallet, used only to test payees that are contracts"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = "=25.3.0"

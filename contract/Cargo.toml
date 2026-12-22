@@ -1,0 +1,32 @@
+[workspace]
+members = ["test-wallet"]
+
+[package]
+name = "bankfile"
+version = "0.1.0"
+edition = "2021"
+description = "Pays suppliers from approved bank payment files, each invoice once"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = "=25.3.0"
+
+[dev-dependencies]
+soroban-sdk = { version = "=25.3.0", features = ["testutils"] }
+test-wallet = { path = "test-wallet" }
+ed25519-dalek = "2"
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+panic = "abort"
+codegen-units = 1
+lto = true

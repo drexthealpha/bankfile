@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.03" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    
+    <CstmrCdtTrfInitn>
+        <GrpHdr>
+            <MsgId>61ca07fedaac49fa9fe3e55e9922ec31</MsgId>
+            <CreDtTm>2026-12-22T08:18:39</CreDtTm>
+            <NbOfTxs>3</NbOfTxs>
+            <CtrlSum>2979.50</CtrlSum>
+            <InitgPty>
+        <Nm>Dunder Mifflin</Nm>
+            <PstlAdr>
+            </PstlAdr>
+            </InitgPty>
+        </GrpHdr>
+        <PmtInf>
+            <PmtInfId>2566073744394fd1970ba53422f26823</PmtInfId>
+            <PmtMtd>TRF</PmtMtd>
+            <BtchBookg>false</BtchBookg>
+            <NbOfTxs>3</NbOfTxs>
+            <CtrlSum>2979.50</CtrlSum>
+            <PmtTpInf>
+                <SvcLvl>
+                    <Cd>SEPA</Cd>
+                </SvcLvl>
+            </PmtTpInf>
+            <ReqdExctnDt>2026-12-22</ReqdExctnDt>
+            <Dbtr>
+        <Nm>Dunder Mifflin</Nm>
+            <PstlAdr>
+            </PstlAdr>
+            </Dbtr>
+            <DbtrAcct>
+        <Id>
+            <IBAN>NL91ABNA0417164300</IBAN>
+        </Id>
+        <Ccy>EUR</Ccy>
+            </DbtrAcct>
+            <DbtrAgt>
+        <FinInstnId>
+            <BIC>ABNANL2A</BIC>
+        </FinInstnId>
+            </DbtrAgt>
+            <ChrgBr>SLEV</ChrgBr>
+            <CdtTrfTxInf>
+                <PmtId>
+                    <InstrId>1</InstrId>
+                    <EndToEndId>1</EndToEndId>
+                </PmtId>
+                <Amt>
+                    <InstdAmt Ccy="EUR">1250.00</InstdAmt>
+                </Amt>
+                <CdtrAgt>
+        <FinInstnId>
+            <BIC>COBADEFFXXX</BIC>
+        </FinInstnId>
+                </CdtrAgt>
+                <Cdtr>
+        <Nm>Steel Ltd</Nm>
+            <PstlAdr>
+            </PstlAdr>
+                </Cdtr>
+                <CdtrAcct>
+        <Id>
+            <IBAN>DE89370400440532013000</IBAN>
+        </Id>
+        <Ccy>EUR</Ccy>
+                </CdtrAcct>
+            </CdtTrfTxInf><CdtTrfTxInf>
+                <PmtId>
+                    <InstrId>2</InstrId>
+                    <EndToEndId>2</EndToEndId>
+                </PmtId>
+                <Amt>
+                    <InstdAmt Ccy="EUR">730.50</InstdAmt>
+                </Amt>
+                <CdtrAgt>
+        <FinInstnId>
+            <BIC>PSSTFRPPXXX</BIC>
+        </FinInstnId>
+                </CdtrAgt>
+                <Cdtr>
+        <Nm>Bolt SA</Nm>
+            <PstlAdr>
+            </PstlAdr>
+                </Cdtr>
+                <CdtrAcct>
+        <Id>
+            <IBAN>FR1420041010050500013M02606</IBAN>
+        </Id>
+        <Ccy>EUR</Ccy>
+                </CdtrAcct>
+            </CdtTrfTxInf><CdtTrfTxInf>
+                <PmtId>
+                    <InstrId>3</InstrId>
+                    <EndToEndId>3</EndToEndId>
+                </PmtId>
+                <Amt>
+                    <InstdAmt Ccy="EUR">999.00</InstdAmt>
+                </Amt>
+                <CdtrAgt>
+        <FinInstnId>
+            <BIC>KREDBEBB</BIC>
+        </FinInstnId>
+                </CdtrAgt>
+                <Cdtr>
+        <Nm>Unknown BV</Nm>
+            <PstlAdr>
+            </PstlAdr>
+                </Cdtr>
+                <CdtrAcct>
+        <Id>
+            <IBAN>BE85735556927306</IBAN>
+        </Id>
+        <Ccy>EUR</Ccy>
+                </CdtrAcct>
+            </CdtTrfTxInf>
+        </PmtInf>
+    </CstmrCdtTrfInitn>
+</Document>

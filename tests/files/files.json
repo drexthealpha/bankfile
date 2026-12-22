@@ -1,0 +1,182 @@
+[
+ {
+  "name": "01-dolibarr-03.xml",
+  "producer": "Dolibarr (accounting)",
+  "version": "03",
+  "url": "https://raw.githubusercontent.com/Dolibarr/dolibarr/ccd3319cce0c/dev/resources/iso-normes/transfer-bank-sepa/sample-credit-transfer.xml",
+  "cut": "whole",
+  "licence": "GPL-3.0",
+  "sha256": "6a9ede48d3d47415d3c4eb8c51d53f0e7a614d7e715e329bf1089e2571dded7d"
+ },
+ {
+  "name": "02-metasfresh-03ch02.xml",
+  "producer": "metasfresh (accounting)",
+  "version": "03.ch.02",
+  "url": "https://raw.githubusercontent.com/metasfresh/metasfresh/9f4fa4987ea1/backend/de.metas.payment.sepa/schema-pain_001_01_03_ch_02/src/test/resources/sepa_test_xml.xml",
+  "cut": "whole",
+  "licence": "GPL",
+  "sha256": "05052ce1e21a5cf612e00e83ba3319e2141bb6a5b8c7d6c09c9ecedb4e10e0f1"
+ },
+ {
+  "name": "03-metasfresh-sample-03.xml",
+  "producer": "metasfresh (accounting)",
+  "version": "03",
+  "url": "https://raw.githubusercontent.com/metasfresh/metasfresh/9f4fa4987ea1/backend/de.metas.payment.sepa/schema-pain_001_01_03_ch_02/src/main/xsd/pain.001.001.03_sample.xml",
+  "cut": "whole",
+  "licence": "GPL",
+  "sha256": "076a8446eea7167ddf8ecdbf4ed0287abaec834131d31d4a275d0cdf7c61bcf5"
+ },
+ {
+  "name": "04-php-sepa-xml-12.xml",
+  "producer": "php-sepa-xml",
+  "version": "12",
+  "url": "https://raw.githubusercontent.com/php-sepa-xml/php-sepa-xml/e5cfc5748cec/tests/fixtures/xml/pain.001.001.12.xml",
+  "cut": "whole",
+  "licence": "LGPL-3.0",
+  "sha256": "dde35c348df4fe8c476208ff9bde72c3ba5d6e56819abe8322ca7ebf92ce5b3c"
+ },
+ {
+  "name": "05-php-sepa-xml-00203.xml",
+  "producer": "php-sepa-xml",
+  "version": "002.03",
+  "url": "https://raw.githubusercontent.com/php-sepa-xml/php-sepa-xml/e5cfc5748cec/tests/fixtures/xml/pain.001.002.03.xml",
+  "cut": "whole",
+  "licence": "LGPL-3.0",
+  "sha256": "7430fa7a085dd7466b94c745c0d3cc44dc5d1760179f1ec1bebf84963458f8a3"
+ },
+ {
+  "name": "06-iso20022js-goldman-sepa-03.xml",
+  "producer": "iso20022.js",
+  "version": "03",
+  "url": "https://raw.githubusercontent.com/svapnil/iso20022.js/68ce4fb04694/test/assets/goldman_sachs/pain_001_v3_sepa.xml",
+  "cut": "whole",
+  "licence": "MIT",
+  "sha256": "517bf4710020d030efbf0fbbd906775318f010f5c5880d8c43fa7d302b923e8c"
+ },
+ {
+  "name": "07-iso20022js-crossriver-rtp-03.xml",
+  "producer": "iso20022.js",
+  "version": "03",
+  "url": "https://raw.githubusercontent.com/svapnil/iso20022.js/68ce4fb04694/test/assets/cross_river/pain_001_rtp_credit.xml",
+  "cut": "whole",
+  "licence": "MIT",
+  "sha256": "154c70df4999183f531bf23f28648f3abcdaddf18c0df18c60dd2007c99e52da"
+ },
+ {
+  "name": "08-taxilang-10.xml",
+  "producer": "Taxi (xsd2taxi)",
+  "version": "10",
+  "url": "https://raw.githubusercontent.com/taxilang/taxilang/e66939fbacda/xsd2taxi/src/test/resources/samples/iso20022/payments-initiation/pain.001.001.10_1.xsd.xml",
+  "cut": "whole",
+  "licence": "Apache-2.0",
+  "sha256": "d24d4bfc56c62367ad6f4dda943d907daf5e5d06e8bf7a3a5da775555794b637"
+ },
+ {
+  "name": "09-adorsys-xs2a-bulk-03.xml",
+  "producer": "adorsys XS2A (bank interface)",
+  "version": "03",
+  "url": "https://raw.githubusercontent.com/adorsys/xs2a/2603384ef166/xs2a-standalone-starter/src/test/resources/xml/payment/spi/res/BulkPaymentCustomInitiate_request.xml",
+  "cut": "whole",
+  "licence": "AGPL-3.0",
+  "sha256": "c05a970b7be2b7876b5cee24a7159cb37b7dfb75df17f74044f08d92f26e164e"
+ },
+ {
+  "name": "10-sepa-king-03ch02.xml",
+  "producer": "sepa_king",
+  "version": "03.ch.02",
+  "url": "https://raw.githubusercontent.com/salesking/sepa_king/41d561362e7a/spec/examples/pain.001.001.03.ch.02.xml",
+  "cut": "whole",
+  "licence": "MIT",
+  "sha256": "eb6d4320e5a5904a19dc3fd9ad311dd653fc4b6713d4fedff8b8c1a5b316dd6e"
+ },
+ {
+  "name": "11-sepa-king-00303.xml",
+  "producer": "sepa_king",
+  "version": "003.03",
+  "url": "https://raw.githubusercontent.com/salesking/sepa_king/41d561362e7a/spec/examples/pain.001.003.03.xml",
+  "cut": "whole",
+  "licence": "MIT",
+  "sha256": "32208484c12c0eee41b6b45f29502ca6407b054f654529f63a51997bc5f1e75b"
+ },
+ {
+  "name": "12-jaxb-tools-02.xml",
+  "producer": "jaxb-tools (hyperjaxb)",
+  "version": "02",
+  "url": "https://raw.githubusercontent.com/highsource/jaxb-tools/0575cd50aa3b/hyperjaxb/ejb/tests/sepa/src/test/samples/1.xml",
+  "cut": "whole",
+  "licence": "BSD-2-Clause",
+  "sha256": "623efed803feaff42223d1380c07b7eb9c0231222830413a3855ef0672a290dd"
+ },
+ {
+  "name": "13-postfinance-03ch02.xml",
+  "producer": "PostFinance (bank)",
+  "version": "03.ch.02",
+  "url": "https://developer.postfinance.ch/content/dam/pfch/doc/musterfile/1_pain001_v2009.xml",
+  "cut": "whole",
+  "licence": "none stated",
+  "sha256": "0a5d7a5203fac3e282a3d6ee6201fefc8832a8a797d377ba201279bb7d668c36"
+ },
+ {
+  "name": "14-postfinance-09.xml",
+  "producer": "PostFinance (bank)",
+  "version": "09",
+  "url": "https://developer.postfinance.ch/content/dam/pfch/doc/musterfile/1_pain001_v2019.xml",
+  "cut": "whole",
+  "licence": "none stated",
+  "sha256": "c9c9b04f09995717d83ef9af63067909391fea21a5fcb75a86ebbc0cc77c8178"
+ },
+ {
+  "name": "15-pain001-11.xml",
+  "producer": "pain001 (Python)",
+  "version": "11",
+  "url": "https://gitlab.com/sebastienrousseau/pain001/-/raw/b97540bea58f2c857e4f8f8a42ceebe203991fa0/pain001/templates/pain.001.001.11/pain.001.001.11.xml",
+  "cut": "whole",
+  "licence": "Apache-2.0 or MIT",
+  "sha256": "f971ad26b518919995327011010d7ebeba9703b948baed96125227fe1c105fd6"
+ },
+ {
+  "name": "16-westpac-domestic-03.xml",
+  "producer": "Westpac (bank)",
+  "version": "03",
+  "url": "https://paymentsplus.westpac.com.au/docs/file-formats/iso/",
+  "cut": "pre:0",
+  "licence": "none stated",
+  "sha256": "c1435eb91cfd869e2ce47de664dbe052d6f91ca6ea5f2d2770a417d71d5d96c8"
+ },
+ {
+  "name": "17-westpac-foreign-03.xml",
+  "producer": "Westpac (bank)",
+  "version": "03",
+  "url": "https://paymentsplus.westpac.com.au/docs/file-formats/iso/",
+  "cut": "pre:5",
+  "licence": "none stated",
+  "sha256": "c3d55970046cccdaec1ec4c9ff60d480bf8e49a6d9edf5329e401a02e5f3a6d5"
+ },
+ {
+  "name": "18-bank4j-03.xml",
+  "producer": "bank4j",
+  "version": "03",
+  "url": "https://raw.githubusercontent.com/inisos/bank4j/5ca91150e9183addcf55d50f787ad9b6633e3c67/README.md",
+  "cut": "fence:5",
+  "licence": "MIT",
+  "sha256": "1e6cd64f68d1c4482fb903a8a2671a87fe0f3691c6fd1e2a64dd82e3f42279da"
+ },
+ {
+  "name": "19-paysera-03.xml",
+  "producer": "Paysera (payment company)",
+  "version": "03",
+  "url": "https://developers.paysera.com/assets/files/example-ad621c189fa8d7cc9a5b4dd422b71840.xml",
+  "cut": "whole",
+  "licence": "none stated",
+  "sha256": "aab97029da1faf48c2361d415edf3db21195380f4b93ba4043c7a2c0d198c2c5"
+ },
+ {
+  "name": "20-python-sepaxml-09.xml",
+  "producer": "python-sepaxml",
+  "version": "09",
+  "url": "https://raw.githubusercontent.com/raphaelm/python-sepaxml/0728809b1f6437bfbfea99a2a50b75b90de68843/tests/transfer/test_00100109.py",
+  "cut": "document:0",
+  "licence": "MIT",
+  "sha256": "0c7494217095d586431039755f466747883b4ef3e9efc896365bbfd687f4e158"
+ }
+]

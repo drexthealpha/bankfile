@@ -1,0 +1,116 @@
+"""Durable storage. SQLite in WAL mode with full sync, so a line written before a send survives a power cut."""
+import json
+import sqlite3
+import threading
+from contextlib import contextmanager
+from datetime import datetime, timezone
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL,
+  role TEXT NOT NULL CHECK(role IN ('preparer','approver')), password TEXT NOT NULL, address TEXT UNIQUE);
+CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
+  csrf TEXT NOT NULL, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS login_failures(name TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS files(id INTEGER PRIMARY KEY, digest TEXT NOT NULL, filename TEXT NOT NULL,
+  msg_id TEXT NOT NULL, version TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('open','refused','columns')), mapping TEXT,
+  code TEXT, reason TEXT, notes TEXT NOT NULL DEFAULT '[]', raw BLOB NOT NULL, uploaded_by TEXT NOT NULL,
+  uploaded_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS suppliers(id TEXT PRIMARY KEY, name TEXT NOT NULL, payee_hash TEXT UNIQUE NOT NULL,
+  address TEXT, state TEXT NOT NULL CHECK(state IN ('new','invited','signed','linked')), new_address TEXT);
+CREATE TABLE IF NOT EXISTS accounts(account TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers(id));
+CREATE TABLE IF NOT EXISTS expected(supplier_id TEXT NOT NULL REFERENCES suppliers(id), cents INTEGER NOT NULL,
+  who TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(supplier_id, cents));
+CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers(id),
+  approver TEXT NOT NULL, expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS batches(id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id),
+  root TEXT NOT NULL, total INTEGER NOT NULL, count INTEGER NOT NULL, expires INTEGER NOT NULL,
+  approvals_needed INTEGER NOT NULL, created_by TEXT NOT NULL, problem TEXT,
+  state TEXT NOT NULL CHECK(state IN ('waiting','approved','done','expired','cancelled')));
+CREATE TABLE IF NOT EXISTS approvals(batch_id INTEGER NOT NULL REFERENCES batches(id), address TEXT NOT NULL,
+  who TEXT NOT NULL, tx TEXT, PRIMARY KEY(batch_id, address));
+CREATE TABLE IF NOT EXISTS lines(id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id),
+  number INTEGER NOT NULL, payment_info_id TEXT, instruction_id TEXT, end_to_end_id TEXT, name TEXT, account TEXT,
+  account_is_iban INTEGER, amount_text TEXT, cents INTEGER, currency TEXT, reference TEXT,
+  part INTEGER NOT NULL DEFAULT 0, original_text TEXT NOT NULL DEFAULT '',
+  shape TEXT NOT NULL CHECK(shape IN ('none','one','list','many','unclear')), date TEXT, cleared TEXT NOT NULL DEFAULT '[]',
+  state TEXT NOT NULL CHECK(state IN ('ready','held','refused','batched','sending','paid')),
+  code TEXT, hold TEXT, reason TEXT NOT NULL DEFAULT '', warning TEXT NOT NULL DEFAULT '',
+  supplier_id TEXT, key TEXT, keys TEXT NOT NULL DEFAULT '[]', remittance TEXT NOT NULL DEFAULT '[]', seq INTEGER, repeat_by TEXT,
+  batch_id INTEGER REFERENCES batches(id), tx TEXT, UNIQUE(file_id, number, part));
+CREATE TABLE IF NOT EXISTS line_keys(line_id INTEGER NOT NULL REFERENCES lines(id) ON DELETE CASCADE, key TEXT NOT NULL,
+  PRIMARY KEY(line_id, key));
+CREATE INDEX IF NOT EXISTS lines_by_key ON line_keys(key);
+CREATE TABLE IF NOT EXISTS batch_lines(batch_id INTEGER NOT NULL REFERENCES batches(id), position INTEGER NOT NULL,
+  line_id INTEGER NOT NULL REFERENCES lines(id), frozen TEXT NOT NULL, PRIMARY KEY(batch_id, position));
+CREATE TABLE IF NOT EXISTS sends(id INTEGER PRIMARY KEY, batch_id INTEGER NOT NULL REFERENCES batches(id),
+  tx TEXT UNIQUE NOT NULL, body TEXT NOT NULL, valid_until INTEGER NOT NULL, line_ids TEXT NOT NULL,
+  state TEXT NOT NULL CHECK(state IN ('sending','done','failed','lost')));
+CREATE TABLE IF NOT EXISTS movements(id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('payment','deposit')),
+  cents INTEGER NOT NULL CHECK(cents > 0), line_id INTEGER UNIQUE REFERENCES lines(id), tx TEXT NOT NULL,
+  event TEXT UNIQUE NOT NULL, at TEXT NOT NULL, statement_id INTEGER REFERENCES statements(id));
+CREATE TABLE IF NOT EXISTS statements(id INTEGER PRIMARY KEY, opening INTEGER NOT NULL, closing INTEGER NOT NULL,
+  xml BLOB NOT NULL, made_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS signings(id TEXT PRIMARY KEY, purpose TEXT NOT NULL, subject TEXT NOT NULL,
+  operation TEXT NOT NULL, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY, at TEXT NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL);
+"""
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0, tzinfo=None).isoformat()
+
+
+class Store:
+    """One connection, one lock. Every change goes through `change()`, which commits all of it or none of it."""
+
+    def __init__(self, path):
+        self.lock = threading.RLock()
+        self._depth = 0
+        self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA synchronous=FULL")
+        self.db.execute("PRAGMA foreign_keys=ON")
+        self.db.executescript(SCHEMA)
+
+    @contextmanager
+    def change(self):
+        with self.lock:
+            if self._depth:  # already inside a change: join it
+                yield self.db
+                return
+            self.db.execute("BEGIN IMMEDIATE")
+            self._depth = 1
+            try:
+                yield self.db
+                self.db.execute("COMMIT")
+            except BaseException:
+                self.db.execute("ROLLBACK")
+                raise
+            finally:
+                self._depth = 0
+
+    def all(self, sql, *args):
+        with self.lock:
+            return self.db.execute(sql, args).fetchall()
+
+    def one(self, sql, *args):
+        with self.lock:
+            return self.db.execute(sql, args).fetchone()
+
+    def run(self, sql, *args):
+        with self.change() as db:
+            return db.execute(sql, args)
+
+    def get(self, name, default=None):
+        row = self.one("SELECT value FROM settings WHERE name=?", name)
+        return json.loads(row["value"]) if row else default
+
+    def put(self, name, value):
+        self.run("INSERT INTO settings VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
+                 name, json.dumps(value))
+
+    def note(self, who, what):
+        """The log a finance reviewer reads: who did what, and when."""
+        self.run("INSERT INTO log(at, who, what) VALUES(?,?,?)", now(), who, what)

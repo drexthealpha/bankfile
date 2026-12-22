@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.03" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<CstmrCdtTrfInitn>
+		<GrpHdr>
+			<MsgId>DOL/20261222/CT1</MsgId>
+			<CreDtTm>2026-12-22T08:30:03</CreDtTm>
+			<NbOfTxs>3</NbOfTxs>
+			<CtrlSum>2979.5</CtrlSum>
+			<InitgPty>
+				<Nm>DUNDER MIFFLIN</Nm>
+				<Id>
+				    <PrvtId>
+					<Othr>
+						<Id></Id>
+					</Othr>
+				    </PrvtId>
+				</Id>
+			</InitgPty>
+		</GrpHdr>
+		<PmtInf>
+			<PmtInfId>DOL/20261222/CT00001-T2612001</PmtInfId>
+			<PmtMtd>TRF</PmtMtd>
+			<NbOfTxs>3</NbOfTxs>
+			<CtrlSum>2979.5</CtrlSum>
+			<ReqdExctnDt>2026-12-22</ReqdExctnDt>
+			<Dbtr>
+				<Nm>DUNDER MIFFLIN</Nm>
+				<PstlAdr>
+					<Ctry>NL</Ctry>
+					<AdrLine>Utrecht</AdrLine>
+				</PstlAdr>
+			</Dbtr>
+			<DbtrAcct>
+				<Id>
+					<IBAN>NL91ABNA0417164300</IBAN>
+				</Id>
+			</DbtrAcct>
+			<DbtrAgt>
+				<FinInstnId>
+					<BIC>ABNANL2A</BIC>
+				</FinInstnId>
+			</DbtrAgt>
+			<ChrgBr>SLEV</ChrgBr>
+			<CdtTrfTxInf>
+				<PmtId>
+					<EndToEndId>CT-2-SI2612-0002-0000000002</EndToEndId>
+				</PmtId>
+				<Amt>
+				<InstdAmt Ccy="EUR">730.5</InstdAmt>
+				</Amt>
+				<CdtrAgt>
+					<FinInstnId>
+						<BIC>PSSTFRPPXXX</BIC>
+					</FinInstnId>
+				</CdtrAgt>
+				<Cdtr>
+					<Nm>BOLT SA</Nm>
+					<PstlAdr>
+						<Ctry>FR</Ctry>
+					</PstlAdr>
+				</Cdtr>
+				<CdtrAcct>
+					<Id>
+						<IBAN>FR1420041010050500013M02606</IBAN>
+					</Id>
+				</CdtrAcct>
+				<RmtInf>
+					<Ustrd>SI2612-0002 - BOLT88</Ustrd>
+				</RmtInf>
+			</CdtTrfTxInf>
+			<CdtTrfTxInf>
+				<PmtId>
+					<EndToEndId>CT-3-SI2612-0003-0000000003</EndToEndId>
+				</PmtId>
+				<Amt>
+				<InstdAmt Ccy="EUR">999</InstdAmt>
+				</Amt>
+				<CdtrAgt>
+					<FinInstnId>
+						<BIC>KREDBEBB</BIC>
+					</FinInstnId>
+				</CdtrAgt>
+				<Cdtr>
+					<Nm>UNKNOWN BV</Nm>
+					<PstlAdr>
+						<Ctry>BE</Ctry>
+					</PstlAdr>
+				</Cdtr>
+				<CdtrAcct>
+					<Id>
+						<IBAN>BE85735556927306</IBAN>
+					</Id>
+				</CdtrAcct>
+				<RmtInf>
+					<Ustrd>SI2612-0003 - UNK-3</Ustrd>
+				</RmtInf>
+			</CdtTrfTxInf>
+			<CdtTrfTxInf>
+				<PmtId>
+					<EndToEndId>CT-1-SI2612-0001-0000000001</EndToEndId>
+				</PmtId>
+				<Amt>
+				<InstdAmt Ccy="EUR">1250</InstdAmt>
+				</Amt>
+				<CdtrAgt>
+					<FinInstnId>
+						<BIC>COBADEFFXXX</BIC>
+					</FinInstnId>
+				</CdtrAgt>
+				<Cdtr>
+					<Nm>STEEL LTD</Nm>
+					<PstlAdr>
+						<Ctry>DE</Ctry>
+					</PstlAdr>
+				</Cdtr>
+				<CdtrAcct>
+					<Id>
+						<IBAN>DE89370400440532013000</IBAN>
+					</Id>
+				</CdtrAcct>
+				<RmtInf>
+					<Ustrd>SI2612-0001 - RE-2026-0417</Ustrd>
+				</RmtInf>
+			</CdtTrfTxInf>
+		</PmtInf>
+	</CstmrCdtTrfInitn>
+</Document>

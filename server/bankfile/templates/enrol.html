@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}Receive payments{% endblock %}
+{% block main %}<div id="enrol" data-token="{{ token }}">
+<h1>{{ company.name }} wants to pay {{ supplier.name or "you" }}</h1>
+{% if linked %}<p>You already have an address with this company: <span class="address">{{ supplier.address }}</span>. Here you can change it. The change waits before it is used, so that a wrong change can be stopped.</p>
+{% else %}<p>Tell the company where to pay you, and sign to show that the address is yours.</p>{% endif %}
+<p><strong>Never type a secret key or recovery words here.</strong> This page does not ask for them, and the company never will.</p>
+<section><h2>1. Choose your {{ "new " if linked }}wallet</h2>
+<p><button id="demo-wallet">Make a demo wallet in this browser</button></p>
+<p class="quiet">Demo wallet: for test money only. Its key is made here and stays in this browser. <button id="save-key" class="small" hidden>Save a backup file</button></p>
+<p><label>Or type the address of your contract wallet (starts with C) <input id="contract-address" size="60" maxlength="56"></label> <button id="use-contract" class="small">Use it</button></p>
+<p>Your address: <span id="address" class="address">not chosen</span></p></section>
+<section><h2>2. Sign</h2><button id="supplier-sign" disabled>Sign with my wallet</button>
+<div id="outside" hidden><p>Sign this request in your wallet and paste the signed request back. It is not a secret.</p>
+<textarea id="entry" rows="5" readonly></textarea><textarea id="signed-entry" rows="5" aria-label="Signed request"></textarea><button id="send-entry">Send the signed request</button></div>
+<p id="progress" role="status"></p></section>
+{% if linked %}<section id="lost-section" hidden><h2>No old wallet?</h2><p>If you cannot sign with the old address, two people at the company must agree to the new one. They will call you.</p><button id="lost" class="small">I no longer have the old wallet</button></section>{% endif %}
+</div>{% endblock %}
+{% block script %}{% include "signing.html" %}{% endblock %}
