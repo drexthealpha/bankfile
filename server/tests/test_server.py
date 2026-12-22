@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 import requests
@@ -96,7 +97,7 @@ class Browser:
 
 def enrol(server, link, key):
     """The supplier's side: no login, only the private link and the supplier's own key."""
-    path = link.replace(server.url, "")
+    path = urlsplit(link).path
     assert "Never type a secret key" in requests.get(server.url + path, timeout=30).text
     result = "next"
     while result == "next":

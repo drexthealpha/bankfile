@@ -57,7 +57,13 @@ class New(Target):
         self.sign_in()
         for who in "AB":
             self.register(who)
-        self.ok(self.http["A"].post(self.url + "/account/open", data={"csrf": self.csrf["A"]}, timeout=300))
+        for _ in range(4):      # testnet can be slow; the server says a repeated try continues where it stopped
+            r = self.form("A", "/account/open")
+            if r.ok or "already open" in r.text:
+                break
+            time.sleep(10)
+        else:
+            self.ok(r)
         number = self.file_of(self.send_file(make([Line(STEEL, "0.11", "SEED1"), Line(BOLT, "0.12", "SEED2")])).text)
         for iban in (STEEL, BOLT):
             r = self.link(iban)

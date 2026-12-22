@@ -17,15 +17,19 @@ CREATE TABLE IF NOT EXISTS files(id INTEGER PRIMARY KEY, digest TEXT NOT NULL, f
   code TEXT, reason TEXT, notes TEXT NOT NULL DEFAULT '[]', raw BLOB NOT NULL, uploaded_by TEXT NOT NULL,
   uploaded_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS suppliers(id TEXT PRIMARY KEY, name TEXT NOT NULL, payee_hash TEXT UNIQUE NOT NULL,
-  address TEXT, state TEXT NOT NULL CHECK(state IN ('new','invited','signed','linked')), new_address TEXT);
+  address TEXT, state TEXT NOT NULL CHECK(state IN ('new','invited','signed','linked')), new_address TEXT,
+  records_lost INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS accounts(account TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers(id));
 CREATE TABLE IF NOT EXISTS expected(supplier_id TEXT NOT NULL REFERENCES suppliers(id), cents INTEGER NOT NULL,
   who TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(supplier_id, cents));
 CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers(id),
-  approver TEXT NOT NULL, expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0);
+  approver TEXT NOT NULL, expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, passkey TEXT);
+CREATE TABLE IF NOT EXISTS wallets(passkey TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers(id), address TEXT UNIQUE,
+  tx TEXT NOT NULL, valid_until INTEGER NOT NULL, ledger INTEGER, skipped_backup INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS fees(at INTEGER NOT NULL, what TEXT NOT NULL, wallet TEXT NOT NULL, tx TEXT NOT NULL, stroops INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS batches(id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id),
   root TEXT NOT NULL, total INTEGER NOT NULL, count INTEGER NOT NULL, expires INTEGER NOT NULL,
-  approvals_needed INTEGER NOT NULL, created_by TEXT NOT NULL, problem TEXT,
+  approvals_needed INTEGER NOT NULL, created_by TEXT NOT NULL, problem TEXT, linkers TEXT NOT NULL DEFAULT '[]',
   state TEXT NOT NULL CHECK(state IN ('waiting','approved','done','expired','cancelled')));
 CREATE TABLE IF NOT EXISTS approvals(batch_id INTEGER NOT NULL REFERENCES batches(id), address TEXT NOT NULL,
   who TEXT NOT NULL, tx TEXT, PRIMARY KEY(batch_id, address));
@@ -33,9 +37,10 @@ CREATE TABLE IF NOT EXISTS lines(id INTEGER PRIMARY KEY, file_id INTEGER NOT NUL
   number INTEGER NOT NULL, payment_info_id TEXT, instruction_id TEXT, end_to_end_id TEXT, name TEXT, account TEXT,
   account_is_iban INTEGER, amount_text TEXT, cents INTEGER, currency TEXT, reference TEXT,
   part INTEGER NOT NULL DEFAULT 0, original_text TEXT NOT NULL DEFAULT '',
-  shape TEXT NOT NULL CHECK(shape IN ('none','one','list','many','unclear')), date TEXT, cleared TEXT NOT NULL DEFAULT '[]',
+  shape TEXT NOT NULL CHECK(shape IN ('none','one','list','many','unclear','text')), date TEXT, cleared TEXT NOT NULL DEFAULT '[]',
+  salary INTEGER NOT NULL DEFAULT 0,
   state TEXT NOT NULL CHECK(state IN ('ready','held','refused','batched','sending','paid')),
-  code TEXT, hold TEXT, reason TEXT NOT NULL DEFAULT '', warning TEXT NOT NULL DEFAULT '',
+  code TEXT, hold TEXT, reason TEXT NOT NULL DEFAULT '',
   supplier_id TEXT, key TEXT, keys TEXT NOT NULL DEFAULT '[]', remittance TEXT NOT NULL DEFAULT '[]', seq INTEGER, repeat_by TEXT,
   batch_id INTEGER REFERENCES batches(id), tx TEXT, UNIQUE(file_id, number, part));
 CREATE TABLE IF NOT EXISTS line_keys(line_id INTEGER NOT NULL REFERENCES lines(id) ON DELETE CASCADE, key TEXT NOT NULL,
@@ -48,11 +53,13 @@ CREATE TABLE IF NOT EXISTS sends(id INTEGER PRIMARY KEY, batch_id INTEGER NOT NU
   state TEXT NOT NULL CHECK(state IN ('sending','done','failed','lost')));
 CREATE TABLE IF NOT EXISTS movements(id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('payment','deposit')),
   cents INTEGER NOT NULL CHECK(cents > 0), line_id INTEGER UNIQUE REFERENCES lines(id), tx TEXT NOT NULL,
-  event TEXT UNIQUE NOT NULL, at TEXT NOT NULL, statement_id INTEGER REFERENCES statements(id));
+  event TEXT UNIQUE NOT NULL, at TEXT NOT NULL, statement_id INTEGER REFERENCES statements(id),
+  payer TEXT NOT NULL DEFAULT '', memo TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS statements(id INTEGER PRIMARY KEY, opening INTEGER NOT NULL, closing INTEGER NOT NULL,
   xml BLOB NOT NULL, made_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS signings(id TEXT PRIMARY KEY, purpose TEXT NOT NULL, subject TEXT NOT NULL,
   operation TEXT NOT NULL, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS approver_changes(remove TEXT NOT NULL, added TEXT NOT NULL, PRIMARY KEY(remove, added));
 CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY, at TEXT NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL);
 """
 
@@ -73,6 +80,9 @@ class Store:
         self.db.execute("PRAGMA synchronous=FULL")
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.executescript(SCHEMA)
+        known = {row["name"] for row in self.db.execute("PRAGMA table_info(movements)")}
+        for column in {"payer", "memo"} - known:  # a database from before customers could pay
+            self.db.execute(f"ALTER TABLE movements ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
 
     @contextmanager
     def change(self):

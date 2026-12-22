@@ -1,15 +1,24 @@
-"""Start the server: python -m bankfile. Set a new password: python -m bankfile password NAME."""
+"""Start the server: python -m bankfile
+Guided demo, one person plays everyone: python -m bankfile demo
+The same without a network: python -m bankfile practice
+Set a new password: python -m bankfile password NAME
+Add a person: python -m bankfile person NAME preparer|approver"""
 import json
 import os
 import secrets
+import socket
 import sys
 import threading
+import time
 import traceback
+import webbrowser
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from waitress import serve
 
 from . import rules
+from .demo import WITHOUT_NETWORK
 from .ledger import LedgerDown
 from .service import Company, Problem, Service
 from .store import Store
@@ -25,32 +34,37 @@ def load_company(folder: Path) -> Company:
     if not path.exists():
         account = rules.normal_account(os.environ.get("BANKFILE_ACCOUNT", "NL91ABNA0417164300"))
         limit = rules.to_cents(os.environ.get("BANKFILE_LIMIT", "1000.00"))
-        if not rules.iban_ok(account) or limit is None:
-            sys.exit("BANKFILE_ACCOUNT must be an IBAN and BANKFILE_LIMIT an amount such as 1000.00.")
+        no_backup = rules.to_cents(os.environ.get("BANKFILE_NO_BACKUP_LIMIT", "100.00"))
+        if not rules.iban_ok(account) or limit is None or no_backup is None:
+            sys.exit("BANKFILE_ACCOUNT must be an IBAN, and BANKFILE_LIMIT and BANKFILE_NO_BACKUP_LIMIT amounts such as 1000.00.")
         values = {"id": secrets.token_hex(8), "name": os.environ.get("BANKFILE_COMPANY", "Demo Company"),
-                  "account": account, "currency": "EUR", "limit_cents": limit, "salt": secrets.token_hex(32)}
+                  "account": account, "currency": "EUR", "limit_cents": limit, "no_backup_cents": no_backup, "salt": secrets.token_hex(32)}
         with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
             json.dump(values, f, indent=1)
             f.flush()
             os.fsync(f.fileno())
     values = json.loads(path.read_text())
-    return Company(values["id"], values["name"], values["account"], values["currency"], values["limit_cents"],
-                   bytes.fromhex(values["salt"]))
+    return Company(**values | {"salt": bytes.fromhex(values["salt"])})
 
 
 def load_ledger(folder: Path):
     kind, wait = os.environ.get("BANKFILE_LEDGER", "testnet"), int(os.environ.get("BANKFILE_CHANGE_WAIT", "300"))
+    window = int(os.environ.get("BANKFILE_LIMIT_HOURS", "24")) * 3600
     if kind == "practice":
         from .ledger.practice import PracticeLedger
-        return PracticeLedger(folder / "practice-ledger.db", wait)
+        return PracticeLedger(folder / "practice-ledger.db", wait, window)
     if kind != "testnet":
         sys.exit("BANKFILE_LEDGER must be testnet or practice.")
     from .ledger.soroban import SorobanLedger
-    return SorobanLedger(folder, Path(os.environ.get("BANKFILE_WASM", HERE.parent / "contract" / "wasm" / "bankfile.wasm")), wait)
+    return SorobanLedger(folder, Path(os.environ.get("BANKFILE_WASM", HERE.parent / "contract" / "wasm" / "bankfile.wasm")), wait, window)
 
 
-def first_users(store):
+def first_users(store, quiet=False):
     if store.one("SELECT 1 FROM users"):
+        return
+    if quiet:
+        for name, role in FIRST_USERS:
+            store.run("INSERT INTO users(name, role, password) VALUES(?,?,?)", name, role, hash_password(secrets.token_urlsafe(24)))
         return
     print("\nFirst start. These people can sign in. Write the passwords down, they are shown once:")
     for name, role in FIRST_USERS:
@@ -58,6 +72,26 @@ def first_users(store):
         store.run("INSERT INTO users(name, role, password) VALUES(?,?,?)", name, role, hash_password(password))
         print(f"  {name:6} {role:9} {password}")
     print()
+
+
+def check_name(store, site):
+    """Passkeys work only under the name they were made at, so a new name must be a decision, not an accident."""
+    name, old = urlsplit(site).hostname, store.get("site_name")
+    count = store.one("SELECT COUNT(*) AS n FROM wallets WHERE address IS NOT NULL")["n"]
+    if old and old != name and count and os.environ.get("BANKFILE_ACCEPT_NEW_NAME") != "1":
+        sys.exit(f"{count} supplier wallets were made at {old}. Their passkeys will not work at {name}: only suppliers with a backup "
+                 "could still reach their money. Set BANKFILE_URL back, or BANKFILE_ACCEPT_NEW_NAME=1 to go on.")
+    store.put("site_name", name)
+
+
+def get_ready(ledger):
+    """The slow part of the demo's set-up starts at once, while the person reads the page."""
+    try:
+        ledger.get_ready()
+    except LedgerDown as e:
+        print(f"{e} The first step of the demo tries again. {WITHOUT_NETWORK}", flush=True)
+    except Exception:  # the first step of the demo will say what is wrong
+        traceback.print_exc()
 
 
 class Worker(threading.Thread):
@@ -82,8 +116,25 @@ class Worker(threading.Thread):
             self.event.clear()
 
 
+def free_port(host, port):
+    """The wanted port, or any free one when another program uses it. Only the demo may move."""
+    for wanted in (port, 0):
+        with socket.socket() as s:
+            try:
+                s.bind((host, wanted))
+                return s.getsockname()[1]
+            except OSError:
+                continue
+    sys.exit("No free port on this computer.")
+
+
 def main():
+    demo = sys.argv[1:] in (["demo"], ["practice"])
+    if sys.argv[1:] == ["practice"]:
+        os.environ["BANKFILE_LEDGER"] = "practice"
     folder = Path(os.environ.get("BANKFILE_DATA", HERE / "data"))
+    if demo:  # a fresh company every time, apart from any real data
+        folder = folder / "demo" / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.umask(0o077)
     store = Store(folder / "bankfile.db")
@@ -91,14 +142,36 @@ def main():
         password = secrets.token_urlsafe(9)
         changed = store.run("UPDATE users SET password=? WHERE name=?", hash_password(password), sys.argv[2]).rowcount
         sys.exit(f"New password for {sys.argv[2]}: {password}" if changed else "There is no such person.")
+    if sys.argv[1:2] == ["person"] and len(sys.argv) == 4:
+        name, role, password = sys.argv[2].lower(), sys.argv[3], secrets.token_urlsafe(9)
+        if role not in ("preparer", "approver") or not name.isalnum() or store.one("SELECT 1 FROM users WHERE name=?", name):
+            sys.exit("Give a new name (letters and digits) and preparer or approver.")
+        store.run("INSERT INTO users(name, role, password) VALUES(?,?,?)", name, role, hash_password(password))
+        sys.exit(f"{name} can sign in as {role} with this password: {password}")
     service = Service(store, load_ledger(folder), load_company(folder), wait_seconds=75)
-    first_users(store)
+    first_users(store, quiet=demo)
     worker = Worker(service)
     service.pay_soon = worker.wake
     worker.start()
     host, port = os.environ.get("BANKFILE_HOST", "127.0.0.1"), int(os.environ.get("BANKFILE_PORT", "4310"))
-    print(f"Bank file payments on {service.ledger.label}: http://{host}:{port}", flush=True)
-    serve(create_app(service, https=os.environ.get("BANKFILE_HTTPS") == "1"), host=host, port=port, threads=8, ident=None)
+    site = "" if demo else os.environ.get("BANKFILE_URL", "")
+    check_name(store, site or "http://localhost")
+    if demo:
+        if host not in ("127.0.0.1", "localhost"):
+            sys.exit("The guided demo has no sign-in, so it runs only on this computer. Leave BANKFILE_HOST out.")
+        port = free_port(host, port)
+        url = f"http://localhost:{port}/demo"
+        try:
+            service.ledger.check()
+        except LedgerDown as e:
+            sys.exit(f"Stellar's test network does not answer ({e}). {WITHOUT_NETWORK}")
+        threading.Thread(target=get_ready, args=(service.ledger,), daemon=True).start()
+        print(f"\nGuided demo: {url}\nIt opens in your browser. If it does not, open this address yourself. Stop with Ctrl+C.\n", flush=True)
+        if os.environ.get("BANKFILE_OPEN", "1") == "1":
+            threading.Timer(1, webbrowser.open, [url]).start()
+    else:
+        print(f"Bank file payments on {service.ledger.label}: {site or f'http://localhost:{port}'}", flush=True)
+    serve(create_app(service, https=os.environ.get("BANKFILE_HTTPS") == "1", demo=demo, site=site), host=host, port=port, threads=8, ident=None)
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ const server = new rpc.Server(settings.rpc);
 const READER = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"; // reads need no real account
 const SIGN_LEDGERS = 120; // about 10 minutes
 const MAX_RULES = 15;
+const NO_SUCH_RULE = "#3000";
 const sites = window.isSecureContext && location.protocol.startsWith("http");
 
 let wallet, token, decimals, signer, rule, scheme;
@@ -39,8 +40,18 @@ function transaction(source, func, auth, seconds = 600) {
 const invoke = (contract, name, ...args) => xdr.HostFunction.hostFunctionTypeInvokeContract(
   new xdr.InvokeContractArgs({ contractAddress: new Address(contract).toScAddress(), functionName: name, args }));
 
+/** Tries a dry run again when the public server is busy. */
 async function simulate(tx) {
-  const reply = await server.simulateTransaction(tx);
+  let reply;
+  for (const wait of [1, 3, 6, 12, 0]) {
+    try {
+      reply = await server.simulateTransaction(tx);
+      break;
+    } catch (error) {
+      if (!wait) throw new Error("The Stellar server is busy. Try again in a minute.");
+      await new Promise((done) => setTimeout(done, wait * 1000));
+    }
+  }
   if (rpc.Api.isSimulationError(reply)) {
     const codes = [...new Set(reply.error.match(/Error\([A-Za-z]+, [#\w]+\)/g) ?? [reply.error.slice(0, 200)])];
     throw new Error(`The network refused it: ${codes.join(", ")}`);
@@ -55,8 +66,11 @@ const read = async (contract, name, ...args) =>
 async function findRule(wanted) {
   const count = Number(scValToNative(await read(wallet, "get_context_rules_count")));
   for (let id = 0; id < Math.min(count, MAX_RULES); id++) {
-    const found = await read(wallet, "get_context_rule", nativeToScVal(id, { type: "u32" })).catch(() => null);
-    if (!found) continue; // removed
+    const found = await read(wallet, "get_context_rule", nativeToScVal(id, { type: "u32" })).catch((error) => {
+      if (error.message.includes(NO_SUCH_RULE)) return null; // removed
+      throw error;
+    });
+    if (!found) continue;
     const field = Object.fromEntries(found.map.map((e) => [e.key.sym.toString(), e.val]));
     const alone = field.signers.vec.length === 1 && scValToNative(field.policies).length === 0
       && field.valid_until.type === "scvVoid" && scValToNative(field.context_type)[0] === "Default";

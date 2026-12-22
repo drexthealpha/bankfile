@@ -1,0 +1,10 @@
+# Words that may stand before an invoice number without meaning anything else, one language in a row.
+# Lower case. A plural ("invoices") must not be here, because it says that there are several.
+invoice inv bill payment for of no nr num number ref reference
+rechnung rechnungsnummer rechnungsnr rg zahlung für nummer referenz
+facture fact paiement pour numéro n° nº réf référence
+factura pago número numero referencia
+fattura pagamento per riferimento
+fatura pagamento número
+factuur faktuur betaling voor
+faktura betalning betaling nummer

@@ -105,7 +105,9 @@ def test_3d_a_repeat_is_paid_only_when_confirmed(service, people, ordinary):
     with pytest.raises(Problem):
         service.make_batch("ana", file_id)
     people.signs("ben", "repeat", people.lines(file_id)[0]["id"])
-    people.signs("carla", "approve", service.make_batch("ana", file_id))
+    batch = service.make_batch("ana", file_id)
+    people.signs("carla", "approve", batch)
+    people.signs("ben", "approve", batch)  # carla linked this supplier, so she is not enough
     assert spent(service) == 50_000
 
 
@@ -164,7 +166,7 @@ def test_9a_9b_9c_a_wallet_that_cannot_receive(service, people):
 @pytest.mark.parametrize("when, at", [("before", 1), ("after", 1), ("after", 2), ("expired", 1)])
 def test_7a_to_7d_a_crash_pays_every_line_once(service, people, monkeypatch, when, at):
     rows = [((STEEL, BOLT)[n % 2], "X", f"{n + 1}.00", f"C-{n}") for n in range(70)]
-    monkeypatch.setattr("bankfile.service.LINES_PER_PAYMENT", 30)
+    monkeypatch.setattr("bankfile.paying.LINES_PER_PAYMENT", 30)
     real, seen = service.ledger.send, []
 
     def dying(prepared):

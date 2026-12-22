@@ -39,10 +39,13 @@ class People:
     def __init__(self, service):
         self.service, self.keys = service, {}
         for name, role in (("ana", "preparer"), ("ben", "approver"), ("carla", "approver")):
-            key = Keypair.random() if role == "approver" else None
-            self.keys[name] = key
-            service.store.run("INSERT INTO users(name, role, password, address) VALUES(?,?,'x:x',?)", name, role,
-                              key and key.public_key)
+            self.add(name, role)
+
+    def add(self, name, role="approver"):
+        key = self.keys[name] = Keypair.random() if role == "approver" else None
+        self.service.store.run("INSERT INTO users(name, role, password, address) VALUES(?,?,'x:x',?)", name, role,
+                               key and key.public_key)
+        return key and key.public_key
 
     def user(self, name):
         return self.service.store.one("SELECT * FROM users WHERE name=?", name)
@@ -51,12 +54,12 @@ class People:
         request = self.service.begin(self.user(name), purpose, str(subject))
         return self.service.finish(self.user(name), request["id"], sign(self.keys[name], request))
 
-    def enrol(self, supplier_id, approver="ben", key=None, confirm=True):
+    def enrol(self, supplier_id, approver="carla", key=None, confirm=True):
         key = key or Keypair.random()
         token = self.service.invite(self.user(approver), supplier_id)
         while True:
             request = self.service.supplier_next(token, key.public_key)
-            if self.service.supplier_signed(token, request["id"], key.public_key, sign(key, request)) == "done":
+            if self.service.supplier_signed(token, request["id"], key.public_key, sign(key, request))[0] == "done":
                 break
         if confirm:
             self.signs(approver, "link", supplier_id)

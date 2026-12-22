@@ -5,15 +5,15 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{% endblock %} - Bank file payments</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"><link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">{% block head %}{% endblock %}
 </head>
 <body data-csrf="{{ csrf }}" data-user="{{ user.name if user }}" data-address="{{ (user.address or '') if user }}">
 <p class="banner">{% if practice %}Practice mode. No ledger and no money. Payments here are pretended.{% else %}Stellar testnet. The money is a test token with no value.{% endif %}</p>
 {% if user %}<header><strong>{{ company.name }}</strong>
-<nav><a href="/">Payments</a> <a href="/suppliers">Suppliers</a> <a href="/statements">Statements</a> <a href="/log">Log</a></nav>
+<nav><a href="/">Payments</a> <a href="/suppliers">Suppliers</a> <a href="/approvers">Approvers</a> <a href="/statements">Statements</a> <a href="/log">Log</a></nav>
 <span>{{ user.name }}, {{ user.role }}</span>{% call post("/logout", "Sign out", "small") %}{% endcall %}</header>{% endif %}
 <main>{% block main %}{% endblock %}</main>
-<dialog id="sign"><h2>Check what you sign</h2><p>This was read from the request itself, in your browser.</p><dl></dl>
+<dialog id="sign"><h2>Check what you sign</h2><p class="note"></p><div class="scroll"></div><dl></dl>
 <p class="error" role="alert"></p><button id="sign-yes">Sign</button> <button id="sign-no" class="small">Do not sign</button></dialog>
 {% block script %}{% endblock %}
 </body></html>

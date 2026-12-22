@@ -1,0 +1,29 @@
+name: Contract
+on:
+  push:
+    paths: [contract/**, .github/workflows/contract.yml]
+  pull_request:
+    paths: [contract/**, .github/workflows/contract.yml]
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: contract
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Install the Rust version that made the file in wasm/
+        run: |
+          rustup toolchain install 1.97.0 --profile minimal --target wasm32v1-none
+          rustup default 1.97.0
+      - run: cargo test --locked
+      - name: The source gives exactly the file in wasm/
+        run: ./build.sh && git diff --exit-code -- wasm

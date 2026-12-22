@@ -1,0 +1,101 @@
+# For developers
+
+| Folder | What it is | Language |
+|---|---|---|
+| `contract/` | the payment rules, on Stellar | Rust |
+| `server/` | reads files, shows the screens, writes statements | Python |
+| `server/readers/` | one module per kind of file | Python |
+| `wallet/` | the pages of a supplier's wallet opened with a fingerprint; `built/` is what the server shows | JavaScript |
+| `tests/attack/` | attempts to make the whole system pay wrongly | Python |
+| `tests/files/` | 20 public payment files with their sources | Python |
+
+Read [how-it-works.md](how-it-works.md) first.
+
+## Run the tests
+
+```
+./start.sh test                          # server, no network, 2 to 4 minutes. Part of it needs Node.js, else it is skipped
+cd contract && cargo test                # contract, no network. The first build takes some minutes
+cd contract && ./build.sh                # builds the contract file; needs Node.js and: rustup target add wasm32v1-none
+wallet/test.sh                           # wallet with the real server, on testnet, about 7 minutes, needs Node.js and Chrome
+python3 docs/check_claims.py             # does README.md still tell the truth?
+```
+
+On testnet, after `./start.sh test` has installed what is needed (6 to 8 minutes):
+
+```
+cd server && BANKFILE_TESTNET=1 .venv/bin/python -m pytest tests -k testnet
+```
+
+`build.sh` with Rust 1.97.0 gives exactly the file in `contract/wasm/`. That is how you can tell that the file comes from the source.
+
+## Read a new kind of file
+
+A reader turns one kind of file into a list of payments. It only reports what the file says. Duplicates, suppliers and approvals are handled later, for every reader alike.
+
+1. Make `server/readers/paylist.py`. This one reads a small JSON list:
+
+```python
+"""Reads {"id": "...", "payments": [{"iban", "name", "invoice", "amount", "currency"}]}."""
+import json
+
+from . import BadFile, Line, PaymentFile
+
+
+def recognises(data, filename):
+    return filename.lower().endswith(".json")
+
+
+def read(data, filename, currency):
+    try:
+        content = json.loads(data, parse_float=str, parse_int=str)  # money is never a rounded number
+        lines = [Line(row=row, supplier_id=p["iban"], supplier_is_iban=True, name=p["name"], reference=p["invoice"],
+                      amount_text=p["amount"], currency=p["currency"])
+                 for row, p in enumerate(content["payments"], 1)]
+        return PaymentFile("json", content["id"], lines)
+    except (ValueError, KeyError, TypeError) as e:
+        raise BadFile("This is not a payment list we can read.") from e
+```
+
+2. Add its name to `READERS` in `server/readers/__init__.py`, before `"table"`.
+3. Add a test beside `server/tests/test_reader.py`, with a real file if its licence allows.
+
+Rules: pass amounts on as text, never as a floating point number. Copy the invoice text exactly. When something is unclear, give the line a `problem` or raise `BadFile`; do not guess. `Line` in `server/readers/__init__.py` explains every field.
+
+## Use the contract from another app
+
+You do not need our server. Any program that can call a Stellar contract can use it. [contract/INTERFACE.md](../contract/INTERFACE.md) has every function, the exact way to make the codes, the errors and the events.
+
+Every company has its own copy of the contract. `contract/testnet/bankfile_client.py` is a small client you can copy. This asks a contract for its settings and whether an invoice was paid:
+
+```python
+import sys
+sys.path.insert(0, "contract/testnet")
+import bankfile_client as bf
+from stellar_sdk import Keypair, scval
+
+CONTRACT = "CCFB4S3PXMSQXRANBWOPCUGBR6HYEFGEDNYZBVKV4OXGHEL4KQUYUE62"   # the one linked in README.md
+net, me = bf.Testnet(), Keypair.random()
+net.fund(me)                                   # free test money, only to be allowed to ask
+
+print(net.view(me, CONTRACT, "config", []))
+key = bf.payment_key(b"\0" * 32, "My company", "NL91ABNA0417164300", "INV-1")    # use your own 32 secret bytes
+print(net.view(me, CONTRACT, "paid", [scval.to_bytes(key)]))
+```
+
+Save it as `ask.py` in the main folder and run `server/.venv/bin/python ask.py`. For making a company, linking suppliers, approving and paying, follow `contract/testnet/company.py` and `run_testnet.py`: they do all of it with throwaway keys.
+
+From another Rust contract, import the built file. The path starts at your own project folder:
+
+```rust
+mod bankfile {
+    soroban_sdk::contractimport!(file = "contract/wasm/bankfile.wasm");
+}
+// let paid = bankfile::Client::new(&env, &address).paid(&key);
+```
+
+Three things to get right:
+
+- Keep the 32 secret bytes for ever. With others, a paid invoice looks new.
+- Split a text that names several invoices, and give one code for each. The contract sees only codes, so it cannot notice.
+- Ask the contract what was paid. Do not trust your own records after a crash.

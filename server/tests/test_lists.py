@@ -7,7 +7,7 @@ from helpers import BOLT, STEEL, pain
 from readers import table
 
 HEAD = "Supplier name;IBAN;Invoice number;Amount;Currency"
-DOLIBARR = "SI2612-0002 - BOLT88"
+TWO_NUMBERS = "SI2612-0002 - BOLT88"
 ANSWERS = ({"name": 0, "supplier": 1, "reference": 2, "amount": 3, "currency": 4}, 1, {"decimal": ","})
 
 
@@ -71,7 +71,7 @@ def test_the_list_comes_back_with_results(service, people):
     assert "Paid" in lines[1] and lines[1].endswith(paid["tx"]) and "Held. There is no invoice reference" in lines[2]
 
 
-@pytest.mark.parametrize("bank_text, list_text", [("BOLT/88", "bolt-88"), (DOLIBARR, "BOLT/88"), (DOLIBARR, "SI2612-0002")])
+@pytest.mark.parametrize("bank_text, list_text", [("BOLT/88", "bolt-88"), (TWO_NUMBERS, "BOLT/88"), (TWO_NUMBERS, "SI2612-0002")])
 @pytest.mark.parametrize("bank_first", [True, False])
 @pytest.mark.parametrize("typed", ["BOLT88", "SI2612-0002"])
 def test_the_same_invoice_in_a_bank_file_and_a_list_is_paid_once(service, people, bank_text, list_text, bank_first, typed):

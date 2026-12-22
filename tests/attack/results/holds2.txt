@@ -1,0 +1,28 @@
+Held       01-dolibarr-03.xml                  'vrije tekst'  The text is not exactly one invoice number. Type the number, or split the line.
+Held       07-iso20022js-crossriver-rtp-03.xml 'Testing'  The text is not exactly one invoice number. Type the number, or split the line.
+FALSE HOLD 09-adorsys-xs2a-bulk-03.xml         'Ref Number Merchant-123456'  The text is not exactly one invoice number. Type the number, or split the line.
+FALSE HOLD 10-sepa-king-03ch02.xml             'Rechnung Nr. 408'  The text is not exactly one invoice number. Type the number, or split the line.
+Held       11-sepa-king-00303.xml              'Unstructured Remittance Information'  The text is not exactly one invoice number. Type the number, or split the line.
+Held       12-jaxb-tools-02.xml                'RECHNUNG 1111 VOM 2.1.2008 RECHNUNG 1112 VOM 3.1.2008 RECHNU'  The text may name more than one invoice. Split the line, one part for each invoice, or type the number if it i
+FALSE HOLD 13-postfinance-03ch02.xml           'Rechnung 1122'  The text is not exactly one invoice number. Type the number, or split the line.
+FALSE HOLD 13-postfinance-03ch02.xml           'Rechnungsnummer - 0801898'  The text is not exactly one invoice number. Type the number, or split the line.
+FALSE HOLD 13-postfinance-03ch02.xml           'Rechnung 202006136.365'  The text is not exactly one invoice number. Type the number, or split the line.
+Held       13-postfinance-03ch02.xml           'Salaire Juli'  The text is not exactly one invoice number. Type the number, or split the line.
+Held       13-postfinance-03ch02.xml           'Mitteilung Lohn'  The text is not exactly one invoice number. Type the number, or split the line.
+Held       13-postfinance-03ch02.xml           'Mitteilung'  The text is not exactly one invoice number. Type the number, or split the line.
+FALSE HOLD 14-postfinance-09.xml               'Mitteilung Lohn 111'  The text is not exactly one invoice number. Type the number, or split the line.
+FALSE HOLD 15-pain001-11.xml                   'Payment for Invoice-98765'  The text is not exactly one invoice number. Type the number, or split the line.
+FALSE HOLD 15-pain001-11.xml                   'Payment for Invoice-12345'  The text is not exactly one invoice number. Type the number, or split the line.
+FALSE HOLD 15-pain001-11.xml                   'Payment for Invoice-24680'  The text is not exactly one invoice number. Type the number, or split the line.
+FALSE HOLD 15-pain001-11.xml                   'Payment for Invoice-86420'  The text is not exactly one invoice number. Type the number, or split the line.
+FALSE HOLD 15-pain001-11.xml                   'Payment for Invoice-59162'  The text is not exactly one invoice number. Type the number, or split the line.
+FALSE HOLD 17-westpac-foreign-03.xml           'Deal 343571'  The text is not exactly one invoice number. Type the number, or split the line.
+FALSE HOLD 17-westpac-foreign-03.xml           'Deal 343572'  The text is not exactly one invoice number. Type the number, or split the line.
+Held       18-bank4j-03.xml                    'Your remittance information'  The text is not exactly one invoice number. Type the number, or split the line.
+Held       19-paysera-03.xml                   'Paskirtis'  The text is not exactly one invoice number. Type the number, or split the line.
+FALSE HOLD 20-python-sepaxml-09.xml            'Test transaction1'  The text is not exactly one invoice number. Type the number, or split the line.
+FALSE HOLD 20-python-sepaxml-09.xml            'Test transaction2'  The text is not exactly one invoice number. Type the number, or split the line.
+Ready      dolibarr.xml                        'SI2612-0002 - BOLT88'  
+Ready      dolibarr.xml                        'SI2612-0003 - UNK-3'  
+Ready      dolibarr.xml                        'SI2612-0001 - RE-2026-0417'  
+held without need: 15 of 18 texts that name exactly one number

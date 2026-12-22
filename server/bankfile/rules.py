@@ -3,12 +3,15 @@ import hashlib
 import hmac
 import re
 from decimal import Decimal
+from pathlib import Path
 
 from stellar_sdk import StrKey
 
 CENTS = 100
 MAX_INVOICES = 20  # the contract takes at most 20 keys in one line
 # Texts that accounting systems write when there is no reference. They must not count as an invoice number.
+WORDS = {word for line in Path(__file__).with_name("invoice_words.txt").read_text("utf-8").splitlines()
+         if not line.startswith("#") for word in line.split()}
 EMPTY_REFERENCES = {"", "NOTPROVIDED", "NOTSPECIFIED", "NONE", "NA", "NULL", "UNKNOWN"}
 
 
@@ -25,17 +28,40 @@ def _words(text: str) -> list[str]:
 def looks_like(text: str) -> str:
     """'none', 'one', 'many' or 'unclear': whether free text is exactly one invoice reference.
 
-    Only a single word that holds a digit is 'one'. A wrong guess here could pay an invoice twice, so a person decides
-    about everything else."""
+    'one' is a single word that holds a digit, alone or after ordinary words such as "Invoice no.". A wrong guess here
+    could pay an invoice twice, so a person decides about everything else."""
     if not normal_reference(text):
         return "none"
     numbers = [w for w in _words(text) if re.search("[0-9]", w)]
     joined = any(sum(bool(re.search("[A-Z]", p) and re.search("[0-9]", p)) for p in w.split("/")) > 1 for w in numbers)
     if len(numbers) > 1 or joined:  # "INV-1 INV-2" or "INV-1/INV-2"
         return "many"
-    return "one" if numbers and len(_words(text)) == 1 else "unclear"
+    return "one" if _single(text) else "unclear"
 
 
+def _single(text):
+    """The one number in a text that says nothing else, or ""."""
+    words = _words(text)
+    numbers = [w for w in words if re.search("[0-9]", w)]
+    before = [w.lower().strip(".:-#") for w in words[:-1]]
+    if len(numbers) != 1 or words[-1] != numbers[0] or any(w and w not in WORDS for w in before):
+        return ""
+    number = numbers[0]
+    if re.fullmatch(DATE, number) or re.search(r"\+\s*\d", text):
+        return ""
+    if before and re.fullmatch(r"(19|20)\d\d|0\d+/\d{5,}", number):
+        return ""  # "Rechnung 2026" is a year, "030/1234567" a telephone number
+    return number
+
+
+def the_number(text: str) -> str:
+    """The invoice number of a text that names one: without the ordinary words before it, if there are any."""
+    if not _single(text):
+        return text
+    return text.split()[-1].strip(",;+&|") if len(text.split()) > 1 else text
+
+
+DATE = r"\d{1,4}[./-]\d{1,2}[./-]\d{1,4}"
 SEPARATORS = (r"\s-\s", ",", ";", r"\+", "&", r"\|", r"\s/\s")
 
 
@@ -52,8 +78,6 @@ def clean_list(text: str) -> list[str]:
         return []
     if not all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/#-]*", p) and looks_like(p) == "one" for p in pieces):
         return []
-    if any(re.fullmatch(r"\d{1,4}[./-]\d{1,2}[./-]\d{1,4}", p) for p in pieces):
-        return []  # a date
     lettered = [bool(re.search("[A-Za-z]", p)) for p in pieces]
     if any(lettered) != all(lettered):
         return []  # "INV-1, 2"
@@ -62,6 +86,25 @@ def clean_list(text: str) -> list[str]:
         if max(lengths) - min(lengths) > 1 or (len(pieces) == 2 and used[0] == SEPARATORS[0]):
             return []  # "1111, 12" or the range "1111 - 1113"
     return pieces
+
+
+def invoices_of(reference: str, shape: str) -> list[str]:
+    """The invoice numbers that a line pays, one payment key for each. None while a person must still decide.
+    For a salary ("text") the whole text stands in the place of the number."""
+    return {"one": [the_number(reference)], "text": [reference], "list": clean_list(reference)}.get(shape, [])
+
+
+def inside_range(text: str, number: str) -> bool:
+    """Whether a list of two such as "INV-1 - INV-3" could mean a range with `number` between its ends."""
+    ends = [_series(p) for p in clean_list(text)] if re.search(SEPARATORS[0], text or "") else []
+    series, at = _series(number)
+    return len(ends) == 2 and ends[0][0] == ends[1][0] == series and ends[0][1] < at < ends[1][1]
+
+
+def _series(number):
+    """("INV2026", 17) for "INV-2026-17": what a numbering keeps, and what it counts."""
+    found = re.fullmatch(r"(.*?)(\d*)", re.sub(r"[^A-Z0-9]+", " ", (number or "").upper()).strip())
+    return found[1].replace(" ", ""), int(found[2] or -1)
 
 
 def numbers_in(text: str) -> list[str]:
@@ -84,7 +127,22 @@ def iban_ok(iban: str) -> bool:
     """Format and check digits (ISO 7064 mod 97-10). It cannot tell whether the account exists."""
     if not re.fullmatch(r"[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}", iban):
         return False
-    return int("".join(str(int(c, 36)) for c in iban[4:] + iban[:4])) % 97 == 1
+    return _check_digits_fit(iban)
+
+
+def _check_digits_fit(text: str) -> bool:
+    return int("".join(str(int(c, 36)) for c in text[4:] + text[:4])) % 97 == 1
+
+
+def creditor_reference(text: str) -> str:
+    """The reference without spaces if it is an ISO 11649 creditor reference (RF...) with right check digits, else ""."""
+    text = "".join((text or "").split()).upper()
+    return text if re.fullmatch(r"RF[0-9]{2}[A-Z0-9]{1,21}", text) and _check_digits_fit(text) else ""
+
+
+def one_line(text: str, length: int = 140) -> str:
+    """A stranger's text made safe for a statement: XML cannot carry control characters, so they are dropped."""
+    return " ".join("".join(c if c.isprintable() else " " for c in text or "").split())[:length].strip()
 
 
 def stellar_address(text: str) -> str:

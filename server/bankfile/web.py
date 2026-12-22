@@ -8,14 +8,20 @@ import json
 import secrets
 import time
 
+import segno
 from flask import Flask, Response, abort, g, redirect, render_template, request, url_for
-from stellar_sdk import Keypair
+from markupsafe import Markup
+from stellar_sdk import Asset, Keypair, Network, TextMemo
 from stellar_sdk.exceptions import BadSignatureError
+from stellar_sdk.sep.stellar_uri import PayStellarUri
 
 from readers import table
 from readers.xmlsafe import MAX_BYTES
 from . import rules
+from .ledger import LedgerDown, LedgerRefused
+from .ledger.testnet import lumens
 from .service import Problem
+from .wallet_web import site_address, wallet_pages
 
 SESSION_SECONDS = 8 * 3600
 TRIES, TRY_WINDOW = 5, 15 * 60
@@ -40,11 +46,13 @@ def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def create_app(service, https=False):
+def create_app(service, https=False, demo=False, site=""):
+    """`site`: the address people type, such as https://pay.example.com. Private links are made for it."""
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = MAX_BYTES + 100_000
     store, ledger = service.store, service.ledger
     app.jinja_env.filters["money"] = rules.money
+    app.jinja_env.filters["lumens"] = lumens
     app.jinja_env.filters["numbers_in"] = rules.numbers_in
     app.jinja_env.filters["day"] = lambda seconds: time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(seconds))
 
@@ -61,8 +69,8 @@ def create_app(service, https=False):
 
     @app.after_request
     def safe_headers(response):
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
+        response.headers.setdefault("Content-Security-Policy",
+            f"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' {ledger.network}; "
             "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -93,9 +101,15 @@ def create_app(service, https=False):
 
     @app.errorhandler(Problem)
     def problem(error):
-        if request.is_json:
-            return {"problem": str(error)}, 400
+        if request.is_json or request.path.startswith("/wallet/api/"):
+            why = error.__cause__
+            refusal = {"code": why.code, "name": why.name, "text": str(why)} if isinstance(why, LedgerRefused) else None
+            return {"problem": str(error), "error": str(error), "refusal": refusal}, 400  # `error`: for the wallet library
         return render_template("problem.html", text=str(error)), 400
+
+    @app.errorhandler(LedgerDown)
+    def no_ledger(error):
+        return problem(Problem(f"The ledger cannot be reached now. Nothing was changed. {error}"))
 
     @app.errorhandler(413)
     def too_big(_):
@@ -148,10 +162,11 @@ def create_app(service, https=False):
             " COALESCE(SUM(l.state='refused'),0) AS refused, COALESCE(SUM(l.state IN ('ready','batched','sending')),0) AS open"
             " FROM files f LEFT JOIN lines l ON l.file_id=f.id GROUP BY f.id ORDER BY f.id DESC LIMIT 100")
         waiting = store.all("SELECT * FROM batches WHERE state='waiting' ORDER BY id")
-        balance = paused = None
+        balance = paused = left = fees = None
         if is_open:
-            balance, paused = service._ledger(ledger.balance), service._ledger(ledger.paused)
-        return render_template("home.html", is_open=is_open, files=files, waiting=waiting, balance=balance, paused=paused,
+            fees = service._ledger(service.fee_report)
+            balance, paused, left = (service._ledger(call) for call in (ledger.balance, ledger.paused, ledger.left_for_one))
+        return render_template("home.html", is_open=is_open, files=files, waiting=waiting, balance=balance, paused=paused, left=left, fees=fees,
                                approvers=store.all("SELECT * FROM users WHERE role='approver' ORDER BY id"),
                                ready=len(service.approvers()) >= 2)
 
@@ -168,8 +183,6 @@ def create_app(service, https=False):
         address, signature = str(body.get("address", "")), _signature(body)
         if g.user["address"]:
             raise Problem("You already have an approval key.")
-        if ledger.is_open():
-            raise Problem("The account is already open. Its approvers cannot be changed.")
         try:
             Keypair.from_public_key(address).verify(
                 hashlib.sha256(f"bankfile approval key {address} {g.session['csrf']}".encode()).digest(), signature)
@@ -196,6 +209,14 @@ def create_app(service, https=False):
     def sign_finish():
         body = request.get_json()
         return {"tx": service.finish(g.user, str(body["id"]), _signature(body))}
+
+    @app.get("/approvers")
+    @needs()
+    def approvers():
+        """Who may approve. Two approvers together can replace, add or remove one."""
+        current = service._ledger(ledger.approvers) if ledger.is_open() else []
+        return render_template("approvers.html", people=service.approvers(), current=current, now=time.time(),
+                               changes=service.approver_changes() if current else [], wait=ledger.change_wait)
 
     # ---- files and lines ----
 
@@ -320,7 +341,7 @@ def create_app(service, https=False):
     @needs("approver")
     def invite():
         token = service.invite(g.user, request.form["supplier"])
-        return _suppliers(url_for("enrol", token=token, _external=True), service._supplier(request.form["supplier"])["name"])
+        return _suppliers(site_address(site) + url_for("enrol", token=token), service._supplier(request.form["supplier"])["name"])
 
     @app.post("/suppliers/unexpect")
     @needs("approver")
@@ -338,7 +359,8 @@ def create_app(service, https=False):
     @app.get("/supplier/<token>")
     def enrol(token):
         _, supplier = service.invited(token)
-        return render_template("enrol.html", supplier=supplier, linked=supplier["state"] == "linked", token=token)
+        g.user = None  # a supplier's page has no menu, whoever opens it
+        return render_template("enrol.html", supplier=supplier, linked=supplier["state"] == "linked", token=token, passkeys=ledger.passkeys)
 
     @app.post("/supplier/<token>/<step>")
     def enrol_step(token, step):
@@ -347,11 +369,34 @@ def create_app(service, https=False):
             return service.supplier_next(token, str(body.get("address", "")))
         if step == "signed":
             address = str(body.get("address", ""))
-            return {"result": service.supplier_signed(token, str(body.get("id", "")), address, _signature(body))}
+            result, tx = service.supplier_signed(token, str(body.get("id", "")), address, _signature(body))
+            return {"result": result, "tx": tx}
         if step == "lost":
             service.supplier_lost_wallet(token)
             return {"result": "done"}
         abort(404)
+
+    # ---- customers pay ----
+
+    @app.get("/pay")
+    def pay_page():
+        """Public: turns the reference on an invoice into something a wallet can pay. It never says whether an invoice
+        exists, and it asks nothing about the customer."""
+        reference, amount = request.args.get("reference", ""), request.args.get("amount", "")
+        link = picture = error = None
+        address = ledger.receiver() if ledger.is_open() else ""
+        if address and (reference or amount):
+            try:
+                reference, cents = service.payment_request(reference, amount)
+            except Problem as e:
+                error = str(e)
+            else:
+                amount = rules.money(cents)
+                link = PayStellarUri(address, amount=amount, asset=Asset(*ledger.asset.split(":")), memo=TextMemo(reference),
+                                     message=f"Invoice of {service.company.name}"[:300], network_passphrase=Network.TESTNET_NETWORK_PASSPHRASE).to_uri()
+                picture = Markup(segno.make(link, error="m", micro=False).svg_inline(omitsize=True, border=4, title="Payment code for your wallet"))
+        return render_template("pay.html", address=address, asset=ledger.asset, reference=reference, amount=amount, link=link,
+                               picture=picture, error=error, sure=bool(rules.creditor_reference(reference)))
 
     # ---- statements and log ----
 
@@ -362,7 +407,8 @@ def create_app(service, https=False):
             service.make_statement(g.user["name"])
             return redirect(url_for("statements"))
         moves = service.book_balance()[1] if ledger.is_open() else []
-        return render_template("statements.html", moves=moves,
+        received = store.all("SELECT * FROM movements WHERE kind='deposit' ORDER BY id DESC LIMIT 100")
+        return render_template("statements.html", moves=moves, received=received, sound=rules.creditor_reference,
                                rows=store.all("SELECT id, opening, closing, made_at FROM statements ORDER BY id DESC"))
 
     @app.get("/statements/<int:number>.xml")
@@ -378,5 +424,10 @@ def create_app(service, https=False):
     @needs()
     def log():
         return render_template("log.html", rows=store.all("SELECT * FROM log ORDER BY id DESC LIMIT 500"))
+
+    app.register_blueprint(wallet_pages(service.wallets))
+    if demo:
+        from .demo import add_demo
+        add_demo(app, service, digest)
 
     return app

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A made-up payment run for the guided demo, in the format that accounting systems send to a bank. -->
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.03">
+  <CstmrCdtTrfInitn>
+    <GrpHdr>
+      <MsgId>RUN-2</MsgId>
+      <CreDtTm>2026-12-21T09:00:00</CreDtTm>
+      <NbOfTxs>3</NbOfTxs>
+      <CtrlSum>2750.00</CtrlSum>
+      <InitgPty><Nm>Demo Company</Nm></InitgPty>
+    </GrpHdr>
+    <PmtInf>
+      <PmtInfId>RUN-2-1</PmtInfId>
+      <PmtMtd>TRF</PmtMtd>
+      <NbOfTxs>3</NbOfTxs>
+      <CtrlSum>2750.00</CtrlSum>
+      <ReqdExctnDt>2026-12-21</ReqdExctnDt>
+      <Dbtr><Nm>Demo Company</Nm></Dbtr>
+      <DbtrAcct><Id><IBAN>NL91ABNA0417164300</IBAN></Id></DbtrAcct>
+      <DbtrAgt><FinInstnId><BIC>ABNANL2A</BIC></FinInstnId></DbtrAgt>
+      <CdtTrfTxInf>
+        <PmtId><InstrId>1</InstrId><EndToEndId>RUN2-1</EndToEndId></PmtId>
+        <Amt><InstdAmt Ccy="EUR">1250.00</InstdAmt></Amt>
+        <Cdtr><Nm>Steel Ltd</Nm></Cdtr>
+        <CdtrAcct><Id><IBAN>DE89370400440532013000</IBAN></Id></CdtrAcct>
+        <RmtInf><Ustrd>INV-2026-0417</Ustrd></RmtInf>
+      </CdtTrfTxInf>
+      <CdtTrfTxInf>
+        <PmtId><InstrId>2</InstrId><EndToEndId>RUN2-2</EndToEndId></PmtId>
+        <Amt><InstdAmt Ccy="EUR">180.00</InstdAmt></Amt>
+        <Cdtr><Nm>Steel Ltd</Nm></Cdtr>
+        <CdtrAcct><Id><IBAN>DE89370400440532013000</IBAN></Id></CdtrAcct>
+        <RmtInf><Ustrd>INV-0422</Ustrd></RmtInf>
+      </CdtTrfTxInf>
+      <CdtTrfTxInf>
+        <PmtId><InstrId>3</InstrId><EndToEndId>RUN2-3</EndToEndId></PmtId>
+        <Amt><InstdAmt Ccy="EUR">1320.00</InstdAmt></Amt>
+        <Cdtr><Nm>Steel Ltd</Nm></Cdtr>
+        <CdtrAcct><Id><IBAN>DE89370400440532013000</IBAN></Id></CdtrAcct>
+        <RmtInf><Ustrd>INV-0430</Ustrd></RmtInf>
+      </CdtTrfTxInf>
+    </PmtInf>
+  </CstmrCdtTrfInitn>
+</Document>

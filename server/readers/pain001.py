@@ -78,7 +78,13 @@ def _check_totals(node, amounts, where, required, fail):
             raise fail(f"{where} says the total is {total} but the lines add up to {sum(amounts)}.", "AM10")
 
 
-def _line(row, block_id, method, date, tx):
+def _is_salary(block, tx):
+    """Marked with the ISO purpose SALA, for the whole block or for this payment."""
+    marks = [_text(node, "{*}PmtTpInf/{*}CtgyPurp/{*}Cd") for node in (block, tx)] + [_text(tx, "{*}Purp/{*}Cd")]
+    return "SALA" in marks
+
+
+def _line(row, block_id, method, date, tx, salary):
     instructed = tx.find("{*}Amt/{*}InstdAmt")
     account, is_iban = _account(tx.find("{*}CdtrAcct"))
     reference, many, structured = _reference(tx)
@@ -89,7 +95,7 @@ def _line(row, block_id, method, date, tx):
         problem = "AM12", "There is no plain amount on this line."
     return Line(
         row=row, supplier_id=account, supplier_is_iban=is_iban, name=_text(tx, "{*}Cdtr/{*}Nm"),
-        reference=reference, many_invoices=many, structured=structured, date=date, problem=problem,
+        reference=reference, many_invoices=many, structured=structured, date=date, salary=salary, problem=problem,
         amount_text="" if instructed is None else (instructed.text or "").strip(),
         currency="" if instructed is None else instructed.get("Ccy", ""),
         payment_info_id=block_id, remittance=_remittance(tx), instruction_id=_text(tx, "{*}PmtId/{*}InstrId"),
@@ -132,7 +138,7 @@ def read(data: bytes, filename: str, currency: str) -> PaymentFile:
         for tx in block.iterfind("{*}CdtTrfTxInf"):
             if len(result.lines) >= MAX_LINES:
                 raise fail(f"The file holds more than {MAX_LINES} payments.", "AM18")
-            result.lines.append(_line(len(result.lines) + 1, block_id, method, date, tx))
+            result.lines.append(_line(len(result.lines) + 1, block_id, method, date, tx, _is_salary(block, tx)))
             # An amount given in another currency's worth cannot be paid, but the file's total counts it.
             amounts.append(_number(result.lines[-1].amount_text or _text(tx, "{*}Amt/{*}EqvtAmt/{*}Amt")))
         _check_totals(block, amounts, f"Payment block {block_id}", False, fail)

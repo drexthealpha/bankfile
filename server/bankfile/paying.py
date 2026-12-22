@@ -1,0 +1,128 @@
+"""Paying approved batches. A line is written down before anything is sent, and only the ledger says what was paid."""
+import json
+import os
+import time
+
+from .ledger import LedgerDown, LedgerRefused, Prepared
+from .store import now
+
+LINES_PER_PAYMENT = 25  # measured on testnet: 33 lines fit with one invoice each, 31 with two, 9 with twenty
+KEYS_PER_PAYMENT = 60
+# Errors that concern the whole batch, not one line. Trying the lines one by one would not help.
+BATCH_ERRORS = {"Paused", "BatchNotFound", "BatchExpired", "BatchCancelled", "SecondApprovalNeeded", "OnlyLinkerApproved"}
+
+
+class Paying:
+    def pay(self, batch_id):
+        """Pay every line of an approved batch. May be called again at any time; it continues where it stopped."""
+        with self.sending:
+            self.settle_open_sends()
+            batch = self.read_batch(batch_id)
+            if batch["state"] != "approved":
+                return
+            self.store.run("UPDATE batches SET problem=NULL WHERE id=?", batch_id)
+            frozen = self._batch_lines(batch_id)
+            try:
+                while waiting := self._next_lines(batch_id):
+                    self._pay_lines(batch, waiting, frozen)
+                    if self.store.one("SELECT 1 FROM sends WHERE state='sending'"):
+                        break  # no final answer yet; the next round asks again
+            except LedgerDown as e:
+                self.store.run("UPDATE batches SET problem=? WHERE id=?",
+                               f"The ledger did not take it: {e} The server will try again by itself.", batch_id)
+            except LedgerRefused as e:
+                self.store.run("UPDATE batches SET problem=? WHERE id=?", f"The ledger refused: {e}", batch_id)
+            self._finish_batch(batch_id)
+
+    def _next_lines(self, batch_id):
+        """The next lines to send together. Each transaction that the ledger could not carry out halves the number."""
+        failed = self.store.one("SELECT COUNT(*) AS n FROM sends WHERE batch_id=? AND state='failed'", batch_id)["n"]
+        rows = self.store.all("SELECT id, keys FROM lines WHERE batch_id=? AND state='batched' ORDER BY number, part LIMIT ?",
+                              batch_id, max(1, LINES_PER_PAYMENT >> failed))
+        chosen, keys = [], 0
+        for row in rows:
+            keys += len(json.loads(row["keys"]))
+            if chosen and keys > KEYS_PER_PAYMENT:
+                break
+            chosen.append(row["id"])
+        return chosen
+
+    def _pay_lines(self, batch, line_ids, frozen):
+        lines = [frozen[i] for i in line_ids]
+        try:
+            prepared = self.ledger.prepare_pay(bytes.fromhex(batch["root"]), lines, list(frozen.values()))
+        except LedgerRefused as e:
+            if e.name in BATCH_ERRORS:
+                raise
+            if len(line_ids) > 1:  # find the bad line, so the others are still paid
+                for line_id in line_ids:
+                    self._pay_lines(batch, [line_id], frozen)
+            elif self._is_paid(lines[0], self.ledger.paid_many(lines[0].keys)):
+                self._record_paid(line_ids[0], self.ledger.find_payment(lines[0].payee, lines[0].keys[0], lines[0].seq))
+            else:
+                self.store.run("UPDATE lines SET state='held', hold='ledger', code='NARR', reason=? WHERE id=?",
+                               f"The ledger refused this line: {e}", line_ids[0])
+            return
+        with self.store.change() as db:  # written before sending: after a crash we know what to look for
+            send_id = db.execute("INSERT INTO sends(batch_id, tx, body, valid_until, line_ids, state) VALUES(?,?,?,?,?,'sending')",
+                                 (batch["id"], prepared.tx, prepared.body, prepared.valid_until, json.dumps(line_ids))).lastrowid
+            db.executemany("UPDATE lines SET state='sending' WHERE id=?", [(i,) for i in line_ids])
+        self.ledger.send(prepared)
+        _test_pause()
+        self._settle(self.store.one("SELECT * FROM sends WHERE id=?", send_id))
+
+    def settle_open_sends(self):
+        """After a crash or lost network: ask the ledger what became of everything we had sent."""
+        for send in self.store.all("SELECT * FROM sends WHERE state='sending' ORDER BY id"):
+            self._settle(send)
+
+    def _settle(self, send):
+        """Wait for a final answer about one sent transaction, then record what the ledger says about each line."""
+        prepared = Prepared(send["tx"], send["body"], send["valid_until"])
+        end = time.time() + self.wait_seconds
+        while (result := self.ledger.outcome(prepared)) == "unknown":
+            if time.time() > end:
+                return  # still open; the next round asks again
+            self.ledger.send(prepared)  # the same signed transaction can only ever count once
+            time.sleep(1)
+        self.note_fee("payment", send["tx"])
+        frozen = self._batch_lines(send["batch_id"])
+        line_ids = json.loads(send["line_ids"])
+        paid = self.ledger.paid_many({k for i in line_ids for k in frozen[i].keys})
+        with self.store.change():
+            for line_id in line_ids:
+                if self._is_paid(frozen[line_id], paid):
+                    self._record_paid(line_id, send["tx"])
+                elif result == "failed" and len(line_ids) == 1:
+                    self.store.run("UPDATE lines SET state='held', hold='ledger', code='NARR', reason=? WHERE id=?",
+                                   "The ledger could not carry out this payment.", line_id)
+                else:
+                    self.store.run("UPDATE lines SET state='batched' WHERE id=? AND state='sending'", line_id)
+            self.store.run("UPDATE sends SET state=? WHERE id=?", {"done": "done", "failed": "failed"}.get(result, "lost"), send["id"])
+
+    @staticmethod
+    def _is_paid(line, paid):
+        """The ledger's word: every key of the line carries this line's payment."""
+        return all(paid[k].covers(line) for k in line.keys)
+
+    def _record_paid(self, line_id, tx):
+        """One paid line and one movement, together. The unique event stops a second record of the same payment."""
+        with self.store.change() as db:
+            line = db.execute("SELECT * FROM lines WHERE id=?", (line_id,)).fetchone()
+            tx = tx or "no longer listed by the ledger service"
+            db.execute("UPDATE lines SET state='paid', hold=NULL, code='', reason='', tx=? WHERE id=?", (tx, line_id))
+            db.execute("INSERT INTO movements(kind, cents, line_id, tx, event, at) VALUES('payment',?,?,?,?,?)",
+                       (line["cents"], line_id, tx, f"{line['key']}:{line['seq']}", now()))
+
+    def _finish_batch(self, batch_id):
+        if not self.store.one("SELECT 1 FROM lines WHERE batch_id=? AND state IN ('batched','sending')", batch_id):
+            self.store.run("UPDATE batches SET state='done' WHERE id=? AND state='approved'", batch_id)
+            self.store.run("UPDATE lines SET batch_id=NULL WHERE batch_id=? AND state='held'", batch_id)
+
+
+def _test_pause():
+    """Only for the crash test: stop between sending and recording, so the test can kill the server there."""
+    seconds = os.environ.get("BANKFILE_TEST_PAUSE_AFTER_SEND")
+    if seconds:
+        print("TEST: sent, not yet recorded", flush=True)
+        time.sleep(float(seconds))

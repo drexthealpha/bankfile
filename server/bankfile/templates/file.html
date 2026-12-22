@@ -12,6 +12,7 @@
 {% else %}<p>{{ {"done": "Finished.", "expired": "The approval time is over. Unpaid lines went back.", "cancelled": "Cancelled. Unpaid lines went back."}[x.state] }}</p>{% endif %}
 {% if x.problem %}<p class="error">{{ x.problem }}</p>{% endif %}
 {% for a in approvals[x.id] %}<p>Approved by {{ a.who }} {% if a.tx %}{{ b.tx(a.tx) }}{% endif %}</p>{% endfor %}
+{% if user.role == "approver" and x.state == "waiting" and user.address and user.address in x.linkers %}<p>You linked a supplier in this batch, so another approver must sign{{ " too, or instead of you" if x.approvals_needed == 1 }}.</p>{% endif %}
 {% if user.role == "approver" and x.state == "waiting" and user.address not in approvals[x.id]|map(attribute="address")|list %}<button data-sign="approve" data-subject="{{ x.id }}">Approve {{ x.total|money }}</button>{% endif %}
 {% if user.role == "approver" and x.state in ("waiting", "approved") and approvals[x.id] %}<button data-sign="cancel" data-subject="{{ x.id }}" class="danger">Cancel this batch</button>{% endif %}
 {% if user.role == "preparer" and x.state == "waiting" and not approvals[x.id] %}{% call b.post("/batches/%d/withdraw"|format(x.id), "Take back", "small") %}{% endcall %}{% endif %}</section>{% endfor %}
@@ -21,7 +22,7 @@
 <div class="scroll"><table><tr><th>Line</th><th>Supplier</th><th>Invoice</th><th class="number">Amount</th><th>State</th><th>Why, and what to do</th></tr>
 {% for l in lines %}<tr class="{{ l.state }}"><td>{{ l.number }}{% if l.part %}, part {{ l.part }}{% endif %}</td><td>{{ l.name or "(no name)" }}<br><span class="quiet">{{ l.account }}</span></td><td>{{ l.reference or "(none)" }}{% if l.original_text and l.original_text != l.reference %}<br><span class="quiet">In the file: {{ l.original_text }}</span>{% endif %}</td>
 <td class="number">{{ l.cents|money if l.cents is not none else l.amount_text }} {{ l.currency }}</td><td><span class="state">{{ words[l.state] }}</span></td>
-<td>{{ l.reason }}{% if l.warning %} <em>{{ l.warning }}</em>{% endif %}{% if l.state == "paid" %}{{ b.tx(l.tx) }}{% endif %}
+<td>{{ l.reason }}{% if l.state == "paid" %}{{ b.tx(l.tx) }}{% endif %}
 {% if l.state == "held" %}
 {% if l.hold in ("reference", "unclear", "many") %}{% set found = l.reference|numbers_in %}<form method="post" action="/lines/{{ l.id }}/reference" class="parts"><input type="hidden" name="csrf" value="{{ csrf }}">
 <p class="quiet">For one invoice, fill the first row and leave the amount empty. To split, give each invoice its amount; together {{ l.cents|money }}.</p>

@@ -2,21 +2,13 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Get paid</title>
-<style>
-  :root { color-scheme: light dark; }
-  body { font: 1.05rem/1.5 system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
-  button, input { font: inherit; padding: .7rem 1rem; width: 100%; box-sizing: border-box; margin: .4rem 0; }
-  button { font-weight: 600; cursor: pointer; }
-  fieldset { margin: 1rem 0; }
-  #status { min-height: 3rem; white-space: pre-wrap; }
-  code { overflow-wrap: anywhere; }
-  dt { font-weight: 600; }
-  dd { margin: 0 0 .6rem; }
-  @media print { body > :not(#step-backup), #step-backup > :not(#sheet), .no-print { display: none !important; } }
-</style>
-<h1 id="title">Your wallet</h1>
-<p>Test network only: this is not real money.</p>
+<title>Your wallet - Bank file payments</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/wallet/page.css">
+<body>
+<p class="banner">Stellar testnet. The money is a test token with no value.</p>
+<main><h1 id="title">Your wallet</h1>
 
 <section id="step-open" hidden>
   <p>Use the fingerprint, face or screen lock you signed up with.</p>
@@ -49,7 +41,7 @@
        The key's own account must hold a few lumens to pay the network fee.</p>
     <div class="no-print">
       <button id="print">Print this sheet</button>
-      <p><a href="/recover.html" download="recover.html">Save recover.html</a> and keep it with the sheet.</p>
+      <p><a href="/wallet/recover.html" download="recover.html">Save recover.html</a> and keep it with the sheet.</p>
       <label>Type the last 6 letters of the key, to show that you kept it
         <input id="key-end" autocomplete="off" autocapitalize="characters" maxlength="6"></label>
       <button id="save-key">I kept it. Turn on this backup</button>
@@ -92,6 +84,6 @@
 </section>
 <p>Your wallet: <code id="wallet">none yet</code></p>
 <p id="status" role="status" aria-live="polite"></p>
-<p><a href="/recover.html">Lost your phone, or added a passkey with a backup?</a></p>
-<script type="module" src="/app.js"></script>
-</html>
+<p><a href="/wallet/recover.html">Lost your phone, or added a passkey with a backup?</a></p></main>
+<script type="module" src="/wallet/app.js"></script>
+</body></html>

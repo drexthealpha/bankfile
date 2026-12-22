@@ -7,7 +7,7 @@ import json
 from lxml import etree
 
 from readers import xmlsafe
-from .rules import money
+from .rules import creditor_reference, money
 
 CAMT, PAIN2 = "camt.053.001.02", "pain.002.001.03"
 STATUS = {"paid": "ACSC", "refused": "RJCT", "ready": "PDNG", "held": "PDNG", "batched": "PDNG", "sending": "PDNG"}
@@ -72,18 +72,38 @@ def _remittance(detail, texts):
         _add(info, {"Ustrd": "Ustrd", "Nb": "Strd/RfrdDocInf/Nb", "Ref": "Strd/CdtrRefInf/Ref"}[kind], text)
 
 
+def _booking(statement, event, cents, currency, direction, day, tx):
+    entry = _add(statement, "Ntry")
+    _add(entry, "NtryRef", _short_hash(event))
+    _add(entry, "Amt", money(cents), Ccy=currency)
+    _add(entry, "CdtDbtInd", direction)
+    _add(entry, "Sts", "BOOK")
+    _add(entry, "BookgDt/Dt", day)
+    _add(entry, "ValDt/Dt", day)
+    _add(entry, "AcctSvcrRef", tx[:35])
+    _add(entry, "BkTxCd/Prtry/Cd", "STELLAR")
+    return entry
+
+
+def _salaries(statement, moves, currency, network):
+    """One booking with total and count, as banks do for salaries. Whoever reads the books does not see who earns what."""
+    total, transactions = sum(m["cents"] for m in moves), list(dict.fromkeys(m["tx"] for m in moves))
+    entry = _booking(statement, " ".join(m["event"] for m in moves), total, currency, "DBIT", max(m["at"] for m in moves)[:10], transactions[0])
+    batch = _add(entry, "NtryDtls/Btch")
+    _add(batch, "MsgId", moves[0]["msg_id"][:35])
+    blocks = {m["payment_info_id"] or "" for m in moves}
+    _add(batch, "PmtInfId", blocks.pop()[:35] if len(blocks) == 1 else "")
+    _add(batch, "NbOfTxs", len(moves))
+    _add(batch, "TtlAmt", money(total), Ccy=currency)
+    _add(batch, "CdtDbtInd", "DBIT")
+    more = f" and {len(transactions) - 1} more" if len(transactions) > 1 else ""
+    _add(entry, "AddtlNtryInf", f"Salaries, {len(moves)} payments on {network}, transaction {transactions[0]}{more}")
+
+
 def _entry(statement, move, currency, network):
     amount = money(move["cents"])
     paid = move["kind"] == "payment"
-    entry = _add(statement, "Ntry")
-    _add(entry, "NtryRef", _short_hash(move["event"]))
-    _add(entry, "Amt", amount, Ccy=currency)
-    _add(entry, "CdtDbtInd", "DBIT" if paid else "CRDT")
-    _add(entry, "Sts", "BOOK")
-    _add(entry, "BookgDt/Dt", move["at"][:10])
-    _add(entry, "ValDt/Dt", move["at"][:10])
-    _add(entry, "AcctSvcrRef", move["tx"][:35])
-    _add(entry, "BkTxCd/Prtry/Cd", "STELLAR")
+    entry = _booking(statement, move["event"], move["cents"], currency, "DBIT" if paid else "CRDT", move["at"][:10], move["tx"])
     if paid:
         detail = _add(entry, "NtryDtls/TxDtls")
         refs = _add(detail, "Refs")
@@ -96,13 +116,43 @@ def _entry(statement, move, currency, network):
         _add(parties, "Cdtr/Nm", (move["name"] or "")[:140])
         _account(parties, "CdtrAcct", move["account"], move["account_is_iban"])
         _remittance(detail, json.loads(move["remittance"]) or [("Ustrd", (move["original_text"] or move["reference"])[:140])])
-    _add(entry, "AddtlNtryInf", f"{'Paid' if paid else 'Money in'} on {network}, transaction {move['tx']}")
+    elif move["payer"] or move["memo"]:
+        _received(_add(entry, "NtryDtls/TxDtls"), move, amount, currency)
+    words = "Paid" if paid else f"Money in from {move['payer']}" if move["payer"] else "Money in"
+    _add(entry, "AddtlNtryInf", f"{words} on {network}, transaction {move['tx']}")
+
+
+def _received(detail, move, amount, currency):
+    """Who paid and what for. A sound creditor reference goes into the field meant for it and into the free text, because
+    some accounting systems read only one of the two. Any other text stays what it is: something the payer wrote."""
+    _add(detail, "Refs/EndToEndId", "NOTPROVIDED")
+    _add(detail, "AmtDtls/TxAmt/Amt", amount, Ccy=currency)
+    if move["payer"]:
+        parties = _add(detail, "RltdPties")
+        _add(parties, "Dbtr/Nm", move["payer"])
+        _account(parties, "DbtrAcct", move["payer"][:34], False)  # ISO allows 34 characters, a Stellar address has 56
+    reference = creditor_reference(move["memo"])
+    if move["memo"]:
+        info = _add(detail, "RmtInf")
+        _add(info, "Ustrd", reference or move["memo"])
+        if reference:
+            creditor = _add(info, "Strd/CdtrRefInf")
+            _add(creditor, "Tp/CdOrPrtry/Cd", "SCOR")
+            _add(creditor, "Ref", reference)
+
+
+def _change(moves):
+    return sum(m["cents"] if m["kind"] == "deposit" else -m["cents"] for m in moves)
+
+
+def closes(opening, moves, closing):
+    return opening + _change(moves) == closing
 
 
 def bank_statement(number, account, currency, opening, closing, moves, made_at, network, company) -> bytes:
     """A camt.053 for one period. Refuses when opening plus movements is not exactly the closing balance."""
-    change = sum(m["cents"] if m["kind"] == "deposit" else -m["cents"] for m in moves)
-    if opening + change != closing:
+    if not closes(opening, moves, closing):
+        change = _change(moves)
         raise NotBalanced(f"Opening {money(opening)} plus movements {money(change)} is not closing {money(closing)}.")
     root, body = _document(CAMT, "BkToCstmrStmt")
     # The id follows from the content. Other content, also after our records were lost, always gets another id.
@@ -119,8 +169,14 @@ def bank_statement(number, account, currency, opening, closing, moves, made_at, 
     _add(own, "Ccy", currency)
     _balance(statement, "OPBD", opening, currency, moves[0]["at"][:10] if moves else made_at[:10])
     _balance(statement, "CLBD", closing, currency, made_at[:10])
+    bookings = {}  # salaries of one batch are booked together, everything else alone
     for move in moves:
-        _entry(statement, move, currency, network)
+        bookings.setdefault((move["batch_id"], move["file_id"]) if move["salary"] else move["event"], []).append(move)
+    for booked in bookings.values():
+        if booked[0]["salary"]:
+            _salaries(statement, booked, currency, network)
+        else:
+            _entry(statement, booked[0], currency, network)
     return _finish(root, CAMT)
 
 

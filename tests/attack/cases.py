@@ -731,6 +731,7 @@ def _(t):
 # Rule added by the lead: a line is never on two statements, and each opening balance is the last closing balance.
 def read_statement(xml):
     """(opening, closing, [(reference, signed amount)])"""
+    assert xml, "no statement came back"
     root = ET.fromstring(xml)
     tag = root.tag[:root.tag.index("}") + 1]
     signed = lambda e: D(e.findtext(tag + "Amt")) * (1 if e.findtext(tag + "CdtDbtInd") == "CRDT" else -1)

@@ -10,8 +10,8 @@ from target import Missing
 def attack(make_target, only=(), quiet=False):
     """Runs the cases; a target may ask for a clean start before each crash case."""
     results, t = {}, make_target()
-    t.start()
     try:
+        t.start()
         for code, rule, title, fn in CASES:
             if only and code not in only and code[0] not in only:
                 continue

@@ -1,0 +1,105 @@
+"""Fails when something that README.md says stops being true. Needs only Python, no packages.
+
+    python3 docs/check_claims.py             the files in this folder, no internet
+    python3 docs/check_claims.py --ledger    also the linked transactions on Stellar testnet
+"""
+import base64
+import hashlib
+import json
+import re
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LEDGER = "https://horizon-testnet.stellar.org/transactions/"
+failures = 0
+
+
+def check(claim, holds, detail=""):
+    global failures
+    failures += not holds
+    print(f"{'ok  ' if holds else 'FAIL'}  {claim}{'' if holds else '  ' + str(detail)}")
+
+
+def text(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def stated(pattern, page):
+    """The value that a page states. A sentence that is gone gives None, which matches nothing."""
+    found = re.search(pattern, page)
+    return found and found[1]
+
+
+def check_files(readme, evidence):
+    code = hashlib.sha256((ROOT / "contract/wasm/bankfile.wasm").read_bytes()).hexdigest()
+    check("README names the fingerprint of the contract code in this repository", f"`{code}`" in readme, code)
+    check("the linked contract was made from that code", evidence["code_sha256"] == code, code)
+    check("the contract's own page names the same code", code in text("contract/INTERFACE.md"), code)
+
+    tests = len(re.findall(r"^\s*#\[test\]", text("contract/src/test.rs"), re.M))
+    check("number of contract tests", stated(r"(\d+) contract tests", readme) == str(tests), tests)
+
+    main = text("server/bankfile/__main__.py")
+    limit, hours = (stated(rf'"BANKFILE_{name}", "([\d.]+)"', main) for name in ("LIMIT", "LIMIT_HOURS"))
+    check("what one approver may release alone",
+          (stated(r"up to ([\d.]+) in \d+ hours", readme), stated(r"up to [\d.]+ in (\d+) hours", readme)) == (limit, hours), (limit, hours))
+
+    first, end = map(int, re.search(r"ISO_VERSIONS = .*range\((\d+), (\d+)\)", text("server/readers/pain001.py")).groups())
+    check("bank file versions that are read", f"versions {first:02d} to {end - 1:02d}" in readme, (first, end - 1))
+
+    start = text("start.sh")
+    python = re.search(r"version_info < \((\d+), (\d+)\)", start).groups()
+    check("Python version", f"Python {'.'.join(python)} or newer" in readme and f"version_info < ({', '.join(python)})" in text("server/start.sh"), python)
+
+    for label, link in evidence_links(evidence):
+        check(f"README links to: {label}", link in readme, link)
+
+    check("README is under 700 words", len(readme.split()) < 700, len(readme.split()))
+    for page in (ROOT / "README.md", ROOT / "SECURITY.md", ROOT / "CONTRIBUTING.md", ROOT / "THIRD-PARTY.md", *sorted((ROOT / "docs").glob("*.md"))):
+        body = page.read_text(encoding="utf-8")
+        targets = [t.split("#")[0] for t in re.findall(r"\]\(([^)\s]+)\)", body) if "://" not in t and not t.startswith("#")]
+        missing = [t for t in targets if not (page.parent / t).exists()]
+        check(f"every file linked from {page.name} exists", not missing, missing)
+        check(f"no long dash in {page.name}", "\u2014" not in body)
+
+
+def evidence_links(evidence):
+    yield "the contract", evidence["contract"]
+    yield "the transaction that made it", evidence["created"]
+    yield "the payment", evidence["paid"]["tx"]
+    yield from evidence["refused"].items()
+
+
+def ask(address):
+    with urllib.request.urlopen(address, timeout=30) as answer:
+        return json.load(answer)
+
+
+def check_ledger(evidence):
+    try:
+        made = ask(LEDGER + evidence["created"])
+        check("ledger: the contract was made from this code",
+              made["successful"] and bytes.fromhex(evidence["code_sha256"]) in base64.b64decode(made["envelope_xdr"]))
+        paid = evidence["paid"]
+        moves = [c for o in ask(LEDGER + paid["tx"] + "/operations")["_embedded"]["records"] for c in o["asset_balance_changes"]]
+        check("ledger: that contract paid these amounts",
+              [(c["from"], c["amount"]) for c in moves] == [(evidence["contract"], a) for a in paid["amounts"]], moves)
+        for label, tx in evidence["refused"].items():
+            check(f"ledger: refused, {label}", ask(LEDGER + tx)["successful"] is False)
+    except urllib.error.HTTPError as error:
+        check("ledger: the linked transactions are there", False, f"{error}. Stellar wipes its test network a few times "
+              "a year. Run ./start.sh for new ones and put them in docs/evidence.json and README.md.")
+    except OSError as error:
+        check("ledger: the test network answers", False, error)
+
+
+if __name__ == "__main__":
+    known = json.loads(text("docs/evidence.json"))
+    check_files(text("README.md"), known)
+    if "--ledger" in sys.argv[1:]:
+        check_ledger(known)
+    print(f"{failures} failed" if failures else "Every checked claim holds.")
+    sys.exit(bool(failures))

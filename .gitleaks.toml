@@ -1,0 +1,16 @@
+# Secret scan. The standard rules, plus the secret key of a Stellar account, which they do not know.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "stellar-secret-key"
+description = "Secret key of a Stellar account"
+regex = '''\bS[A-D][A-Z2-7]{54}\b'''
+
+[[allowlists]]
+description = "Public contract ids: anyone can read them on the ledger"
+regexes = ['''^C[A-D][A-Z2-7]{54}$''']
+
+[[allowlists]]
+description = "Hash of an invoice that is already on the public test ledger"
+paths = ['''contract/testnet/archived_record\.json$''']

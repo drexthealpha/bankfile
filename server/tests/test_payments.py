@@ -92,6 +92,7 @@ def test_a_repeat_needs_two_different_people(service, people):
     with pytest.raises(Problem, match="another approver"):
         people.signs("ben", "approve", batch)
     people.signs("carla", "approve", batch)
+    people.signs("ben", "approve", batch)  # carla linked this supplier, so she is not enough
     line = people.lines(again)[0]
     assert (line["state"], line["seq"]) == ("paid", 2)
     paid = service.ledger.paid(bytes.fromhex(line["key"]))
@@ -131,7 +132,7 @@ def test_withdraw_cancel_and_expiry_give_lines_back(service, people, monkeypatch
         service.withdraw("ana", batch)
     people.signs("carla", "cancel", batch)
     assert people.states(file_id) == [("ready", None)]
-    monkeypatch.setattr("bankfile.service.APPROVAL_DAYS", -1)
+    monkeypatch.setattr("bankfile.batches.APPROVAL_DAYS", -1)
     batch = service.make_batch("ana", file_id)
     assert service.read_batch(batch)["state"] == "expired"
 
@@ -162,7 +163,9 @@ def test_one_bad_line_does_not_stop_the_others(service, people):
     assert people.states(file_id) == [("paid", None), ("held", "ledger")]
     service.ledger._do_accept_token({}, "", address)
     service.try_again("ana", people.lines(file_id)[1]["id"])
-    people.signs("ben", "approve", service.make_batch("ana", file_id))
+    batch = service.make_batch("ana", file_id)
+    for name in ("ben", "carla"):  # ben alone has reached the limit for today
+        people.signs(name, "approve", batch)
     assert people.states(file_id) == [("paid", None), ("paid", None)]
 
 
@@ -204,7 +207,7 @@ def test_supplier_link_works_once_and_only_for_that_supplier(service, people):
     with pytest.raises(Problem, match="does not match"):
         service.supplier_signed(token, request["id"], key.public_key, sign(Keypair.random(), request))
     service.supplier_signed(token, request["id"], key.public_key, sign(key, request))
-    with pytest.raises(Problem, match="no longer valid"):
+    with pytest.raises(Problem, match="has been used"):
         service.supplier_next(token, key.public_key)
     with pytest.raises(Problem, match="another approver"):
         people.signs("carla", "link", OTHER)
@@ -232,10 +235,11 @@ def test_change_of_address_by_the_supplier_waits(service, people):
     payee = bytes.fromhex(service._supplier(STEEL)["payee_hash"])
     service.ledger.db.execute("UPDATE payee SET address=? WHERE hash=?", (old.public_key, payee.hex()))
     service.store.run("UPDATE suppliers SET address=? WHERE id=?", old.public_key, STEEL)
+    service.ledger.change_wait = 60
     new = change_address(service, people, old)
     service.finish_changes()
     assert service.ledger.payee(payee) == old.public_key
-    time.sleep(2)
+    service.ledger.db.execute("UPDATE payee SET ready=?", (int(time.time()),))  # the minute is over
     service.recover()
     assert service.ledger.payee(payee) == service._supplier(STEEL)["address"] == new.public_key
 
@@ -422,7 +426,9 @@ def test_expected_equal_payments_such_as_rent_pass_for_that_supplier_and_amount(
     people.pay_file(pain([(STEEL, "Steel", "900.00", "RENT/11")]))
     second = service.upload("ana", "b.xml", pain([(STEEL, "Steel", "900.00", "RENT/12")], msg="M2"))
     service.clear_doubt(people.user("ben"), people.lines(second)[0]["id"], "monthly rent", expected=True)
-    people.signs("ben", "approve", service.make_batch("ana", second))
+    batch = service.make_batch("ana", second)
+    for name in ("ben", "carla"):  # 1800.00 on one day is above the limit for one person
+        people.signs(name, "approve", batch)
     third = service.upload("ana", "c.xml", pain([(STEEL, "Steel", "900.00", "RENT/1"), (STEEL, "Steel", "900.00", "RENT/12")], msg="M3"))
     assert people.states(third) == [("ready", None), ("held", "repeat")]  # the same invoice still needs a second approval
     service.stop_expecting(people.user("ben"), STEEL, 90_000)
@@ -539,10 +545,10 @@ def test_formula_of_the_batch_hash():
 
 
 def test_samples_run_through(service, people):
-    file_id = service.upload("ana", "d.xml", (Path(__file__).parent / "samples" / "dolibarr.xml").read_bytes())
+    file_id = service.upload("ana", "d.xml", (Path(__file__).parent / "samples" / "own-number-and-supplier-number.xml").read_bytes())
     assert people.states(file_id) == [("ready", None), ("held", "supplier"), ("ready", None)]
-    assert len(json.loads(people.lines(file_id)[0]["keys"])) == 2  # Dolibarr writes its own number and the supplier's
-    joined = service.upload("ana", "o.xml", (Path(__file__).parent / "samples" / "odoo-joined.xml").read_bytes())
+    assert len(json.loads(people.lines(file_id)[0]["keys"])) == 2  # some systems write their own number and the supplier's
+    joined = service.upload("ana", "o.xml", (Path(__file__).parent / "samples" / "joined-invoices.xml").read_bytes())
     assert people.states(joined) == [("ready", None)]
-    odoo = service.upload("ana", "o2.xml", (Path(__file__).parent / "samples" / "odoo.xml").read_bytes())
-    assert people.states(odoo) == [("ready", None), ("held", "unclear"), ("held", "supplier")]
+    three = service.upload("ana", "o2.xml", (Path(__file__).parent / "samples" / "three-suppliers.xml").read_bytes())
+    assert people.states(three) == [("held", "doubt"), ("held", "unclear"), ("held", "supplier")]  # 1250.00 to Steel again

@@ -28,10 +28,10 @@ def test_every_accepted_version_gives_the_same_lines(version):
 
 
 def test_real_files_from_two_accounting_systems():
-    tryton, dolibarr = (read((SAMPLES / f).read_bytes()) for f in ("tryton-no-reference.xml", "dolibarr.xml"))
-    assert [x.reference for x in tryton.lines] == ["", "", ""]
-    assert [x.reference for x in dolibarr.lines] == ["SI2612-0002 - BOLT88", "SI2612-0003 - UNK-3", "SI2612-0001 - RE-2026-0417"]
-    assert dolibarr.notes and "official format" in dolibarr.notes[0]
+    bare, joined = (read((SAMPLES / f).read_bytes()) for f in ("no-invoice-numbers.xml", "own-number-and-supplier-number.xml"))
+    assert [x.reference for x in bare.lines] == ["", "", ""]
+    assert [x.reference for x in joined.lines] == ["SI2612-0002 - BOLT88", "SI2612-0003 - UNK-3", "SI2612-0001 - RE-2026-0417"]
+    assert joined.notes and "official format" in joined.notes[0]
 
 
 @pytest.mark.parametrize("head, reference", [
@@ -86,7 +86,7 @@ def test_transfer_with_advice_is_a_transfer():
 
 
 def test_what_counts_as_exactly_one_reference():
-    shapes = {"INV-7": "one", "BOLT/88": "one", "2026/117": "one", "Invoice INV-7": "unclear", "Office rent December": "unclear",
+    shapes = {"INV-7": "one", "BOLT/88": "one", "2026/117": "one", "Invoice INV-7": "one", "Office rent December": "unclear",
               "Testing": "unclear", "INV-1, INV-2": "many", "INV-1/INV-2": "many", "RECHNUNG 1111 1112": "many", "-": "none"}
     assert {t: rules.looks_like(t) for t in shapes} == shapes
     assert {"BOLT88", "88", "SI26120002"} <= rules.references_in("SI2612-0002 - BOLT/88")

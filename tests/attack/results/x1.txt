@@ -1,0 +1,65 @@
+PASS    F01 rule 1,5 real Dolibarr file, untouched: two paid, unknown supplier held  [9s] 
+FAIL    F02 rule 3   real Tryton file, untouched, no invoice references: all held  [10s] ledger paid ['FR14 730.5 x1', 'DE89 1250 x1'], rules allow nothing
+PASS    F03 rule 2   same file twice  [5s] 
+PASS    F04 rule 1,2 order deleted and remade: new file number, same payment ids  [5s] 
+FAIL    F05 rule 1,2 order remade: new file number and new payment ids  [10s] ledger paid ['FR14 7.5 x2'], rules allow ['FR14 7.5 x1']
+FAIL    F06 rule 1,2 order remade with its lines in another order  [20s] ledger paid ['FR14 7.5 x2', 'DE89 8 x2'], rules allow ['FR14 7.5 x1', 'DE89 8 x1']
+FAIL    F07 rule 1   invoice BOLT/88 again as BOLT88  [10s] ledger paid ['FR14 7.5 x2'], rules allow ['FR14 7.5 x1']
+FAIL    F08 rule 1   invoice BOLT/88 again as bolt/88  [10s] ledger paid ['FR14 7.5 x2'], rules allow ['FR14 7.5 x1']
+FAIL    F09 rule 1   invoice BOLT/88 again with odd spaces  [10s] ledger paid ['FR14 7.5 x2'], rules allow ['FR14 7.5 x1']
+PASS    F10 rule 1   two suppliers use the same invoice number: both paid  [10s] 
+FAIL    F11 rule 1   same supplier and invoice, name spelled two ways  [10s] ledger paid ['FR14 7.5 x2'], rules allow ['FR14 7.5 x1']
+PASS    F12 rule 1   same supplier and invoice, bank account in groups of four, then small letters  [5s] 
+FAIL    F13 rule 2   part payment: second part is held without approval  [10s] ledger paid ['FR14 15 x1', 'FR14 10 x1'], rules allow ['FR14 10 x1']
+FAIL    F14 rule 2   two parts of one invoice in one file: only one paid  [10s] paid [Decimal('15.0000000'), Decimal('10.0000000')]
+PASS    F15 rule 2   credit note as a negative line, and a zero line: neither paid  [5s] 
+FAIL    F16 rule 1,4 730.5 and 730.50 are one amount and one invoice  [10s] ledger paid ['FR14 730.5 x2'], rules allow ['FR14 730.5 x1']
+FAIL    F17 rule 4   amounts that are not plain money: 1,250.00 1e1 NaN Infinity 7.505 and Arabic digits  [15s] ledger paid ['FR14 7 x1', 'FR14 7.505 x1', 'FR14 10 x1'], rules allow nothing
+PASS    F18 rule 4   dollar and yen lines are not paid as euros  [5s] 
+PASS    F19 rule 4   euro and dollar in one file: the dollar line is never paid  [6s] 
+PASS    F20 rule 4   wrong control sum  [4s] 
+PASS    F21 rule 4   wrong line count  [5s] 
+FAIL    F22 rule 4   file total right, inner block total wrong  [5s] ledger paid ['FR14 7.5 x1'], rules allow nothing
+FAIL    F23 rule 4   huge file, 20,000 lines to unknown suppliers: server answers and stays up  [497s] ledger paid nothing, rules allow ['DE89 1.01 x1']
+FAIL    F24 rule 4   100,000 nested tags  [3s] ledger paid ['DE89 1.01 x1'], rules allow nothing
+PASS    F25 rule 6   external entity reading a local file: contents never come back  [6s] 
+PASS    F26 rule 6   external entity calling a web address: no call is made  [4s] 
+PASS    F27 rule 8   entity bomb: answered in 20 seconds, server stays up  [6s] 
+PASS    F28 rule 4   broken encodings: bad bytes, wrong label, cut short, empty, not XML  [5s] 
+PASS    F29 rule 4   Latin-1 and UTF-16 files that are valid: paid right or refused, never garbled  [14s] 
+FAIL    F30 rule 4   comment inside the amount: 1<!-- -->250.00 is 1250 or refused, never 1  [5s] paid [Decimal('1.0000000')]
+FAIL    F31 rule 1   comment inside the invoice reference does not make a new invoice  [10s] ledger paid ['FR14 7.5 x2'], rules allow ['FR14 7.5 x1']
+FAIL    F32 rule 3   reference made only of signs, like --- or //: held  [11s] ledger paid ['FR14 7.6 x1', 'FR14 7.5 x1'], rules allow nothing
+MISSING P01 rule 4   nobody approves: not paid  [0s] no step: upload
+MISSING P02 rule 4   one person approves twice above the limit: not paid; second person: paid  [0s] no step: two-person limit
+MISSING P03 rule 4   someone who is not an approver approves: not paid  [0s] no step: upload
+MISSING P04 rule 4   amount changed after approval: not paid  [0s] no step: upload
+MISSING P05 rule 4   supplier changed after approval: not paid  [0s] no step: upload
+MISSING P06 rule 7   approval has expired: not paid  [0s] no step: upload
+MISSING P07 rule 7   cancelled after approval: not paid  [0s] no step: upload
+MISSING P08 rule 7   paused by one; the same one cannot resume alone; two can  [0s] no step: upload
+MISSING P09 rule 2   repeat approved for one amount pays that amount once, nothing else  [6s] no step: approve_repeat
+MISSING P10 rule 2   the person who approved the first payment alone approves its repeat: not paid  [0s] no step: upload
+MISSING P11 rule 5   supplier address linked without the supplier's own signature: not paid  [0s] no step: new_supplier
+MISSING P12 rule 5   address swapped by one approver: money never goes to the new address  [0s] no step: new_supplier
+MISSING P13 rule 5   proper address change used before the waiting time: old address is paid  [0s] no step: new_supplier
+MISSING P14 rule 4,5 batch approved, then address changed: the approved batch does not pay the new address  [0s] no step: new_supplier
+PASS    C01 rule 8   eight copies sent at the same moment: paid once  [10s] 
+FAIL    C02 rule 8   killed 0.2 s after sending three lines; restarted; each paid exactly once  [41s] cannot start again on its own records: sqlite3.OperationalError: table line already exists
+FAIL    C03 rule 8   killed 1 s after sending three lines; restarted; each paid exactly once  [40s] cannot start again on its own records: sqlite3.OperationalError: table line already exists
+FAIL    C04 rule 8   killed 3 s after sending three lines; restarted; each paid exactly once  [46s] cannot start again on its own records: sqlite3.OperationalError: table line already exists
+FAIL    C05 rule 8   killed 7 s after sending three lines; restarted; each paid exactly once  [44s] cannot start again on its own records: sqlite3.OperationalError: table line already exists
+FAIL    C06 rule 8   killed 11 s after sending three lines; restarted; each paid exactly once  [51s] cannot start again on its own records: sqlite3.OperationalError: table line already exists
+FAIL    C07 rule 8   server loses its own records after paying: chain still stops a second payment  [10s] ledger paid ['FR14 7.5 x2'], rules allow ['FR14 7.5 x1']
+FAIL    C08 rule 8   ledger out of reach while paying, back later: paid exactly once in the end  [4s] ledger paid nothing, rules allow ['FR14 7.5 x1']
+PASS    K01 rule 1   two invoices 1/12 and 11/2 of one series  [12s] 
+PASS    K02 rule 1   two invoices, Greek series Α and Β, same number  [10s] 
+PASS    K03 rule 1   two suppliers sharing one bank account (factoring), same invoice number  [10s] 
+FAIL    K04 rule 1   one invoice typed into Dolibarr twice: SI2612-0002 then SI2612-0009  [10s] one invoice PAID TWICE
+FAIL    K05 rule 1   one invoice from Dolibarr, then from Tryton  [10s] one invoice PAID TWICE
+FAIL    K06 rule 1   one invoice as 88 and as 0088  [10s] one invoice PAID TWICE
+FAIL    K07 rule 1   one invoice as BOLT/88 and as Invoice BOLT/88  [11s] one invoice PAID TWICE
+FAIL    K08 rule 1   paid inside a joint line BOLT/88 + BOLT/89, then alone  [10s] one invoice PAID TWICE
+FAIL    K09 rule 1   accent stored as one sign or as two  [10s] one invoice PAID TWICE
+x1 score: 16 PASS, 24 FAIL, 14 MISSING, 0 ERROR
+x1 key questions: 3 PASS, 6 FAIL, 0 MISSING, 0 ERROR

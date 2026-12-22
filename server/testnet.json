@@ -1,0 +1,53 @@
+{
+ "about": "An example company on Stellar testnet, made by the guided demo. The README reads this file. Testnet is emptied now and then; the demo makes a new company at every start.",
+ "network": "Stellar testnet",
+ "made_on": "2026-12-22",
+ "wasm_sha256": "1ef6434d935298654b2a414805d392ad87c93e721bbe705d0d2d7cf37e2cdade",
+ "contract": "CDOM5XJQ5Y3NJ3HUOB5ESGAMM2U2BJWBO25R2YBJCI5J7F2C3O4ZBPIE",
+ "token": "CCYVQSLWR4XSMQJXF6AZTHC2J5PUTK3MGH3425W3KXUOCIXYCYQ5JM5E",
+ "supplier_wallet": "CAHYU46VNDEQP4XYHXOYNIRIN5LVKYB77JOCZNEZ23INZISHCWMNK6WO",
+ "transactions": [
+  {
+   "what": "wallet",
+   "tx": "4fc4bff504415a0c6727a6a04003c2873cab8ceb2597ca1f7a85955d0dc3adac",
+   "fee_lumens": 16.64
+  },
+  {
+   "what": "backup",
+   "tx": "1c145681d9a5d264a2777a6caed6721e581bc23fb13713b42ec0de95171dbabf",
+   "fee_lumens": 46.14
+  },
+  {
+   "what": "link",
+   "tx": "a1bbb7ef28e14511b549c56e3d936438e3cebf4c63b201174b8d20a26f42c980",
+   "fee_lumens": 5.88
+  },
+  {
+   "what": "approve",
+   "tx": "ffc8ca2d28b06cba0427f2117b97acb63bdde44333c410ce88a1abc0e2a45d32",
+   "fee_lumens": 8.14
+  },
+  {
+   "what": "approve",
+   "tx": "869014c7e2a7d96f3ad79f0c0fe5030c82b67021fadc778701e0f8e011aed51a",
+   "fee_lumens": 1.44
+  },
+  {
+   "what": "payment",
+   "tx": "b679eb90f6b63e9ffbd162ef0a339713abe3834d22ff8026250d8373f74dcec2",
+   "fee_lumens": 28.99
+  },
+  {
+   "what": "approve",
+   "tx": "cb1815ed0e6eeabab249d9007d75a7b7fd0a1eabbd86be06ce53985016b60e69",
+   "fee_lumens": 8.34
+  }
+ ],
+ "customer_payment": "a86c843703fb12b8b9e1d9aa062562511ae69b55150209f1269bfc56c1bfb8b7",
+ "refused_transactions": {
+  "AlreadyPaid (21): the same payment again": "1f29c05ab69ce11aecd4ee4a28258bc203edd6ff4971ba8714e3efbabe5c4af1",
+  "LineNotInBatch (20): another amount than was approved": "06c577e57489c360faecdc6ab723fe81fffc8bbd04938595b37eb5d9b48e51af",
+  "NotApprover (2): the server's own key asks for another address": "51d749de5d58497fd47921a8d59e54f444914639012c0887b6fc0be375257e69"
+ },
+ "explorer": "https://stellar.expert/explorer/testnet"
+}

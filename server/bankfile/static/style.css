@@ -11,7 +11,7 @@ main > h2 { margin-top: 28px; }
 a { color: var(--blue); }
 section { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 16px 20px; margin: 16px 0; }
 section.batch { border-left: 5px solid var(--blue); }
-section > :last-child { margin-bottom: 0; }
+section > :last-child { margin-bottom: 0; } section > :first-child { margin-top: 0; }
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; background: var(--paper); border: 1px solid var(--line); }
 th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
@@ -31,8 +31,20 @@ form.inline { display: inline-block; margin: 2px 6px 2px 0; }
 form.stack { display: grid; gap: 14px; max-width: 340px; } form.stack label { display: grid; gap: 4px; }
 input, select, textarea { font: inherit; padding: 8px 10px; border: 1px solid #9aa4b2; border-radius: 6px; max-width: 100%; }
 textarea { width: 100%; font: 13px ui-monospace, monospace; margin-bottom: 8px; }
-dialog { max-width: 620px; border: 1px solid var(--line); border-radius: 8px; padding: 24px; } dialog::backdrop { background: rgb(20 30 45 / .45); }
+dialog { width: min(820px, calc(100vw - 24px)); max-width: none; border: 1px solid var(--line); border-radius: 8px; padding: 24px; } dialog::backdrop { background: rgb(20 30 45 / .45); }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; } dt { color: var(--quiet); } dd { margin: 0; overflow-wrap: anywhere; }
 form.parts > div { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0; } form.parts p { margin: 4px 0; }
 .fields { display: grid; gap: 12px; } .fields label { display: grid; grid-template-columns: minmax(180px, 340px) minmax(0, 1fr); gap: 4px 16px; align-items: center; } @media (max-width: 600px) { .fields label { grid-template-columns: 1fr; } }
 form.parts input[name=reference] { width: 170px; } form.parts input[name=amount] { width: 100px; }
+/* Lists of lines become stacked blocks on a phone, so no address or amount is cut off. */
+@media (max-width: 600px) {
+  dialog { padding: 16px; }
+  #sign dl { grid-template-columns: 1fr; gap: 0; } #sign dd { margin-bottom: 8px; }
+  #sign table, #sign tbody, #sign tr, #sign td, #demo table, #demo tbody, #demo tr, #demo td { display: block; border: 0; }
+  #sign tr:first-child, #demo tr:first-child { display: none; }
+  #sign table, #demo table { border: 1px solid var(--line); }
+  #sign tr, #demo tr { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  #sign td, #demo td { padding: 1px 0; text-align: left; }
+}
+a.button { display: inline-block; font-weight: 600; padding: 12px 20px; border-radius: 6px; background: var(--blue); color: #fff; text-decoration: none; }
+.pay { display: flex; flex-wrap: wrap; gap: 16px 28px; } .pay > div:last-child { flex: 1 1 320px; } .code svg { display: block; width: 260px; height: auto; background: #fff; }
