@@ -7,7 +7,7 @@ use soroban_sdk::{Address, Env, Vec};
 
 use crate::{
     store,
-    types::{Batch, Config, DataKey, Error},
+    types::{Batch, Config, DataKey, Error, Payee},
 };
 
 /// Most batches one person may approve alone within the window. It keeps the
@@ -53,6 +53,12 @@ pub fn of_batch(config: &Config, batch: &Batch) -> Vec<Address> {
 pub fn are_enough(config: &Config, batch: &Batch) -> bool {
     let needed = if batch.needs_two { 2 } else { 1 };
     of_batch(config, batch).len() >= needed
+}
+
+/// True when `people` include someone other than the approver who linked the
+/// payee. Otherwise one person could link an own wallet and pay it alone.
+pub fn include_another(people: &Vec<Address>, payee: &Payee) -> bool {
+    people.iter().any(|who| Some(who) != payee.linked_by)
 }
 
 /// The list of approvers after a change, if the change is allowed.

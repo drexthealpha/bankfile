@@ -22,7 +22,7 @@ ERRORS = (
     "BadSetup NotApprover Paused BadAmount Overflow NoReference AlreadyLinked NotLinked SamePerson "
     "NoChange ChangePending TooEarly BadAddress BatchNotFound BatchExpired BatchCancelled BadExpiry "
     "BatchMismatch SecondApprovalNeeded LineNotInBatch AlreadyPaid RepeatNotApproved BadSequence "
-    "OverBatchTotal NoLines NotPaused AlreadyApproved TooManyKeys RepeatedKey TooFewApprovers"
+    "OverBatchTotal NoLines NotPaused AlreadyApproved TooManyKeys RepeatedKey TooFewApprovers OnlyLinkerApproved"
 ).split()
 
 

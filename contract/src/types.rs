@@ -45,6 +45,16 @@ pub struct Batch {
     pub cancelled: bool,
 }
 
+/// Where a supplier is paid, and who alone said so.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Payee {
+    pub address: Address,
+    // The approver who linked the supplier. `None` once two approvers agreed
+    // on an address.
+    pub linked_by: Option<Address>,
+}
+
 /// A waiting change of a supplier's address.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
@@ -145,6 +155,7 @@ pub enum Error {
     TooManyKeys = 28,
     RepeatedKey = 29,
     TooFewApprovers = 30,
+    OnlyLinkerApproved = 31,
 }
 
 #[contractevent]

@@ -86,9 +86,13 @@ tx, _ = c.net.call(stranger, c.contract, "pay", c.pay_args(root, sealed))
 c.note("pay as stranger, approved: goes to the supplier and nowhere else", c.balance(c.suppliers[0]) == UNIT, tx)
 pay_all("already paid", "AlreadyPaid", root, sealed)
 
-again = c.line(0, "SMALL", UNIT, seq=2)
+c.call(c.suppliers[1], "link_payee", *link, address(carol), cosigners={carol.public_key: bf.sign_as(carol)})
+own_root, own = c.batch([c.line(new_id, "OWN", UNIT // 10)], people=[carol])
+pay_all("approved only by who linked the supplier", "OnlyLinkerApproved", own_root, own)
+
+again = c.line(0, "SMALL", UNIT // 2, seq=2)
 key = scval.to_bytes(again["keys"][0])
-approvers_only("approve_repeat", key, scval.to_uint32(2), scval.to_int128(UNIT), payee, lines=[again],
+approvers_only("approve_repeat", key, scval.to_uint32(2), scval.to_int128(UNIT // 2), payee, lines=[again],
                then=("allowed for a batch of someone else", lambda: c.view("repeat", key)["seq"] == 2))
 root, sealed = c.batch([again], people=[carol])
 pay_all("repeat and batch by the same approver", "RepeatNotApproved", root, sealed)
@@ -123,7 +127,7 @@ c.refuse("server uses that signature again after the batch was cancelled", "SCE_
 
 not_yet("__constructor", c.setup, "SCE_CONTEXT/SCEC_INVALID_ACTION", "after set-up", writes_instance=True)
 root = scval.to_bytes(root)
-views = {"paid": [key], "payee": [payee], "batch": [root], "change": [payee], "approver_change": swap, "left_for_one": [],
+views = {"paid": [key], "payee": [payee], "linked_by": [payee], "batch": [root], "change": [payee], "approver_change": swap, "left_for_one": [],
          "repeat": [key], "config": [], "line_hash": [bf.line_value({**again, "proof": []})]}
 for name, args in views.items():
     answers = [c.net.view(who, c.contract, name, args) for who in CALLERS.values()]

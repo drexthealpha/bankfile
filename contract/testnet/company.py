@@ -103,7 +103,7 @@ class Company:
         return bf.payee_hash(self.salt, NAME, supplier)
 
     def link(self, payee, supplier):
-        approver = self.approvers[0]
+        approver = self.approvers[-1]  # who links a supplier cannot approve its payments alone
         return self.call(supplier, "link_payee", scval.to_bytes(payee), address(supplier), address(approver),
                          cosigners={approver.public_key: bf.sign_as(approver)})
 

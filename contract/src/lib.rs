@@ -81,10 +81,14 @@ impl BankFile {
         address.require_auth();
 
         let key = DataKey::Payee(payee_hash.clone());
-        if store::get::<Address>(&env, &key).is_some() {
+        if store::get::<Payee>(&env, &key).is_some() {
             return Err(Error::AlreadyLinked);
         }
-        store::set(&env, &key, &address);
+        let payee = Payee {
+            address: address.clone(),
+            linked_by: Some(approver.clone()),
+        };
+        store::set(&env, &key, &payee);
         PayeeLinked {
             payee_hash,
             address,
@@ -105,7 +109,7 @@ impl BankFile {
         by: Address,
     ) -> Result<(), Error> {
         let config = store::config_if_running(&env)?;
-        let old = linked_address(&env, &payee_hash)?;
+        let old = linked_payee(&env, &payee_hash)?.address;
         if new == old || new == env.current_contract_address() {
             return Err(Error::BadAddress);
         }
@@ -153,11 +157,17 @@ impl BankFile {
         let key = DataKey::Change(payee_hash.clone());
         let change: Change = store::get(&env, &key).ok_or(Error::NoChange)?;
         require_wait_over(&env, change.ready_at)?;
-        let by_supplier = change.by == linked_address(&env, &payee_hash)?;
+        let old = linked_payee(&env, &payee_hash)?;
+        let by_supplier = change.by == old.address;
         if !by_supplier && !approvers::both_still(&config, &change.by, &change.second) {
             return Err(Error::NotApprover);
         }
-        store::set(&env, &DataKey::Payee(payee_hash.clone()), &change.new);
+        let payee = Payee {
+            address: change.new.clone(),
+            // A supplier's own change does not hide who linked that supplier.
+            linked_by: old.linked_by.filter(|_| by_supplier),
+        };
+        store::set(&env, &DataKey::Payee(payee_hash.clone()), &payee);
         store::remove(&env, &key);
         ChangeApplied {
             payee_hash,
@@ -170,7 +180,7 @@ impl BankFile {
     /// Stops a waiting change.
     // The old address or any one approver may do it, also while paused.
     pub fn cancel_change(env: Env, payee_hash: BytesN<32>, by: Address) -> Result<(), Error> {
-        if by == linked_address(&env, &payee_hash)? {
+        if by == linked_payee(&env, &payee_hash)?.address {
             by.require_auth();
         } else {
             approvers::require(&store::config(&env), &by)?;
@@ -415,8 +425,9 @@ impl BankFile {
 
         let token = TokenClient::new(&env, &config.token);
         let from = env.current_contract_address();
+        let people = approvers::of_batch(&config, &batch);
         for line in lines.iter() {
-            let to = check_line(&env, &config, &batch_root, &line)?;
+            let to = check_line(&env, &config, &batch_root, &people, &line)?;
             record_payment(&env, &config, &batch, &line)?;
             add_to_batch(&mut batch, line.amount)?;
             token.transfer(&from, &to, &line.amount);
@@ -505,7 +516,12 @@ impl BankFile {
 
     /// The address a supplier is paid at.
     pub fn payee(env: Env, payee_hash: BytesN<32>) -> Option<Address> {
-        store::get(&env, &DataKey::Payee(payee_hash))
+        linked_payee(&env, &payee_hash).ok().map(|p| p.address)
+    }
+
+    /// The approver whose approval alone does not pay this supplier.
+    pub fn linked_by(env: Env, payee_hash: BytesN<32>) -> Option<Address> {
+        linked_payee(&env, &payee_hash).ok()?.linked_by
     }
 
     pub fn batch(env: Env, batch_root: BytesN<32>) -> Option<Batch> {
@@ -543,7 +559,7 @@ impl BankFile {
     /// The hash of a line as the contract will check it.
     // The proof is ignored.
     pub fn line_hash(env: Env, line: Line) -> Result<BytesN<32>, Error> {
-        let payee = linked_address(&env, &line.payee_hash)?;
+        let payee = linked_payee(&env, &line.payee_hash)?.address;
         Ok(merkle::leaf(
             &env,
             &line,
@@ -553,7 +569,7 @@ impl BankFile {
     }
 }
 
-fn linked_address(env: &Env, payee_hash: &BytesN<32>) -> Result<Address, Error> {
+fn linked_payee(env: &Env, payee_hash: &BytesN<32>) -> Result<Payee, Error> {
     store::get(env, &DataKey::Payee(payee_hash.clone())).ok_or(Error::NotLinked)
 }
 
@@ -586,11 +602,13 @@ fn require_wait_over(env: &Env, ready_at: Option<u64>) -> Result<(), Error> {
     }
 }
 
-/// Checks that a line is exactly what was approved. Returns where to pay it.
+/// Checks that a line is exactly what was approved, and not only by the person
+/// who linked its supplier. Returns where to pay it.
 fn check_line(
     env: &Env,
     config: &Config,
     batch_root: &BytesN<32>,
+    people: &Vec<Address>,
     line: &Line,
 ) -> Result<Address, Error> {
     if line.amount <= 0 {
@@ -603,12 +621,15 @@ fn check_line(
     if line.keys.len() > MAX_KEYS {
         return Err(Error::TooManyKeys);
     }
-    let to = linked_address(env, &line.payee_hash)?;
-    let leaf = merkle::leaf(env, line, &to, &config.token);
+    let payee = linked_payee(env, &line.payee_hash)?;
+    let leaf = merkle::leaf(env, line, &payee.address, &config.token);
     if merkle::root(env, leaf, line) != *batch_root {
         return Err(Error::LineNotInBatch);
     }
-    Ok(to)
+    if !approvers::include_another(people, &payee) {
+        return Err(Error::OnlyLinkerApproved);
+    }
+    Ok(payee.address)
 }
 
 /// Marks every key of a line as paid. Refuses the line if one key was used,

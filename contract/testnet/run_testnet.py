@@ -131,6 +131,14 @@ root, sealed = batch([line(wallet_id, "W1", UNIT)])
 tx, _ = pay(root, sealed)
 note("rule 5: contract wallet paid", balance(wallet) == UNIT, tx)
 
+carols = scval.to_bytes(ids[9])  # Carol linked this supplier, as if it were Carol's own wallet
+note("the contract remembers who linked a supplier", view("linked_by", carols).address == carol.public_key)
+root, sealed = batch([line(9, "OWN", UNIT // 10)], people=[carol])
+refuse_pay("approved only by the person who linked the supplier", "OnlyLinkerApproved", root, sealed)
+c.approve_again(root, bob)
+tx, _ = pay(root, sealed)
+note("rule 5: paid after another approver approved as well", balance(suppliers[9]) == UNIT // 10, tx)
+
 new_home = suppliers[-1].public_key
 moving = scval.to_bytes(ids[4])
 stale_root, stale = batch([line(4, "M1", UNIT)])

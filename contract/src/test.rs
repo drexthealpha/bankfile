@@ -72,11 +72,12 @@ impl Company {
         BytesN::from_array(&self.env, &[n; 32])
     }
 
-    /// Links supplier `n` to a new address.
+    /// Links supplier `n` to a new address. Carol does it, so that Alice or
+    /// Bob may approve payments alone.
     fn supplier(&self, n: u8) -> Address {
         let address = Address::generate(&self.env);
         self.contract
-            .link_payee(&self.hash(n), &address, &self.alice);
+            .link_payee(&self.hash(n), &address, &self.carol);
         address
     }
 
@@ -1072,7 +1073,7 @@ fn rule5_an_unlinked_payee_is_refused() {
     c.contract.approve(&root, &5, &1, &EXPIRES, &c.alice);
     let lines = vec![&c.env, line];
     assert_refused!(c.contract.try_pay(&root, &lines), Error::NotLinked);
-    c.contract.link_payee(&c.hash(1), &supplier, &c.alice);
+    c.contract.link_payee(&c.hash(1), &supplier, &c.bob);
     c.contract.pay(&root, &lines);
     assert_eq!(c.balance(&supplier), 5);
 }
@@ -1092,6 +1093,98 @@ fn rule5_linking_needs_supplier_and_approver() {
     assert!(signers.contains(&supplier) && signers.contains(&c.alice));
     assert_refused!(link(&stranger, &c.alice), Error::AlreadyLinked);
     assert_eq!(c.contract.payee(&c.hash(1)), Some(supplier));
+}
+
+/// Pays `amount` of 1 to supplier 1 on the approval of `people`.
+fn try_pay_on(c: &Company, key: u8, people: &[&Address]) -> Result<(), Error> {
+    let lines = vec![&c.env, c.line(key, 1, 1, 1)];
+    let root = c.contract.line_hash(&lines.first_unchecked());
+    let expires = c.env.ledger().timestamp() + 3600;
+    for who in people {
+        c.contract.approve(&root, &1, &1, &expires, who);
+    }
+    match c.contract.try_pay(&root, &lines) {
+        Ok(_) => Ok(()),
+        Err(error) => Err(error.unwrap()),
+    }
+}
+
+const ONLY_LINKER: Result<(), Error> = Err(Error::OnlyLinkerApproved);
+
+#[test]
+fn linker_cannot_pay_their_own_supplier_alone() {
+    let c = Company::new();
+    let own_wallet = c.supplier(1);
+    assert_eq!(c.contract.linked_by(&c.hash(1)), Some(c.carol.clone()));
+    assert_eq!(c.contract.linked_by(&c.hash(2)), None);
+    assert_eq!(try_pay_on(&c, 10, &[&c.carol]), ONLY_LINKER);
+    assert_eq!(c.balance(&own_wallet), 0);
+    assert_eq!(c.contract.paid(&c.hash(10)).count, 0);
+    // A second person makes it valid, before or after. So does another alone.
+    let root = c.contract.line_hash(&c.line(10, 1, 1, 1));
+    c.contract.approve(&root, &1, &1, &EXPIRES, &c.alice);
+    c.contract.pay(&root, &vec![&c.env, c.line(10, 1, 1, 1)]);
+    assert_eq!(try_pay_on(&c, 11, &[&c.alice, &c.carol]), Ok(()));
+    assert_eq!(try_pay_on(&c, 12, &[&c.bob]), Ok(()));
+    assert_eq!(c.balance(&own_wallet), 3);
+}
+
+#[test]
+fn linker_one_such_line_stops_the_whole_call() {
+    let c = Company::new();
+    let other = Address::generate(&c.env);
+    c.contract.link_payee(&c.hash(2), &other, &c.alice);
+    c.supplier(1);
+    let mut lines = std::vec![c.line(10, 1, 2, 5), c.line(11, 1, 1, 5)];
+    let root = c.seal(&mut lines);
+    let lines = Vec::from_slice(&c.env, &lines);
+    c.contract.approve(&root, &10, &2, &EXPIRES, &c.carol);
+    assert_refused!(c.contract.try_pay(&root, &lines), Error::OnlyLinkerApproved);
+    assert_eq!(c.balance(&other), 0);
+}
+
+#[test]
+fn linker_is_remembered_when_the_supplier_moves() {
+    let c = Company::new();
+    let own_wallet = c.supplier(1);
+    let next_wallet = Address::generate(&c.env);
+    c.contract
+        .request_change(&c.hash(1), &next_wallet, &own_wallet);
+    c.env.ledger().set_timestamp(START + WAIT);
+    c.contract.apply_change(&c.hash(1));
+    assert_eq!(c.contract.payee(&c.hash(1)), Some(next_wallet));
+    assert_eq!(try_pay_on(&c, 10, &[&c.carol]), ONLY_LINKER);
+    assert_eq!(try_pay_on(&c, 11, &[&c.alice]), Ok(()));
+}
+
+#[test]
+fn linker_no_longer_matters_after_two_approvers_chose_the_address() {
+    let c = Company::new();
+    c.supplier(1);
+    let new = Address::generate(&c.env);
+    for who in [&c.carol, &c.alice] {
+        c.contract.request_change(&c.hash(1), &new, who);
+    }
+    c.env.ledger().set_timestamp(START + WAIT);
+    c.contract.apply_change(&c.hash(1));
+    assert_eq!(c.contract.linked_by(&c.hash(1)), None);
+    assert_eq!(try_pay_on(&c, 10, &[&c.carol]), Ok(()));
+}
+
+#[test]
+fn linker_is_alone_again_when_the_other_approver_is_removed() {
+    let c = Company::new();
+    let supplier = Address::generate(&c.env);
+    c.contract.link_payee(&c.hash(1), &supplier, &c.alice);
+    let lines = vec![&c.env, c.line(10, 1, 1, 1)];
+    let root = c.contract.line_hash(&lines.first_unchecked());
+    for who in [&c.alice, &c.carol] {
+        c.contract.approve(&root, &1, &1, &EXPIRES, who);
+    }
+    c.change_approvers(Some(&c.carol), None);
+    assert_refused!(c.contract.try_pay(&root, &lines), Error::OnlyLinkerApproved);
+    c.contract.approve(&root, &1, &1, &EXPIRES, &c.bob);
+    c.contract.pay(&root, &lines);
 }
 
 #[test]
@@ -1489,6 +1582,9 @@ fn twenty_five_lines_in_one_call() {
     let suppliers: StdVec<Address> = (1..=25).map(|n| c.supplier(n)).collect();
     let (root, lines) = c.approved((1..=25).map(|n| c.line(100 + n, 1, n, 10)).collect());
     c.env.cost_estimate().disable_resource_limits();
+    // The test host's own bookkeeping runs out of budget here, although the
+    // call uses about a tenth of it. run_testnet.py meets the real limits.
+    c.env.cost_estimate().budget().reset_unlimited();
     c.contract.pay(&root, &lines);
     std::println!("{:?}", c.env.cost_estimate().resources());
     assert!(suppliers.iter().all(|s| c.balance(s) == 10));

@@ -2,7 +2,7 @@
 
 ## Changes since 3a1d53bf
 
-`3a1d53bf` is the start of the SHA-256 of the earlier `wasm/bankfile.wasm`. A contract made from it keeps the old interface. The file in `wasm/` now is the new code, `8ce4bb22`; it is already uploaded to testnet.
+`3a1d53bf` is the start of the SHA-256 of the earlier `wasm/bankfile.wasm`. A contract made from it keeps the old interface. The file in `wasm/` now is the new code, `1ef6434d`; it is already uploaded to testnet.
 
 1. **Setup has a fifth argument:** `__constructor(approvers, token, limit, change_wait, window: u64)`. `window` is in seconds, for example 86400. `config()` returns it too.
 2. **The limit now counts over the window.** Batches approved by one person alone, whoever that was, add up over the last `window` seconds. A batch that would take the sum above `limit` needs two approvers. So "needs two" is no longer `total > limit`:
@@ -14,6 +14,7 @@
 6. New error 30 `TooFewApprovers`. New events `approver_change_requested`, `approver_change_applied`, `approver_change_cancelled`.
 7. **Nothing is renewed any more**, so a payment costs far less. An entry unused for 7 days on testnet is archived, and the next call that needs it restores it. Simulating before sending does this by itself. See "Rent".
 8. **A resource fee can pass 429 lumens**, the most a plain transaction can carry (seen today for uploading the code). Such a transaction must be sent inside a fee bump; `Testnet.send` in `testnet/bankfile_client.py` shows how.
+9. **Who linked a supplier cannot pay that supplier alone.** `pay` refuses the line with new error 31 `OnlyLinkerApproved`. New view `linked_by(payee_hash) -> Option<Address>`: before a batch is approved, ask for a second approver if the only one equals `linked_by` of any line. The second approval is accepted even when `needs_two` is false.
 
 Nothing else changed: hashes, batch root, `Line`, `Paid`, `pay`, `approve` and all other calls are as before.
 
@@ -54,6 +55,7 @@ payee(payee_hash: BytesN<32>) -> Option<Address>
 batch(batch_root: BytesN<32>) -> Option<Batch>
 change(payee_hash: BytesN<32>) -> Option<Change>                            // +
 repeat(key: BytesN<32>) -> Option<Repeat>                                   // + unused repeat approval
+linked_by(payee_hash: BytesN<32>) -> Option<Address>                        // whose approval alone does not pay this supplier
 approver_change(remove: Option<Address>, add: Option<Address>) -> Option<ApproverChange>
 left_for_one() -> i128                                                      // largest batch one person may approve alone now
 config() -> Config                                                          // +
@@ -114,6 +116,8 @@ The payee's address is inside the leaf. If the address changes after approval th
 * With `limit = 0` every batch needs two people. After 100 batches approved alone within a window, further ones need two.
 * **It is a limit per window, not per supplier.** One person can still pay `limit` in every window. Choose the limit as what the company can afford to lose in that time.
 * **Approvals count only while the signer is an approver**, checked at each `pay`. This holds for batches, `approve_repeat`, requested changes and votes to resume. If only one of two approvals is left, another approver calls `approve` with the same numbers. If none is left, the batch starts again and is counted again.
+* **A supplier's linker is not enough.** A line needs an approval by a present approver other than the one who linked its supplier. Otherwise one person could link an own wallet and pay it. Two approvals always satisfy this. It holds after the supplier moves to a new address too. Once two approvers chose the address together, `linked_by` is empty and the rule no longer applies.
+* The contract knows keys, not people. An approver who was given a new key counts as another person, so review the suppliers they linked.
 * **Changing the approvers:** two approvers make the same request, `change_wait` passes, then anyone applies it. A new approver must sign that step, which shows that the address works. There are never fewer than two approvers.
 * A removed address can never be an approver again, so its old approvals cannot come back to life. That person needs a new key.
 * These three calls also work while paused, and the person to be removed cannot cancel. So a stolen key cannot prevent its own removal. **This needs three or more approvers:** of two, neither can remove the other alone.
@@ -121,7 +125,7 @@ The payee's address is inside the leaf. If the address changes after approval th
 
 ### Who may call what
 
-Tried on testnet as a stranger, the server, one approver and a removed approver: `testnet/who_may_call.py`, 85 of 85 as below.
+Tried on testnet as a stranger, the server, one approver and a removed approver: `testnet/who_may_call.py`, 90 of 90 as below.
 
 | Function | Stranger, server or removed approver | One approver alone |
 |---|---|---|
@@ -131,7 +135,7 @@ Tried on testnet as a stranger, the server, one approver and a removed approver:
 | `cancel_change`, `cancel_approver_change`, `cancel`, `pause` | refused (the supplier's old address may use the first) | works; not against one's own removal |
 | `approve` | refused | enough only within what is left of the limit |
 | `approve_repeat` | refused | only for a batch whose first approver is someone else |
-| `pay` | works for lines that are approved, and pays only the linked supplier | the same |
+| `pay` | works for lines that are approved, and pays only the linked supplier | the same; own approval alone does not pay a supplier they linked |
 | `resume` | refused | first of two, still paused |
 | views | the same answer for everybody | the same |
 | `__constructor` | refused after set-up | refused after set-up |
@@ -186,6 +190,7 @@ The server cannot use an approver's signature for another batch, or a second tim
 | 28 | TooManyKeys | more than 20 keys in a line |
 | 29 | RepeatedKey | the same key twice in one line |
 | 30 | TooFewApprovers | fewer than two approvers would be left |
+| 31 | OnlyLinkerApproved | the line's supplier was linked by the only present approver of the batch; another approver must approve too |
 
 ## Events
 
@@ -212,9 +217,9 @@ A refused call changes nothing, so it leaves no event: the error code is the rec
 | | |
 |---|---|
 | Network | Stellar testnet |
-| Contract | `CCW4VRCDLZRZJQOX4XO7OP4GQF7EEW2EMDSRKGP3HSATCZJDLBHBV57O` |
+| Contract | `CDEGKSVK43WULYFD4BTT6HB5INHSK7WNGFWV6X2LFZECD36FYU5UXHTQ` |
 | Token | Circle's test USDC, `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
-| Code | `wasm/bankfile.wasm`, 37,567 bytes, SHA-256 `8ce4bb22a7936d21898f29463375c6433f49d277815922553c2525c08be515e9` |
+| Code | `wasm/bankfile.wasm`, 38,726 bytes, SHA-256 `1ef6434d935298654b2a414805d392ad87c93e721bbe705d0d2d7cf37e2cdade` |
 
 Its approvers were throwaway keys that no longer exist. Deploy your own copy to use it.
 
@@ -235,22 +240,22 @@ Nearly all of a payment's cost is rent for the new paid record. The contract pay
 
 | Invoices per line | Most lines in one transaction | What stops it | Cost of that transaction |
 |---|---|---|---|
-| 1 | 33 | event size, 16,384 bytes | 42 lumens |
-| 2 | 31 | event size | 85 lumens |
-| 20 | 9 | 200 written entries | 247 lumens |
+| 1 | 33 | event size, 16,384 bytes | 91 lumens |
+| 2 | 31 | event size | 172 lumens |
+| 20 | 9 | 200 written entries | 498 lumens |
 
 Each line went to a different supplier with a normal account. Use at most 25 lines per call, and fewer when lines carry many invoices: a call that must also restore archived suppliers writes more entries.
 
-**These prices change by the hour.** Testnet's stored data passed its target of 7 GB on this day, and above it the network raises rent steeply. Uploading this code cost 758 lumens at 10:15 UTC. The estimate for code of nearly the same size rose from 879 at 10:13 to 1,641 at 10:42. Later uploads of the same code are nearly free while it is on the network.
+**These prices change by the hour.** Testnet's stored data passed its target of 7 GB on this day, and above it the network raises rent steeply. Uploading almost the same code cost 758 lumens at 10:15 UTC and 2,667 at 11:38. Later uploads of the same code are nearly free while it is on the network.
 
-* 25 lines: 31.5 lumens at about 10:43 UTC. Minutes later the earlier contract paid 352 for 10 lines.
-* Creating a contract from uploaded code: 1.2 to 1.8. Linking a supplier: 0.5 to 0.6.
+* 25 lines: 31.5 lumens at about 10:43 UTC, 69 about two hours later. At 10:46 the earlier contract paid 352 for 10 lines.
+* Creating a contract from uploaded code and linking a supplier cost one to a few lumens each. The table above is from the later run.
 * On mainnet the same upload was estimated at 52 lumens on this day. Payments there were not measured.
 
 ## Build and test
 
 ```
-cargo test                                   # 74 tests
+cargo test                                   # 79 tests
 ./build.sh                                   # writes wasm/, needs Node.js for wasm-opt
 pip install -r testnet/requirements.txt
 python testnet/run_testnet.py result.json    # every rule, about 20 minutes, makes its own keys
