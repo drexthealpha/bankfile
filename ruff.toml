@@ -1,0 +1,17 @@
+# ruff check . && ruff format --check .      (ruff 0.16.9)
+line-length = 120
+target-version = "py311"
+
+[lint]
+select = ["E4", "E7", "E9", "F", "B", "I"]
+ignore = [
+    "B905",  # zip() of lists that are made side by side
+    "E402",  # tests put the server on the path before they import it
+    "E741",  # l for line, next to a line that explains it
+]
+
+[lint.isort]
+known-first-party = ["bankfile", "bankfiles"]
+
+[format]
+exclude = ["*.md"]  # examples there are laid out to be read

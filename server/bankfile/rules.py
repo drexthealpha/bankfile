@@ -1,17 +1,29 @@
 """Pure payment rules: references, account numbers, amounts and the hashes that go on chain."""
+
 import hashlib
 import hmac
 import re
-from decimal import Decimal
 from pathlib import Path
 
 from stellar_sdk import StrKey
 
-CENTS = 100
+from bankfiles.values import (  # noqa: F401  (rules for our callers)
+    creditor_reference,
+    iban_ok,
+    money,
+    normal_account,
+    one_line,
+    to_cents,
+)
+
 MAX_INVOICES = 20  # the contract takes at most 20 keys in one line
 # Texts that accounting systems write when there is no reference. They must not count as an invoice number.
-WORDS = {word for line in Path(__file__).with_name("invoice_words.txt").read_text("utf-8").splitlines()
-         if not line.startswith("#") for word in line.split()}
+WORDS = {
+    word
+    for line in Path(__file__).with_name("invoice_words.txt").read_text("utf-8").splitlines()
+    if not line.startswith("#")
+    for word in line.split()
+}
 EMPTY_REFERENCES = {"", "NOTPROVIDED", "NOTSPECIFIED", "NONE", "NA", "NULL", "UNKNOWN"}
 
 
@@ -119,51 +131,11 @@ def references_in(text: str) -> set[str]:
     return {r for r in runs if re.search("[0-9]", r)}
 
 
-def normal_account(text: str) -> str:
-    return "".join((text or "").split()).upper()
-
-
-def iban_ok(iban: str) -> bool:
-    """Format and check digits (ISO 7064 mod 97-10). It cannot tell whether the account exists."""
-    if not re.fullmatch(r"[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}", iban):
-        return False
-    return _check_digits_fit(iban)
-
-
-def _check_digits_fit(text: str) -> bool:
-    return int("".join(str(int(c, 36)) for c in text[4:] + text[:4])) % 97 == 1
-
-
-def creditor_reference(text: str) -> str:
-    """The reference without spaces if it is an ISO 11649 creditor reference (RF...) with right check digits, else ""."""
-    text = "".join((text or "").split()).upper()
-    return text if re.fullmatch(r"RF[0-9]{2}[A-Z0-9]{1,21}", text) and _check_digits_fit(text) else ""
-
-
-def one_line(text: str, length: int = 140) -> str:
-    """A stranger's text made safe for a statement: XML cannot carry control characters, so they are dropped."""
-    return " ".join("".join(c if c.isprintable() else " " for c in text or "").split())[:length].strip()
-
-
 def stellar_address(text: str) -> str:
     """The address if it is a valid account (G...) or contract (C...) address, else ""."""
     text = (text or "").strip()
     valid = StrKey.is_valid_ed25519_public_key(text) or StrKey.is_valid_contract(text)
     return text if valid else ""
-
-
-def to_cents(text: str) -> int | None:
-    """Exact cents, or None when the text is not a plain amount with at most two decimals. Never rounds."""
-    text = (text or "").strip()
-    if not re.fullmatch(r"[0-9]{1,13}(\.[0-9]{1,5})?", text):
-        return None
-    cents = Decimal(text) * CENTS
-    return int(cents) if cents == cents.to_integral_value() else None
-
-
-def money(cents: int) -> str:
-    sign, cents = ("-", -cents) if cents < 0 else ("", cents)
-    return f"{sign}{cents // CENTS}.{cents % CENTS:02d}"
 
 
 def _keyed_hash(salt: bytes, label: str, *fields: str) -> bytes:

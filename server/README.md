@@ -8,7 +8,7 @@ Reads the payment file your accounting system already makes, pays it through the
 ./start.sh demo
 ```
 
-This makes a new test company and opens one page in your browser. You press one button after another and play the clerk, two approvers and a supplier: from a bank file to a paid supplier and a statement. Then you try to cheat, and the contract refuses. It needs Python 3.11 or newer and internet, no account and no money. It has no sign-in, so it runs only on your own computer and keeps apart from real data.
+This makes a new test company and opens one page in your browser. You press one button after another and play the clerk, two approvers, a supplier and a customer: from a bank file to a paid supplier, a paid invoice and one statement. Then you try to cheat, and the contract refuses. It needs Python 3.11 or newer and internet, no account and no money. It has no sign-in, so it runs only on your own computer and keeps apart from real data.
 
 Where the browser offers a fingerprint, face or screen lock, the supplier's wallet uses it. Otherwise the demo uses a test wallet kept in the page, and says so. `./start.sh practice` is the same demo without a network.
 
@@ -73,7 +73,7 @@ When the file marks a payment as a salary (ISO purpose `SALA`, on the payment or
 
 ## Statements
 
-Import each statement **once**. Some accounting systems book the money again when the same statement is imported twice; a widely used open-source one did in our test. Every statement has its own id that is never used for other content, and the invoice text in it is returned exactly as it came.
+Import each statement **once**. Some accounting systems book the money again when the same statement is imported twice. Every statement has its own id that is never used for other content, and the invoice text in it is returned exactly as it came.
 
 ## What protects the money
 
@@ -116,4 +116,4 @@ BANKFILE_TESTNET=1 .venv/bin/python -m pytest tests -k "testnet"
 
 Settings: `BANKFILE_DATA`, `BANKFILE_HOST`, `BANKFILE_PORT`, `BANKFILE_COMPANY`, `BANKFILE_ACCOUNT`, `BANKFILE_LIMIT`, `BANKFILE_NO_BACKUP_LIMIT` (most in a wallet without a backup, 100.00), `BANKFILE_LIMIT_HOURS` (hours over which the limit for one approver is counted, 24), `BANKFILE_CHANGE_WAIT` (seconds before a new supplier address or approver counts, 300), `BANKFILE_WASM`. Company settings count only at the first start. `BANKFILE_OPEN=0` keeps the demo from opening a browser.
 
-Layout: `readers/` turns files into lines. `bankfile/service.py` puts the payment core together: `files`, `judging` (why a line is held), `releasing`, `batches`, `signing`, `suppliers`, `wallets`, `paying`, `books`. `bankfile/ledger/` talks to the contract or the practice ledger; `ledger/opening.py` sets a company up. `bankfile/web.py` and `wallet_web.py` are the screens, `bankfile/demo/` the guided demo. The supplier's wallet pages come from `../wallet/built`. `testnet.json` names an example company and its transactions. `bankfile/static/stellar-sdk-17.5.0.min.js` is Stellar's own library, unchanged (Apache 2.0).
+Layout: `bankfiles/` turns files into lines and writes the answers; it [works without the rest](bankfiles/README.md). `bankfile/service.py` puts the payment core together: `files`, `judging` (why a line is held), `releasing`, `batches`, `signing`, `suppliers`, `wallets`, `paying`, `books`. `bankfile/ledger/` talks to the contract or the practice ledger; `ledger/opening.py` sets a company up. `bankfile/web.py` is the web server, `bankfile/screens/` and `wallet_web.py` hold its pages, `bankfile/demo/` the guided demo. The supplier's wallet pages come from `../wallet/built`. `testnet.json` names an example company and its transactions; `../README.md` links to them. `bankfile/static/stellar-sdk-17.5.0.min.js` is Stellar's own library, unchanged (Apache 2.0).

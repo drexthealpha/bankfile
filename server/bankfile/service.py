@@ -2,6 +2,7 @@
 
 Two rules hold everywhere. A line is written down before anything is sent. What was paid is read from the ledger,
 never from our own records."""
+
 import threading
 import time
 
@@ -91,7 +92,12 @@ class Service(Files, Judging, Releasing, Batches, Signing, Suppliers, Paying, Re
         if left is None:
             return {}
         payment, supplier = self._price("payment"), sum(self._price(step) for step in ("wallet", "backup", "link"))
-        return {"left": left, "payment": payment, "supplier": supplier, "low": left < max(LOW, ENOUGH_FOR * max(payment, supplier))}
+        return {
+            "left": left,
+            "payment": payment,
+            "supplier": supplier,
+            "low": left < max(LOW, ENOUGH_FOR * max(payment, supplier)),
+        }
 
     def _price(self, what):
         row = self.store.one("SELECT stroops FROM fees WHERE what=? ORDER BY rowid DESC LIMIT 1", what)
@@ -105,4 +111,7 @@ class Service(Files, Judging, Releasing, Batches, Signing, Suppliers, Paying, Re
                 self.ledger.refill()
                 self.store.note("server", "got more free test lumens for the network fees")
             except LedgerDown as e:
-                print(f"WARNING: only {lumens(report['left'])} lumens are left for network fees, and no more came. {e}", flush=True)
+                print(
+                    f"WARNING: only {lumens(report['left'])} lumens are left for network fees, and no more came. {e}",
+                    flush=True,
+                )

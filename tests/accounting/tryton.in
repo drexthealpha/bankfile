@@ -1,0 +1,9 @@
+# What tryton.sh installs. tryton.txt is made from this file, with the hashes that PyPI publishes for each package:
+#   uv pip compile --universal --python-version 3.11 --generate-hashes --no-annotate --no-header tryton.in -o tryton.txt
+trytond==8.2.6
+proteus==8.2.*
+trytond-account-invoice==8.2.0
+trytond-account-payment-sepa==8.2.1
+trytond-account-statement-rule==8.2.0
+trytond-account-statement-sepa==8.2.0
+-r ../../server/requirements.txt

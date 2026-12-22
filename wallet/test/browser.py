@@ -1,4 +1,5 @@
 """Chrome with a virtual authenticator: a test device built into Chromium. No real phone, finger or face is involved."""
+
 import os
 import time
 
@@ -10,16 +11,28 @@ class Browser:
         proxy = os.environ.get("HTTPS_PROXY")
         self._playwright = sync_playwright().start()
         self._chrome = self._playwright.chromium.launch(
-            executable_path=chrome or None, args=["--no-sandbox", "--disable-dev-shm-usage"],
-            proxy={"server": proxy, "bypass": "localhost,.localhost,127.0.0.1"} if proxy else None)
+            executable_path=chrome or None,
+            args=["--no-sandbox", "--disable-dev-shm-usage"],
+            proxy={"server": proxy, "bypass": "localhost,.localhost,127.0.0.1"} if proxy else None,
+        )
         self.version = self._chrome.version
         self.page = self._chrome.new_context().new_page()
         self.page.set_default_timeout(150_000)
         self._device = self.page.context.new_cdp_session(self.page)
         self._device.send("WebAuthn.enable")
-        self._id = self._device.send("WebAuthn.addVirtualAuthenticator", {"options": {
-            "protocol": "ctap2", "transport": "internal", "hasResidentKey": True, "hasUserVerification": True,
-            "isUserVerified": True, "automaticPresenceSimulation": True}})["authenticatorId"]
+        self._id = self._device.send(
+            "WebAuthn.addVirtualAuthenticator",
+            {
+                "options": {
+                    "protocol": "ctap2",
+                    "transport": "internal",
+                    "hasResidentKey": True,
+                    "hasUserVerification": True,
+                    "isUserVerified": True,
+                    "automaticPresenceSimulation": True,
+                }
+            },
+        )["authenticatorId"]
         self.sent = []  # every request body
         self.page.on("request", lambda r: self.sent.append(f"{r.url} {r.post_data or ''}"))
 

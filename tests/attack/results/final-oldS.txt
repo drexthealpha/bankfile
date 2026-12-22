@@ -1,5 +1,0 @@
-FAIL    S01 rule 8   second statement: only the new line, opening equals the last closing, sums right, held lines absent  [14s] second statement lists ['-7.5', '-8', '-9'], only -9 is new
-FAIL    S02 rule 8   the same after the server was stopped hard between the statements  [40s] cannot start again on its own records: sqlite3.OperationalError: table line already exists
-ERROR   S03 rule 8   statement asked again with nothing new: no old line comes back  [3s] ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))
-ERROR   S04 rule 2,8 a repeat approved later is on the next statement once, not mixed with the first payment  [3s] ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))
-FAIL    S01 rule 8   second statement: only the new line, opening equals the last closing, sums right, held lines absent  [15s] second statement lists ['-7.5', '-8', '-9'], only -9 is new

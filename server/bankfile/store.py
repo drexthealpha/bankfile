@@ -1,4 +1,5 @@
 """Durable storage. SQLite in WAL mode with full sync, so a line written before a send survives a power cut."""
+
 import json
 import sqlite3
 import threading
@@ -118,8 +119,11 @@ class Store:
         return json.loads(row["value"]) if row else default
 
     def put(self, name, value):
-        self.run("INSERT INTO settings VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
-                 name, json.dumps(value))
+        self.run(
+            "INSERT INTO settings VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
+            name,
+            json.dumps(value),
+        )
 
     def note(self, who, what):
         """The log a finance reviewer reads: who did what, and when."""

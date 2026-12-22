@@ -1,0 +1,12 @@
+# The free add-ons of the Odoo Community Association for bank files, statements and matching, with the hash that PyPI
+# publishes for each. pip puts them in a folder of their own; it must not look for a package "odoo", which is not on PyPI.
+odoo-addon-account-payment-base-oca==19.0.1.1.0.4 --hash=sha256:0eac5402582ca0fc53f6aad412b6250e115af6d001462e020d7a4529813d82fd
+odoo-addon-account-payment-batch-oca==19.0.2.2.0.3 --hash=sha256:efcc1c2d96dbbcea75e4b63e7b18583f08514ca8b68bfac48d436b431f8a22fb
+odoo-addon-account-payment-method-base==19.0.1.0.0.4 --hash=sha256:1608ef2bc34665db949bcbe27e8d07963183274798c4542bb4bdd4cb60ae049e
+odoo-addon-account-payment-sepa-base==19.0.2.0.0.1 --hash=sha256:77308de2e14828cea4f7287169c8c4ffeef7f5757130d45eef0dd1acfb8b4b48
+odoo-addon-account-payment-sepa-credit-transfer==19.0.1.0.0.3 --hash=sha256:991926a42fe0782b67509afdc0911bba5a8d7ba2524cd0cd87bad5d31cdf7cf9
+odoo-addon-account-reconcile-oca==19.0.1.2.3 --hash=sha256:24df826fb15537ba07d70c15e83154deac9c985a659f087d8b3c639f6a262acf
+odoo-addon-account-statement-base==19.0.1.0.1.3 --hash=sha256:c02c0fea75e914aad3d1334b5761d8d70bd30fe1598203d5f2e7baa7afa41e93
+odoo-addon-account-statement-import-base==19.0.1.1.0 --hash=sha256:3d24aae09128a8d3cc1f58547bd6ac6974c0f7ebe7a4193f157aba647e1c2fc6
+odoo-addon-account-statement-import-camt==19.0.1.0.0.10 --hash=sha256:bf874f034d097f4b7523f034999d64ecfabd025ddaa2e881a58e080b34741102
+odoo-addon-account-statement-import-file==19.0.1.0.1 --hash=sha256:29b9c238169c9734ba968a062836bd3bb95da1c67c370b57895a7b60686b1147

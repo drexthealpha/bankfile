@@ -1,5 +1,6 @@
 """A second reader, written only for this test. It shares no code with the server and does not care about versions.
 It lists what a payment file says, line by line, so the server's reading can be compared with it."""
+
 import re
 import xml.etree.ElementTree as ET
 from decimal import Decimal
@@ -44,19 +45,32 @@ def read(data):
             amounts = _kids(tx, "Amt/InstdAmt")
             other = _kids(tx, "Amt/EqvtAmt/Amt")
             iban = _one(tx, "CdtrAcct/Id/IBAN").replace(" ", "")
-            lines.append({
-                "amount": (amounts[0].text or "").strip() if amounts else "",
-                "currency": amounts[0].get("Ccy", "") if amounts else "",
-                "other_amount": (other[0].text or "").strip() if other else "",
-                "name": _one(tx, "Cdtr/Nm"), "account": _account(tx, "CdtrAcct"), "iban": iban,
-                "end_to_end_id": _one(tx, "PmtId/EndToEndId"), "method": _one(block, "PmtMtd"),
-                "block": _one(block, "PmtInfId"),
-                "invoices": [_one(d, "Nb") for d in _kids(tx, "RmtInf/Strd/RfrdDocInf") if _one(d, "Nb")],
-                "creditor_refs": [_one(d, "Ref") for d in _kids(tx, "RmtInf/Strd/CdtrRefInf") if _one(d, "Ref")],
-                "free_text": " ".join(" ".join((u.text or "").split()) for u in _kids(tx, "RmtInf/Ustrd"))})
+            lines.append(
+                {
+                    "amount": (amounts[0].text or "").strip() if amounts else "",
+                    "currency": amounts[0].get("Ccy", "") if amounts else "",
+                    "other_amount": (other[0].text or "").strip() if other else "",
+                    "name": _one(tx, "Cdtr/Nm"),
+                    "account": _account(tx, "CdtrAcct"),
+                    "iban": iban,
+                    "end_to_end_id": _one(tx, "PmtId/EndToEndId"),
+                    "method": _one(block, "PmtMtd"),
+                    "block": _one(block, "PmtInfId"),
+                    "invoices": [_one(d, "Nb") for d in _kids(tx, "RmtInf/Strd/RfrdDocInf") if _one(d, "Nb")],
+                    "creditor_refs": [_one(d, "Ref") for d in _kids(tx, "RmtInf/Strd/CdtrRefInf") if _one(d, "Ref")],
+                    "free_text": " ".join(" ".join((u.text or "").split()) for u in _kids(tx, "RmtInf/Ustrd")),
+                }
+            )
     total = sum((Decimal(l["amount"] or l["other_amount"] or "0") for l in lines), Decimal(0))
-    return {"space": space, "says_count": _one(head, "NbOfTxs"), "says_total": _one(head, "CtrlSum"),
-            "count": len(lines), "total": total, "debtors": debtors, "lines": lines}
+    return {
+        "space": space,
+        "says_count": _one(head, "NbOfTxs"),
+        "says_total": _one(head, "CtrlSum"),
+        "count": len(lines),
+        "total": total,
+        "debtors": debtors,
+        "lines": lines,
+    }
 
 
 def reference(line):

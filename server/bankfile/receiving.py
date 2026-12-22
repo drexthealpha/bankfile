@@ -1,4 +1,5 @@
 """Money that comes in: customers pay invoices from ordinary wallets."""
+
 import re
 
 from . import rules
@@ -30,14 +31,23 @@ class Receiving:
                     self._record_received(r.event, cents, r.tx, r.at, r.payer, rules.one_line(r.memo))
                 parts += rest
                 if parts >= UNITS_PER_CENT:  # a statement has whole cents, but the parts add up in the ledger's balance
-                    self._record_received(r.event + ":parts", parts // UNITS_PER_CENT, r.tx, r.at, "", "Parts of a cent added up")
+                    self._record_received(
+                        r.event + ":parts", parts // UNITS_PER_CENT, r.tx, r.at, "", "Parts of a cent added up"
+                    )
                     parts %= UNITS_PER_CENT
             self.store.put("parts_of_a_cent", parts)
             self.store.put("deposit_cursor", cursor)
 
     def _record_received(self, event, cents, tx, at, payer, memo):
-        self.store.run("INSERT OR IGNORE INTO movements(kind, cents, tx, event, at, payer, memo) VALUES('deposit',?,?,?,?,?,?)",
-                       cents, tx, event, at or now(), payer, memo)
+        self.store.run(
+            "INSERT OR IGNORE INTO movements(kind, cents, tx, event, at, payer, memo) VALUES('deposit',?,?,?,?,?,?)",
+            cents,
+            tx,
+            event,
+            at or now(),
+            payer,
+            memo,
+        )
 
     @staticmethod
     def payment_request(reference, amount_text):
@@ -47,9 +57,13 @@ class Receiving:
         if not reference:
             raise Problem("Type the payment reference that is printed on the invoice.")
         if re.match(r"RF ?[0-9]{2}", plain.upper()) and not rules.creditor_reference(plain):
-            raise Problem("There is a typing mistake in the reference: its check digits do not fit. Copy it from the invoice again.")
+            raise Problem(
+                "There is a typing mistake in the reference: its check digits do not fit. Copy it from the invoice again."
+            )
         if len(reference.encode()) > MEMO_BYTES:
-            raise Problem(f"This reference is too long for a Stellar payment, which carries {MEMO_BYTES} letters and digits.")
+            raise Problem(
+                f"This reference is too long for a Stellar payment, which carries {MEMO_BYTES} letters and digits."
+            )
         if not cents:
             raise Problem("Type the amount as a plain number with at most two decimals, such as 1250.00.")
         return reference, cents

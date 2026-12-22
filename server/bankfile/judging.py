@@ -1,4 +1,5 @@
 """Why a line may or may not be paid. Every line is judged against our records and the ledger."""
+
 import json
 import time
 from datetime import date, datetime, timedelta, timezone
@@ -32,10 +33,17 @@ class Judging:
                 if address and (supplier["address"], supplier["state"]) != (address, "linked"):
                     # Linked without us knowing how: this supplier is from the time before our records were lost.
                     lost = supplier["state"] in ("new", "invited") and self.store.get("records_lost_at") is not None
-                    self.store.run("UPDATE suppliers SET address=?, state='linked', records_lost=? WHERE id=?", address, lost, supplier["id"])
+                    self.store.run(
+                        "UPDATE suppliers SET address=?, state='linked', records_lost=? WHERE id=?",
+                        address,
+                        lost,
+                        supplier["id"],
+                    )
                     supplier = self._supplier(supplier["id"])
                 inside = [r for k, r in hidden.items() if k not in keys and paid[k].count]
-                self._judge(line, supplier, keys, {k: paid[k] for k in keys}, address, today, inside, risky.get(address))
+                self._judge(
+                    line, supplier, keys, {k: paid[k] for k in keys}, address, today, inside, risky.get(address)
+                )
 
     def _key(self, supplier, reference):
         return rules.payment_key(self.company.salt, self.company.id, supplier["id"], reference)
@@ -44,7 +52,10 @@ class Judging:
         """`keys` maps each payment key of the line to the invoice number it stands for, `paid` to the ledger's record.
         `risky`: the cents in the supplier's wallet if it has no backup, else None."""
         fresh = self.store.one("SELECT * FROM lines WHERE id=?", line["id"])
-        if fresh["state"] not in ("ready", "held") or (fresh["reference"], fresh["cents"]) != (line["reference"], line["cents"]):
+        if fresh["state"] not in ("ready", "held") or (fresh["reference"], fresh["cents"]) != (
+            line["reference"],
+            line["cents"],
+        ):
             return  # changed while we asked the ledger
         names = [k.hex() for k in keys]
         self.store.run("DELETE FROM line_keys WHERE line_id=?", line["id"])
@@ -53,9 +64,18 @@ class Judging:
             return
         code, kind, reason = self._hold(line, supplier, keys, paid, address, today, inside, risky) or ("", None, "")
         seq = next(iter(paid.values())).last_seq + 1 if len(paid) == 1 else 1
-        self.store.run("UPDATE lines SET state=?, code=?, hold=?, reason=?, supplier_id=?, key=?, keys=?, seq=? WHERE id=?",
-                       "held" if kind else "ready", code, kind, reason,
-                       supplier["id"], names[0] if names else None, json.dumps(names), seq, line["id"])
+        self.store.run(
+            "UPDATE lines SET state=?, code=?, hold=?, reason=?, supplier_id=?, key=?, keys=?, seq=? WHERE id=?",
+            "held" if kind else "ready",
+            code,
+            kind,
+            reason,
+            supplier["id"],
+            names[0] if names else None,
+            json.dumps(names),
+            seq,
+            line["id"],
+        )
 
     def _hold(self, line, supplier, keys, paid, address, today, inside, risky):
         """Why a line must wait, as (ISO code, kind, plain reason), or None when it is ready."""
@@ -64,25 +84,56 @@ class Judging:
         doubts = self._doubts(line, supplier, inside)
         known = " " + next(iter(doubts.values())) if doubts else ""
         if line["shape"] == "many":
-            return "NARR", "many", ("The text may name more than one invoice. Split the line, one part for each invoice, "
-                                    "or type the number if it is only one." + known)
+            return (
+                "NARR",
+                "many",
+                (
+                    "The text may name more than one invoice. Split the line, one part for each invoice, "
+                    "or type the number if it is only one." + known
+                ),
+            )
         if line["shape"] == "unclear":
-            return "NARR", "unclear", "The text is not exactly one invoice number. Type the number, or split the line." + known
+            return (
+                "NARR",
+                "unclear",
+                "The text is not exactly one invoice number. Type the number, or split the line." + known,
+            )
         for key, name in keys.items():
             rival = self.store.one(
                 "SELECT l.* FROM lines l JOIN line_keys k ON k.line_id=l.id WHERE k.key=? AND l.id<>?"
                 " AND (l.state IN ('batched','sending') OR (l.state='ready' AND l.id<?)) ORDER BY l.id LIMIT 1",
-                key.hex(), line["id"], line["id"])
+                key.hex(),
+                line["id"],
+                line["id"],
+            )
             if rival:
-                return "AM05", "busy", (f"Invoice {name} is already waiting in file {rival['file_id']}, line "
-                                        f"{rival['number']}. Finish or reject that line first.")
+                return (
+                    "AM05",
+                    "busy",
+                    (
+                        f"Invoice {name} is already waiting in file {rival['file_id']}, line "
+                        f"{rival['number']}. Finish or reject that line first."
+                    ),
+                )
         used = [f"{name} was already paid {self._times(paid[key])}" for key, name in keys.items() if paid[key].count]
         if used and len(keys) > 1:
-            return "AM05", "many", (f"This line pays {len(keys)} invoices, but {' and '.join(used)}. "
-                                    "Split the line, one part for each invoice, then reject the part that was paid.")
+            return (
+                "AM05",
+                "many",
+                (
+                    f"This line pays {len(keys)} invoices, but {' and '.join(used)}. "
+                    "Split the line, one part for each invoice, then reject the part that was paid."
+                ),
+            )
         if used and not self._repeat_allowed(line, *paid.items()):
-            return "AM05", "repeat", (f"This invoice was already paid {self._times(next(iter(paid.values())))}. "
-                                      "Paying it again needs an approver.")
+            return (
+                "AM05",
+                "repeat",
+                (
+                    f"This invoice was already paid {self._times(next(iter(paid.values())))}. "
+                    "Paying it again needs an approver."
+                ),
+            )
         if doubts:
             return "AM05", "doubt", next(iter(doubts.values())) + " An approver can release it with a reason."
         if not address:
@@ -91,14 +142,21 @@ class Judging:
             return "NARR", "ledger", line["reason"]
         if line["date"] > today:
             return "DT01", "date", f"The file asks to pay on {line['date']}. The line becomes ready on that day."
-        if risky is not None and (reason := self.wallets.held_reason(risky, line["cents"] + self._on_the_way(line, supplier))):
+        if risky is not None and (
+            reason := self.wallets.held_reason(risky, line["cents"] + self._on_the_way(line, supplier))
+        ):
             return "NARR", "backup", reason
         return None
 
     def _on_the_way(self, line, supplier):
         """Cents that this supplier will get from lines before this one."""
-        return self.store.one("SELECT COALESCE(SUM(cents),0) AS n FROM lines WHERE supplier_id=? AND id<>? AND"
-                              " (state IN ('batched','sending') OR (state='ready' AND id<?))", supplier["id"], line["id"], line["id"])["n"]
+        return self.store.one(
+            "SELECT COALESCE(SUM(cents),0) AS n FROM lines WHERE supplier_id=? AND id<>? AND"
+            " (state IN ('batched','sending') OR (state='ready' AND id<?))",
+            supplier["id"],
+            line["id"],
+            line["id"],
+        )["n"]
 
     @staticmethod
     def _times(paid):
@@ -126,17 +184,25 @@ class Judging:
     def _doubts(self, line, supplier, hidden_paid):
         """What makes this line look like an earlier payment to the supplier under another reference.
         {who or what it resembles: plain reason}. The same reference is not meant here: that is the same key."""
-        doubts = {f"ledger:{r}": f"This text contains {r}, which was already paid to this supplier." for r in hidden_paid}
+        doubts = {
+            f"ledger:{r}": f"This text contains {r}, which was already paid to this supplier." for r in hidden_paid
+        }
         own, hidden = self._own_references(line), self._hidden_in(line)
         if supplier["records_lost"] and self.store.get("records_lost_at") > time.time() - SAME_AMOUNT_DAYS * DAY:
             doubts["records"] = "Older records were lost, check this was not paid."
         since = (datetime.now(timezone.utc) - timedelta(days=SAME_AMOUNT_DAYS)).strftime("%Y-%m-%dT%H:%M:%S")
-        expected = self.store.one("SELECT 1 FROM expected WHERE supplier_id=? AND cents=?", supplier["id"], line["cents"])
+        expected = self.store.one(
+            "SELECT 1 FROM expected WHERE supplier_id=? AND cents=?", supplier["id"], line["cents"]
+        )
         others = self.store.all(
             "SELECT l.*, m.at FROM lines l LEFT JOIN movements m ON m.line_id=l.id WHERE l.supplier_id=?"
             " AND NOT (l.file_id=? AND l.number=?)"
             " AND (l.state IN ('paid','batched','sending') OR (l.state='ready' AND l.id<?)) ORDER BY l.id DESC",
-            supplier["id"], line["file_id"], line["number"], line["id"])
+            supplier["id"],
+            line["file_id"],
+            line["number"],
+            line["id"],
+        )
         for other in others:
             name, theirs = other["reference"], self._own_references(other)
             when = f"paid {other['at'][:10]}" if other["at"] else "not paid yet"
@@ -147,18 +213,30 @@ class Judging:
                     doubts.pop(f"ledger:{shared}", None)
                 doubts[f"line:{other['id']}"] = f"This text and the payment {name}, {when}, name the same number."
             elif any(rules.inside_range(name, n) for n in own):
-                doubts[f"line:{other['id']}"] = f"This invoice may be part of {name}, {when}, if that text means a range."
+                doubts[f"line:{other['id']}"] = (
+                    f"This invoice may be part of {name}, {when}, if that text means a range."
+                )
             elif any(rules.inside_range(line["reference"], n) for n in theirs):
                 doubts[f"line:{other['id']}"] = f"If this text means a range, it includes {name}, {when}."
-            elif (own and other["cents"] == line["cents"] and not expected and not self._another_month(line, other)
-                  and (not other["at"] or other["at"].replace(" ", "T") >= since)):
-                doubts[f"line:{other['id']}"] = f"Possible repeat of {name}, {when}. The supplier and the amount are the same."
+            elif (
+                own
+                and other["cents"] == line["cents"]
+                and not expected
+                and not self._another_month(line, other)
+                and (not other["at"] or other["at"].replace(" ", "T") >= since)
+            ):
+                doubts[f"line:{other['id']}"] = (
+                    f"Possible repeat of {name}, {when}. The supplier and the amount are the same."
+                )
         return {k: v for k, v in doubts.items() if k not in json.loads(line["cleared"])}
 
     @staticmethod
     def _another_month(line, other):
         """Two salaries for different months are equal by nature. Dates only days apart still count as one month."""
-        if not (line["salary"] and other["salary"] and line["date"] and other["date"]) or line["date"][:7] == other["date"][:7]:
+        if (
+            not (line["salary"] and other["salary"] and line["date"] and other["date"])
+            or line["date"][:7] == other["date"][:7]
+        ):
             return False
         return abs((date.fromisoformat(line["date"]) - date.fromisoformat(other["date"])).days) >= 20
 
@@ -166,17 +244,27 @@ class Judging:
         """The ledger shows one payment of exactly this line that our records do not know: our records were lost.
         Take the ledger's word and mark this line paid."""
         for key, record in paid.items():
-            known = self.store.one("SELECT 1 FROM movements m JOIN line_keys k ON k.line_id=m.line_id WHERE k.key=?", key.hex())
-            busy = self.store.one("SELECT 1 FROM lines l JOIN line_keys k ON k.line_id=l.id WHERE k.key=?"
-                                  " AND l.state IN ('batched','sending')", key.hex())
+            known = self.store.one(
+                "SELECT 1 FROM movements m JOIN line_keys k ON k.line_id=m.line_id WHERE k.key=?", key.hex()
+            )
+            busy = self.store.one(
+                "SELECT 1 FROM lines l JOIN line_keys k ON k.line_id=l.id WHERE k.key=?"
+                " AND l.state IN ('batched','sending')",
+                key.hex(),
+            )
             if known or busy or (record.count, record.joined, record.total) != (1, len(paid), line["cents"]):
                 return False
         names, payee = [k.hex() for k in paid], bytes.fromhex(supplier["payee_hash"])
         found = {self._ledger(self.ledger.find_payment, payee, k, 1) for k in paid}
         if len(found) > 1:
             return False
-        self.store.run("UPDATE lines SET supplier_id=?, key=?, keys=?, seq=1 WHERE id=?", supplier["id"], names[0],
-                       json.dumps(names), line["id"])
+        self.store.run(
+            "UPDATE lines SET supplier_id=?, key=?, keys=?, seq=1 WHERE id=?",
+            supplier["id"],
+            names[0],
+            json.dumps(names),
+            line["id"],
+        )
         self._record_paid(line["id"], found.pop())
         self.store.note("server", f"found line {line['number']} of file {line['file_id']} already paid on the ledger")
         return True

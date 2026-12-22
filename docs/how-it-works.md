@@ -12,8 +12,9 @@ flowchart LR
     C[Carla, approver] -- "4. signs the same list" --> S
     S -- "5. lines and signatures" --> K{{Contract}}
     K -- "6. pays, or refuses" --> P
-    K -- "7. what was paid" --> S
-    S -- "8. bank statement (camt.053)" --> A
+    C2[Customer] -- "7. pays an invoice" --> K
+    K -- "8. what moved" --> S
+    S -- "9. bank statement (camt.053)" --> A
 ```
 
 `pain.001` and `camt.053` are the names of two file formats that banks agreed on: one says "please pay these", the other says "this is what moved".
@@ -37,6 +38,18 @@ It reads the file, refuses it if the totals do not add up, and **holds** every l
 
 Before an approver signs, their browser works out the code of the list by itself and asks the contract where each supplier is paid. If the server shows one list and asks for a signature on another, the browser refuses.
 
+## Money that comes in
+
+A customer opens the page `/pay`, types the reference and the amount from the invoice, and gets a code to scan or a link for any Stellar wallet. The payment carries the reference. It arrives in a small receiving account and is moved to the contract within about 20 seconds. The next statement lists it with its reference, and the accounting system closes the invoice. A reference with check digits (RF...) is checked twice for typing mistakes.
+
+## Suppliers without a wallet
+
+A supplier opens its private link and uses a fingerprint, face or screen lock. That makes a wallet that is itself a small contract. There is nothing to install, and the company pays the network fees. A backup opens it when the phone is lost; without a backup the server lets at most 100.00 be in it. See [wallet/README.md](../wallet/README.md). A supplier that has a Stellar address gives that instead.
+
+## Salaries
+
+When the file marks payments as salaries, the text of the line, such as "Salary September 2026", stands in the place of the invoice number, so each person is paid once for each text. The statement books them as one sum without names, as banks do. The amounts and addresses themselves are public on the ledger.
+
 ## If something breaks
 
 The server writes a payment down before sending it. After a crash it asks the contract what was really paid, and does not trust its own notes. If its database is lost, uploading the old files again brings back which lines were paid.
@@ -47,6 +60,6 @@ One file must never be lost: `server/data/company.json`. It holds the company's 
 
 - It cannot tell whether an invoice is honest, or whether a clerk typed the wrong number. The same invoice under a really different number looks new.
 - The page that checks the list comes from the same server. Someone who can replace that page can cheat an approver. See [SECURITY.md](../SECURITY.md).
-- It gives a statement, but not every accounting system can read one. We tried this by hand with an earlier version: two open-source systems, unchanged, read it and marked the invoices paid; a third has no way to import a statement. That test is not in this repository.
+- It gives a statement, and not every accounting system can read one. Two that can, unchanged, are tested in [tests/accounting](../tests/accounting/README.md).
 
 The exact functions, codes and errors are in [contract/INTERFACE.md](../contract/INTERFACE.md).

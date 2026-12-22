@@ -4,13 +4,13 @@ Usage: python run_testnet.py <result.json>     (needs stellar-sdk 17)
 
 Every refusal skips simulation, so the ledger itself records the failure.
 """
+
 import os
 import time
 
-from stellar_sdk import Keypair, scval
-
 import bankfile_client as bf
 from company import UNIT, WASM, Company, address, optional
+from stellar_sdk import Keypair, scval
 
 LIMIT = 5 * UNIT
 WAIT = 40  # seconds before a change of address or approvers is used
@@ -19,27 +19,46 @@ SUPPLIERS = 50
 
 c = Company(approvers=3, suppliers=SUPPLIERS, limit=LIMIT, wait=WAIT, window=WINDOW, funds=39)
 note, line, batch, pay, refuse, refuse_pay, balance, view = (
-    c.note, c.line, c.batch, c.pay, c.refuse, c.refuse_pay, c.balance, c.view)
+    c.note,
+    c.line,
+    c.batch,
+    c.pay,
+    c.refuse,
+    c.refuse_pay,
+    c.balance,
+    c.view,
+)
 alice, bob, carol = c.approvers
 suppliers, ids = c.suppliers, c.ids
 
 owner = Keypair.random()
-tx, wallet, _ = c.net.deploy(c.runner, (WASM / "test_wallet.wasm").read_bytes(), [scval.to_bytes(owner.raw_public_key())])
+tx, wallet, _ = c.net.deploy(
+    c.runner, (WASM / "test_wallet.wasm").read_bytes(), [scval.to_bytes(owner.raw_public_key())]
+)
 note("deployed the test contract wallet", True, tx, wallet=wallet)
 wallet_id, unlinked_id = c.payee_id("WALLET"), c.payee_id("UNLINKED")
 c.addresses |= {wallet_id: wallet, unlinked_id: suppliers[0].public_key}
-tx, _ = c.call(alice, "link_payee", scval.to_bytes(wallet_id), address(wallet), address(alice),
-               cosigners={wallet: bf.sign_as_wallet(owner)})
+tx, _ = c.call(
+    alice,
+    "link_payee",
+    scval.to_bytes(wallet_id),
+    address(wallet),
+    address(alice),
+    cosigners={wallet: bf.sign_as_wallet(owner)},
+)
 note("linked a contract wallet with its own signature", view("payee", scval.to_bytes(wallet_id)).address == wallet, tx)
 
 # ---- Rules 1 to 3 ----
 
 first = line(0, "INV-1", UNIT)
 root, sealed = batch([first, line(1, "INV-2", 2 * UNIT)])
-note("Python and the contract make the same line hash",
-     view("line_hash", bf.line_value(sealed[0])) == bf.line_hash(first, c.addresses[ids[0]], c.token))
+note(
+    "Python and the contract make the same line hash",
+    view("line_hash", bf.line_value(sealed[0])) == bf.line_hash(first, c.addresses[ids[0]], c.token),
+)
 changed = {
-    "changed amount": {"amount": UNIT + 1}, "changed payee": {"payee_hash": ids[1]},
+    "changed amount": {"amount": UNIT + 1},
+    "changed payee": {"payee_hash": ids[1]},
     "changed key": {"keys": [os.urandom(32)]},
 }
 for case, change in changed.items():
@@ -56,8 +75,15 @@ refuse_pay("second payment without permission", "RepeatNotApproved", root, seale
 
 
 def approve_repeat(who):
-    return c.call(who, "approve_repeat", scval.to_bytes(again["keys"][0]), scval.to_uint32(2), scval.to_int128(again["amount"]),
-                  scval.to_bytes(again["payee_hash"]), address(who))
+    return c.call(
+        who,
+        "approve_repeat",
+        scval.to_bytes(again["keys"][0]),
+        scval.to_uint32(2),
+        scval.to_int128(again["amount"]),
+        scval.to_bytes(again["payee_hash"]),
+        address(who),
+    )
 
 
 approve_repeat(alice)
@@ -65,8 +91,11 @@ refuse_pay("second payment allowed by the batch approver", "RepeatNotApproved", 
 approve_repeat(bob)
 tx, _ = pay(root, sealed)
 paid = view("paid", scval.to_bytes(again["keys"][0]))
-note("rule 2: second payment allowed by a second person",
-     paid == {"total": UNIT * 3 // 2, "count": 2, "last_seq": 2, "joined": 1}, tx)
+note(
+    "rule 2: second payment allowed by a second person",
+    paid == {"total": UNIT * 3 // 2, "count": 2, "last_seq": 2, "joined": 1},
+    tx,
+)
 
 # ---- Lines that pay several invoices ----
 
@@ -81,8 +110,9 @@ refuse_pay("same invoice twice in a line", "RepeatedKey", root, sealed)
 root, sealed = batch([line(6, ["G-5", "G-6"], UNIT // 10), line(6, ["G-7", "G-5"], UNIT // 10)])
 refuse_pay("same invoice in two lines of a batch", "AlreadyPaid", root, sealed)
 root, sealed = batch([line(6, ["G-8", "G-9"], UNIT // 10)])
-refuse_pay("invoices in another order than approved", "LineNotInBatch", root,
-           [{**sealed[0], "keys": sealed[0]["keys"][::-1]}])
+refuse_pay(
+    "invoices in another order than approved", "LineNotInBatch", root, [{**sealed[0], "keys": sealed[0]["keys"][::-1]}]
+)
 
 root, sealed = batch([line(0, " -/ ", UNIT)])
 refuse_pay("rule 3: no invoice reference", "NoReference", root, sealed)
@@ -99,8 +129,14 @@ note("rule 4: one approval is enough below the limit", balance(suppliers[2]) == 
 refuse_pay("second part of a split payment, same approver", "SecondApprovalNeeded", root, sealed)
 other_root, other = batch([line(2, "SPLIT-3", 3 * UNIT)], people=[bob])
 refuse_pay("third part of a split payment, another approver", "SecondApprovalNeeded", other_root, other)
-refuse("same person approving twice", "SamePerson", "approve",
-       c.approve_args(root, 3 * UNIT, 1, view("batch", scval.to_bytes(root))["expires"], alice), alice, root=root)
+refuse(
+    "same person approving twice",
+    "SamePerson",
+    "approve",
+    c.approve_args(root, 3 * UNIT, 1, view("batch", scval.to_bytes(root))["expires"], alice),
+    alice,
+    root=root,
+)
 c.approve_again(root, bob)
 tx, _ = pay(root, sealed)
 note("rule 4: split payment paid with two approvals", balance(suppliers[2]) == 6 * UNIT, tx)
@@ -112,12 +148,21 @@ note("rule 4: one approval is enough again after the window", balance(suppliers[
 expires = c.time() + 3600
 for amount in (0, -1):
     new_root = os.urandom(32)
-    refuse(f"batch total {amount}", "BadAmount", "approve", c.approve_args(new_root, amount, 1, expires, alice), alice, root=new_root)
+    refuse(
+        f"batch total {amount}",
+        "BadAmount",
+        "approve",
+        c.approve_args(new_root, amount, 1, expires, alice),
+        alice,
+        root=new_root,
+    )
     root, sealed = c.seal([line(3, f"N{amount}", amount)])
     c.approve(root, 1, 1, expires, alice)
     refuse_pay(f"line amount {amount}", "BadAmount", root, sealed)
-for case, reason, amounts, total in (("sum overflows", "Overflow", (1, 2**127 - 1), 2**127 - 1),
-                                     ("lines add up to more than approved", "OverBatchTotal", (2, 2), 3)):
+for case, reason, amounts, total in (
+    ("sum overflows", "Overflow", (1, 2**127 - 1), 2**127 - 1),
+    ("lines add up to more than approved", "OverBatchTotal", (2, 2), 3),
+):
     root, sealed = c.seal([line(3, f"{reason}-{i}", amount) for i, amount in enumerate(amounts)])
     for who in (alice, bob):
         c.approve(root, total, 2, expires, who)
@@ -193,10 +238,23 @@ def when_ready(names):
 
 
 names = request(None, dave)
-refuse("new approver before the wait is over", "TooEarly", "apply_approver_change", names, change=names, writes_instance=True)
+refuse(
+    "new approver before the wait is over",
+    "TooEarly",
+    "apply_approver_change",
+    names,
+    change=names,
+    writes_instance=True,
+)
 when_ready(names)
-refuse("new approver who did not sign", "SCE_AUTH/SCEC_INVALID_ACTION", "apply_approver_change", names, change=names,
-       writes_instance=True)
+refuse(
+    "new approver who did not sign",
+    "SCE_AUTH/SCEC_INVALID_ACTION",
+    "apply_approver_change",
+    names,
+    change=names,
+    writes_instance=True,
+)
 tx, _ = c.call(dave, "apply_approver_change", *names)
 note("approver added", approvers() == addresses(alice, bob, carol, dave), tx)
 names = request(dave, erin)
@@ -211,7 +269,14 @@ half_root, half = batch([line(7, "R3", UNIT // 2), line(8, "R4", LIMIT)], people
 tx, _ = pay(half_root, half[:1])
 note("batch above the limit paid in part, approved by two", balance(suppliers[7]) == UNIT // 2, tx)
 names = request(carol, None)
-refuse("the person to be removed stops it", "SamePerson", "cancel_approver_change", [*names, address(carol)], carol, change=names)
+refuse(
+    "the person to be removed stops it",
+    "SamePerson",
+    "cancel_approver_change",
+    [*names, address(carol)],
+    carol,
+    change=names,
+)
 when_ready(names)
 tx, _ = c.call(c.runner, "apply_approver_change", *names)
 note("approver removed", approvers() == addresses(alice, bob, erin), tx)
@@ -219,7 +284,9 @@ refuse_pay("approved only by a removed approver", "SecondApprovalNeeded", alone_
 refuse_pay("above the limit, one of two approvers was removed", "SecondApprovalNeeded", big_root, big)
 refuse_pay("rest of a half paid batch, one of two approvers was removed", "SecondApprovalNeeded", half_root, half[1:])
 back = [optional(None), address(carol)]
-refuse("removed address comes back", "BadAddress", "request_approver_change", [*back, address(alice)], alice, change=back)
+refuse(
+    "removed address comes back", "BadAddress", "request_approver_change", [*back, address(alice)], alice, change=back
+)
 c.approve_again(big_root, erin)
 tx, _ = pay(big_root, big)
 note("paid after a present approver approved as well", balance(suppliers[7]) == UNIT // 2 + LIMIT + 1, tx)
@@ -228,7 +295,14 @@ names = request(erin, None)
 when_ready(names)
 c.call(c.runner, "apply_approver_change", *names)
 last = [address(bob), optional(None)]
-refuse("fewer than two approvers", "TooFewApprovers", "request_approver_change", [*last, address(alice)], alice, change=last)
+refuse(
+    "fewer than two approvers",
+    "TooFewApprovers",
+    "request_approver_change",
+    [*last, address(alice)],
+    alice,
+    change=last,
+)
 
 # ---- 25 lines in one transaction ----
 
@@ -239,8 +313,13 @@ began = time.time()
 tx, result = pay(root, sealed)
 seconds = round(time.time() - began, 1)
 exact = all(balance(c.addresses[l["payee_hash"]]) == start[l["payee_hash"]] + l["amount"] for l in lines)
-note(f"{len(lines)} lines to {len(start)} suppliers in one transaction, every balance exact",
-     exact and len(lines) == 25, tx, seconds=seconds, fee_xlm=bf.fee_xlm(result))
+note(
+    f"{len(lines)} lines to {len(start)} suppliers in one transaction, every balance exact",
+    exact and len(lines) == 25,
+    tx,
+    seconds=seconds,
+    fee_xlm=bf.fee_xlm(result),
+)
 
 # ---- Most lines in one transaction ----
 
@@ -256,12 +335,21 @@ def most_lines(name, lines, start):
         except bf.Refused as error:
             rejected[size] = str(error)[:300]
             print("too many:", size, rejected[size].replace("\n", " "), flush=True)
-    note(f"most lines in one transaction, {name}", True, tx, lines=size, fee_xlm=bf.fee_xlm(result),
-         bytes=len(bf.xdr.TransactionEnvelope.from_xdr(result.envelope_xdr).to_xdr_bytes()))
+    note(
+        f"most lines in one transaction, {name}",
+        True,
+        tx,
+        lines=size,
+        fee_xlm=bf.fee_xlm(result),
+        bytes=len(bf.xdr.TransactionEnvelope.from_xdr(result.envelope_xdr).to_xdr_bytes()),
+    )
     note("one line more is refused", size + 1 in rejected, reason=rejected.get(size + 1, ""))
     tx, _ = pay(root, sealed[size:])
-    note("rule 8: rest of the batch paid in a second call",
-         view("batch", scval.to_bytes(root))["paid_count"] == len(lines), tx)
+    note(
+        "rule 8: rest of the batch paid in a second call",
+        view("batch", scval.to_bytes(root))["paid_count"] == len(lines),
+        tx,
+    )
 
 
 payable = [i for i in range(SUPPLIERS) if i != 4]

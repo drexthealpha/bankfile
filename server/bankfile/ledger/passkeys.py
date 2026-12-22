@@ -1,5 +1,6 @@
 """Suppliers' passkey wallets on the network. The wallet and its checker are OpenZeppelin's contracts, uploaded by the
 makers of the wallet library (see wallet/README.md). Here: what they look like, and which calls name whom."""
+
 from stellar_sdk import Address, InvokeHostFunction, Keypair, scval
 from stellar_sdk import xdr as X
 
@@ -34,8 +35,12 @@ class Passkeys:
 
     def prepare_sponsored(self, func, entries):
         """A supplier's own call, already signed by the supplier. This server only pays the fee."""
-        return self._sign(self._key("sender"), lambda b: b.append_operation(InvokeHostFunction(func, entries)),
-                          ours=False, max_fee=MAX_SPONSORED_FEE)
+        return self._sign(
+            self._key("sender"),
+            lambda b: b.append_operation(InvokeHostFunction(func, entries)),
+            ours=False,
+            max_fee=MAX_SPONSORED_FEE,
+        )
 
     def company_addresses(self):
         """None of these may ever be able to open a supplier's wallet. Asked each time, because approvers can change."""
@@ -57,7 +62,11 @@ def new_wallet_passkey(func):
 def called(func):
     """(contract, function name, arguments) of a contract call, or None."""
     call = func.invoke_contract
-    return call and (Address.from_xdr_sc_address(call.contract_address).address, call.function_name.sc_symbol.decode(), call.args)
+    return call and (
+        Address.from_xdr_sc_address(call.contract_address).address,
+        call.function_name.sc_symbol.decode(),
+        call.args,
+    )
 
 
 def addresses_in(value):

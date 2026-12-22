@@ -7,14 +7,14 @@ The network archives an entry only after 7 days without use, so this cannot be s
 a two-line batch that stays approved for 29 days. `check` needs no key of the company, because anyone may call `pay`.
 The state file holds no secret.
 """
+
 import json
 import sys
 from pathlib import Path
 
-from stellar_sdk import Keypair, scval
-
 import bankfile_client as bf
 from company import UNIT, Company
+from stellar_sdk import Keypair, scval
 
 
 def make():

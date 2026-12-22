@@ -4,10 +4,12 @@
 |---|---|---|
 | `contract/` | the payment rules, on Stellar | Rust |
 | `server/` | reads files, shows the screens, writes statements | Python |
-| `server/readers/` | one module per kind of file | Python |
+| `server/bankfiles/` | reads payment files and writes the answers; [works without the rest](../server/bankfiles/README.md) | Python |
+| `contract/client/` | the contract for use in [your own contract](../contract/client/README.md) | Rust |
 | `wallet/` | the pages of a supplier's wallet opened with a fingerprint; `built/` is what the server shows | JavaScript |
-| `tests/attack/` | attempts to make the whole system pay wrongly | Python |
-| `tests/files/` | 20 public payment files with their sources | Python |
+| [`tests/attack/`](../tests/attack/README.md) | 77 attempts to make the whole system pay wrongly | Python |
+| [`tests/accounting/`](../tests/accounting/README.md) | the proof with two real accounting systems, downloaded unedited | Python |
+| [`tests/files/`](../tests/files/SOURCES.md) | 20 public payment files with their sources, read by our server and by a second reader | Python |
 
 Read [how-it-works.md](how-it-works.md) first.
 
@@ -21,6 +23,8 @@ wallet/test.sh                           # wallet with the real server, on testn
 python3 docs/check_claims.py             # does README.md still tell the truth?
 ```
 
+With two real accounting systems, on testnet: [tests/accounting](../tests/accounting/README.md). Attacks: [tests/attack](../tests/attack/README.md).
+
 On testnet, after `./start.sh test` has installed what is needed (6 to 8 minutes):
 
 ```
@@ -33,7 +37,7 @@ cd server && BANKFILE_TESTNET=1 .venv/bin/python -m pytest tests -k testnet
 
 A reader turns one kind of file into a list of payments. It only reports what the file says. Duplicates, suppliers and approvals are handled later, for every reader alike.
 
-1. Make `server/readers/paylist.py`. This one reads a small JSON list:
+1. Make `server/bankfiles/paylist.py`. This one reads a small JSON list:
 
 ```python
 """Reads {"id": "...", "payments": [{"iban", "name", "invoice", "amount", "currency"}]}."""
@@ -57,16 +61,16 @@ def read(data, filename, currency):
         raise BadFile("This is not a payment list we can read.") from e
 ```
 
-2. Add its name to `READERS` in `server/readers/__init__.py`, before `"table"`.
+2. Add its name to `READERS` in `server/bankfiles/__init__.py`, before `"table"`.
 3. Add a test beside `server/tests/test_reader.py`, with a real file if its licence allows.
 
-Rules: pass amounts on as text, never as a floating point number. Copy the invoice text exactly. When something is unclear, give the line a `problem` or raise `BadFile`; do not guess. `Line` in `server/readers/__init__.py` explains every field.
+Rules: pass amounts on as text, never as a floating point number. Copy the invoice text exactly. When something is unclear, give the line a `problem` or raise `BadFile`; do not guess. `Line` in `server/bankfiles/__init__.py` explains every field.
 
 ## Use the contract from another app
 
-You do not need our server. Any program that can call a Stellar contract can use it. [contract/INTERFACE.md](../contract/INTERFACE.md) has every function, the exact way to make the codes, the errors and the events.
+You do not need our server. The short ways are in [contract/client/README.md](../contract/client/README.md): ten lines for your own contract, and ten lines of Python. Any program that can call a Stellar contract can use it. [contract/INTERFACE.md](../contract/INTERFACE.md) has every function, the exact way to make the codes, the errors and the events.
 
-Every company has its own copy of the contract. `contract/testnet/bankfile_client.py` is a small client you can copy. This asks a contract for its settings and whether an invoice was paid:
+Every company has its own copy of the contract. This asks a contract for its settings and whether an invoice was paid:
 
 ```python
 import sys
@@ -74,7 +78,7 @@ sys.path.insert(0, "contract/testnet")
 import bankfile_client as bf
 from stellar_sdk import Keypair, scval
 
-CONTRACT = "CCFB4S3PXMSQXRANBWOPCUGBR6HYEFGEDNYZBVKV4OXGHEL4KQUYUE62"   # the one linked in README.md
+CONTRACT = "CDOM5XJQ5Y3NJ3HUOB5ESGAMM2U2BJWBO25R2YBJCI5J7F2C3O4ZBPIE"   # the one linked in README.md
 net, me = bf.Testnet(), Keypair.random()
 net.fund(me)                                   # free test money, only to be allowed to ask
 
@@ -84,15 +88,6 @@ print(net.view(me, CONTRACT, "paid", [scval.to_bytes(key)]))
 ```
 
 Save it as `ask.py` in the main folder and run `server/.venv/bin/python ask.py`. For making a company, linking suppliers, approving and paying, follow `contract/testnet/company.py` and `run_testnet.py`: they do all of it with throwaway keys.
-
-From another Rust contract, import the built file. The path starts at your own project folder:
-
-```rust
-mod bankfile {
-    soroban_sdk::contractimport!(file = "contract/wasm/bankfile.wasm");
-}
-// let paid = bankfile::Client::new(&env, &address).paid(&key);
-```
 
 Three things to get right:
 

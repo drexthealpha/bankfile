@@ -23,3 +23,7 @@ jobs:
       - name: What README.md says is still true
         run: python3 docs/check_claims.py
       - run: ./start.sh test
+      - name: The attack tests catch every broken copy of an honest model
+        run: python3 tests/attack/run.py self-check
+      - name: One style, no unused code
+        run: pipx run ruff==0.16.9 check . && pipx run ruff==0.16.9 format --check .

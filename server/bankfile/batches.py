@@ -1,4 +1,5 @@
 """Batches that wait for approval."""
+
 import json
 import time
 
@@ -12,14 +13,21 @@ APPROVAL_DAYS = 7
 class Batches:
     def _pay_line(self, line):
         supplier = self.store.one("SELECT * FROM suppliers WHERE id=?", line["supplier_id"])
-        return PayLine(tuple(bytes.fromhex(k) for k in json.loads(line["keys"])), line["seq"], bytes.fromhex(supplier["payee_hash"]), line["cents"],
-                       supplier["address"])
+        return PayLine(
+            tuple(bytes.fromhex(k) for k in json.loads(line["keys"])),
+            line["seq"],
+            bytes.fromhex(supplier["payee_hash"]),
+            line["cents"],
+            supplier["address"],
+        )
 
     def make_batch(self, who, file_id):
         """Freeze the ready lines of a file and ask for approval."""
         self.check_lines(file_id)
         with self.store.change():
-            lines = self.store.all("SELECT * FROM lines WHERE file_id=? AND state='ready' ORDER BY number, part", file_id)
+            lines = self.store.all(
+                "SELECT * FROM lines WHERE file_id=? AND state='ready' ORDER BY number, part", file_id
+            )
             if not lines:
                 raise Problem("No line of this file is ready.")
             pay_lines = [self._pay_line(line) for line in lines]
@@ -30,12 +38,34 @@ class Batches:
             expires = seen.expires if seen and seen.live else int(time.time()) + APPROVAL_DAYS * DAY
             batch_id = self.store.run(
                 "INSERT INTO batches(file_id, root, total, count, expires, approvals_needed, created_by, state)"
-                " VALUES(?,?,?,?,?,?,?,'waiting')", file_id, root.hex(), total, len(lines), expires, needed, who).lastrowid
-            self.store.run("UPDATE lines SET state='batched', batch_id=? WHERE file_id=? AND state='ready'", batch_id, file_id)
+                " VALUES(?,?,?,?,?,?,?,'waiting')",
+                file_id,
+                root.hex(),
+                total,
+                len(lines),
+                expires,
+                needed,
+                who,
+            ).lastrowid
+            self.store.run(
+                "UPDATE lines SET state='batched', batch_id=? WHERE file_id=? AND state='ready'", batch_id, file_id
+            )
             for position, line in enumerate(lines):
-                self.store.run("INSERT INTO batch_lines VALUES(?,?,?,?)", batch_id, position, line["id"],
-                               json.dumps([json.loads(line["keys"]), line["seq"], pay_lines[position].payee.hex(),
-                                           line["cents"], pay_lines[position].address]))
+                self.store.run(
+                    "INSERT INTO batch_lines VALUES(?,?,?,?)",
+                    batch_id,
+                    position,
+                    line["id"],
+                    json.dumps(
+                        [
+                            json.loads(line["keys"]),
+                            line["seq"],
+                            pay_lines[position].payee.hex(),
+                            line["cents"],
+                            pay_lines[position].address,
+                        ]
+                    ),
+                )
             self.store.note(who, f"sent batch {batch_id} for approval: {len(lines)} lines, {rules.money(total)}")
         self.read_batch(batch_id)
         return batch_id
@@ -45,7 +75,9 @@ class Batches:
         result = {}
         for row in self.store.all("SELECT * FROM batch_lines WHERE batch_id=? ORDER BY position", batch_id):
             keys, seq, payee, cents, address = json.loads(row["frozen"])
-            result[row["line_id"]] = PayLine(tuple(bytes.fromhex(k) for k in keys), seq, bytes.fromhex(payee), cents, address)
+            result[row["line_id"]] = PayLine(
+                tuple(bytes.fromhex(k) for k in keys), seq, bytes.fromhex(payee), cents, address
+            )
         return result
 
     def _batch(self, batch_id):
@@ -63,19 +95,26 @@ class Batches:
         live = view.approvers if view and view.live else ()
         # How many must approve is fixed by the first approval. Until then it depends on what one person approved lately.
         needed = view.needs_two if live else batch["total"] > self._ledger(self.ledger.left_for_one)
-        linkers = self._ledger(self.ledger.for_each, self.ledger.linked_by, {p.payee for p in self._batch_lines(batch_id).values()})
+        linkers = self._ledger(
+            self.ledger.for_each, self.ledger.linked_by, {p.payee for p in self._batch_lines(batch_id).values()}
+        )
         linkers = sorted({who for who in linkers.values() if who})
         needed = needed or (len(live) == 1 and live[0] in linkers)  # who linked a supplier cannot pay it alone
         known = {a["address"] for a in self.store.all("SELECT address FROM approvals WHERE batch_id=?", batch_id)}
         gone = known - set(self._ledger(self.ledger.approvers)) if known - set(live) else ()
         with self.store.change() as db:
-            db.execute("UPDATE batches SET approvals_needed=?, linkers=? WHERE id=?", (1 + needed, json.dumps(linkers), batch_id))
+            db.execute(
+                "UPDATE batches SET approvals_needed=?, linkers=? WHERE id=?",
+                (1 + needed, json.dumps(linkers), batch_id),
+            )
             batch = self._batch(batch_id)
             db.executemany("DELETE FROM approvals WHERE batch_id=? AND address=?", [(batch_id, a) for a in gone])
             for address in live:
                 user = self.store.one("SELECT name FROM users WHERE address=?", address)
-                db.execute("INSERT OR IGNORE INTO approvals(batch_id, address, who) VALUES(?,?,?)",
-                           (batch_id, address, user["name"] if user else address))
+                db.execute(
+                    "INSERT OR IGNORE INTO approvals(batch_id, address, who) VALUES(?,?,?)",
+                    (batch_id, address, user["name"] if user else address),
+                )
             if view and not view.live and view.expires == batch["expires"]:
                 self._close(batch_id, "expired" if view.expires <= time.time() else "cancelled")
             elif batch["expires"] <= time.time():
@@ -90,8 +129,10 @@ class Batches:
         """End a batch. Lines that were not sent go back to be judged again."""
         if self.store.one("SELECT 1 FROM lines WHERE batch_id=? AND state='sending'", batch_id):
             return
-        self.store.run("UPDATE lines SET state='held', hold=NULL, reason='', batch_id=NULL WHERE batch_id=? AND state='batched'",
-                       batch_id)
+        self.store.run(
+            "UPDATE lines SET state='held', hold=NULL, reason='', batch_id=NULL WHERE batch_id=? AND state='batched'",
+            batch_id,
+        )
         self.store.run("UPDATE batches SET state=? WHERE id=?", state, batch_id)
 
     def withdraw(self, who, batch_id):

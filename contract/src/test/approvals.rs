@@ -1,0 +1,283 @@
+//! Rule 4: approvals fix every detail, and one person alone may approve only so much.
+
+use super::*;
+
+// ---- Rule 4: approvals fix every detail ----
+
+#[test]
+fn rule4_one_approval_is_enough_up_to_the_limit() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    c.pay_one(c.line(10, 1, 1, LIMIT));
+    assert_eq!(c.balance(&supplier), LIMIT);
+}
+
+#[test]
+fn rule4_above_the_limit_a_second_person_must_approve() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let total = LIMIT + 1;
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, total)]);
+    assert_refused!(
+        c.contract.try_pay(&root, &lines),
+        Error::SecondApprovalNeeded
+    );
+    let approve =
+        |total: i128, who: &Address| c.contract.try_approve(&root, &total, &1, &EXPIRES, who);
+    assert_refused!(approve(total, &c.alice), Error::SamePerson);
+    assert_refused!(approve(total + 1, &c.bob), Error::BatchMismatch);
+    assert_refused!(
+        c.contract.try_pay(&root, &lines),
+        Error::SecondApprovalNeeded
+    );
+    assert!(approve(total, &c.bob).is_ok());
+    assert_refused!(approve(total, &c.carol), Error::AlreadyApproved);
+    c.contract.pay(&root, &lines);
+    assert_eq!(c.balance(&supplier), total);
+}
+
+#[test]
+fn rule4_any_changed_detail_is_refused() {
+    let c = Company::new();
+    c.supplier(1);
+    c.supplier(2);
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 100), c.line(11, 1, 2, 200)]);
+    let good = lines.get(0).unwrap();
+    let changed = [
+        Line {
+            amount: 101,
+            ..good.clone()
+        },
+        Line {
+            payee_hash: c.hash(2),
+            ..good.clone()
+        },
+        Line {
+            keys: vec![&c.env, c.hash(12)],
+            ..good.clone()
+        },
+        Line {
+            seq: 2,
+            ..good.clone()
+        },
+        Line {
+            proof: vec![&c.env],
+            ..good.clone()
+        },
+    ];
+    for line in changed {
+        assert_refused!(
+            c.contract.try_pay(&root, &vec![&c.env, line]),
+            Error::LineNotInBatch
+        );
+    }
+    c.contract.pay(&root, &lines);
+}
+
+#[test]
+fn rule4_a_line_is_bound_to_the_token() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let line = c.line(10, 1, 1, 100);
+    let other_token = Address::generate(&c.env);
+    let root = merkle::leaf(&c.env, &line, &supplier, &other_token);
+    c.contract.approve(&root, &100, &1, &EXPIRES, &c.alice);
+    assert_refused!(
+        c.contract.try_pay(&root, &vec![&c.env, line]),
+        Error::LineNotInBatch
+    );
+}
+
+#[test]
+fn rule4_one_bad_line_stops_the_whole_call() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let (root, mut lines) = c.approved(std::vec![c.line(10, 1, 1, 100), c.line(11, 1, 1, 200)]);
+    let mut bad = lines.get(1).unwrap();
+    bad.amount += 1;
+    lines.set(1, bad);
+    assert_refused!(c.contract.try_pay(&root, &lines), Error::LineNotInBatch);
+    assert_eq!(c.balance(&supplier), 0);
+    assert_eq!(c.contract.paid(&c.hash(10)).count, 0);
+}
+
+#[test]
+fn rule4_understated_totals_and_counts_are_refused() {
+    let c = Company::new();
+    c.supplier(1);
+    let mut lines = std::vec![c.line(10, 1, 1, 900), c.line(11, 1, 1, 900)];
+    let root = c.seal(&mut lines);
+    let lines = Vec::from_slice(&c.env, &lines);
+    let attempts = [
+        (1_000, 2, Error::OverBatchTotal), // sum is above the approved total
+        (1_000, 1, Error::BatchMismatch),  // first line already completes the count
+        (900, 1, Error::OverBatchTotal),   // more lines than approved
+    ];
+    for (total, count, error) in attempts {
+        for who in [&c.alice, &c.bob] {
+            c.contract.approve(&root, &total, &count, &EXPIRES, who);
+        }
+        assert_refused!(c.contract.try_pay(&root, &lines), error);
+        c.contract.cancel(&root, &c.alice);
+    }
+}
+
+#[test]
+fn rule4_zero_negative_and_empty_are_refused() {
+    let c = Company::new();
+    c.supplier(1);
+    let root = c.hash(99);
+    for (total, count) in [(0, 1), (-1, 1), (i128::MIN, 1), (5, 0)] {
+        assert_refused!(
+            c.contract
+                .try_approve(&root, &total, &count, &EXPIRES, &c.alice),
+            Error::BadAmount
+        );
+    }
+    c.contract.approve(&root, &5, &1, &EXPIRES, &c.alice);
+    for amount in [0, -1, i128::MIN] {
+        let lines = vec![&c.env, c.line(10, 1, 1, amount)];
+        assert_refused!(c.contract.try_pay(&root, &lines), Error::BadAmount);
+    }
+    assert_refused!(c.contract.try_pay(&root, &vec![&c.env]), Error::NoLines);
+}
+
+#[test]
+fn rule4_sums_that_overflow_are_refused() {
+    let c = Company::new();
+    c.supplier(1);
+    // Within one batch.
+    let mut lines = std::vec![c.line(10, 1, 1, 5), c.line(11, 1, 1, i128::MAX)];
+    let root = c.seal(&mut lines);
+    for who in [&c.alice, &c.bob] {
+        c.contract.approve(&root, &i128::MAX, &2, &EXPIRES, who);
+    }
+    let lines = Vec::from_slice(&c.env, &lines);
+    assert_refused!(c.contract.try_pay(&root, &lines), Error::Overflow);
+
+    // Across payments on one key.
+    c.pay_one(c.line(20, 1, 1, 5));
+    c.contract
+        .approve_repeat(&c.hash(20), &2, &i128::MAX, &c.hash(1), &c.bob);
+    let (root, lines) = c.approved(std::vec![c.line(20, 2, 1, i128::MAX)]);
+    c.contract
+        .approve(&root, &i128::MAX, &1, &EXPIRES, &c.carol);
+    assert_refused!(c.contract.try_pay(&root, &lines), Error::Overflow);
+}
+
+#[test]
+fn rule4_a_payment_above_the_balance_is_refused_and_not_recorded() {
+    let c = Company::new();
+    c.supplier(1);
+    let total = FUNDS + 1;
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, total)]);
+    c.contract.approve(&root, &total, &1, &EXPIRES, &c.bob);
+    assert!(c.contract.try_pay(&root, &lines).is_err());
+    assert_eq!(c.contract.paid(&c.hash(10)).count, 0);
+}
+
+#[test]
+fn rule4_only_approvers_can_approve_and_they_must_sign() {
+    let c = Company::new();
+    let approve = |who: &Address| c.contract.try_approve(&c.hash(99), &5, &1, &EXPIRES, who);
+    assert_refused!(approve(&Address::generate(&c.env)), Error::NotApprover);
+    c.env.set_auths(&[]);
+    assert!(approve(&c.alice).is_err());
+    assert_eq!(c.contract.batch(&c.hash(99)), None);
+}
+
+#[test]
+fn rule4_an_unknown_batch_is_refused() {
+    let c = Company::new();
+    c.supplier(1);
+    let lines = vec![&c.env, c.line(10, 1, 1, 5)];
+    assert_refused!(
+        c.contract.try_pay(&c.hash(99), &lines),
+        Error::BatchNotFound
+    );
+}
+
+// ---- Rule 4: what one person may approve within the window ----
+
+#[test]
+fn window_a_split_payment_needs_a_second_person() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let (first, first_lines) = c.approved_by(&c.alice, 10, LIMIT - 1);
+    assert_eq!(c.contract.left_for_one(), 1);
+    let (second, second_lines) = c.approved_by(&c.alice, 11, 2);
+    c.contract.pay(&first, &first_lines);
+    assert_refused!(
+        c.contract.try_pay(&second, &second_lines),
+        Error::SecondApprovalNeeded
+    );
+    // A batch that needs two uses up nothing. The last unit is still free.
+    let (third, third_lines) = c.approved_by(&c.alice, 12, 1);
+    c.contract.pay(&third, &third_lines);
+    c.again(&second, &c.bob);
+    c.contract.pay(&second, &second_lines);
+    assert_eq!(c.balance(&supplier), LIMIT + 2);
+}
+
+#[test]
+fn window_two_people_cannot_split_a_payment_between_them() {
+    let c = Company::new();
+    c.supplier(1);
+    c.approved_by(&c.alice, 10, 600);
+    let (root, lines) = c.approved_by(&c.bob, 11, 600);
+    assert_refused!(
+        c.contract.try_pay(&root, &lines),
+        Error::SecondApprovalNeeded
+    );
+}
+
+#[test]
+fn window_it_rolls_and_has_no_edge_to_split_across() {
+    let c = Company::new();
+    c.supplier(1);
+    let at = |seconds: u64| c.env.ledger().set_timestamp(START + seconds);
+    c.approved_by(&c.alice, 10, 400);
+    at(WINDOW / 2);
+    c.approved_by(&c.alice, 11, 600);
+    at(WINDOW - 1);
+    assert_eq!(c.contract.left_for_one(), 0);
+    at(WINDOW);
+    assert_eq!(c.contract.left_for_one(), 400);
+    at(WINDOW + WINDOW / 2 - 1);
+    assert_eq!(c.contract.left_for_one(), 400);
+    at(WINDOW + WINDOW / 2);
+    assert_eq!(c.contract.left_for_one(), LIMIT);
+}
+
+#[test]
+fn window_cancelling_or_waiting_does_not_undo_the_decision() {
+    let c = Company::new();
+    c.supplier(1);
+    let (used, _) = c.approved_by(&c.alice, 10, LIMIT);
+    c.contract.cancel(&used, &c.alice);
+    assert_eq!(c.contract.left_for_one(), 0);
+    let (root, lines) = c.approved_by(&c.alice, 11, 1);
+    let expires = START + 2 * WINDOW;
+    c.contract.cancel(&root, &c.alice);
+    c.contract.approve(&root, &1, &1, &expires, &c.alice);
+    c.env.ledger().set_timestamp(START + WINDOW);
+    assert_eq!(c.contract.left_for_one(), LIMIT);
+    assert_refused!(
+        c.contract.try_pay(&root, &lines),
+        Error::SecondApprovalNeeded
+    );
+}
+
+#[test]
+fn window_many_small_batches_cannot_fill_the_list_and_block_approvals() {
+    let c = Company::new();
+    c.supplier(1);
+    for key in 1..=MAX_ALONE as u8 {
+        c.approved_by(&c.alice, key, 1);
+    }
+    assert_eq!(c.contract.left_for_one(), 0);
+    let (root, lines) = c.approved_by(&c.alice, 200, 1);
+    assert!(c.contract.batch(&root).unwrap().needs_two);
+    c.again(&root, &c.bob);
+    c.contract.pay(&root, &lines);
+}

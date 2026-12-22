@@ -1,4 +1,5 @@
 """The supplier's wallet pages and their small JSON interface. The pages are built from ../../wallet (see its README)."""
+
 import base64
 import hashlib
 import json
@@ -49,12 +50,26 @@ def wallet_pages(wallets):
 
     def _page(html, more=""):
         """Inline scripts and styles run only if they are exactly the ones in the file."""
+
         def allowed(tag):
             texts = re.findall(rf"<{tag}(?: type=\"module\")?>(.+?)</{tag}>", html, re.DOTALL)
-            return " ".join(["'self'", *(f"'sha256-{base64.b64encode(hashlib.sha256(t.encode()).digest()).decode()}'" for t in texts)])
-        return Response(html, mimetype="text/html", headers={"Content-Security-Policy": (
-            f"default-src 'none'; script-src {allowed('script')}; style-src {allowed('style')}; img-src 'self' data:; "
-            f"connect-src 'self' {RPC} {more}; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")})
+            return " ".join(
+                [
+                    "'self'",
+                    *(f"'sha256-{base64.b64encode(hashlib.sha256(t.encode()).digest()).decode()}'" for t in texts),
+                ]
+            )
+
+        return Response(
+            html,
+            mimetype="text/html",
+            headers={
+                "Content-Security-Policy": (
+                    f"default-src 'none'; script-src {allowed('script')}; style-src {allowed('style')}; img-src 'self' data:; "
+                    f"connect-src 'self' {RPC} {more}; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+                )
+            },
+        )
 
     @pages.get("/<name>")
     def file(name):

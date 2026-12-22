@@ -1,4 +1,5 @@
 """What a start does when the network has changed since the last one. No network here; test_testnet.py does it for real."""
+
 from types import SimpleNamespace
 
 import pytest
@@ -21,13 +22,20 @@ def ledger(tmp_path):
         if tell:
             tell(9 * LUMEN)
         return Prepared("t", "", 0, 7 * LUMEN)
+
     made._run = run
     return made
 
 
-@pytest.mark.parametrize("live_until, state, words", [
-    (900_000, "live", "used as it is"), (0, "asleep", "Waking it up: done, for 7.00"), (100_010, "asleep", "Waking"),
-    (None, "missing", "Uploading it: done, for 7.00 free test lumens")])
+@pytest.mark.parametrize(
+    "live_until, state, words",
+    [
+        (900_000, "live", "used as it is"),
+        (0, "asleep", "Waking it up: done, for 7.00"),
+        (100_010, "asleep", "Waking"),
+        (None, "missing", "Uploading it: done, for 7.00 free test lumens"),
+    ],
+)
 def test_the_code_is_used_woken_or_uploaded(ledger, capsys, live_until, state, words):
     entries = [] if live_until is None else [SimpleNamespace(live_until_ledger=live_until)]
     ledger._call = lambda *_: SimpleNamespace(entries=entries, latest_ledger=100_000)
@@ -43,7 +51,9 @@ def test_enough_test_accounts_are_made_for_a_dear_step(ledger):
     ledger._fund = lambda address: None
     ledger.top_up("G", 25_000 * LUMEN)
     assert len(ledger.ran) == 3
-    with pytest.raises(LedgerDown, match="too dear today. This step needs 1000000 more .* at most 100000. Nothing was paid"):
+    with pytest.raises(
+        LedgerDown, match="too dear today. This step needs 1000000 more .* at most 100000. Nothing was paid"
+    ):
         ledger.top_up("G", 10**6 * LUMEN)
 
 
@@ -62,6 +72,7 @@ def test_the_fee_account_is_refilled_before_it_is_empty(service, people, capsys)
 
     def closed():
         raise LedgerDown("friendbot is closed.")
+
     ledger.refill = closed
     service.recover()  # payments go on, and the warning is plain
     assert "WARNING: only 1000 lumens are left for network fees" in capsys.readouterr().out

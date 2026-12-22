@@ -1,38 +1,18 @@
 # Contract interface
 
-## Changes since 3a1d53bf
-
-`3a1d53bf` is the start of the SHA-256 of the earlier `wasm/bankfile.wasm`. A contract made from it keeps the old interface. The file in `wasm/` now is the new code, `1ef6434d`; it is already uploaded to testnet.
-
-1. **Setup has a fifth argument:** `__constructor(approvers, token, limit, change_wait, window: u64)`. `window` is in seconds, for example 86400. `config()` returns it too.
-2. **The limit now counts over the window.** Batches approved by one person alone, whoever that was, add up over the last `window` seconds. A batch that would take the sum above `limit` needs two approvers. So "needs two" is no longer `total > limit`:
-   * before the first approval: `total > left_for_one()` (new view, `i128`);
-   * after it: `batch(root).needs_two` (new field, fixed at the first approval).
-3. **Approvers can change.** New calls `request_approver_change(remove, add, by)`, `cancel_approver_change(remove, add, by)`, `apply_approver_change(remove, add)` and view `approver_change(remove, add)`. Read the current list from `config().approvers`, do not keep your own.
-4. **An approval counts only while its signer is an approver.** `pay` checks this each time. If someone in `batch.first` or `batch.second` is no longer in `config().approvers`, ignore that approval; another approver may call `approve` with the same numbers.
-5. `Change` has a new field `second: Option<Address>`. `by` is now who asked first.
-6. New error 30 `TooFewApprovers`. New events `approver_change_requested`, `approver_change_applied`, `approver_change_cancelled`.
-7. **Nothing is renewed any more**, so a payment costs far less. An entry unused for 7 days on testnet is archived, and the next call that needs it restores it. Simulating before sending does this by itself. See "Rent".
-8. **A resource fee can pass 429 lumens**, the most a plain transaction can carry (seen today for uploading the code). Such a transaction must be sent inside a fee bump; `Testnet.send` in `testnet/bankfile_client.py` shows how.
-9. **Who linked a supplier cannot pay that supplier alone.** `pay` refuses the line with new error 31 `OnlyLinkerApproved`. New view `linked_by(payee_hash) -> Option<Address>`: before a batch is approved, ask for a second approver if the only one equals `linked_by` of any line. The second approval is accepted even when `needs_two` is false.
-
-Nothing else changed: hashes, batch root, `Line`, `Paid`, `pay`, `approve` and all other calls are as before.
-
 One contract instance serves one company. It holds the company's tokens and pays only what the company's people approved.
 Times are unix seconds. Amounts are whole token units (7 decimals for a Stellar asset: 1250.00 = 12500000000).
 
 ## Functions
-
-Names marked `+` were added to the agreed list; the reason is in "Differences from the agreed list".
 
 ```rust
 __constructor(approvers: Vec<Address>, token: Address, limit: i128, change_wait: u64, window: u64)
 
 // Payees
 link_payee(payee_hash: BytesN<32>, address: Address, approver: Address)     // signed by address AND approver
-request_change(payee_hash: BytesN<32>, new: Address, by: Address)           // + `by`: old address, or an approver (two needed)
+request_change(payee_hash: BytesN<32>, new: Address, by: Address)           // `by`: old address, or an approver (two needed)
 apply_change(payee_hash: BytesN<32>)                                        // anyone, after the wait
-cancel_change(payee_hash: BytesN<32>, by: Address)                          // + old address or one approver
+cancel_change(payee_hash: BytesN<32>, by: Address)                          // old address or one approver
 
 // Approvers. At least one of remove and add must be given; both together replace one person.
 request_approver_change(remove: Option<Address>, add: Option<Address>, by: Address)   // two approvers, one call each
@@ -53,13 +33,13 @@ resume(approver: Address) -> bool                                           // t
 paid(key: BytesN<32>) -> Paid                                               // all zero when never paid
 payee(payee_hash: BytesN<32>) -> Option<Address>
 batch(batch_root: BytesN<32>) -> Option<Batch>
-change(payee_hash: BytesN<32>) -> Option<Change>                            // +
-repeat(key: BytesN<32>) -> Option<Repeat>                                   // + unused repeat approval
+change(payee_hash: BytesN<32>) -> Option<Change>
+repeat(key: BytesN<32>) -> Option<Repeat>                                   // unused repeat approval
 linked_by(payee_hash: BytesN<32>) -> Option<Address>                        // whose approval alone does not pay this supplier
 approver_change(remove: Option<Address>, add: Option<Address>) -> Option<ApproverChange>
 left_for_one() -> i128                                                      // largest batch one person may approve alone now
-config() -> Config                                                          // +
-line_hash(line: Line) -> BytesN<32>                                         // + the hash the contract expects
+config() -> Config
+line_hash(line: Line) -> BytesN<32>                                         // the hash the contract expects
 
 struct Line   { keys: Vec<BytesN<32>>, seq: u32, payee_hash: BytesN<32>, amount: i128, proof: Vec<BytesN<32>> }   // 1 to 20 keys
 struct Paid   { total: i128, count: u32, last_seq: u32, joined: u32 }       // joined: invoices in the first payment
@@ -94,7 +74,7 @@ node = SHA256(0x01 || smaller child || larger child)      // children compared a
 
 Pair neighbours left to right; an odd last node moves up unchanged. One line: root = leaf, proof = [].
 `proof` lists sibling hashes from the leaf up; levels where the node moved up add nothing.
-`||` joins bytes. In Python: `scval.to_address(a).to_xdr_bytes()`. Working code: `testnet/bankfile_client.py`.
+`||` joins bytes. In Python: `scval.to_address(a).to_xdr_bytes()`. Working code: `testnet/bankfile_client.py`. **From your own contract or script:** [client/README.md](client/README.md), ten lines each.
 
 The payee's address is inside the leaf. If the address changes after approval the line fails; make a new batch.
 
@@ -152,7 +132,8 @@ The server cannot use an approver's signature for another batch, or a second tim
 * While paused only `resume`, `cancel`, `cancel_change`, `pause`, the three calls that change approvers, and views work.
 * One bad line refuses the whole `pay` call. Simulate first, drop or hold the bad line, send the rest. A payee with no trustline for the token fails inside the token contract, with that contract's error.
 * **After a crash:** a key counts as paid at `seq` when `paid(key).last_seq >= seq`. Never decide from the server's own records. If every key of a line is paid, do not send the line. If only some are, another line paid them: hold it. Sending a paid line again is refused.
-* **Signing for a second person** (the approver in `link_payee`): testnet simulation now returns credentials of type `ADDRESS_V2`. Read them from `credentials.address_v2`, not only `credentials.address`, or the entry goes out unsigned and fails with `Error(Auth, InvalidAction)`.
+* **A resource fee can pass 429 lumens**, the most a plain transaction can carry. Such a transaction must be sent inside a fee bump; `Testnet.send` in `testnet/bankfile_client.py` shows how.
+* **Signing for a second person** (the approver in `link_payee`): testnet simulation returns credentials of type `ADDRESS_V2`. Read them from `credentials.address_v2`, not only `credentials.address`, or the entry goes out unsigned and fails with `Error(Auth, InvalidAction)`.
 * **Ask `paid`, never read the ledger entry yourself.** An archived record can look missing to a program that reads entries directly. The contract and its views always see it.
 * Unspent money leaves only as a payment. To take it back, link the company's own address as a payee and pay it.
 
@@ -204,13 +185,11 @@ First topic is the name; `*` marks further topics; the rest is a map.
 
 A refused call changes nothing, so it leaves no event: the error code is the record. RPC servers keep events for a limited time; use `paid` for the truth.
 
-## Differences from the agreed list
+## Why it is made this way
 
-* `request_change` has `by`: rule 5 says who may ask, so the contract must know who signed.
-* `cancel_change` is new: the wait protects nobody unless someone can stop a wrong change.
-* `change`, `repeat`, `config`, `line_hash` are read-only helpers.
-* `Line.keys` replaces `Line.key` (agreed 22 Dec), and `Paid.joined` is new.
-* Keys use HMAC with the salt instead of plain SHA-256, to meet rule 1 and rule 6 together.
+* `request_change` names who asks, because the supplier's old address may ask alone and an approver may not.
+* A waiting change can be cancelled. The wait protects nobody unless someone can stop a wrong change.
+* Keys are made with a secret (HMAC), not with a plain hash. Invoice numbers are easy to guess, so anyone could test a plain hash.
 
 ## Deployed test copy
 
@@ -227,12 +206,8 @@ Its approvers were throwaway keys that no longer exist. Deploy your own copy to 
 
 Nearly all of a payment's cost is rent for the new paid record. The contract pays for the shortest life the network allows and renews nothing.
 
-| | Shortest life (now) | 180 days (before) |
-|---|---|---|
-| Rent for each record | 7 days on testnet, 120 days on mainnet | about 26 times as much on testnet, 1.5 times on mainnet |
-| Code and settings | paid again only after 7 unused days | renewed for 30 days by the first call of each day |
-| A record that is needed later | restored by the call that needs it, which pays about one new record | still there |
-| Can a paid invoice look unpaid? | No. The network runs no call on an archived record before it is restored | No |
+* An entry that nobody uses for 7 days on testnet (120 on mainnet) is archived. The call that needs it later restores it and pays about as much as for a new record. Simulating before sending does this by itself.
+* **An archived record cannot look unpaid.** The network runs no call on it before it is restored.
 
 **What is shown:** a unit test lets every record be archived and then tries to pay again: refused (`rule8_an_archived_paid_record...`). On testnet it cannot be shown before 30 December 2026, because 7 days is the shortest life. A paid record was left there for it; from that day until 19 January 2027 run `python testnet/archived_record.py check testnet/archived_record.json`.
 
@@ -246,9 +221,9 @@ Nearly all of a payment's cost is rent for the new paid record. The contract pay
 
 Each line went to a different supplier with a normal account. Use at most 25 lines per call, and fewer when lines carry many invoices: a call that must also restore archived suppliers writes more entries.
 
-**These prices change by the hour.** Testnet's stored data passed its target of 7 GB on this day, and above it the network raises rent steeply. Uploading almost the same code cost 758 lumens at 10:15 UTC and 2,667 at 11:38. Later uploads of the same code are nearly free while it is on the network.
+**These prices change by the hour.** Above 7 GB of stored data the network raises rent steeply, and testnet passed that on this day: uploading almost the same code cost 758 lumens at 10:15 UTC and 2,667 at 11:38. Uploading code that is already there is nearly free.
 
-* 25 lines: 31.5 lumens at about 10:43 UTC, 69 about two hours later. At 10:46 the earlier contract paid 352 for 10 lines.
+* 25 lines: 31.5 lumens at about 10:43 UTC, 69 about two hours later.
 * Creating a contract from uploaded code and linking a supplier cost one to a few lumens each. The table above is from the later run.
 * On mainnet the same upload was estimated at 52 lumens on this day. Payments there were not measured.
 

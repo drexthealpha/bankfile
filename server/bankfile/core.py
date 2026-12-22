@@ -1,4 +1,5 @@
 """What every part of the payment core shares."""
+
 from dataclasses import dataclass
 
 DAY = 86400

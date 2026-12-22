@@ -1,4 +1,5 @@
 """Builds payment files and acts as the people who sign. Test keys are made on the spot and never stored."""
+
 import base64
 import hashlib
 from decimal import Decimal
@@ -16,16 +17,20 @@ def pain(rows, msg="M1", version="03", count=None, total=None, own=OWN, date="20
     for n, row in enumerate(rows, 1):
         iban, name, amount, reference, currency = (*row, "EUR")[:5]
         remittance = f"<RmtInf><Ustrd>{escape(reference)}</Ustrd></RmtInf>" if reference else ""
-        lines += (f'<CdtTrfTxInf><PmtId><EndToEndId>{msg}-{n}</EndToEndId></PmtId><Amt><InstdAmt Ccy="{currency}">{amount}</InstdAmt></Amt>'
-                  f"<Cdtr><Nm>{escape(name)}</Nm></Cdtr><CdtrAcct><Id><IBAN>{iban}</IBAN></Id></CdtrAcct>{remittance}</CdtTrfTxInf>")
+        lines += (
+            f'<CdtTrfTxInf><PmtId><EndToEndId>{msg}-{n}</EndToEndId></PmtId><Amt><InstdAmt Ccy="{currency}">{amount}</InstdAmt></Amt>'
+            f"<Cdtr><Nm>{escape(name)}</Nm></Cdtr><CdtrAcct><Id><IBAN>{iban}</IBAN></Id></CdtrAcct>{remittance}</CdtTrfTxInf>"
+        )
     count = len(rows) if count is None else count
     total = sum(Decimal(r[2]) for r in rows) if total is None else total
     bic = "BIC" if version == "03" else "BICFI"
     day = date if int(version) < 8 else f"<Dt>{date}</Dt>"
-    return (f'<?xml version="1.0" encoding="UTF-8"?>{head}<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.{version}"><CstmrCdtTrfInitn>'
-            f"<GrpHdr><MsgId>{msg}</MsgId><CreDtTm>2026-01-02T10:00:00</CreDtTm><NbOfTxs>{count}</NbOfTxs><CtrlSum>{total}</CtrlSum><InitgPty><Nm>Us</Nm></InitgPty></GrpHdr>"
-            f"<PmtInf><PmtInfId>P-{msg}</PmtInfId><PmtMtd>TRF</PmtMtd><ReqdExctnDt>{day}</ReqdExctnDt><Dbtr><Nm>Us</Nm></Dbtr><DbtrAcct><Id><IBAN>{own}</IBAN></Id></DbtrAcct>"
-            f"<DbtrAgt><FinInstnId><{bic}>ABNANL2A</{bic}></FinInstnId></DbtrAgt>{lines}</PmtInf></CstmrCdtTrfInitn></Document>").encode()
+    return (
+        f'<?xml version="1.0" encoding="UTF-8"?>{head}<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.{version}"><CstmrCdtTrfInitn>'
+        f"<GrpHdr><MsgId>{msg}</MsgId><CreDtTm>2026-01-02T10:00:00</CreDtTm><NbOfTxs>{count}</NbOfTxs><CtrlSum>{total}</CtrlSum><InitgPty><Nm>Us</Nm></InitgPty></GrpHdr>"
+        f"<PmtInf><PmtInfId>P-{msg}</PmtInfId><PmtMtd>TRF</PmtMtd><ReqdExctnDt>{day}</ReqdExctnDt><Dbtr><Nm>Us</Nm></Dbtr><DbtrAcct><Id><IBAN>{own}</IBAN></Id></DbtrAcct>"
+        f"<DbtrAgt><FinInstnId><{bic}>ABNANL2A</{bic}></FinInstnId></DbtrAgt>{lines}</PmtInf></CstmrCdtTrfInitn></Document>"
+    ).encode()
 
 
 def sign(key: Keypair, request: dict) -> bytes:
@@ -43,8 +48,9 @@ class People:
 
     def add(self, name, role="approver"):
         key = self.keys[name] = Keypair.random() if role == "approver" else None
-        self.service.store.run("INSERT INTO users(name, role, password, address) VALUES(?,?,'x:x',?)", name, role,
-                               key and key.public_key)
+        self.service.store.run(
+            "INSERT INTO users(name, role, password, address) VALUES(?,?,'x:x',?)", name, role, key and key.public_key
+        )
         return key and key.public_key
 
     def user(self, name):

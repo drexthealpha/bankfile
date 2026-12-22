@@ -1,4 +1,5 @@
 """Asking the contract for payments it must refuse, so that the guided demo can show the refusals."""
+
 import time
 
 from stellar_sdk import FeeBumpTransactionEnvelope, TransactionBuilder, parse_transaction_envelope_from_xdr, scval
@@ -12,18 +13,26 @@ class Cheats:
     def try_pay(self, root, line, batch, sent, changed_cents=None):
         """Ask the contract for a payment it must refuse. `sent` is the transaction that paid this line."""
         envelope = parse_transaction_envelope_from_xdr(sent, PASSPHRASE)
-        plain = envelope.transaction.inner_transaction_envelope if isinstance(envelope, FeeBumpTransactionEnvelope) else envelope
+        plain = (
+            envelope.transaction.inner_transaction_envelope
+            if isinstance(envelope, FeeBumpTransactionEnvelope)
+            else envelope
+        )
         like = plain.transaction.soroban_data
         return self._try("pay", self._pay_arguments(root, [line], batch, changed_cents), like)
 
     def try_change(self, payee):
         """The server alone, with the only key it has, asks to send a supplier's money to itself."""
         own = scval.to_address(self._key("sender").public_key)
-        return self._try("request_change", [scval.to_bytes(payee), own, own], self._simulate("payee", [scval.to_bytes(payee)])[1])
+        return self._try(
+            "request_change", [scval.to_bytes(payee), own, own], self._simulate("payee", [scval.to_bytes(payee)])[1]
+        )
 
     def _simulate(self, function, arguments):
         """(error text, what the call reads and writes) of a call from the server's own account."""
-        builder = TransactionBuilder(self._call(self.rpc.load_account, self._key("sender").public_key), PASSPHRASE, BASE_FEE)
+        builder = TransactionBuilder(
+            self._call(self.rpc.load_account, self._key("sender").public_key), PASSPHRASE, BASE_FEE
+        )
         self._invoke(function, arguments)(builder)
         answer = self._call(self.rpc.simulate_transaction, builder.set_timeout(SEND_SECONDS).build())
         return answer.error, answer.transaction_data and X.SorobanTransactionData.from_xdr(answer.transaction_data)
@@ -43,7 +52,9 @@ class Cheats:
         builder.set_soroban_data(like)
         envelope = builder.set_timeout(SEND_SECONDS).build()
         envelope.sign(sender)
-        prepared = Prepared(envelope.hash_hex(), envelope.to_xdr(), envelope.transaction.preconditions.time_bounds.max_time)
+        prepared = Prepared(
+            envelope.hash_hex(), envelope.to_xdr(), envelope.transaction.preconditions.time_bounds.max_time
+        )
         self.send(prepared)
         while (outcome := self.outcome(prepared)) == "unknown":
             time.sleep(1)

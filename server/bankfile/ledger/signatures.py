@@ -1,0 +1,171 @@
+"""What people sign: drafted here, signed in their browser or wallet, and put together again here.
+
+An operation is a plain dict, because it waits in the database between those steps."""
+
+import binascii
+
+from stellar_sdk import Address, Asset, Keypair, TransactionBuilder, TransactionEnvelope, auth, scval
+from stellar_sdk import xdr as X
+from stellar_sdk.decorated_signature import DecoratedSignature
+from stellar_sdk.exceptions import BadSignatureError
+
+from . import LedgerRefused, Prepared, signed_digest
+from .testnet import BASE_FEE, LEDGERS_PER_DAY, PASSPHRASE, SEND_SECONDS, UNITS_PER_CENT
+
+SIGNATURE_LEDGERS = 8 * LEDGERS_PER_DAY  # a supplier's signature waits for the approver
+
+
+def optional(address):
+    return scval.to_address(address) if address else scval.to_void()
+
+
+class Signatures:
+    def draft(self, action, signers, **args):
+        if action == "accept_token":
+            return self._draft_trustline(args["address"])
+        if action == "approver_apply":
+            self._fund(args["add"])  # a new approver's account must exist before it can sign
+        function, arguments = self._arguments(action, signers, args)
+        builder = TransactionBuilder(
+            self._call(self.rpc.load_account, self._key("sender").public_key), PASSPHRASE, BASE_FEE
+        )
+        self._invoke(function, arguments)(builder)
+        answer = self._call(self.rpc.simulate_transaction, builder.set_timeout(SEND_SECONDS).build())
+        if answer.error:
+            raise self._refusal(answer.error)
+        until = answer.latest_ledger + SIGNATURE_LEDGERS
+        entries = {}
+        for raw in answer.results[0].auth or []:
+            entry = X.SorobanAuthorizationEntry.from_xdr(raw)
+            credentials = auth._get_address_credentials(entry.credentials)
+            credentials.signature_expiration_ledger = X.Uint32(until)
+            entries[Address.from_xdr_sc_address(credentials.address).address] = entry.to_xdr()
+        if set(entries) != set(signers):
+            raise LedgerRefused("the contract asks for other signatures than expected")
+        return {
+            "action": action,
+            "function": function,
+            "arguments": [a.to_xdr() for a in arguments],
+            "signers": list(signers),
+            "entries": entries,
+            "signed": [],
+            "until": until,
+        }
+
+    def _arguments(self, action, signers, a):
+        who = scval.to_address(signers[-1])
+        b32 = scval.to_bytes
+        if action == "approve":
+            return "approve", [
+                b32(a["root"]),
+                scval.to_int128(a["total"] * UNITS_PER_CENT),
+                scval.to_uint32(a["count"]),
+                scval.to_uint64(a["expires"]),
+                who,
+            ]
+        if action == "repeat":
+            return "approve_repeat", [
+                b32(a["key"]),
+                scval.to_uint32(a["seq"]),
+                scval.to_int128(a["cents"] * UNITS_PER_CENT),
+                b32(a["payee"]),
+                who,
+            ]
+        if action == "cancel":
+            return "cancel", [b32(a["root"]), who]
+        if action in ("pause", "resume"):
+            return action, [who]
+        if action == "link":
+            return "link_payee", [b32(a["payee"]), scval.to_address(a["address"]), who]
+        if action == "request_change":
+            return "request_change", [b32(a["payee"]), scval.to_address(a["new"]), who]
+        if action == "cancel_change":
+            return "cancel_change", [b32(a["payee"]), who]
+        if action in ("approver_request", "approver_cancel"):
+            return {"approver_request": "request_approver_change", "approver_cancel": "cancel_approver_change"}[
+                action
+            ], [optional(a["remove"]), optional(a["add"]), who]
+        if action == "approver_apply":
+            return "apply_approver_change", [optional(a["remove"]), optional(a["add"])]
+        raise ValueError(action)
+
+    def _draft_trustline(self, address):
+        self._fund(address)
+        code, issuer = self.state["asset"].split(":")
+        builder = TransactionBuilder(self._call(self.rpc.load_account, address), PASSPHRASE, BASE_FEE)
+        envelope = builder.append_change_trust_op(Asset(code, issuer)).set_timeout(15 * 60).build()
+        return {"action": "accept_token", "signers": [address], "envelope": envelope.to_xdr(), "signed": []}
+
+    def payload(self, operation, signer):
+        if operation["action"] == "accept_token":
+            return TransactionEnvelope.from_xdr(operation["envelope"], PASSPHRASE).signature_base()
+        entry = X.SorobanAuthorizationEntry.from_xdr(operation["entries"][signer])
+        return auth.build_authorization_preimage(entry, operation["until"], PASSPHRASE).to_xdr_bytes()
+
+    def unsigned_entry(self, operation, signer):
+        """The authorization entry in base64, for a wallet that signs it outside the browser."""
+        return operation.get("entries", {}).get(signer, "")
+
+    def add_signature(self, operation, signer, signature):
+        if signer not in operation["signers"]:
+            raise LedgerRefused("this signature was not asked from that address")
+        if signer.startswith("C"):
+            return self._add_contract_signature(operation, signer, signature)
+        key = Keypair.from_public_key(signer)
+        try:
+            key.verify(signed_digest(self.payload(operation, signer)), signature)
+        except BadSignatureError:
+            raise LedgerRefused("the signature does not match the address") from None
+        if operation["action"] == "accept_token":
+            envelope = TransactionEnvelope.from_xdr(operation["envelope"], PASSPHRASE)
+            envelope.signatures.append(DecoratedSignature(key.signature_hint(), signature))
+            return operation | {"envelope": envelope.to_xdr(), "signed": [signer]}
+        value = scval.to_vec(
+            [
+                scval.to_map(
+                    {
+                        scval.to_symbol("public_key"): scval.to_bytes(key.raw_public_key()),
+                        scval.to_symbol("signature"): scval.to_bytes(signature),
+                    }
+                )
+            ]
+        )
+        signed = auth.authorize_entry(operation["entries"][signer], lambda _: value, operation["until"], PASSPHRASE)
+        return self._with_entry(operation, signer, signed.to_xdr())
+
+    def _add_contract_signature(self, operation, signer, raw):
+        """A contract wallet has its own kind of signature, so it returns the whole signed entry in base64.
+        Everything except the signature must be what we asked; the wallet itself is checked by the simulation."""
+
+        def without_signature(text):
+            entry = X.SorobanAuthorizationEntry.from_xdr(text)
+            auth._get_address_credentials(entry.credentials).signature = scval.to_void()
+            return entry.to_xdr()
+
+        try:
+            signed = raw.decode("ascii").strip()
+            same = without_signature(signed) == without_signature(operation["entries"][signer])
+        except (ValueError, EOFError, binascii.Error, AttributeError, UnicodeDecodeError):
+            same = False
+        if not same:
+            raise LedgerRefused("this is not the request we asked your wallet to sign")
+        return self._with_entry(operation, signer, signed)
+
+    @staticmethod
+    def _with_entry(operation, signer, entry):
+        return operation | {
+            "entries": operation["entries"] | {signer: entry},
+            "signed": sorted({*operation["signed"], signer}),
+        }
+
+    def prepare(self, operation):
+        if set(operation["signed"]) != set(operation["signers"]):
+            raise LedgerRefused("a signature is still missing")
+        if operation["action"] == "accept_token":
+            envelope = TransactionEnvelope.from_xdr(operation["envelope"], PASSPHRASE)
+            return Prepared(
+                envelope.hash_hex(), envelope.to_xdr(), envelope.transaction.preconditions.time_bounds.max_time
+            )
+        arguments = [X.SCVal.from_xdr(a) for a in operation["arguments"]]
+        entries = [X.SorobanAuthorizationEntry.from_xdr(e) for e in operation["entries"].values()]
+        return self._sign(self._key("sender"), self._invoke(operation["function"], arguments, entries))

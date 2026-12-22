@@ -1,4 +1,5 @@
 """The small payment interface. `practice` is a local test double, `soroban` is the real contract."""
+
 import hashlib
 from dataclasses import dataclass
 
@@ -27,6 +28,7 @@ class PayLine:
 @dataclass(frozen=True)
 class Prepared:
     """A signed transaction, complete before it is sent, so it can be stored first and sent again unchanged."""
+
     tx: str
     body: str
     valid_until: int
@@ -42,6 +44,7 @@ class Receipt:
 @dataclass(frozen=True)
 class Received:
     """Money that came in. Anyone can send, so nothing in it may be trusted except the sum and the payer's address."""
+
     event: str
     units: int  # of the token, UNITS_PER_CENT to a cent
     tx: str
@@ -91,6 +94,7 @@ class Ledger:
     draft -> payload (what the person signs) -> add_signature -> prepare -> send -> outcome
     People sign sha256(payload) with their own Stellar key. The server never sees that key.
     """
+
     label = ""
     practice = False
     explorer_site = ""  # where people can look at transactions
@@ -99,72 +103,143 @@ class Ledger:
     progress = ""  # what the set-up of the account is doing, in one plain line
     passkeys = False  # whether suppliers can have passkey wallets here (see ledger/passkeys.py)
 
-    def check(self) -> None: pass  # raises LedgerDown when the network does not answer
-    def is_open(self) -> bool: raise NotImplementedError
-    def open_account(self, approvers, limit_cents) -> None: raise NotImplementedError
-    def opening_cents(self) -> int: raise NotImplementedError
-    def get_ready(self) -> None: pass  # the part of opening that needs no approver
-    def explorer(self, tx) -> str: return ""
+    def check(self) -> None:
+        pass  # raises LedgerDown when the network does not answer
+
+    def is_open(self) -> bool:
+        raise NotImplementedError
+
+    def open_account(self, approvers, limit_cents) -> None:
+        raise NotImplementedError
+
+    def opening_cents(self) -> int:
+        raise NotImplementedError
+
+    def get_ready(self) -> None:
+        pass  # the part of opening that needs no approver
+
+    def explorer(self, tx) -> str:
+        return ""
 
     # People sign: approve, repeat, cancel, pause, resume, link, request_change, cancel_change, accept_token,
     # approver_request, approver_cancel, and approver_apply (signed by the new approver)
-    def draft(self, action, signers, **args) -> dict: raise NotImplementedError
-    def payload(self, operation, signer) -> bytes: raise NotImplementedError
-    def unsigned_entry(self, operation, signer) -> str: raise NotImplementedError  # for contract wallets (C...)
-    def add_signature(self, operation, signer, signature: bytes) -> dict: raise NotImplementedError
-    def prepare(self, operation) -> Prepared: raise NotImplementedError
+    def draft(self, action, signers, **args) -> dict:
+        raise NotImplementedError
+
+    def payload(self, operation, signer) -> bytes:
+        raise NotImplementedError
+
+    def unsigned_entry(self, operation, signer) -> str:
+        raise NotImplementedError  # for contract wallets (C...)
+
+    def add_signature(self, operation, signer, signature: bytes) -> dict:
+        raise NotImplementedError
+
+    def prepare(self, operation) -> Prepared:
+        raise NotImplementedError
 
     # The server sends: nobody signs, the contract checks the approval
-    def batch_root(self, lines) -> bytes: raise NotImplementedError
-    def prepare_pay(self, root, lines, batch) -> Prepared: raise NotImplementedError
-    def prepare_apply_change(self, payee) -> Prepared: raise NotImplementedError
-    def prepare_remove_approver(self, remove) -> Prepared: raise NotImplementedError  # after the wait
-    def send(self, prepared) -> None: raise NotImplementedError
+    def batch_root(self, lines) -> bytes:
+        raise NotImplementedError
+
+    def prepare_pay(self, root, lines, batch) -> Prepared:
+        raise NotImplementedError
+
+    def prepare_apply_change(self, payee) -> Prepared:
+        raise NotImplementedError
+
+    def prepare_remove_approver(self, remove) -> Prepared:
+        raise NotImplementedError  # after the wait
+
+    def send(self, prepared) -> None:
+        raise NotImplementedError
 
     def outcome(self, prepared) -> str:
         """'done', 'failed', 'unknown', or 'dead' when it was never included and never can be."""
         raise NotImplementedError
 
     # Network fees, in stroops
-    def charged(self, tx) -> int: return 0  # what a finished transaction cost
-    def fee_money(self) -> int | None: return None  # what is left to pay fees with; None: there are no fees
-    def refill(self) -> None: raise LedgerDown("Only the test network gives free lumens.")
+    def charged(self, tx) -> int:
+        return 0  # what a finished transaction cost
+
+    def fee_money(self) -> int | None:
+        return None  # what is left to pay fees with; None: there are no fees
+
+    def refill(self) -> None:
+        raise LedgerDown("Only the test network gives free lumens.")
 
     # Reading
-    def paid(self, key) -> Paid: raise NotImplementedError
-    def payee(self, payee) -> str | None: raise NotImplementedError
-    def linked_by(self, payee) -> str | None: raise NotImplementedError  # whose approval alone does not pay this supplier
-    def batch(self, root) -> BatchView | None: raise NotImplementedError
-    def change(self, payee) -> Change | None: raise NotImplementedError
-    def approvers(self) -> list: raise NotImplementedError
-    def approver_change(self, remove, add) -> ApproverChange | None: raise NotImplementedError
-    def left_for_one(self) -> int: raise NotImplementedError  # cents that one person may still approve alone now
-    def paused(self) -> bool: raise NotImplementedError
-    def balance(self) -> int: raise NotImplementedError  # all of the company's money, received money included
-    def find_payment(self, payee, key, seq) -> str: raise NotImplementedError  # transaction, "" when no longer listed
-    def deposits(self, cursor) -> tuple: raise NotImplementedError  # ([Received], new cursor)
+    def paid(self, key) -> Paid:
+        raise NotImplementedError
+
+    def payee(self, payee) -> str | None:
+        raise NotImplementedError
+
+    def linked_by(self, payee) -> str | None:
+        raise NotImplementedError  # whose approval alone does not pay this supplier
+
+    def batch(self, root) -> BatchView | None:
+        raise NotImplementedError
+
+    def change(self, payee) -> Change | None:
+        raise NotImplementedError
+
+    def approvers(self) -> list:
+        raise NotImplementedError
+
+    def approver_change(self, remove, add) -> ApproverChange | None:
+        raise NotImplementedError
+
+    def left_for_one(self) -> int:
+        raise NotImplementedError  # cents that one person may still approve alone now
+
+    def paused(self) -> bool:
+        raise NotImplementedError
+
+    def balance(self) -> int:
+        raise NotImplementedError  # all of the company's money, received money included
+
+    def find_payment(self, payee, key, seq) -> str:
+        raise NotImplementedError  # transaction, "" when no longer listed
+
+    def deposits(self, cursor) -> tuple:
+        raise NotImplementedError  # ([Received], new cursor)
 
     # Money in. An ordinary wallet can write an invoice number only on a payment to an account (G...), not to a contract.
     # So customers pay a small receiving account, and the server moves the money on to the contract.
     asset = ""  # "CODE:ISSUER", what customers pay with
-    def receiver(self) -> str: raise NotImplementedError  # address of the receiving account, "" when there is none yet
-    def open_receiver(self) -> None: raise NotImplementedError
-    def sweep(self) -> str: raise NotImplementedError  # transaction, "" when there was nothing worth moving
-    def play_customer(self, cents, memo) -> str: raise NotImplementedError  # demo and tests: someone pays with test money
+
+    def receiver(self) -> str:
+        raise NotImplementedError  # address of the receiving account, "" when there is none yet
+
+    def open_receiver(self) -> None:
+        raise NotImplementedError
+
+    def sweep(self) -> str:
+        raise NotImplementedError  # transaction, "" when there was nothing worth moving
+
+    def play_customer(self, cents, memo) -> str:
+        raise NotImplementedError  # demo and tests: someone pays with test money
 
     def needs_token(self, address) -> bool:
         """True when the address must first accept the token (a trustline) before it can be paid."""
         return False
 
-    def holds(self, address) -> int: raise NotImplementedError  # cents in any wallet
-    def has_backup(self, wallet) -> bool: raise NotImplementedError  # of a supplier's passkey wallet
+    def holds(self, address) -> int:
+        raise NotImplementedError  # cents in any wallet
+
+    def has_backup(self, wallet) -> bool:
+        raise NotImplementedError  # of a supplier's passkey wallet
 
     def for_each(self, ask, items) -> dict:
         """{item: ask(item)}. The network answers several at the same time."""
         return {item: ask(item) for item in items}
 
-    def paid_many(self, keys) -> dict: return self.for_each(self.paid, keys)
-    def payee_many(self, payees) -> dict: return self.for_each(self.payee, payees)
+    def paid_many(self, keys) -> dict:
+        return self.for_each(self.paid, keys)
+
+    def payee_many(self, payees) -> dict:
+        return self.for_each(self.payee, payees)
 
 
 def signed_digest(payload: bytes) -> bytes:

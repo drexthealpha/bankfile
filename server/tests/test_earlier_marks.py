@@ -3,15 +3,16 @@
 They were written for a server without approvals, so the steps differ: here two people act and suppliers sign themselves.
 Five checks expect something else today, because a later rule replaced the old one. Those say "changed" in their name.
 The checks on the public ledger (accounts, a real kill, 1,000 lines) run in test_server.py and test_testnet.py."""
+
 import json
 
 import pytest
-
-from bankfile.service import Problem, Service
 from conftest import COMPANY
 from helpers import BOLT, OTHER, STEEL, pain
-from readers import xmlsafe
 from test_payments import Killed, balanced
+
+from bankfile.service import Problem, Service
+from bankfiles import xmlsafe
 
 FIRST = (STEEL, "Steel Ltd", "250.00", "RE-2026-0417")
 UNKNOWN = [(OTHER, "Unknown BV", "99.00", "UNK-3"), (OTHER, "Unknown BV", "77.00", "UNK-4")]
@@ -34,7 +35,10 @@ def ordinary(service, people):
 
 
 def test_0_known_paid_unknown_held(service, people, ordinary):
-    assert people.states(ordinary) == [("paid", None), ("held", "supplier"), ("held", "supplier")] and spent(service) == 25_000
+    assert (
+        people.states(ordinary) == [("paid", None), ("held", "supplier"), ("held", "supplier")]
+        and spent(service) == 25_000
+    )
 
 
 def test_1a_1b_statement_and_status_fit_the_schema(service, people, ordinary):
@@ -135,14 +139,19 @@ def test_4a_changed_one_account_pays_one_currency(service, people):
 def test_6_wrong_totals_are_refused_with_a_valid_message(service, people, change):
     data = pain([FIRST, (BOLT, "Bolt", "4.00", "W-1")])
     block = b"<PmtMtd>TRF</PmtMtd>"
-    data = {"group count": pain([FIRST], count=5), "group sum": pain([FIRST], total="8.00"),
-            "batch count": data.replace(block, block + b"<NbOfTxs>3</NbOfTxs>"),
-            "batch sum": data.replace(block, block + b"<CtrlSum>6.00</CtrlSum>")}[change]
+    data = {
+        "group count": pain([FIRST], count=5),
+        "group sum": pain([FIRST], total="8.00"),
+        "batch count": data.replace(block, block + b"<NbOfTxs>3</NbOfTxs>"),
+        "batch sum": data.replace(block, block + b"<CtrlSum>6.00</CtrlSum>"),
+    }[change]
     assert report(service, service.upload("ana", "a.xml", data)) == ("RJCT", []) and spent(service) == 0
 
 
 def test_6_changed_three_decimals_refuse_the_line(service, people):
-    assert people.states(service.upload("ana", "a.xml", pain([(STEEL, "Steel", "1.005", "W-9")]))) == [("refused", None)]
+    assert people.states(service.upload("ana", "a.xml", pain([(STEEL, "Steel", "1.005", "W-9")]))) == [
+        ("refused", None)
+    ]
 
 
 def test_6_no_sum_given_is_allowed(service, people):
@@ -177,6 +186,7 @@ def test_7a_to_7d_a_crash_pays_every_line_once(service, people, monkeypatch, whe
         real(prepared)
         if len(seen) == at and when == "after":
             raise Killed
+
     file_id = service.upload("ana", "a.xml", pain(rows))
     batch = service.make_batch("ana", file_id)
     people.signs("ben", "approve", batch) if service._batch(batch)["approvals_needed"] == 2 else None

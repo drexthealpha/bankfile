@@ -52,4 +52,4 @@ The backup sits on its own rule in the wallet, so it can act alone. The server r
 
 ## Test
 
-`./test.sh` rebuilds and compares the pages, then plays suppliers against the real server and contract on testnet, about 7 minutes. It needs Node.js 22.12+, Python 3.11+ and Chrome or Chromium. Pass marks: `test/PASSMARK.md`. Links, limits and refusals are also tested without a network in `../server/tests/test_wallets.py`.
+`./test.sh` rebuilds and compares the pages, then plays suppliers against the real server and contract on testnet, about 7 minutes. It needs Node.js 22.12+, Python 3.11+ and Chrome or Chromium. It prints each claim with PASS or FAIL. Links, limits and refusals are also tested without a network in `../server/tests/test_wallets.py`.

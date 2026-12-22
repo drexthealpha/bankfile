@@ -1,0 +1,21 @@
+# Its own workspace, so that nothing here can change how the contract itself is built.
+[workspace]
+
+[package]
+name = "bankfile-client"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Lets another Soroban contract use the pay-once, two-person payout contract"
+readme = "README.md"
+include = ["src", "tests", "README.md", "bankfile.wasm"]
+
+[dependencies]
+soroban-sdk = ">=25.3.0, <26"
+
+[dev-dependencies]
+soroban-sdk = { version = ">=25.3.0, <26", features = ["testutils"] }
+
+[profile.dev]
+debug = 0
+incremental = false

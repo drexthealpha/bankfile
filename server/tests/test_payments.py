@@ -1,18 +1,19 @@
 """The payment core on the practice ledger."""
+
 import hashlib
 import json
 import time
 from pathlib import Path
 
 import pytest
+from conftest import COMPANY
+from helpers import BOLT, OTHER, STEEL, pain, sign
 from stellar_sdk import Keypair
 
 from bankfile.ledger import LedgerDown
 from bankfile.service import Problem, Service
 from bankfile.store import Store
-from conftest import COMPANY
-from helpers import BOLT, OTHER, STEEL, pain, sign
-from readers import xmlsafe
+from bankfiles import xmlsafe
 
 INV7 = (STEEL, "Steel Ltd", "250.00", "INV-7")
 B88 = (BOLT, "Bolt SA", "730.50", "BOLT/88")
@@ -23,8 +24,10 @@ def balanced(service, number):
     root = xmlsafe.read(service.store.one("SELECT xml FROM statements WHERE id=?", number)["xml"])
     assert xmlsafe.schema_errors(root, "camt.053.001.02") == []
     opening, closing = (round(float(b.findtext("{*}Amt")) * 100) for b in root.iterfind(".//{*}Bal"))
-    entries = [(round(float(e.findtext("{*}Amt")) * 100), e.findtext("{*}CdtDbtInd"), e.findtext(".//{*}EndToEndId"))
-               for e in root.iterfind(".//{*}Ntry")]
+    entries = [
+        (round(float(e.findtext("{*}Amt")) * 100), e.findtext("{*}CdtDbtInd"), e.findtext(".//{*}EndToEndId"))
+        for e in root.iterfind(".//{*}Ntry")
+    ]
     assert opening + sum(a if d == "CRDT" else -a for a, d, _ in entries) == closing
     return opening, closing, entries
 
@@ -33,8 +36,11 @@ def test_pay_a_file_and_get_a_balanced_statement(service, people):
     file_id = people.pay_file(pain([INV7, B88]))
     assert people.states(file_id) == [("paid", None), ("paid", None)]
     assert service.ledger.balance() == 1_000_000 - 98_050
-    assert balanced(service, service.make_statement("ana")) == (1_000_000, 901_950, [
-        (25_000, "DBIT", "M1-1"), (73_050, "DBIT", "M1-2")])
+    assert balanced(service, service.make_statement("ana")) == (
+        1_000_000,
+        901_950,
+        [(25_000, "DBIT", "M1-1"), (73_050, "DBIT", "M1-2")],
+    )
     with pytest.raises(Problem, match="Nothing has moved"):
         service.make_statement("ana")
     service.ledger.deposit(5_000)
@@ -47,11 +53,25 @@ def test_a_file_without_a_payment_method_is_refused(service, people):
 
 
 def test_every_kind_of_line(service, people):
-    rows = [INV7, (STEEL, "Steel Ltd", "250.00", "inv/7"), (STEEL, "Steel Ltd", "5.00", ""), (OTHER, "New BV", "9.00", "N1"),
-            ("DE00NOTANIBAN123", "Bad", "1.00", "X"), (STEEL, "Steel Ltd", "3.00", "U1", "USD"), (STEEL, "Steel Ltd", "0.00", "Z")]
+    rows = [
+        INV7,
+        (STEEL, "Steel Ltd", "250.00", "inv/7"),
+        (STEEL, "Steel Ltd", "5.00", ""),
+        (OTHER, "New BV", "9.00", "N1"),
+        ("DE00NOTANIBAN123", "Bad", "1.00", "X"),
+        (STEEL, "Steel Ltd", "3.00", "U1", "USD"),
+        (STEEL, "Steel Ltd", "0.00", "Z"),
+    ]
     file_id = service.upload("ana", "a.xml", pain(rows))
-    assert people.states(file_id) == [("ready", None), ("held", "busy"), ("held", "reference"), ("held", "supplier"),
-                                      ("refused", None), ("refused", None), ("refused", None)]
+    assert people.states(file_id) == [
+        ("ready", None),
+        ("held", "busy"),
+        ("held", "reference"),
+        ("held", "supplier"),
+        ("refused", None),
+        ("refused", None),
+        ("refused", None),
+    ]
     assert all(line["reason"] for line in people.lines(file_id)[1:])
     report = xmlsafe.read(service.status_report(file_id))
     assert xmlsafe.schema_errors(report, "pain.002.001.03") == []
@@ -145,7 +165,10 @@ def test_pause_stops_paying_and_two_people_resume(service, people):
     service.pay_soon = pay
     people.signs("carla", "pause")
     service.recover()
-    assert people.states(file_id) == [("batched", None)] and "paused" in service.store.one("SELECT * FROM batches")["problem"]
+    assert (
+        people.states(file_id) == [("batched", None)]
+        and "paused" in service.store.one("SELECT * FROM batches")["problem"]
+    )
     people.signs("ben", "resume")
     with pytest.raises(Problem):
         people.signs("ben", "resume")
@@ -273,8 +296,12 @@ def test_a_clean_list_is_paid_as_one_line_with_a_key_for_each_invoice(service, p
     people.signs("ben", "approve", service.make_batch("ana", first))
     line = people.lines(first)[0]
     assert line["state"] == "paid" and len(json.loads(line["keys"])) == 2 and service.ledger.balance() == 990_000
-    alone = service.upload("ana", "b.xml", pain([(STEEL, "Steel", "60.00", "G-1"), (STEEL, "Steel", "40.00", "G/2")], msg="M2"))
-    assert people.states(alone) == [("held", "repeat")] * 2 and "together with 1 other" in people.lines(alone)[0]["reason"]
+    alone = service.upload(
+        "ana", "b.xml", pain([(STEEL, "Steel", "60.00", "G-1"), (STEEL, "Steel", "40.00", "G/2")], msg="M2")
+    )
+    assert (
+        people.states(alone) == [("held", "repeat")] * 2 and "together with 1 other" in people.lines(alone)[0]["reason"]
+    )
     other = service.upload("ana", "c.xml", pain([(STEEL, "Steel", "70.00", "G-2; G-3")], msg="M3"))
     assert people.states(other) == [("held", "many")] and "G-2 was already paid" in people.lines(other)[0]["reason"]
     service.set_references("ana", people.lines(other)[0]["id"], [("G-2", "40.00"), ("G-3", "30.00")])
@@ -282,7 +309,9 @@ def test_a_clean_list_is_paid_as_one_line_with_a_key_for_each_invoice(service, p
 
 
 def test_a_list_and_one_of_its_invoices_waiting_together(service, people):
-    file_id = service.upload("ana", "a.xml", pain([(STEEL, "Steel", "60.00", "G-1"), (STEEL, "Steel", "100.00", "G-1 - G-2")]))
+    file_id = service.upload(
+        "ana", "a.xml", pain([(STEEL, "Steel", "60.00", "G-1"), (STEEL, "Steel", "100.00", "G-1 - G-2")])
+    )
     assert people.states(file_id) == [("ready", None), ("held", "busy")] and "G-1" in people.lines(file_id)[1]["reason"]
 
 
@@ -300,21 +329,32 @@ def test_the_statement_returns_the_text_unchanged(service, people, text):
     if people.states(file_id) != [("ready", None)]:
         service.set_references("ana", people.lines(file_id)[0]["id"], [("77/B", "")])
     people.signs("ben", "approve", service.make_batch("ana", file_id))
-    root = xmlsafe.read(service.store.one("SELECT xml FROM statements WHERE id=?", service.make_statement("ana"))["xml"])
+    root = xmlsafe.read(
+        service.store.one("SELECT xml FROM statements WHERE id=?", service.make_statement("ana"))["xml"]
+    )
     assert [u.text for u in root.iterfind(".//{*}Ustrd")] == [text]
 
 
 def test_structured_references_return_in_their_own_fields(service, people):
-    two = (b"<RmtInf><Strd><RfrdDocInf><Nb>A1</Nb></RfrdDocInf><RfrdDocInf><Nb>A2</Nb></RfrdDocInf>"
-           b"<CdtrRefInf><Ref>RF18539007547034</Ref></CdtrRefInf></Strd></RmtInf>")
+    two = (
+        b"<RmtInf><Strd><RfrdDocInf><Nb>A1</Nb></RfrdDocInf><RfrdDocInf><Nb>A2</Nb></RfrdDocInf>"
+        b"<CdtrRefInf><Ref>RF18539007547034</Ref></CdtrRefInf></Strd></RmtInf>"
+    )
     people.pay_file(pain([(STEEL, "Steel", "10.00", "X")]).replace(b"<RmtInf><Ustrd>X</Ustrd></RmtInf>", two))
-    root = xmlsafe.read(service.store.one("SELECT xml FROM statements WHERE id=?", service.make_statement("ana"))["xml"])
-    assert [n.text for n in root.iterfind(".//{*}Nb")] == ["A1", "A2"] and root.findtext(".//{*}Ref") == "RF18539007547034"
+    root = xmlsafe.read(
+        service.store.one("SELECT xml FROM statements WHERE id=?", service.make_statement("ana"))["xml"]
+    )
+    assert [n.text for n in root.iterfind(".//{*}Nb")] == ["A1", "A2"] and root.findtext(
+        ".//{*}Ref"
+    ) == "RF18539007547034"
 
 
 def test_a_statement_id_is_never_used_for_other_content(service, people, tmp_path):
     def statement_id(s, number):
-        return xmlsafe.read(s.store.one("SELECT xml FROM statements WHERE id=?", number)["xml"]).findtext(".//{*}Stmt/{*}Id")
+        return xmlsafe.read(s.store.one("SELECT xml FROM statements WHERE id=?", number)["xml"]).findtext(
+            ".//{*}Stmt/{*}Id"
+        )
+
     first, second = pain([INV7]), pain([B88], msg="M2")
     people.pay_file(first)
     old = statement_id(service, service.make_statement("ana"))
@@ -329,13 +369,21 @@ def test_two_invoices_then_one_of_them_alone(service, people):
     first = service.upload("ana", "a.xml", pain([BOTH]))
     assert people.states(first) == [("held", "many")]
     line = people.lines(first)[0]["id"]
-    for parts in ([("INV-1", "60.00"), ("INV-2", "39.99")], [("INV-1", "60"), ("inv1", "40")], [("INV-1, INV-2", "")],
-                  [("INV-1", "100.00"), ("INV-2", "0")], [("INV-1", "60.00"), ("INV-2", "")], []):
+    for parts in (
+        [("INV-1", "60.00"), ("INV-2", "39.99")],
+        [("INV-1", "60"), ("inv1", "40")],
+        [("INV-1, INV-2", "")],
+        [("INV-1", "100.00"), ("INV-2", "0")],
+        [("INV-1", "60.00"), ("INV-2", "")],
+        [],
+    ):
         with pytest.raises(Problem):
             service.set_references("ana", line, parts)
     service.set_references("ana", line, [("INV-1", "60.00"), ("INV-2", "40.00"), ("", "")])
     assert [(x["part"], x["reference"], x["cents"], x["state"]) for x in people.lines(first)] == [
-        (1, "INV-1", 6_000, "ready"), (2, "INV-2", 4_000, "ready")]
+        (1, "INV-1", 6_000, "ready"),
+        (2, "INV-2", 4_000, "ready"),
+    ]
     people.signs("ben", "approve", service.make_batch("ana", first))
     second = service.upload("ana", "b.xml", pain([ONE, (STEEL, "Steel", "40.00", "INV-2")], msg="M2"))
     assert people.states(second) == [("held", "repeat")] * 2
@@ -390,6 +438,7 @@ def test_a_hidden_paid_reference_is_found_on_the_ledger_when_records_are_lost(se
 
 # ---- same supplier, same amount, other reference ----
 
+
 def paid_days_ago(service, days):
     service.store.run("UPDATE movements SET at=datetime('now', ?)", f"-{days} days")
 
@@ -398,8 +447,14 @@ def test_same_amount_with_another_reference_is_held_for_90_days(service, people)
     people.pay_file(pain([(STEEL, "Steel", "60.00", "INV-1")]))
     paid_days_ago(service, 89)
     day = service.store.one("SELECT at FROM movements")["at"][:10]
-    file_id = service.upload("ana", "b.xml", pain([(STEEL, "Steel", "60.00", "X-99"), (BOLT, "Bolt", "60.00", "X-99"),
-                                                   (STEEL, "Steel", "60.01", "X-98")], msg="M2"))
+    file_id = service.upload(
+        "ana",
+        "b.xml",
+        pain(
+            [(STEEL, "Steel", "60.00", "X-99"), (BOLT, "Bolt", "60.00", "X-99"), (STEEL, "Steel", "60.01", "X-98")],
+            msg="M2",
+        ),
+    )
     assert people.states(file_id) == [("held", "doubt"), ("ready", None), ("ready", None)]
     assert people.lines(file_id)[0]["reason"].startswith(f"Possible repeat of INV-1, paid {day}.")
     paid_days_ago(service, 91)
@@ -429,8 +484,13 @@ def test_expected_equal_payments_such_as_rent_pass_for_that_supplier_and_amount(
     batch = service.make_batch("ana", second)
     for name in ("ben", "carla"):  # 1800.00 on one day is above the limit for one person
         people.signs(name, "approve", batch)
-    third = service.upload("ana", "c.xml", pain([(STEEL, "Steel", "900.00", "RENT/1"), (STEEL, "Steel", "900.00", "RENT/12")], msg="M3"))
-    assert people.states(third) == [("ready", None), ("held", "repeat")]  # the same invoice still needs a second approval
+    third = service.upload(
+        "ana", "c.xml", pain([(STEEL, "Steel", "900.00", "RENT/1"), (STEEL, "Steel", "900.00", "RENT/12")], msg="M3")
+    )
+    assert people.states(third) == [
+        ("ready", None),
+        ("held", "repeat"),
+    ]  # the same invoice still needs a second approval
     service.stop_expecting(people.user("ben"), STEEL, 90_000)
     service.check_lines(third)
     assert people.states(third)[0] == ("held", "doubt")
@@ -449,6 +509,7 @@ def test_statements_follow_each_other_and_old_ones_never_change(service, people)
 
 # ---- crashes and lost networks ----
 
+
 class Killed(BaseException):
     pass
 
@@ -464,6 +525,7 @@ def test_stop_around_the_send(service, people, monkeypatch, sent):
                 real(prepared)
             raise Killed
         real(prepared)
+
     monkeypatch.setattr(service.ledger, "send", dying)
     with pytest.raises(Killed):
         people.pay_file(pain([INV7, B88]))
@@ -485,6 +547,7 @@ def test_network_lost_while_paying(service, people, monkeypatch):
 
     def gone(_):
         raise LedgerDown("gone")
+
     monkeypatch.setattr(service.ledger, "send", gone)
     service.pay(batch)
     assert people.states(file_id) == [("sending", None)]
@@ -505,6 +568,7 @@ def test_a_transaction_that_is_too_large_is_sent_again_in_smaller_parts(service,
             if sizes[-1] > 8:
                 return dropped.add(prepared.tx)
         send(prepared)
+
     outcome = service.ledger.outcome
     monkeypatch.setattr(service.ledger, "send", limited)
     monkeypatch.setattr(service.ledger, "outcome", lambda p: "failed" if p.tx in dropped else outcome(p))
@@ -533,6 +597,7 @@ def test_statement_is_refused_when_records_and_ledger_differ(service, people, tm
 
 def test_formula_of_the_batch_hash():
     from bankfile.ledger import merkle
+
     h = lambda b: hashlib.sha256(b).digest()  # noqa: E731
     leaves = [h(bytes([i])) for i in range(7)]
     for size in range(1, 8):
@@ -545,10 +610,18 @@ def test_formula_of_the_batch_hash():
 
 
 def test_samples_run_through(service, people):
-    file_id = service.upload("ana", "d.xml", (Path(__file__).parent / "samples" / "own-number-and-supplier-number.xml").read_bytes())
+    file_id = service.upload(
+        "ana", "d.xml", (Path(__file__).parent / "samples" / "own-number-and-supplier-number.xml").read_bytes()
+    )
     assert people.states(file_id) == [("ready", None), ("held", "supplier"), ("ready", None)]
-    assert len(json.loads(people.lines(file_id)[0]["keys"])) == 2  # some systems write their own number and the supplier's
+    assert (
+        len(json.loads(people.lines(file_id)[0]["keys"])) == 2
+    )  # some systems write their own number and the supplier's
     joined = service.upload("ana", "o.xml", (Path(__file__).parent / "samples" / "joined-invoices.xml").read_bytes())
     assert people.states(joined) == [("ready", None)]
     three = service.upload("ana", "o2.xml", (Path(__file__).parent / "samples" / "three-suppliers.xml").read_bytes())
-    assert people.states(three) == [("held", "doubt"), ("held", "unclear"), ("held", "supplier")]  # 1250.00 to Steel again
+    assert people.states(three) == [
+        ("held", "doubt"),
+        ("held", "unclear"),
+        ("held", "supplier"),
+    ]  # 1250.00 to Steel again

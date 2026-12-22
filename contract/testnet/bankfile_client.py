@@ -2,14 +2,25 @@
 
 The first half needs no network and is the reference for INTERFACE.md.
 """
+
 import hashlib
 import hmac
 import re
 import time
 
 import requests
-from stellar_sdk import (Address, FeeBumpTransaction, FeeBumpTransactionEnvelope, Keypair, Network, SorobanServer, StrKey,
-                         TransactionBuilder, scval, xdr)
+from stellar_sdk import (
+    Address,
+    FeeBumpTransaction,
+    FeeBumpTransactionEnvelope,
+    Keypair,
+    Network,
+    SorobanServer,
+    StrKey,
+    TransactionBuilder,
+    scval,
+    xdr,
+)
 from stellar_sdk.auth import authorize_entry
 from stellar_sdk.exceptions import BaseRequestError, PrepareTransactionException
 from stellar_sdk.soroban_rpc import GetTransactionStatus, SendTransactionStatus
@@ -28,6 +39,7 @@ ERRORS = (
 
 # ---- Hashes ----
 
+
 def _keyed_hash(salt, *parts):
     data = b"".join(len(p).to_bytes(4, "big") + p for p in (part.encode() for part in parts))
     return hmac.new(salt, data, hashlib.sha256).digest()
@@ -45,9 +57,14 @@ def payment_key(salt, company, supplier, invoice):
 
 def line_hash(line, address, token):
     return hashlib.sha256(
-        b"\0" + len(line["keys"]).to_bytes(4, "big") + b"".join(line["keys"]) + line["seq"].to_bytes(4, "big") + line["payee_hash"]
+        b"\0"
+        + len(line["keys"]).to_bytes(4, "big")
+        + b"".join(line["keys"])
+        + line["seq"].to_bytes(4, "big")
+        + line["payee_hash"]
         + line["amount"].to_bytes(16, "big", signed=True)
-        + scval.to_address(address).to_xdr_bytes() + scval.to_address(token).to_xdr_bytes()
+        + scval.to_address(address).to_xdr_bytes()
+        + scval.to_address(token).to_xdr_bytes()
     ).digest()
 
 
@@ -62,23 +79,26 @@ def seal(lines, addresses, token):
             places[i] = place // 2
         level = [
             hashlib.sha256(b"\1" + b"".join(sorted(pair))).digest() if len(pair) == 2 else pair[0]
-            for pair in (level[i:i + 2] for i in range(0, len(level), 2))
+            for pair in (level[i : i + 2] for i in range(0, len(level), 2))
         ]
     return level[0], [{**line, "proof": proof} for line, proof in zip(lines, proofs)]
 
 
 def line_value(line):
     """A line as the contract's `Line` struct (fields in name order)."""
-    return scval.to_struct({
-        "amount": scval.to_int128(line["amount"]),
-        "keys": scval.to_vec([scval.to_bytes(k) for k in line["keys"]]),
-        "payee_hash": scval.to_bytes(line["payee_hash"]),
-        "proof": scval.to_vec([scval.to_bytes(p) for p in line["proof"]]),
-        "seq": scval.to_uint32(line["seq"]),
-    })
+    return scval.to_struct(
+        {
+            "amount": scval.to_int128(line["amount"]),
+            "keys": scval.to_vec([scval.to_bytes(k) for k in line["keys"]]),
+            "payee_hash": scval.to_bytes(line["payee_hash"]),
+            "proof": scval.to_vec([scval.to_bytes(p) for p in line["proof"]]),
+            "seq": scval.to_uint32(line["seq"]),
+        }
+    )
 
 
 # ---- Testnet ----
+
 
 class Refused(Exception):
     """The network or the contract refused a call."""
@@ -165,6 +185,7 @@ class Testnet:
 
     def call(self, source, contract, function, args, cosigners=None):
         """Calls a contract. `cosigners` maps an address to a function that signs its entry."""
+
         def build(auth):
             return self.builder(source).append_invoke_contract_function_op(contract, function, args, auth).build()
 
@@ -185,7 +206,8 @@ class Testnet:
         steps = (
             lambda builder: builder.append_upload_contract_wasm_op(wasm),
             lambda builder: builder.append_create_contract_op(
-                hashlib.sha256(wasm).digest(), source.public_key, constructor_args=args),
+                hashlib.sha256(wasm).digest(), source.public_key, constructor_args=args
+            ),
         )
         fees = []
         for step in steps:
@@ -205,6 +227,7 @@ def sign_as(person: Keypair):
 
 def sign_as_wallet(owner: Keypair):
     """Signs an authorization entry as the test contract wallet owned by `owner`."""
+
     def signature(preimage):
         return scval.to_bytes(owner.sign(hashlib.sha256(preimage.to_xdr_bytes()).digest()))
 
@@ -236,6 +259,7 @@ def refusal(result):
 
 # ---- Calls that skip simulation, so that the ledger itself refuses them ----
 
+
 def data_key(contract, *key):
     """Ledger key of a persistent contract entry, for example data_key(id, "Paid", key)."""
     name, *rest = key
@@ -250,13 +274,19 @@ def instance_key(contract):
 def balance_key(token, asset, holder):
     if StrKey.is_valid_contract(holder):
         return _contract_data(token, scval.to_vec([scval.to_symbol("Balance"), scval.to_address(holder)]))
-    return xdr.LedgerKey(xdr.LedgerEntryType.TRUSTLINE, trust_line=xdr.LedgerKeyTrustLine(
-        Keypair.from_public_key(holder).xdr_account_id(), asset.to_trust_line_asset_xdr_object()))
+    return xdr.LedgerKey(
+        xdr.LedgerEntryType.TRUSTLINE,
+        trust_line=xdr.LedgerKeyTrustLine(
+            Keypair.from_public_key(holder).xdr_account_id(), asset.to_trust_line_asset_xdr_object()
+        ),
+    )
 
 
 def code_key(wasm):
-    return xdr.LedgerKey(xdr.LedgerEntryType.CONTRACT_CODE,
-                         contract_code=xdr.LedgerKeyContractCode(xdr.Hash(hashlib.sha256(wasm).digest())))
+    return xdr.LedgerKey(
+        xdr.LedgerEntryType.CONTRACT_CODE,
+        contract_code=xdr.LedgerKeyContractCode(xdr.Hash(hashlib.sha256(wasm).digest())),
+    )
 
 
 def signed_by_source(contract, function, args):
@@ -264,13 +294,22 @@ def signed_by_source(contract, function, args):
     call = xdr.InvokeContractArgs(scval.to_address(contract).address, scval.to_symbol(function).sym, args)
     return xdr.SorobanAuthorizationEntry(
         xdr.SorobanCredentials(xdr.SorobanCredentialsType.SOROBAN_CREDENTIALS_SOURCE_ACCOUNT),
-        xdr.SorobanAuthorizedInvocation(xdr.SorobanAuthorizedFunction(
-            xdr.SorobanAuthorizedFunctionType.SOROBAN_AUTHORIZED_FUNCTION_TYPE_CONTRACT_FN, contract_fn=call), []))
+        xdr.SorobanAuthorizedInvocation(
+            xdr.SorobanAuthorizedFunction(
+                xdr.SorobanAuthorizedFunctionType.SOROBAN_AUTHORIZED_FUNCTION_TYPE_CONTRACT_FN, contract_fn=call
+            ),
+            [],
+        ),
+    )
 
 
 def _contract_data(contract, value):
-    return xdr.LedgerKey(xdr.LedgerEntryType.CONTRACT_DATA, contract_data=xdr.LedgerKeyContractData(
-        scval.to_address(contract).address, value, xdr.ContractDataDurability.PERSISTENT))
+    return xdr.LedgerKey(
+        xdr.LedgerEntryType.CONTRACT_DATA,
+        contract_data=xdr.LedgerKeyContractData(
+            scval.to_address(contract).address, value, xdr.ContractDataDurability.PERSISTENT
+        ),
+    )
 
 
 def soroban_data(read_only, read_write, instructions=60_000_000, fee=50_000_000):

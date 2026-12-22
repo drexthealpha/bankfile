@@ -1,16 +1,17 @@
 """Payment lists as CSV and .xlsx: confirmed columns, awkward cells, and the same file back with three more columns."""
+
 import io
 import zipfile
 from decimal import Decimal
 
 import pytest
-
-import readers
-from bankfile import rules
 from helpers import BOLT, STEEL, pain
-from readers import BadFile, table, table_writer
-from readers.table import NeedsMapping
-from readers.table_writer import Result
+
+import bankfiles
+from bankfile import rules
+from bankfiles import BadFile, table, table_writer, xlsx_grid
+from bankfiles.table import NeedsMapping
+from bankfiles.table_writer import Result
 
 HEAD = "Supplier,IBAN,Invoice,Amount,Currency,Due"
 COLUMNS = {"name": 0, "supplier": 1, "reference": 2, "amount": 3, "currency": 4}
@@ -32,21 +33,29 @@ def xlsx(rows, extra="", formats=(), sheets=None, prefix=""):
         inner = "".join(c.format(ref=table.letter(i) + str(n), p=p) for i, c in enumerate(cells) if c)
         body += f'<{p}row r="{n}" {attributes}>{inner}</{p}row>'
     ns = f'xmlns{":" + prefix if prefix else ""}="{MAIN}"'
-    sheet = (f'<?xml version="1.0" encoding="UTF-8"?><{p}worksheet {ns}><{p}dimension ref="A1:F{len(rows)}"/>{extra}'
-             f"<{p}sheetData>{body}</{p}sheetData></{p}worksheet>")
+    sheet = (
+        f'<?xml version="1.0" encoding="UTF-8"?><{p}worksheet {ns}><{p}dimension ref="A1:F{len(rows)}"/>{extra}'
+        f"<{p}sheetData>{body}</{p}sheetData></{p}worksheet>"
+    )
     names = sheets or [("Payments", "visible", sheet)]
     codes = "".join(f'<numFmt numFmtId="{200 + i}" formatCode="{f}"/>' for i, f in enumerate(formats))
     parts = {
         "[Content_Types].xml": CONTENT,
         "_rels/.rels": f'<Relationships><Relationship Id="r1" Type="{REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-        "xl/workbook.xml": f'<workbook xmlns="{MAIN}" xmlns:r="{REL}"><sheets>' + "".join(
-            f'<sheet name="{n}" sheetId="{i}" state="{s}" r:id="s{i}"/>' for i, (n, s, _) in enumerate(names, 1)) + "</sheets></workbook>",
-        "xl/_rels/workbook.xml.rels": "<Relationships>" + "".join(
-            f'<Relationship Id="s{i}" Type="{REL}/worksheet" Target="worksheets/sheet{i}.xml"/>' for i in range(1, len(names) + 1))
+        "xl/workbook.xml": f'<workbook xmlns="{MAIN}" xmlns:r="{REL}"><sheets>'
+        + "".join(f'<sheet name="{n}" sheetId="{i}" state="{s}" r:id="s{i}"/>' for i, (n, s, _) in enumerate(names, 1))
+        + "</sheets></workbook>",
+        "xl/_rels/workbook.xml.rels": "<Relationships>"
+        + "".join(
+            f'<Relationship Id="s{i}" Type="{REL}/worksheet" Target="worksheets/sheet{i}.xml"/>'
+            for i in range(1, len(names) + 1)
+        )
         + f'<Relationship Id="st" Type="{REL}/styles" Target="styles.xml"/></Relationships>',
         "xl/styles.xml": f'<styleSheet xmlns="{MAIN}"><numFmts>{codes}</numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="14"/>'
-        + "".join(f'<xf numFmtId="{200 + i}"/>' for i in range(len(formats))) + "</cellXfs></styleSheet>",
-        **{f"xl/worksheets/sheet{i}.xml": x for i, (_, _, x) in enumerate(names, 1)}}
+        + "".join(f'<xf numFmtId="{200 + i}"/>' for i in range(len(formats)))
+        + "</cellXfs></styleSheet>",
+        **{f"xl/worksheets/sheet{i}.xml": x for i, (_, _, x) in enumerate(names, 1)},
+    }
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for name, text in parts.items():
@@ -87,15 +96,18 @@ class Memory(dict):
 
 # ---- Nothing is guessed ----
 
+
 def test_a_new_file_is_never_read_without_a_person():
     with pytest.raises(NeedsMapping) as e:
-        readers.read(csv(f"Bolt,{BOLT},INV-7,730.50,EUR,"), "list.csv", "EUR")
+        bankfiles.read(csv(f"Bolt,{BOLT},INV-7,730.50,EUR,"), "list.csv", "EUR")
     look = e.value.look
     assert look.suggested == {"name": 0, "supplier": 1, "reference": 2, "amount": 3, "currency": 4}
     assert {"supplier", "amount", "currency", "decimal"} <= {q.about for q in look.questions}
 
 
-@pytest.mark.parametrize("amount, choices", [("1.234", (",", ".")), ("1,234", (",", ".")), ("1.234,50", (",",)), ("10.5", (".",))])
+@pytest.mark.parametrize(
+    "amount, choices", [("1.234", (",", ".")), ("1,234", (",", ".")), ("1.234,50", (",",)), ("10.5", (".",))]
+)
 def test_the_decimal_mark_is_asked(amount, choices):
     data = csv(f'Bolt,{BOLT},INV-7,"{amount}",EUR,')
     with pytest.raises(NeedsMapping) as e:
@@ -141,14 +153,25 @@ def test_a_file_without_headers_is_confirmed_every_time():
 
 # ---- One invoice, one key ----
 
+
 def test_the_same_invoice_gives_the_same_key_in_every_kind_of_file():
     amount = "1250.00"
-    files = [readers.read(pain([(STEEL, "Steel Ltd", amount, "INV-2026/007")]), "a.xml", "EUR"),
-             read(csv(f"STEEL LIMITED,DE89 3704 0044 0532 0130 00,inv 2026-007,{amount},EUR,"), decimal="."),
-             read("Betrag;Rechnung;IBAN\n1.250,00;INV-2026/007;".encode() + STEEL.encode(),
-                  {"amount": 0, "reference": 1, "supplier": 2}, currency="EUR", decimal=","),
-             read(book([t("Steel"), t(STEEL), t("INV-2026/007"), n(1250), t("EUR")]))]
-    keys = {rules.payment_key(b"s" * 32, "c1", rules.normal_account(x.supplier_id), x.reference) for f in files for x in f.lines}
+    files = [
+        bankfiles.read(pain([(STEEL, "Steel Ltd", amount, "INV-2026/007")]), "a.xml", "EUR"),
+        read(csv(f"STEEL LIMITED,DE89 3704 0044 0532 0130 00,inv 2026-007,{amount},EUR,"), decimal="."),
+        read(
+            "Betrag;Rechnung;IBAN\n1.250,00;INV-2026/007;".encode() + STEEL.encode(),
+            {"amount": 0, "reference": 1, "supplier": 2},
+            currency="EUR",
+            decimal=",",
+        ),
+        read(book([t("Steel"), t(STEEL), t("INV-2026/007"), n(1250), t("EUR")])),
+    ]
+    keys = {
+        rules.payment_key(b"s" * 32, "c1", rules.normal_account(x.supplier_id), x.reference)
+        for f in files
+        for x in f.lines
+    }
     assert len(keys) == 1
     assert {rules.to_cents(x.amount_text) for f in files for x in f.lines} == {125000}
     assert all(x.supplier_is_iban and not x.problem for f in files for x in f.lines)
@@ -156,56 +179,144 @@ def test_the_same_invoice_gives_the_same_key_in_every_kind_of_file():
 
 # ---- Amounts ----
 
-@pytest.mark.parametrize("text, decimal, expected", [
-    ("1.234,50", ",", "1234.50"), ("1,234.50", ".", "1234.50"), ("1 234,50", ",", "1234.50"), ("1\u202f234,50", ",", "1234.50"),
-    ("1'234.50", ".", "1234.50"), ("12,34,567.00", ".", "1234567.00"), ("€ 99,95", ",", "99.95"), ("99.95 EUR", ".", "99.95"),
-    ("1.234", ",", "1234"), ("0.10", ".", "0.10")])
+
+@pytest.mark.parametrize(
+    "text, decimal, expected",
+    [
+        ("1.234,50", ",", "1234.50"),
+        ("1,234.50", ".", "1234.50"),
+        ("1 234,50", ",", "1234.50"),
+        ("1\u202f234,50", ",", "1234.50"),
+        ("1'234.50", ".", "1234.50"),
+        ("12,34,567.00", ".", "1234567.00"),
+        ("€ 99,95", ",", "99.95"),
+        ("99.95 EUR", ".", "99.95"),
+        ("1.234", ",", "1234"),
+        ("0.10", ".", "0.10"),
+    ],
+)
 def test_amounts_written_as_text(text, decimal, expected):
     line = only(csv(f'Bolt,{BOLT},INV-7,"{text}",EUR,'), decimal=decimal)
     assert (line.amount_text, line.problem) == (expected, None)
 
 
-@pytest.mark.parametrize("text, decimal, code", [
-    ("1.234", ".", "AM12"), ("-5.00", ".", "AM12"), ("(5.00)", ".", "AM12"), ("5.00-", ".", "AM12"), ("0.00", ".", "AM01"),
-    ("12,34.50", ".", "AM12"), ("1.2.3", ".", "AM12"), ("$5.00", ".", "AM03"), ("USD 5.00", ".", "AM03"), ("abc", "", "AM12"),
-    ("", "", "AM12"), ("=SUM(D1:D9)", "", "AM12"), ("5.00 5.00", ".", "AM12"), ("1e3", "", "AM12")])
+@pytest.mark.parametrize(
+    "text, decimal, code",
+    [
+        ("1.234", ".", "AM12"),
+        ("-5.00", ".", "AM12"),
+        ("(5.00)", ".", "AM12"),
+        ("5.00-", ".", "AM12"),
+        ("0.00", ".", "AM01"),
+        ("12,34.50", ".", "AM12"),
+        ("1.2.3", ".", "AM12"),
+        ("$5.00", ".", "AM03"),
+        ("USD 5.00", ".", "AM03"),
+        ("abc", "", "AM12"),
+        ("", "", "AM12"),
+        ("=SUM(D1:D9)", "", "AM12"),
+        ("5.00 5.00", ".", "AM12"),
+        ("1e3", "", "AM12"),
+    ],
+)
 def test_amounts_that_are_held(text, decimal, code):
     assert only(csv(f'Bolt,{BOLT},INV-7,"{text}",EUR,'), decimal=decimal).problem[0] == code
 
 
 def test_numbers_in_a_workbook():
-    rows = [n("0.30000000000000004"), n("1234.567"), n("1E3"), n("-4"), n("19.990000000000002", formula="1+1"), n(None, formula="1+1"),
-            '<{p}c r="{ref}" t="e"><{p}v>#REF!</{p}v></{p}c>', n("45000", 1), n("1.5", 2), n("5", 3)]
-    file = read(book(*([t("Bolt"), t(BOLT), t(f"INV-{i}"), cell, t("EUR")] for i, cell in enumerate(rows)),
-                     formats=("#,##0,", "[$$-409]#,##0.00")))
+    rows = [
+        n("0.30000000000000004"),
+        n("1234.567"),
+        n("1E3"),
+        n("-4"),
+        n("19.990000000000002", formula="1+1"),
+        n(None, formula="1+1"),
+        '<{p}c r="{ref}" t="e"><{p}v>#REF!</{p}v></{p}c>',
+        n("45000", 1),
+        n("1.5", 2),
+        n("5", 3),
+    ]
+    file = read(
+        book(
+            *([t("Bolt"), t(BOLT), t(f"INV-{i}"), cell, t("EUR")] for i, cell in enumerate(rows)),
+            formats=("#,##0,", "[$$-409]#,##0.00"),
+        )
+    )
     assert [(x.amount_text, x.problem and x.problem[0]) for x in file.lines] == [
-        ("0.3", None), ("1234.567", "AM12"), ("1000", None), ("-4", "AM12"), ("19.99", None), ("", "AM12"), ("", "AM12"), ("", "AM12"),
-        ("", "AM12"), ("5", "AM03")]
+        ("0.3", None),
+        ("1234.567", "AM12"),
+        ("1000", None),
+        ("-4", "AM12"),
+        ("19.99", None),
+        ("", "AM12"),
+        ("", "AM12"),
+        ("", "AM12"),
+        ("", "AM12"),
+        ("5", "AM03"),
+    ]
     assert any("formulas were read as last saved: rows 6" in note for note in file.notes)
 
 
 # ---- Invoice numbers and suppliers ----
 
+
 def test_invoice_numbers_that_a_spreadsheet_changed_are_held():
     cells = [n(1001), n(7, 2), n(7, 3), n("45000", 1), n("12.5"), n("1234567890123456"), n(7, 4)]
-    file = read(book(*([t("Bolt"), t(BOLT), cell, n(5), t("EUR")] for cell in cells), formats=("0000", '&quot;INV-&quot;000', "0.00")))
+    file = read(
+        book(
+            *([t("Bolt"), t(BOLT), cell, n(5), t("EUR")] for cell in cells),
+            formats=("0000", "&quot;INV-&quot;000", "0.00"),
+        )
+    )
     assert [(x.reference, bool(x.problem)) for x in file.lines] == [
-        ("1001", False), ("0007", False), ("INV-007", False), ("2023-03-15", True), ("12.5", True), ("1234567890123460", True), ("7", True)]
+        ("1001", False),
+        ("0007", False),
+        ("INV-007", False),
+        ("2023-03-15", True),
+        ("12.5", True),
+        ("1234567890123460", True),
+        ("7", True),
+    ]
 
 
 def test_invoice_numbers_in_a_csv():
-    file = read(csv(f'Bolt,{BOLT},"=""0012""",5,EUR,', f"Bolt,{BOLT},1.2E+15,5,EUR,", f'Bolt,{BOLT},"INV-1, INV-2",5,EUR,',
-                    f"Bolt,{BOLT},Smith & Sons 12,5,EUR,", f"Bolt,{BOLT},,5,EUR,"))
+    file = read(
+        csv(
+            f'Bolt,{BOLT},"=""0012""",5,EUR,',
+            f"Bolt,{BOLT},1.2E+15,5,EUR,",
+            f'Bolt,{BOLT},"INV-1, INV-2",5,EUR,',
+            f"Bolt,{BOLT},Smith & Sons 12,5,EUR,",
+            f"Bolt,{BOLT},,5,EUR,",
+        )
+    )
     assert [(x.reference, bool(x.problem), rules.looks_like(x.reference)) for x in file.lines] == [
-        ("0012", False, "one"), ("1.2E+15", True, "many"), ("INV-1, INV-2", False, "many"), ("Smith & Sons 12", False, "unclear"),
-        ("", False, "none")]
+        ("0012", False, "one"),
+        ("1.2E+15", True, "many"),
+        ("INV-1, INV-2", False, "many"),
+        ("Smith & Sons 12", False, "unclear"),
+        ("", False, "none"),
+    ]
 
 
 # ---- Rows that are not payments ----
 
+
 def test_blank_rows_totals_and_repeated_headers():
-    file = read(csv(f"Bolt,{BOLT},A1,10.00,EUR,", "", ",,,,,", f"Steel,{STEEL},A2,20.00,EUR,", "Subtotal,,,30.00,,", HEAD,
-                    f"Total Energies,{BOLT},A3,5.00,EUR,", "Total:,,,35.00,,", ",,,35.00,,", "Printed by Ana,,,,,"), decimal=".")
+    file = read(
+        csv(
+            f"Bolt,{BOLT},A1,10.00,EUR,",
+            "",
+            ",,,,,",
+            f"Steel,{STEEL},A2,20.00,EUR,",
+            "Subtotal,,,30.00,,",
+            HEAD,
+            f"Total Energies,{BOLT},A3,5.00,EUR,",
+            "Total:,,,35.00,,",
+            ",,,35.00,,",
+            "Printed by Ana,,,,,",
+        ),
+        decimal=".",
+    )
     assert [(x.row, x.name) for x in file.lines] == [(2, "Bolt"), (5, "Steel"), (8, "Total Energies")]
     assert [row for row, _ in file.skipped] == [6, 7, 9, 10, 11]
     assert len([x for x in file.notes if "is not a payment" in x]) == 5
@@ -223,7 +334,10 @@ def test_an_amount_without_a_supplier_is_kept_and_held():
 
 
 def test_rows_already_marked_as_paid_are_held():
-    rows = [f"Bolt,{BOLT},A{i},5,EUR,,{s}" for i, s in enumerate(["Paid", "Voided", "Awaiting payment", "paid by Ana on Monday", "income"])]
+    rows = [
+        f"Bolt,{BOLT},A{i},5,EUR,,{s}"
+        for i, s in enumerate(["Paid", "Voided", "Awaiting payment", "paid by Ana on Monday", "income"])
+    ]
     file = read(csv(*rows, head=HEAD + ",Status"))
     assert [bool(x.problem) for x in file.lines] == [True, True, False, False, True]
     assert file.lines[0].problem[1].startswith('Column G says "Paid"')
@@ -238,7 +352,11 @@ def test_a_report_with_title_and_group_lines():
 
 def test_hidden_rows_columns_and_sheets_are_named():
     row = [t("Bolt"), t(BOLT), t("A1"), n(10), t("EUR")]
-    data = book(row, ('hidden="1"', [t("Bolt"), t(BOLT), t("A2"), n(10), t("EUR")]), extra='<cols><col min="4" max="4" hidden="1"/></cols>')
+    data = book(
+        row,
+        ('hidden="1"', [t("Bolt"), t(BOLT), t("A2"), n(10), t("EUR")]),
+        extra='<cols><col min="4" max="4" hidden="1"/></cols>',
+    )
     file = read(data)
     assert len(file.lines) == 2
     assert any("hidden in the sheet but are read all the same: 3" in x for x in file.notes)
@@ -246,10 +364,19 @@ def test_hidden_rows_columns_and_sheets_are_named():
 
 
 def test_two_sheets_ask_which_one():
-    sheet = f'<worksheet xmlns="{MAIN}"><sheetData><row r="1">' + "".join(
-        c.format(ref=f"{table.letter(i)}1", p="") for i, c in enumerate(XHEAD)) + "</row>"
-    one = sheet + f'<row r="2"><c r="B2" t="str"><v>{BOLT}</v></c><c r="C2"><v>5</v></c><c r="D2"><v>5</v></c></row></sheetData></worksheet>'
-    data = xlsx([], sheets=[("March", "visible", one), ("April", "visible", one.replace("<v>5<", "<v>6<")), ("Old", "hidden", one)])
+    sheet = (
+        f'<worksheet xmlns="{MAIN}"><sheetData><row r="1">'
+        + "".join(c.format(ref=f"{table.letter(i)}1", p="") for i, c in enumerate(XHEAD))
+        + "</row>"
+    )
+    one = (
+        sheet
+        + f'<row r="2"><c r="B2" t="str"><v>{BOLT}</v></c><c r="C2"><v>5</v></c><c r="D2"><v>5</v></c></row></sheetData></worksheet>'
+    )
+    data = xlsx(
+        [],
+        sheets=[("March", "visible", one), ("April", "visible", one.replace("<v>5<", "<v>6<")), ("Old", "hidden", one)],
+    )
     columns = {k: v for k, v in COLUMNS.items() if k != "currency"}
     with pytest.raises(NeedsMapping) as e:
         table.confirm(data, columns, "ana", 1, currency="EUR")
@@ -265,8 +392,16 @@ def test_two_sheets_ask_which_one():
 
 # ---- Dates ----
 
-@pytest.mark.parametrize("text, order, expected", [("2026-03-04", "", "2026-03-04"), ("03/04/2026", "dmy", "2026-04-03"),
-                                                   ("03/04/2026", "mdy", "2026-03-04"), ("4 Mar 2026", "", "2026-03-04")])
+
+@pytest.mark.parametrize(
+    "text, order, expected",
+    [
+        ("2026-03-04", "", "2026-03-04"),
+        ("03/04/2026", "dmy", "2026-04-03"),
+        ("03/04/2026", "mdy", "2026-03-04"),
+        ("4 Mar 2026", "", "2026-03-04"),
+    ],
+)
 def test_dates(text, order, expected):
     line = only(csv(f'Bolt,{BOLT},A1,5,EUR,"{text}"'), columns={**COLUMNS, "date": 5}, date_order=order)
     assert (line.date, line.problem) == (expected, None)
@@ -283,6 +418,7 @@ def test_dates_that_need_an_answer_or_make_no_sense():
 
 # ---- Letters and separators ----
 
+
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16"])
 def test_encodings_that_leave_no_doubt(encoding):
     data = (HEAD + f"\nMüller,{BOLT},Ä1,5,EUR,\n").encode(encoding)
@@ -297,9 +433,17 @@ def test_an_unclear_encoding_is_asked():
     assert only(data, encoding="cp1252").name == "Müller"
 
 
-@pytest.mark.parametrize("data, reason", [
-    (b"", "empty"), (b"a\0b,c", "not a text file"), (b'A,B\n"x,1\n', "never closed"), (b"just words\n", "no columns"),
-    (b"PK\x03\x04junk", "not a readable"), (b"\xd0\xcf\x11\xe0" + b"0" * 600, "old .xls")])
+@pytest.mark.parametrize(
+    "data, reason",
+    [
+        (b"", "empty"),
+        (b"a\0b,c", "not a text file"),
+        (b'A,B\n"x,1\n', "never closed"),
+        (b"just words\n", "no columns"),
+        (b"PK\x03\x04junk", "not a readable"),
+        (b"\xd0\xcf\x11\xe0" + b"0" * 600, "old .xls"),
+    ],
+)
 def test_files_that_are_not_tables(data, reason):
     with pytest.raises(BadFile, match=reason):
         table.look(data)
@@ -307,8 +451,10 @@ def test_files_that_are_not_tables(data, reason):
 
 def test_a_zip_that_grows_too_large_and_a_doctype_are_refused(monkeypatch):
     with pytest.raises(BadFile, match="DOCTYPE"):
-        table.look(xlsx([], sheets=[("A", "visible", '<!DOCTYPE d [<!ENTITY a "b">]><worksheet><sheetData/></worksheet>')]))
-    monkeypatch.setattr(table, "MAX_UNPACKED", 1000)
+        table.look(
+            xlsx([], sheets=[("A", "visible", '<!DOCTYPE d [<!ENTITY a "b">]><worksheet><sheetData/></worksheet>')])
+        )
+    monkeypatch.setattr(xlsx_grid, "MAX_UNPACKED", 1000)
     with pytest.raises(BadFile, match="too large"):
         table.look(book([t("a")]))
 
@@ -323,7 +469,12 @@ def test_a_csv_keeps_every_original_byte():
     data = "\r\n".join(lines).encode()
     back = table_writer.write(data, table.confirm(data, COLUMNS, "ana", 1, decimal="."), DONE)
     assert back.decode().split("\r\n") == [
-        lines[0] + ",Status,Date,Receipt", lines[1] + ",Paid,2026-12-22,abc123", "", lines[3] + ',,,"Held: =1+1, see note",,', lines[4]]
+        lines[0] + ",Status,Date,Receipt",
+        lines[1] + ",Paid,2026-12-22,abc123",
+        "",
+        lines[3] + ',,,"Held: =1+1, see note",,',
+        lines[4],
+    ]
 
 
 @pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-16", "cp1252"])
@@ -344,14 +495,20 @@ def test_nothing_we_add_can_run_as_a_formula(value):
 @pytest.mark.parametrize("prefix", ["", "x"])
 def test_a_workbook_keeps_every_other_byte(prefix):
     p = prefix and prefix + ":"
-    data = book(('spans="1:6"', [t("Bolt"), t(BOLT), t("A1"), n(5, 1 - 1, "2+3"), t("EUR")]), [t("Steel"), t(STEEL), t("A2"), n(6), t("EUR")],
-                prefix=prefix)
+    data = book(
+        ('spans="1:6"', [t("Bolt"), t(BOLT), t("A1"), n(5, 1 - 1, "2+3"), t("EUR")]),
+        [t("Steel"), t(STEEL), t("A2"), n(6), t("EUR")],
+        prefix=prefix,
+    )
     back = table_writer.write(data, table.confirm(data, COLUMNS, "ana", 1), {2: Result("Paid", "2026-12-22", "a<b&c")})
-    old, new = (table.unpack(x) for x in (data, back))
+    old, new = (xlsx_grid.unpack(x) for x in (data, back))
     sheet = "xl/worksheets/sheet1.xml"
     assert {k: v for k, v in old.items() if k != sheet} == {k: v for k, v in new.items() if k != sheet}
     added = new[sheet].decode()
-    assert f'<{p}c r="G2" t="inlineStr"><{p}is><{p}t xml:space="preserve">Paid</{p}t></{p}is></{p}c>' in added and "a&lt;b&amp;c" in added
+    assert (
+        f'<{p}c r="G2" t="inlineStr"><{p}is><{p}t xml:space="preserve">Paid</{p}t></{p}is></{p}c>' in added
+        and "a&lt;b&amp;c" in added
+    )
     assert 'ref="A1:I3"' in added and "spans" not in added
     again = table.look(back)
     assert [h[2] for h in again.headers][-3:] == ["Status", "Date", "Receipt"]

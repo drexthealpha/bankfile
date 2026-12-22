@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bankfiles"
+version = "0.1.0"
+description = "Reads the payment files accounting systems write (pain.001, CSV, .xlsx) and writes the bank statement and status report they read back (camt.053, pain.002)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0 AND LicenseRef-ISO20022"
+license-files = ["LICENSE", "schemas/README.md"]
+dependencies = ["lxml>=5"]
+
+[tool.setuptools]
+packages = ["bankfiles"]
+include-package-data = false
+package-dir = { bankfiles = "." }
+package-data = { bankfiles = ["schemas/*"] }

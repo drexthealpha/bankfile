@@ -2,6 +2,7 @@
 
 Weeks may pass between two starts. The network puts code to sleep that nobody used for some days, is emptied now and
 then, and changes its storage prices. So nothing is assumed here: each start looks first, and says what it does."""
+
 import hashlib
 import math
 import time
@@ -59,15 +60,30 @@ class Opening:
         self.get_ready()
         sender, issuer, token = self._key("sender"), self._key("test_token_issuer"), self.state["token"]
         if "contract" not in self.state:
-            arguments = [scval.to_vec([scval.to_address(a) for a in approvers]), scval.to_address(token),
-                         scval.to_int128(limit_cents * UNITS_PER_CENT), scval.to_uint64(self.change_wait),
-                         scval.to_uint64(self.window)]
-            result = self._run(sender, lambda b: b.append_create_contract_op(self.state["wasm_hash"], sender.public_key, arguments))
+            arguments = [
+                scval.to_vec([scval.to_address(a) for a in approvers]),
+                scval.to_address(token),
+                scval.to_int128(limit_cents * UNITS_PER_CENT),
+                scval.to_uint64(self.change_wait),
+                scval.to_uint64(self.window),
+            ]
+            result = self._run(
+                sender, lambda b: b.append_create_contract_op(self.state["wasm_hash"], sender.public_key, arguments)
+            )
             self._save(contract=scval.from_address(result).address)
         if not self.balance():
-            self._run(issuer, lambda b: b.append_invoke_contract_function_op(token, "transfer", [
-                scval.to_address(issuer.public_key), scval.to_address(self.state["contract"]),
-                scval.to_int128(OPENING_CENTS * UNITS_PER_CENT)]))
+            self._run(
+                issuer,
+                lambda b: b.append_invoke_contract_function_op(
+                    token,
+                    "transfer",
+                    [
+                        scval.to_address(issuer.public_key),
+                        scval.to_address(self.state["contract"]),
+                        scval.to_int128(OPENING_CENTS * UNITS_PER_CENT),
+                    ],
+                ),
+            )
         self._save(opening_cents=self.balance(), start_ledger=self.latest_ledger() + 1)
 
     # ---- the contract's code ----
@@ -88,10 +104,17 @@ class Opening:
         if state == "live":
             self._say("The contract's code is on the test network already, so it is used as it is.")
             return digest.hex()
-        what = ("The network put the contract's code to sleep because nobody used it. Waking it up"
-                if state == "asleep" else "The contract's code is not on the test network. Uploading it")
-        prepared = self._run(sender, lambda b: b.append_upload_contract_wasm_op(code), result=False,  # also wakes sleeping code
-                             tell=lambda fee: self._say(f"{what}. Today's price is at most {lumens(fee)} free test lumens..."))
+        what = (
+            "The network put the contract's code to sleep because nobody used it. Waking it up"
+            if state == "asleep"
+            else "The contract's code is not on the test network. Uploading it"
+        )
+        prepared = self._run(
+            sender,
+            lambda b: b.append_upload_contract_wasm_op(code),
+            result=False,  # also wakes sleeping code
+            tell=lambda fee: self._say(f"{what}. Today's price is at most {lumens(fee)} free test lumens..."),
+        )
         self._say(f"{what}: done, for {lumens(self.charged(prepared.tx) or prepared.fee)} free test lumens.")
         return digest.hex()
 
@@ -111,8 +134,10 @@ class Opening:
         are made and emptied into this one. This works only on the test network; anywhere else a person must pay."""
         count = max(1, math.ceil(stroops / FREE))
         if count > MOST_ACCOUNTS:
-            raise LedgerDown(f"Storage on the test network is too dear today. This step needs {lumens(stroops)} more test lumens, and this "
-                             f"server collects at most {MOST_ACCOUNTS * 10_000}. Nothing was paid. Try again another day.")
+            raise LedgerDown(
+                f"Storage on the test network is too dear today. This step needs {lumens(stroops)} more test lumens, and this "
+                f"server collects at most {MOST_ACCOUNTS * 10_000}. Nothing was paid. Try again another day."
+            )
         self._say(f"The server's fee account is low. Getting {count * 10_000} more free test lumens.")
         with ThreadPoolExecutor(count) as helpers:
             list(helpers.map(self._pass_on, [address] * count))

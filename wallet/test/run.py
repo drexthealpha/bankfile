@@ -1,6 +1,7 @@
 """End to end on Stellar testnet: the real server, the real contract, the real pages. Run it with ../test.sh.
 
 The passkey device is Chromium's virtual authenticator. It stands in for a phone."""
+
 import hashlib
 import os
 import sys
@@ -19,21 +20,26 @@ from waitress.server import create_server
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parents[1] / "server"
 sys.path[:0] = [str(HERE), str(SERVER), str(SERVER / "tests")]
-from bankfile.__main__ import check_name  # noqa: E402
-from bankfile.ledger import passkeys  # noqa: E402
-from bankfile.ledger.soroban import SorobanLedger  # noqa: E402
-from bankfile.ledger.testnet import BASE_FEE, PASSPHRASE, lumens  # noqa: E402
-from bankfile.service import Company, Problem, Service  # noqa: E402
-from bankfile.store import Store  # noqa: E402
-from bankfile.web import create_app  # noqa: E402
-from browser import Browser  # noqa: E402
-from helpers import OWN, People, pain  # noqa: E402
+from browser import Browser
+from helpers import OWN, People, pain
+
+from bankfile.__main__ import check_name
+from bankfile.ledger import passkeys
+from bankfile.ledger.soroban import SorobanLedger
+from bankfile.ledger.testnet import BASE_FEE, PASSPHRASE, lumens
+from bankfile.service import Company, Problem, Service
+from bankfile.store import Store
+from bankfile.web import create_app
 
 WASM = Path(os.environ.get("BANKFILE_WASM", HERE.parents[1] / "contract/wasm/bankfile.wasm"))
 CHANGE_WAIT = 20  # seconds; short, so that the test can see it end
 UNIT = 100  # cents
-NAMES = {"DE89370400440532013000": "Asha Metals", "FR1420041010050500013M02606": "Bo Tools", "BE68539007547034": "Cora Paints",
-         "GB82WEST12345698765432": "Dan Cables"}
+NAMES = {
+    "DE89370400440532013000": "Asha Metals",
+    "FR1420041010050500013M02606": "Bo Tools",
+    "BE68539007547034": "Cora Paints",
+    "GB82WEST12345698765432": "Dan Cables",
+}
 rows, seconds = [], {}
 
 
@@ -63,8 +69,12 @@ class Office:
             self.service._supplier_of(account, name)
 
     def start(self, name, port=9771):
-        self.service = Service(Store(self.folder / "db"), SorobanLedger(
-            self.folder, WASM, change_wait=CHANGE_WAIT), Company("c1", "Test Buyer", OWN, "EUR", 10**7, b"s" * 32), 75)
+        self.service = Service(
+            Store(self.folder / "db"),
+            SorobanLedger(self.folder, WASM, change_wait=CHANGE_WAIT),
+            Company("c1", "Test Buyer", OWN, "EUR", 10**7, b"s" * 32),
+            75,
+        )
         self.ledger, self.wallets = self.service.ledger, self.service.wallets
         check_name(self.service.store, f"http://{name}")
         if hasattr(self, "people"):
@@ -80,7 +90,11 @@ class Office:
     def pay(self, supplier, amount):
         """One line through the whole server. Returns its state afterwards."""
         self.count = getattr(self, "count", 0) + 1
-        file_id = self.service.upload("ana", "f.xml", pain([(supplier.id, supplier.name, f"{amount}.00", f"INV-{self.count}")], msg=f"M{self.count}"))
+        file_id = self.service.upload(
+            "ana",
+            "f.xml",
+            pain([(supplier.id, supplier.name, f"{amount}.00", f"INV-{self.count}")], msg=f"M{self.count}"),
+        )
         if self.people.states(file_id) == [("ready", None)]:
             self.people.signs("ben", "approve", self.service.make_batch("ana", file_id))
         return self.people.lines(file_id)[0]
@@ -93,7 +107,12 @@ class Office:
     def ask(self, func, entries=()):
         source = self.ledger._account(self.ledger._key("sender").public_key)[0]
         entries = [X.SorobanAuthorizationEntry.from_xdr(e) for e in entries]
-        return TransactionBuilder(source, PASSPHRASE, BASE_FEE).append_operation(InvokeHostFunction(func, entries)).set_timeout(60).build()
+        return (
+            TransactionBuilder(source, PASSPHRASE, BASE_FEE)
+            .append_operation(InvokeHostFunction(func, entries))
+            .set_timeout(60)
+            .build()
+        )
 
     def entry_of(self, func, wallet):
         found = self.ledger.rpc.simulate_transaction(self.ask(func)).results[0].auth
@@ -118,6 +137,7 @@ class Office:
 class Supplier:
     """What a supplier does, through the real pages. One test device plays everyone's phone, so it holds only the passkeys of
     whoever is using it."""
+
     others = {}
 
     def __init__(self, office, browser, account):
@@ -203,9 +223,14 @@ STORED = """
 
 
 def transfer(office, wallet, to, cents):
-    return X.HostFunction(X.HostFunctionType.HOST_FUNCTION_TYPE_INVOKE_CONTRACT, invoke_contract=X.InvokeContractArgs(
-        scval.to_address(office.ledger.state["token"]).address, scval.to_symbol("transfer").sym,
-        [scval.to_address(wallet), scval.to_address(to), scval.to_int128(cents * 10**5)]))
+    return X.HostFunction(
+        X.HostFunctionType.HOST_FUNCTION_TYPE_INVOKE_CONTRACT,
+        invoke_contract=X.InvokeContractArgs(
+            scval.to_address(office.ledger.state["token"]).address,
+            scval.to_symbol("transfer").sym,
+            [scval.to_address(wallet), scval.to_address(to), scval.to_int128(cents * 10**5)],
+        ),
+    )
 
 
 def sign_with_key(asked, until, wallet, rule, key, claimed):
@@ -213,15 +238,28 @@ def sign_with_key(asked, until, wallet, rule, key, claimed):
     checks that code."""
     entry = X.SorobanAuthorizationEntry.from_xdr(asked)
     payload = authorization_payload_hash(build_authorization_preimage(entry, until, PASSPHRASE))
-    digest = hashlib.sha256(scval.to_struct({
-        "account": scval.to_address(wallet), "context_rule_ids": scval.to_vec([scval.to_uint32(rule)]),
-        "signature_payload": scval.to_bytes(payload)}).to_xdr_bytes()).digest()
-    signer = scval.to_vec([scval.to_symbol("External"), scval.to_address(passkeys.KEY_VERIFIER), scval.to_bytes(claimed)])
+    digest = hashlib.sha256(
+        scval.to_struct(
+            {
+                "account": scval.to_address(wallet),
+                "context_rule_ids": scval.to_vec([scval.to_uint32(rule)]),
+                "signature_payload": scval.to_bytes(payload),
+            }
+        ).to_xdr_bytes()
+    ).digest()
+    signer = scval.to_vec(
+        [scval.to_symbol("External"), scval.to_address(passkeys.KEY_VERIFIER), scval.to_bytes(claimed)]
+    )
     plain = entry.credentials.address or entry.credentials.address_v2
     plain.signature_expiration_ledger = X.Uint32(until)
-    plain.signature = scval.to_struct({
-        "context_rule_ids": scval.to_vec([scval.to_uint32(rule)]),
-        "signers": X.SCVal(X.SCValType.SCV_MAP, map=X.SCMap([X.SCMapEntry(signer, scval.to_bytes(key.sign(digest)))]))})
+    plain.signature = scval.to_struct(
+        {
+            "context_rule_ids": scval.to_vec([scval.to_uint32(rule)]),
+            "signers": X.SCVal(
+                X.SCValType.SCV_MAP, map=X.SCMap([X.SCMapEntry(signer, scval.to_bytes(key.sign(digest)))])
+            ),
+        }
+    )
     return entry.to_xdr()
 
 
@@ -240,9 +278,18 @@ def sign_up_with_key(office, browser, asha, shop):
     forms = [secret, raw.hex(), X.Hash(raw).to_xdr().rstrip("=")]
     disk = b"".join(p.read_bytes() for p in office.folder.glob("db*")).decode("latin-1")
     places = [*browser.sent, browser.run(STORED), disk, browser.page.content()]
-    check("recovery key shown once: not sent, not stored, gone from the page", any("/relay" in s for s in browser.sent)
-          and not any(f in text for f in forms for text in places) and "last 6" in slip, f"{len(browser.sent)} requests read")
-    check("passkey and approver signed the link; backup is on chain", tx := asha.link() if office.ledger.has_backup(asha.wallet) else "", tx)
+    check(
+        "recovery key shown once: not sent, not stored, gone from the page",
+        any("/relay" in s for s in browser.sent)
+        and not any(f in text for f in forms for text in places)
+        and "last 6" in slip,
+        f"{len(browser.sent)} requests read",
+    )
+    check(
+        "passkey and approver signed the link; backup is on chain",
+        tx := asha.link() if office.ledger.has_backup(asha.wallet) else "",
+        tx,
+    )
     paid = office.pay(asha, 125)
     check("the server paid the wallet 125, above the limit without a backup", asha.balance() == 125 * UNIT, paid["tx"])
     asha.open(f"{office.url}/wallet/")
@@ -262,19 +309,28 @@ def wrong_passkey(office, browser, asha, shop):
         return c.id;""")
     func = transfer(office, asha.wallet, shop, UNIT)
     asked = office.entry_of(func, asha.wallet)
-    right, wrong = (browser.run("""
+    right, wrong = (
+        browser.run(
+            """
         const { kit } = window.supplierWallet, real = kit.webAuthn;
         await kit.connectWallet();
         if (args[1]) kit.webAuthn = { startAuthentication: ({ optionsJSON }) => real.startAuthentication(
             { optionsJSON: { ...optionsJSON, allowCredentials: [{ id: args[1], type: 'public-key' }] } }) };
-        try { return await kit.signAuthEntry(args[0], { contextRuleIds: [0] }); } finally { kit.webAuthn = real; }""", asked, who)
-        for who in (None, stranger))
+        try { return await kit.signAuthEntry(args[0], { contextRuleIds: [0] }); } finally { kit.webAuthn = real; }""",
+            asked,
+            who,
+        )
+        for who in (None, stranger)
+    )
     dry, before = office.accepts(func, wrong), asha.balance()
     bad = office.force(func, wrong, right)
     kept = asha.balance() == before
     good = office.wallets.pay_fee(func.to_xdr(), [right])
-    check("wrong passkey refused by the chain, same call with the right one accepted",
-          not dry and bad.startswith("FAILED") and kept and asha.balance() == before - UNIT, f"{bad}; right {good}")
+    check(
+        "wrong passkey refused by the chain, same call with the right one accepted",
+        not dry and bad.startswith("FAILED") and kept and asha.balance() == before - UNIT,
+        f"{bad}; right {good}",
+    )
 
 
 def sign_up_with_address(office, browser, bo):
@@ -284,12 +340,18 @@ def sign_up_with_address(office, browser, bo):
     bo.create()
     browser.type("#backup-address", office.people.keys["ben"].public_key)
     company = bo.press("#save-address", must_work=False)
-    check("the company cannot be a signer", "must never" in company and not office.ledger.has_backup(bo.wallet), company)
+    check(
+        "the company cannot be a signer", "must never" in company and not office.ledger.has_backup(bo.wallet), company
+    )
     browser.type("#backup-address", own.public_key)
     bo.press("#save-address")
     tx = bo.link()
     office.pay(bo, 50)
-    check("backup with an existing Stellar wallet", tx and office.ledger.has_backup(bo.wallet) and bo.balance() == 50 * UNIT, tx)
+    check(
+        "backup with an existing Stellar wallet",
+        tx and office.ledger.has_backup(bo.wallet) and bo.balance() == 50 * UNIT,
+        tx,
+    )
     return own
 
 
@@ -300,8 +362,14 @@ def sign_up_without_backup(office, browser, cora):
     cora.press("#skip")
     cora.link()
     paid, held = office.pay(cora, 60), office.pay(cora, 41)
-    check("no backup: the page says what can be lost, 60 is paid, 41 more is held", "lose all the money" in shown and "100.00" in shown
-          and (paid["state"], held["state"], held["hold"]) == ("paid", "held", "backup") and cora.balance() == 60 * UNIT, held["reason"])
+    check(
+        "no backup: the page says what can be lost, 60 is paid, 41 more is held",
+        "lose all the money" in shown
+        and "100.00" in shown
+        and (paid["state"], held["state"], held["hold"]) == ("paid", "held", "backup")
+        and cora.balance() == 60 * UNIT,
+        held["reason"],
+    )
     cora.open(f"{office.url}/wallet/")
     cora.press("#open")
     browser.page.click("#add-backup")
@@ -320,6 +388,7 @@ def used_and_crashed(office, browser, asha, dan):
 
     def lost(prepared):
         raise OSError("test: network lost")
+
     office.ledger.outcome = lost
     dan.create(must_work=False)
     status = browser.text("#status")
@@ -329,7 +398,11 @@ def used_and_crashed(office, browser, asha, dan):
     office.stop()
     office.start("localhost", port)
     info = office.wallets.for_invite(dan.token)
-    check("crash while making a wallet: found again after a restart", info["step"] == "backup" and info["wallet"], f"page said: {status}")
+    check(
+        "crash while making a wallet: found again after a restart",
+        info["step"] == "backup" and info["wallet"],
+        f"page said: {status}",
+    )
 
 
 def phone_lost(office, asha, key, saved, shop):
@@ -342,8 +415,11 @@ def phone_lost(office, asha, key, saved, shop):
     asked, until = office.entry_of(func, asha.wallet), ledger.latest_ledger() + 100
     good, bad = (sign_with_key(asked, until, asha.wallet, 1, k, key.raw_public_key()) for k in (key, Keypair.random()))
     before, forced = asha.balance(), office.force(func, bad, good)
-    check("wrong backup refused by the page and by the chain", "cannot open" in wrong and forced.startswith("FAILED")
-          and asha.balance() == before, f"{wrong} {forced}")
+    check(
+        "wrong backup refused by the page and by the chain",
+        "cannot open" in wrong and forced.startswith("FAILED") and asha.balance() == before,
+        f"{wrong} {forced}",
+    )
     asha.recover(saved, "key", key.secret)
     asha.press("#friendbot")
     moved, text = asha.move(shop, 10)
@@ -396,8 +472,11 @@ def address_change(office, cora):
     still = office.linked(cora)
     time.sleep(CHANGE_WAIT + 8)
     office.service.finish_changes()
-    check("linked supplier: only two approvers and the wait change the address",
-          waiting == still == old and office.linked(cora) == cora.wallet != old, f"{first} {second}")
+    check(
+        "linked supplier: only two approvers and the wait change the address",
+        waiting == still == old and office.linked(cora) == cora.wallet != old,
+        f"{first} {second}",
+    )
 
 
 def main():
@@ -408,8 +487,13 @@ def main():
         print("browser", browser.version, flush=True)
         shop = Keypair.random()  # somewhere to send money
         people = office.people
-        people.service._send_and_wait(people.service.ledger.add_signature(op := office.ledger.draft("accept_token", [shop.public_key], address=shop.public_key),
-                                      shop.public_key, shop.sign(hashlib.sha256(office.ledger.payload(op, shop.public_key)).digest())))
+        people.service._send_and_wait(
+            people.service.ledger.add_signature(
+                op := office.ledger.draft("accept_token", [shop.public_key], address=shop.public_key),
+                shop.public_key,
+                shop.sign(hashlib.sha256(office.ledger.payload(op, shop.public_key)).digest()),
+            )
+        )
         try:
             asha, bo, cora, dan = (Supplier(office, browser, account) for account in NAMES)
             asha_key = sign_up_with_key(office, browser, asha, shop.public_key)
@@ -420,12 +504,21 @@ def main():
             saved = Path(folder) / "saved-recover.html"  # what the supplier saved at sign-up
             saved.write_text(browser.run("return (await fetch('/wallet/recover.html')).text()"))
             fees = office.service.store.all("SELECT what, wallet, tx, stroops FROM fees ORDER BY rowid")
-            print("NOTE  fees in lumens:", *(f"{f['what']} {lumens(f['stroops'])} {f['tx'][:8]}" for f in fees), sep="\n  ", flush=True)
+            print(
+                "NOTE  fees in lumens:",
+                *(f"{f['what']} {lumens(f['stroops'])} {f['tx'][:8]}" for f in fees),
+                sep="\n  ",
+                flush=True,
+            )
             phone_lost(office, asha, asha_key, f"file://{saved}", shop.public_key)
             name_changed(office, asha, asha_key, bo, bo_key, f"file://{saved}", shop.public_key)
             address_change(office, cora)
             browser.page.goto(f"http://127.0.0.1:{office.port}/wallet/")
-            check("a page opened by number moves to the name localhost", browser.page.url == f"http://localhost:{office.port}/wallet/", browser.page.url)
+            check(
+                "a page opened by number moves to the name localhost",
+                browser.page.url == f"http://localhost:{office.port}/wallet/",
+                browser.page.url,
+            )
         finally:
             browser.close()
     print("seconds", seconds)

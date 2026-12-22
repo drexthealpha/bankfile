@@ -7,10 +7,10 @@ server     sends transactions for the company; it names an approver whose signat
 approver   one real approver, alone
 removed    someone who was an approver and signs correctly
 """
-from stellar_sdk import Keypair, scval, xdr
 
 import bankfile_client as bf
 from company import UNIT, Company, address, optional
+from stellar_sdk import Keypair, scval, xdr
 
 NO_SIGNATURE = "SCE_AUTH/SCEC_INVALID_ACTION"
 
@@ -24,8 +24,11 @@ c.wait_until(c.view("approver_change", address(dave), optional(None))["ready_at"
 c.call(c.runner, "apply_approver_change", address(dave), optional(None))
 
 # role: (who sends, who is named in the call, why the contract refuses)
-OUTSIDERS = {"stranger": (stranger, stranger, "NotApprover"), "server": (c.runner, alice, NO_SIGNATURE),
-             "removed": (dave, dave, "NotApprover")}
+OUTSIDERS = {
+    "stranger": (stranger, stranger, "NotApprover"),
+    "server": (c.runner, alice, NO_SIGNATURE),
+    "removed": (dave, dave, "NotApprover"),
+}
 CALLERS = {"stranger": stranger, "server": c.runner, "approver": carol, "removed": dave}
 
 
@@ -54,29 +57,47 @@ payee, new_id = scval.to_bytes(c.ids[0]), c.payee_id("NEW")
 c.addresses[new_id] = c.suppliers[1].public_key
 link = [scval.to_bytes(new_id), address(c.suppliers[1])]
 approvers_only("link_payee", *link, payees=[new_id])
-c.refuse("link_payee as one approver, without the supplier", NO_SIGNATURE, "link_payee", [*link, address(carol)], carol, payees=[new_id])
+c.refuse(
+    "link_payee as one approver, without the supplier",
+    NO_SIGNATURE,
+    "link_payee",
+    [*link, address(carol)],
+    carol,
+    payees=[new_id],
+)
 
-approvers_only("request_change", payee, address(stranger), payees=[c.ids[0]],
-               then=("asked, but the wait has not started", lambda: c.view("change", payee)["ready_at"] is None))
+approvers_only(
+    "request_change",
+    payee,
+    address(stranger),
+    payees=[c.ids[0]],
+    then=("asked, but the wait has not started", lambda: c.view("change", payee)["ready_at"] is None),
+)
 not_yet("apply_change", [payee], "TooEarly", "asked by one", payees=[c.ids[0]])
 approvers_only("cancel_change", payee, payees=[c.ids[0]], then=("stopped", lambda: c.view("change", payee) is None))
 
 # ---- Approvers ----
 
 swap = [address(bob), address(erin)]
-approvers_only("request_approver_change", *swap, change=swap,
-               then=("asked, but the wait has not started", lambda: c.view("approver_change", *swap)["ready_at"] is None))
+approvers_only(
+    "request_approver_change",
+    *swap,
+    change=swap,
+    then=("asked, but the wait has not started", lambda: c.view("approver_change", *swap)["ready_at"] is None),
+)
 not_yet("apply_approver_change", swap, "TooEarly", "asked by one", change=swap, writes_instance=True)
-approvers_only("cancel_approver_change", *swap, change=swap,
-               then=("stopped", lambda: c.view("approver_change", *swap) is None))
+approvers_only(
+    "cancel_approver_change", *swap, change=swap, then=("stopped", lambda: c.view("approver_change", *swap) is None)
+)
 
 # ---- Batches ----
 
 root, sealed = c.seal([c.line(0, "BIG", 3 * UNIT)])
 numbers = c.approve_args(root, 3 * UNIT, 1, c.time() + 3600, alice)[:-1]
 pay_all("not approved", "BatchNotFound", root, sealed)
-approvers_only("approve", *numbers, root=root,
-               then=("approved, needs a second", lambda: c.view("batch", numbers[0])["needs_two"]))
+approvers_only(
+    "approve", *numbers, root=root, then=("approved, needs a second", lambda: c.view("batch", numbers[0])["needs_two"])
+)
 pay_all("above the limit, approved by one", "SecondApprovalNeeded", root, sealed)
 approvers_only("cancel", numbers[0], root=root, then=("stopped", lambda: c.view("batch", numbers[0])["cancelled"]))
 
@@ -92,8 +113,15 @@ pay_all("approved only by who linked the supplier", "OnlyLinkerApproved", own_ro
 
 again = c.line(0, "SMALL", UNIT // 2, seq=2)
 key = scval.to_bytes(again["keys"][0])
-approvers_only("approve_repeat", key, scval.to_uint32(2), scval.to_int128(UNIT // 2), payee, lines=[again],
-               then=("allowed for a batch of someone else", lambda: c.view("repeat", key)["seq"] == 2))
+approvers_only(
+    "approve_repeat",
+    key,
+    scval.to_uint32(2),
+    scval.to_int128(UNIT // 2),
+    payee,
+    lines=[again],
+    then=("allowed for a batch of someone else", lambda: c.view("repeat", key)["seq"] == 2),
+)
 root, sealed = c.batch([again], people=[carol])
 pay_all("repeat and batch by the same approver", "RepeatNotApproved", root, sealed)
 
@@ -112,26 +140,65 @@ def sign_and_keep(entry, valid_until):
 
 
 tx, _ = c.call(c.runner, "approve", *signed_args, cosigners={alice.public_key: sign_and_keep})
-c.note("server passes on an approval that alice signed", c.view("batch", scval.to_bytes(one))["first"].address == alice.public_key, tx)
+c.note(
+    "server passes on an approval that alice signed",
+    c.view("batch", scval.to_bytes(one))["first"].address == alice.public_key,
+    tx,
+)
 credentials = kept[0].credentials.address or kept[0].credentials.address_v2
-nonce = xdr.LedgerKey(xdr.LedgerEntryType.CONTRACT_DATA, contract_data=xdr.LedgerKeyContractData(
-    credentials.address, xdr.SCVal(xdr.SCValType.SCV_LEDGER_KEY_NONCE, nonce_key=xdr.SCNonceKey(credentials.nonce)),
-    xdr.ContractDataDurability.TEMPORARY))
-signature_entries = [nonce, xdr.LedgerKey(xdr.LedgerEntryType.ACCOUNT, account=xdr.LedgerKeyAccount(alice.xdr_account_id()))]
-c.refuse("server uses that signature for another batch", NO_SIGNATURE, "approve", other_args, root=other, auth=kept, touches=signature_entries)
+nonce = xdr.LedgerKey(
+    xdr.LedgerEntryType.CONTRACT_DATA,
+    contract_data=xdr.LedgerKeyContractData(
+        credentials.address,
+        xdr.SCVal(xdr.SCValType.SCV_LEDGER_KEY_NONCE, nonce_key=xdr.SCNonceKey(credentials.nonce)),
+        xdr.ContractDataDurability.TEMPORARY,
+    ),
+)
+signature_entries = [
+    nonce,
+    xdr.LedgerKey(xdr.LedgerEntryType.ACCOUNT, account=xdr.LedgerKeyAccount(alice.xdr_account_id())),
+]
+c.refuse(
+    "server uses that signature for another batch",
+    NO_SIGNATURE,
+    "approve",
+    other_args,
+    root=other,
+    auth=kept,
+    touches=signature_entries,
+)
 c.call(carol, "cancel", scval.to_bytes(one), address(carol))
-c.refuse("server uses that signature again after the batch was cancelled", "SCE_AUTH/SCEC_EXISTING_VALUE", "approve", signed_args,
-         root=one, auth=kept, touches=signature_entries)
+c.refuse(
+    "server uses that signature again after the batch was cancelled",
+    "SCE_AUTH/SCEC_EXISTING_VALUE",
+    "approve",
+    signed_args,
+    root=one,
+    auth=kept,
+    touches=signature_entries,
+)
 
 # ---- Set-up, views, emergency stop ----
 
 not_yet("__constructor", c.setup, "SCE_CONTEXT/SCEC_INVALID_ACTION", "after set-up", writes_instance=True)
 root = scval.to_bytes(root)
-views = {"paid": [key], "payee": [payee], "linked_by": [payee], "batch": [root], "change": [payee], "approver_change": swap, "left_for_one": [],
-         "repeat": [key], "config": [], "line_hash": [bf.line_value({**again, "proof": []})]}
+views = {
+    "paid": [key],
+    "payee": [payee],
+    "linked_by": [payee],
+    "batch": [root],
+    "change": [payee],
+    "approver_change": swap,
+    "left_for_one": [],
+    "repeat": [key],
+    "config": [],
+    "line_hash": [bf.line_value({**again, "proof": []})],
+}
 for name, args in views.items():
     answers = [c.net.view(who, c.contract, name, args) for who in CALLERS.values()]
     c.note(f"{name}: read-only, the same answer for all four", all(a == answers[0] for a in answers))
 approvers_only("pause", writes_instance=True, then=("paused", lambda: c.view("config")["paused"]))
-approvers_only("resume", writes_instance=True, then=("still paused, needs a second", lambda: c.view("config")["paused"]))
+approvers_only(
+    "resume", writes_instance=True, then=("still paused, needs a second", lambda: c.view("config")["paused"])
+)
 c.finish()

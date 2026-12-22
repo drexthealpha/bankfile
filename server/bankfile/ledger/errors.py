@@ -1,4 +1,5 @@
 """The contract's error numbers in plain words (contract/INTERFACE.md)."""
+
 ERRORS = {
     2: ("NotApprover", "that address is not an approver of this company"),
     3: ("Paused", "payments are paused"),
@@ -25,5 +26,8 @@ ERRORS = {
     28: ("TooManyKeys", "the line names more than 20 invoices"),
     29: ("RepeatedKey", "the line names an invoice twice"),
     30: ("TooFewApprovers", "at least two approvers must remain"),
-    31: ("OnlyLinkerApproved", "the approver who linked this supplier cannot pay it alone; another approver must approve too"),
+    31: (
+        "OnlyLinkerApproved",
+        "the approver who linked this supplier cannot pay it alone; another approver must approve too",
+    ),
 }

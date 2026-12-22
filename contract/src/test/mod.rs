@@ -1,0 +1,188 @@
+//! Tests, grouped by the payment rule they check.
+//! Unless a test says otherwise, every signature is accepted by the test host.
+
+extern crate std;
+
+use ed25519_dalek::{Signer, SigningKey};
+use soroban_sdk::{
+    testutils::{Address as _, Events as _, Ledger as _},
+    token::{StellarAssetClient, TokenClient},
+    vec,
+    xdr::{
+        self, HashIdPreimage, HashIdPreimageSorobanAuthorization, InvokeContractArgs, Limits,
+        ScVal, SorobanAddressCredentials, SorobanAuthorizationEntry, SorobanAuthorizedFunction,
+        SorobanAuthorizedInvocation, SorobanCredentials, VecM, WriteXdr,
+    },
+    Address, BytesN, Env, Event as _, IntoVal, TryFromVal, Val, Vec,
+};
+use std::vec::Vec as StdVec;
+use test_wallet::TestWallet;
+
+use crate::{
+    approvers::MAX_ALONE, merkle, BankFile, BankFileClient, Config, DataKey, Error, Line,
+    MAX_APPROVAL_TIME,
+};
+
+const START: u64 = 1_800_000_000;
+const EXPIRES: u64 = START + 3600;
+const LIMIT: i128 = 1_000;
+const WAIT: u64 = 60;
+const WINDOW: u64 = 24 * 3600;
+const FUNDS: i128 = 1_000_000;
+
+/// Checks that a `try_` call was refused by this contract with `$error`.
+macro_rules! assert_refused {
+    ($call:expr, $error:expr) => {
+        assert_eq!($call.err().expect("must be refused"), Ok($error))
+    };
+}
+
+mod approvals;
+mod approvers;
+mod pay_once;
+mod payees;
+mod safety;
+mod setup;
+mod wallets;
+
+struct Company {
+    env: Env,
+    contract: BankFileClient<'static>,
+    token: TokenClient<'static>,
+    alice: Address,
+    bob: Address,
+    carol: Address,
+}
+
+impl Company {
+    fn new() -> Self {
+        let env = Env::default();
+        env.mock_all_auths();
+        env.ledger().set_timestamp(START);
+        let token = env
+            .register_stellar_asset_contract_v2(Address::generate(&env))
+            .address();
+        let [alice, bob, carol] = [(); 3].map(|_| Address::generate(&env));
+        let approvers = vec![&env, alice.clone(), bob.clone(), carol.clone()];
+        let id = env.register(BankFile, (approvers, token.clone(), LIMIT, WAIT, WINDOW));
+        StellarAssetClient::new(&env, &token).mint(&id, &FUNDS);
+        Company {
+            contract: BankFileClient::new(&env, &id),
+            token: TokenClient::new(&env, &token),
+            env,
+            alice,
+            bob,
+            carol,
+        }
+    }
+
+    fn hash(&self, n: u8) -> BytesN<32> {
+        BytesN::from_array(&self.env, &[n; 32])
+    }
+
+    /// Links supplier `n` to a new address. Carol does it, so that Alice or
+    /// Bob may approve payments alone.
+    fn supplier(&self, n: u8) -> Address {
+        let address = Address::generate(&self.env);
+        self.contract
+            .link_payee(&self.hash(n), &address, &self.carol);
+        address
+    }
+
+    /// A line without its proof. Key and payee are given as small numbers.
+    fn line(&self, key: u8, seq: u32, payee: u8, amount: i128) -> Line {
+        Line {
+            seq,
+            ..self.joined_line(&[key], payee, amount)
+        }
+    }
+
+    /// A first payment that covers several invoices.
+    fn joined_line(&self, keys: &[u8], payee: u8, amount: i128) -> Line {
+        let hashes: StdVec<_> = keys.iter().map(|k| self.hash(*k)).collect();
+        Line {
+            keys: Vec::from_slice(&self.env, &hashes),
+            seq: 1,
+            payee_hash: self.hash(payee),
+            amount,
+            proof: vec![&self.env],
+        }
+    }
+
+    /// Builds the hash tree, fills in the proofs and returns the root.
+    fn seal(&self, lines: &mut [Line]) -> BytesN<32> {
+        let mut level: StdVec<_> = lines.iter().map(|l| self.contract.line_hash(l)).collect();
+        let mut place: StdVec<usize> = (0..lines.len()).collect();
+        while level.len() > 1 {
+            for (line, at) in lines.iter_mut().zip(place.iter_mut()) {
+                if let Some(sibling) = level.get(*at ^ 1) {
+                    line.proof.push_back(sibling.clone());
+                }
+                *at /= 2;
+            }
+            level = level
+                .chunks(2)
+                .map(|pair| match pair {
+                    [a, b] => merkle::node(&self.env, a, b),
+                    [odd] => odd.clone(),
+                    _ => unreachable!(),
+                })
+                .collect();
+        }
+        level[0].clone()
+    }
+
+    /// Seals the lines and has Alice approve them.
+    fn approved(&self, mut lines: StdVec<Line>) -> (BytesN<32>, Vec<Line>) {
+        let root = self.seal(&mut lines);
+        let total = lines.iter().map(|l| l.amount).sum();
+        self.contract
+            .approve(&root, &total, &(lines.len() as u32), &EXPIRES, &self.alice);
+        (root, Vec::from_slice(&self.env, &lines))
+    }
+
+    /// Pays one line in a batch of its own.
+    fn pay_one(&self, line: Line) {
+        let (root, lines) = self.approved(std::vec![line]);
+        self.contract.pay(&root, &lines);
+    }
+
+    fn balance(&self, who: &Address) -> i128 {
+        self.token.balance(who)
+    }
+
+    /// One line in a batch of its own, approved by `who`.
+    fn approved_by(&self, who: &Address, key: u8, amount: i128) -> (BytesN<32>, Vec<Line>) {
+        let expires = self.env.ledger().timestamp() + 3600;
+        let lines = std::vec![self.line(key, 1, 1, amount)];
+        let root = self.contract.line_hash(&lines[0]);
+        self.contract.approve(&root, &amount, &1, &expires, who);
+        (root, Vec::from_slice(&self.env, &lines))
+    }
+
+    fn again(&self, root: &BytesN<32>, who: &Address) {
+        let b = self.contract.batch(root).unwrap();
+        self.contract
+            .approve(root, &b.total, &b.count, &b.expires, who);
+    }
+
+    /// Alice and Bob ask for a change of the approvers, and the wait passes.
+    fn agreed(&self, remove: Option<&Address>, add: Option<&Address>) {
+        let (remove, add) = (remove.cloned(), add.cloned());
+        for who in [&self.alice, &self.bob] {
+            self.contract.request_approver_change(&remove, &add, who);
+        }
+        let now = self.env.ledger().timestamp();
+        self.env.ledger().set_timestamp(now + WAIT);
+    }
+
+    fn change_approvers(&self, remove: Option<&Address>, add: Option<&Address>) {
+        self.agreed(remove, add);
+        self.contract
+            .apply_approver_change(&remove.cloned(), &add.cloned());
+    }
+
+    fn approvers(&self) -> StdVec<Address> {
+        self.contract.config().approvers.iter().collect()
+    }
+}

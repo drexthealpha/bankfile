@@ -1,2 +1,5 @@
 __pycache__/
 .DS_Store
+# left behind by pip install of a part
+build/
+*.egg-info/

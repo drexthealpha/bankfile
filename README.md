@@ -1,66 +1,78 @@
 # BankFile
 
-**Pay suppliers in digital money from the bank payment file your accounting system already makes, with rules that stop the same invoice being paid twice.**
+**Your accounting system already knows how to talk to a bank. BankFile gives it one on Stellar.** It pays the bank payment file your system writes, and answers with the bank statement your system reads. A contract makes sure that no invoice is paid twice, even if our own server turns bad.
+
+## How to run
+
+1. **Setup:** install Python 3.11 or newer and download this repository. No account, no wallet, no real money. Linux; on Windows use WSL.
+2. **Environment variables:** none needed, and none is a secret. Optional: `BANKFILE_PORT` (4310), `BANKFILE_OPEN=0` (no browser), `BANKFILE_DATA`.
+3. **Start:**
 
 ```
 ./start.sh
 ```
 
-![Two parts of the demo page: the supplier is paid after two approvals, then a second payment of the same invoice is refused](docs/demo.png)
+It opens your browser and runs on Stellar testnet. The first supplier is paid after about two minutes. Network down? `./start.sh practice`.
 
-You need Python 3.11 or newer and internet. No account. Tested on Linux only. A Mac should work; Windows needs its Linux mode (WSL).
+![The guided demo: Steel Ltd is paid after two approvals, and the next file, which asks for paid invoices again, is stopped](docs/demo.png)
 
-**Everything here is a test.** It runs on testnet, the practice copy of the Stellar network. The money is a test token we made up. It is worth nothing.
+## Proven with real accounting systems
+
+We downloaded two widely used open-source ones, checked every file against its published hash, and ran the whole round on testnet: a typed bill ends as "paid", and a customer's payment closes its invoice by itself. [One command each](tests/accounting/README.md) repeats it on your computer.
 
 ## What the demo shows
 
-The supplier is paid after two to three minutes. You press buttons and play four people:
+You play five people:
 
 1. Ana, a clerk, uploads a bank file.
-2. Steel Ltd, a supplier, says where it wants to be paid. Ben confirms.
+2. Steel Ltd, a supplier, gets a wallet with a fingerprint. No app, no fees. Ben confirms.
 3. Ben and Carla both approve. Only then is Steel Ltd paid.
 4. Next week's file asks for a paid invoice again, spelled differently. It is stopped.
-5. Ana downloads a bank statement for the accounting system.
+5. A customer pays the company's invoice from an ordinary Stellar wallet.
+6. Ana downloads one bank statement for both.
 
-Then you try to cheat in four ways, as if our own server had turned dishonest. A contract refuses. A contract is a small program on the network that holds the money and follows fixed rules.
+Then you cheat in four ways, as if our server were hacked. The contract refuses.
 
 ## Who it is for
 
-Finance teams that pay suppliers abroad and want to do it in digital dollars without changing how they work. Their accounting system makes the bank file it already makes (its name is pain.001), and reads back the bank statement it already reads (camt.053). Nothing in it is changed.
-
-We ran the whole round, invoice to "paid", in two open-source accounting systems without changing any of their files. A supplier needs no wallet beforehand: it opens a link and uses a fingerprint, or gives an address it has.
+Finance teams that pay suppliers or staff abroad, or are paid from abroad and want digital dollars without changing how they work. Their system uses two files that banks agreed on: pain.001, "please pay", and camt.053, "this moved". CSV and Excel work too.
 
 ## What is new here
 
-Reading bank files is not new. An open-source wallet on another network does it, and large companies already sell bank statements for digital money. On Stellar, an open-source tool for paying many people at once takes its own spreadsheet layout.
+**The contract remembers the invoice, not the file.** A remade file, new numbering, another spelling or two invoices in one payment cannot get an invoice paid again unless a second person agrees. Suppliers' names, bank accounts and invoice numbers never go on the ledger, only codes.
 
-We searched in December 2026 and found no Stellar tool that takes a company's bank file and gives a statement back. Our twist is what the contract remembers: **the invoice, not the file.** A remade file, new numbering or a joined payment does not get an invoice paid again, unless a second person agrees.
+**The approver's browser does not believe the server.** It works out what it signs from the list on the screen, and asks the contract where each supplier is paid.
+
+We searched in December 2026 and found no other Stellar tool that takes a company's bank file and gives a statement back.
 
 ## Check it yourself
 
 | Claim | How to check |
 |---|---|
-| Two invoice lines were paid after two approvals | [the payment](https://stellar.expert/explorer/testnet/tx/206eb6681cd07862eb403bf99330902b912666465efe0b0a571fd0900fe6663f) |
-| The same invoice again: refused | [failed transaction](https://stellar.expert/explorer/testnet/tx/0c679c2aeb34d87550bd20f0be4b6ca3cca5d73b369113ad57926b18601f543f) |
-| Amount changed after approval: refused | [failed transaction](https://stellar.expert/explorer/testnet/tx/d25614b4f0df1263cc041619a46279eb6c5473398adbeb3235fb6f91ff5b698e) |
-| Server swaps the supplier's address: refused | [failed transaction](https://stellar.expert/explorer/testnet/tx/9e66f51237bd0a4b61a8dc8436cbf67dfbb2a8772b9d7beb79eb7aed12c39808) |
-| All the links above are real, and match this code | `python3 docs/check_claims.py --ledger` |
-| The server's rules hold | `./start.sh test` |
-| 79 contract tests pass | `cd contract && cargo test` (needs Rust) |
+| Two invoice lines paid after two approvals | [the payment](https://stellar.expert/explorer/testnet/tx/b679eb90f6b63e9ffbd162ef0a339713abe3834d22ff8026250d8373f74dcec2) |
+| The same invoice again: refused | [failed transaction](https://stellar.expert/explorer/testnet/tx/1f29c05ab69ce11aecd4ee4a28258bc203edd6ff4971ba8714e3efbabe5c4af1) |
+| Amount changed after approval: refused | [failed transaction](https://stellar.expert/explorer/testnet/tx/06c577e57489c360faecdc6ab723fe81fffc8bbd04938595b37eb5d9b48e51af) |
+| Server swaps the supplier's address: refused | [failed transaction](https://stellar.expert/explorer/testnet/tx/51d749de5d58497fd47921a8d59e54f444914639012c0887b6fc0be375257e69) |
+| A customer paid with the invoice's reference | [the payment](https://stellar.expert/explorer/testnet/tx/a86c843703fb12b8b9e1d9aa062562511ae69b55150209f1269bfc56c1bfb8b7) |
+| These links are real and match this code | `python3 docs/check_claims.py --ledger` |
+| 291 server tests, 79 contract tests | `./start.sh test`, and `cd contract && cargo test` |
+| 77 attacks on the whole system fail | [tests/attack](tests/attack/README.md) |
 
-<!-- FINAL CONTRACT ID: stands in the next line and in docs/evidence.json. docs/check_claims.py fails when contract/wasm changes. -->
-[This contract](https://stellar.expert/explorer/testnet/contract/CCFB4S3PXMSQXRANBWOPCUGBR6HYEFGEDNYZBVKV4OXGHEL4KQUYUE62) made the payment. [It was made](https://stellar.expert/explorer/testnet/tx/2e34e0e108269ced093427e6484d8f241f0e174b2d086e6682122b6bbd7dff2f) from `contract/wasm/bankfile.wasm`, whose fingerprint (SHA-256) is `1ef6434d935298654b2a414805d392ad87c93e721bbe705d0d2d7cf37e2cdade`.
+[This contract](https://stellar.expert/explorer/testnet/contract/CDOM5XJQ5Y3NJ3HUOB5ESGAMM2U2BJWBO25R2YBJCI5J7F2C3O4ZBPIE) made the payment. [It was made](https://stellar.expert/explorer/testnet/tx/c2676b2b69dd0739b19159f5904231c726dd0c4683737e6d146a436e104d6dd4) from `contract/wasm/bankfile.wasm`, SHA-256 `1ef6434d935298654b2a414805d392ad87c93e721bbe705d0d2d7cf37e2cdade`.
 
-Stellar wipes testnet a few times a year. Dead links? Your own demo run makes new ones. If the network is down, `./start.sh practice` shows the demo without it.
+Stellar empties testnet a few times a year. Dead links? Your own demo makes new ones.
+
+## Build on it
+
+Two parts work without the rest, each with a tested ten-line example: [read bank files and write statements](server/bankfiles/README.md) in Python, and [the pay-once contract](contract/client/README.md) from your own contract or script.
 
 ## Limits
 
-- **Not checked by outside security experts. Do not use real money.**
-- One approver alone can release up to 1000.00 in 24 hours. More needs two. You can change this.
-- It cannot know if an invoice is real, or if someone typed a wrong number.
-- One company, one currency. It reads pain.001 versions 03 to 12, CSV and .xlsx. Unclear lines wait for a person.
-- Approvers' signing keys are kept in the browser. A supplier can use a [fingerprint wallet](wallet/README.md), tested only with a pretend fingerprint reader, never a phone.
-- Fees on testnet change from day to day.
+- **Test money only.** No outside security expert has checked this code.
+- One approver alone can release up to 1000.00 in 24 hours. You can change this.
+- It cannot know if an invoice is real.
+- Amounts, payers' addresses and customers' references are public on the ledger.
+- One company, one currency. It reads pain.001 versions 03 to 12.
 
 ## More
 

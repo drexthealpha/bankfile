@@ -25,5 +25,7 @@ jobs:
           rustup toolchain install 1.97.0 --profile minimal --target wasm32v1-none
           rustup default 1.97.0
       - run: cargo test --locked
+      - name: Another contract can use it, as client/README.md says
+        run: cd client && cargo test --locked
       - name: The source gives exactly the file in wasm/
         run: ./build.sh && git diff --exit-code -- wasm

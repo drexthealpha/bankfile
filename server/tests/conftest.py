@@ -5,10 +5,11 @@ import pytest
 
 sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(Path(__file__).resolve().parent)]
 
-from bankfile.ledger.practice import PracticeLedger  # noqa: E402
-from bankfile.service import Company, Service  # noqa: E402
-from bankfile.store import Store  # noqa: E402
-from helpers import BOLT, OWN, STEEL, People  # noqa: E402
+from helpers import BOLT, OWN, STEEL, People
+
+from bankfile.ledger.practice import PracticeLedger
+from bankfile.service import Company, Service
+from bankfile.store import Store
 
 COMPANY = Company("c1", "Us", OWN, "EUR", 100_000, b"s" * 32)
 

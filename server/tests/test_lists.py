@@ -1,10 +1,11 @@
 """CSV and Excel lists through the core and the screens, and the same invoice in two kinds of file."""
+
 import pytest
+from helpers import BOLT, STEEL, pain
 
 from bankfile.service import Problem
 from bankfile.web import create_app
-from helpers import BOLT, STEEL, pain
-from readers import table
+from bankfiles import table
 
 HEAD = "Supplier name;IBAN;Invoice number;Amount;Currency"
 TWO_NUMBERS = "SI2612-0002 - BOLT88"
@@ -71,10 +72,14 @@ def test_the_list_comes_back_with_results(service, people):
     assert "Paid" in lines[1] and lines[1].endswith(paid["tx"]) and "Held. There is no invoice reference" in lines[2]
 
 
-@pytest.mark.parametrize("bank_text, list_text", [("BOLT/88", "bolt-88"), (TWO_NUMBERS, "BOLT/88"), (TWO_NUMBERS, "SI2612-0002")])
+@pytest.mark.parametrize(
+    "bank_text, list_text", [("BOLT/88", "bolt-88"), (TWO_NUMBERS, "BOLT/88"), (TWO_NUMBERS, "SI2612-0002")]
+)
 @pytest.mark.parametrize("bank_first", [True, False])
 @pytest.mark.parametrize("typed", ["BOLT88", "SI2612-0002"])
-def test_the_same_invoice_in_a_bank_file_and_a_list_is_paid_once(service, people, bank_text, list_text, bank_first, typed):
+def test_the_same_invoice_in_a_bank_file_and_a_list_is_paid_once(
+    service, people, bank_text, list_text, bank_first, typed
+):
     def bank():
         file_id = service.upload("ana", "a.xml", pain([(BOLT, "Bolt", "730.50", bank_text)]))
         line = people.lines(file_id)[0]
@@ -84,6 +89,7 @@ def test_the_same_invoice_in_a_bank_file_and_a_list_is_paid_once(service, people
 
     def listed():
         return upload_list(service, (BOLT, "Bolt", "730.50", list_text))
+
     first, second = (bank, listed) if bank_first else (listed, bank)
     approve(service, people, first())
     held = second()
@@ -99,7 +105,9 @@ def test_the_same_invoice_in_a_bank_file_and_a_list_is_paid_once(service, people
 def test_the_column_screen(service, people):
     """The clerk's way through the page itself, with a separator question on the way."""
     import re
+
     from bankfile.web import hash_password
+
     service.store.run("UPDATE users SET password=? WHERE name='ana'", hash_password("pw"))
     web = create_app(service).test_client()
     web.post("/login", data={"name": "ana", "password": "pw"})
@@ -107,7 +115,10 @@ def test_the_column_screen(service, people):
     service.upload("ana", "a.csv", sheet((BOLT, "Bolt", "1250.50", "B-1")))
     assert "say which column is which" in web.get("/files/1").text
     page = web.get("/files/1/columns").text
-    fields = {n: re.search(rf'name="{n}".*?</select>', page, re.S)[0] for n in ("supplier", "amount", "reference", "currency_column")}
+    fields = {
+        n: re.search(rf'name="{n}".*?</select>', page, re.S)[0]
+        for n in ("supplier", "amount", "reference", "currency_column")
+    }
     form = {n: (re.search(r'value="(\d+)" selected', html) or [0, ""])[1] for n, html in fields.items()}
     assert form == {"supplier": "1", "amount": "3", "reference": "2", "currency_column": "4"}
     asked = web.post("/files/1/columns", data=form | {"csrf": csrf, "header_row": "1"})

@@ -1,6 +1,7 @@
 """Practice ledger: a local file that follows the same payment rules as the contract. No network, no money.
 
 It exists for tests and for trying the screens. Every page says so when it is in use."""
+
 import base64
 import hashlib
 import json
@@ -8,11 +9,25 @@ import sqlite3
 import threading
 import time
 from dataclasses import replace
+from pathlib import Path
 
 from stellar_sdk import Keypair, StrKey
 from stellar_sdk.exceptions import BadSignatureError
 
-from . import ApproverChange, BatchView, Change, Ledger, LedgerDown, LedgerRefused, Paid, PayLine, Prepared, Received, merkle, signed_digest
+from . import (
+    ApproverChange,
+    BatchView,
+    Change,
+    Ledger,
+    LedgerDown,
+    LedgerRefused,
+    Paid,
+    PayLine,
+    Prepared,
+    Received,
+    merkle,
+    signed_digest,
+)
 
 TABLES = """
 CREATE TABLE IF NOT EXISTS setting(name TEXT PRIMARY KEY, value TEXT);
@@ -30,8 +45,16 @@ CREATE TABLE IF NOT EXISTS tx(hash TEXT PRIMARY KEY, ok INTEGER);
 """
 OPENING_CENTS = 1_000_000
 TOKEN = StrKey.encode_contract(bytes(32))  # stands for the token in the batch code
-WHILE_PAUSED = ("resume", "cancel", "cancel_change", "pause", "accept_token", "approver_request", "approver_cancel",
-                "approver_apply")
+WHILE_PAUSED = (
+    "resume",
+    "cancel",
+    "cancel_change",
+    "pause",
+    "accept_token",
+    "approver_request",
+    "approver_cancel",
+    "approver_apply",
+)
 
 
 def _json(value):
@@ -48,10 +71,14 @@ class PracticeLedger(Ledger):
         self.lock = threading.RLock()
         self.change_wait, self.window = change_wait, window
         self.down = False  # tests set this to act out a lost network
+        self.off_switch = Path(path).with_suffix(".off")  # the attack tests, in another process, make this file instead
+
+    def _check_network(self):
+        if self.down or self.off_switch.exists():
+            raise LedgerDown("The practice ledger is switched off.")
 
     def _one(self, sql, *args):
-        if self.down:
-            raise LedgerDown("The practice ledger is switched off.")
+        self._check_network()
         with self.lock:
             return self.db.execute(sql, args).fetchone()
 
@@ -81,7 +108,10 @@ class PracticeLedger(Ledger):
         """`parts` are units below a cent, which a stranger can send."""
         n = self._one("SELECT COUNT(*) FROM received")[0]
         tx = hashlib.sha256(b"d%d" % n).hexdigest()
-        self.db.execute("INSERT INTO received(units, tx, payer, memo) VALUES(?,?,?,?)", (cents * merkle.UNITS_PER_CENT + parts, tx, payer, memo))
+        self.db.execute(
+            "INSERT INTO received(units, tx, payer, memo) VALUES(?,?,?,?)",
+            (cents * merkle.UNITS_PER_CENT + parts, tx, payer, memo),
+        )
         return tx
 
     def receiver(self):
@@ -115,8 +145,15 @@ class PracticeLedger(Ledger):
         return operation
 
     def payload(self, operation, signer):
-        return _json({"practice": True, "action": operation["action"], "args": operation["args"],
-                      "signer": signer, "nonce": operation["nonce"]}).encode()
+        return _json(
+            {
+                "practice": True,
+                "action": operation["action"],
+                "args": operation["args"],
+                "signer": signer,
+                "nonce": operation["nonce"],
+            }
+        ).encode()
 
     def unsigned_entry(self, operation, signer):
         return ""
@@ -170,8 +207,6 @@ class PracticeLedger(Ledger):
 
     # sending
     def send(self, prepared):
-        if self.down:
-            raise LedgerDown("The practice ledger is switched off.")
         if self._one("SELECT 1 FROM tx WHERE hash=?", prepared.tx):
             return
         self._apply(prepared)
@@ -211,14 +246,18 @@ class PracticeLedger(Ledger):
         if row and row[:3] != (total, count, expires):
             raise LedgerRefused("This batch was approved with other numbers.")
         if who in names:
-            raise LedgerRefused("This person has already approved this batch. Another approver is needed.", "SamePerson")
+            raise LedgerRefused(
+                "This person has already approved this batch. Another approver is needed.", "SamePerson"
+            )
         if row:
             self.db.execute("UPDATE batch SET approvers=? WHERE root=?", (_json(names + [who]), root))
             return
         needs_two = total > self.left_for_one()
         if not needs_two:
             self.db.execute("INSERT INTO alone VALUES(?,?)", (time.time(), total))
-        self.db.execute("INSERT OR REPLACE INTO batch VALUES(?,?,?,?,?,0,?)", (root, total, count, expires, _json([who]), needs_two))
+        self.db.execute(
+            "INSERT OR REPLACE INTO batch VALUES(?,?,?,?,?,0,?)", (root, total, count, expires, _json([who]), needs_two)
+        )
 
     def _do_repeat(self, op, tx, key, seq, cents, payee):
         if seq != self.paid(bytes.fromhex(key)).last_seq + 1:
@@ -261,8 +300,10 @@ class PracticeLedger(Ledger):
             raise LedgerRefused("This change is already waiting.", "ChangePending")
         if waiting and waiting.by == who:
             raise LedgerRefused("A different approver must sign this.", "SamePerson")
-        self.db.execute("INSERT OR REPLACE INTO approver_change VALUES(?,?,?,?)",
-                        (remove, add, waiting.by if waiting else who, int(time.time()) + self.change_wait if waiting else None))
+        self.db.execute(
+            "INSERT OR REPLACE INTO approver_change VALUES(?,?,?,?)",
+            (remove, add, waiting.by if waiting else who, int(time.time()) + self.change_wait if waiting else None),
+        )
 
     def _do_approver_cancel(self, op, tx, remove, add):
         if self._approver(op) == remove:
@@ -281,7 +322,9 @@ class PracticeLedger(Ledger):
         self.db.execute('DELETE FROM approver_change WHERE remove=? AND "add"=?', (remove, add))
 
     def prepare_remove_approver(self, remove):
-        prepared = self._prepared({"action": "approver_apply", "args": {"remove": remove, "add": ""}, "nonce": time.time_ns()})
+        prepared = self._prepared(
+            {"action": "approver_apply", "args": {"remove": remove, "add": ""}, "nonce": time.time_ns()}
+        )
         self._apply(prepared, dry=True)
         return prepared
 
@@ -317,7 +360,11 @@ class PracticeLedger(Ledger):
         if not change or not change.ready_at or change.ready_at > time.time():
             raise LedgerRefused("The waiting time is not over.")
         # Two approvers chose the new address together, or the supplier did: only then the one who linked it still counts.
-        self.db.execute("UPDATE payee SET linked_by=CASE WHEN asked_by=address THEN linked_by END, address=next, next=NULL, asked_by=NULL, ready=NULL WHERE hash=?", (payee,))
+        self.db.execute(
+            "UPDATE payee SET linked_by=CASE WHEN asked_by=address THEN linked_by END, address=next, next=NULL,"
+            " asked_by=NULL, ready=NULL WHERE hash=?",
+            (payee,),
+        )
 
     def _do_cancel_change(self, op, tx, payee):
         if op["signers"][0] != self.payee(bytes.fromhex(payee)):
@@ -333,8 +380,10 @@ class PracticeLedger(Ledger):
         approvers = [a for a in json.loads(row[3]) if a in self.approvers()]
         if len(approvers) < (2 if row[5] else 1):
             raise LedgerRefused("This batch needs a second approver.", "SecondApprovalNeeded")
-        frozen = [PayLine(tuple(bytes.fromhex(k) for k in keys), seq, bytes.fromhex(payee), cents, address)
-                  for keys, seq, payee, cents, address in batch]
+        frozen = [
+            PayLine(tuple(bytes.fromhex(k) for k in keys), seq, bytes.fromhex(payee), cents, address)
+            for keys, seq, payee, cents, address in batch
+        ]
         if self.batch_root(frozen).hex() != root or any(line not in batch for line in lines):
             raise LedgerRefused("A line was changed after approval.", "LineNotInBatch")
         for keys, seq, payee, cents, address in lines:
@@ -348,19 +397,31 @@ class PracticeLedger(Ledger):
                 raise LedgerRefused("Several invoices can be paid together only once.", "BadSequence")
             if any(seq != self.paid(bytes.fromhex(k)).last_seq + 1 for k in keys):
                 raise LedgerRefused("This invoice was already paid.", "AlreadyPaid")
-            if seq > 1 and not self._one("SELECT 1 FROM repeat WHERE key=? AND seq=? AND cents=? AND payee=? AND approver<>?",
-                                         keys[0], seq, cents, payee, approvers[0]):
+            if seq > 1 and not self._one(
+                "SELECT 1 FROM repeat WHERE key=? AND seq=? AND cents=? AND payee=? AND approver<>?",
+                keys[0],
+                seq,
+                cents,
+                payee,
+                approvers[0],
+            ):
                 raise LedgerRefused("Paying this invoice again was not approved.")
             if cents > self.balance():
                 raise LedgerRefused("There is not enough money in the account.")
-            self.db.executemany("INSERT INTO payment VALUES(?,?,?,?,?,?,?)",
-                                [(k, seq, cents, payee, tx, len(keys), k == keys[0]) for k in keys])
+            self.db.executemany(
+                "INSERT INTO payment VALUES(?,?,?,?,?,?,?)",
+                [(k, seq, cents, payee, tx, len(keys), k == keys[0]) for k in keys],
+            )
 
     # reading
     def paid(self, key):
-        return Paid(*self._one("SELECT COALESCE(SUM(cents),0), COUNT(*), COALESCE(MAX(seq),0),"
-                               " COALESCE(MAX(CASE WHEN seq=1 THEN joined END),0) FROM payment WHERE key=?",
-                               key.hex()))
+        return Paid(
+            *self._one(
+                "SELECT COALESCE(SUM(cents),0), COUNT(*), COALESCE(MAX(seq),0),"
+                " COALESCE(MAX(CASE WHEN seq=1 THEN joined END),0) FROM payment WHERE key=?",
+                key.hex(),
+            )
+        )
 
     def payee(self, payee):
         row = self._one("SELECT address FROM payee WHERE hash=?", payee.hex())
@@ -371,9 +432,15 @@ class PracticeLedger(Ledger):
         return row[0] if row else None
 
     def batch(self, root):
-        row = self._one("SELECT total, count, expires, approvers, cancelled, needs_two FROM batch WHERE root=?", root.hex())
-        return row and BatchView(*row[:3], tuple(a for a in json.loads(row[3]) if a in self.approvers()),
-                                 not row[4] and row[2] > time.time(), bool(row[5]))
+        row = self._one(
+            "SELECT total, count, expires, approvers, cancelled, needs_two FROM batch WHERE root=?", root.hex()
+        )
+        return row and BatchView(
+            *row[:3],
+            tuple(a for a in json.loads(row[3]) if a in self.approvers()),
+            not row[4] and row[2] > time.time(),
+            bool(row[5]),
+        )
 
     def approvers(self):
         return self._setting("approvers", [])
@@ -383,7 +450,10 @@ class PracticeLedger(Ledger):
         return row and ApproverChange(*row)
 
     def left_for_one(self):
-        return self._setting("limit") - self._one("SELECT COALESCE(SUM(total),0) FROM alone WHERE at>?", time.time() - self.window)[0]
+        return (
+            self._setting("limit")
+            - self._one("SELECT COALESCE(SUM(total),0) FROM alone WHERE at>?", time.time() - self.window)[0]
+        )
 
     def change(self, payee):
         row = self._one("SELECT next, asked_by, ready FROM payee WHERE hash=? AND next IS NOT NULL", payee.hex())
@@ -398,8 +468,10 @@ class PracticeLedger(Ledger):
 
     def balance(self):
         """A line with several keys is one payment; its first key (first = 1) stands for the money."""
-        return (self._one("SELECT COALESCE(SUM(units),0) FROM received")[0] // merkle.UNITS_PER_CENT
-                - self._one("SELECT COALESCE(SUM(cents),0) FROM payment WHERE first=1")[0])
+        return (
+            self._one("SELECT COALESCE(SUM(units),0) FROM received")[0] // merkle.UNITS_PER_CENT
+            - self._one("SELECT COALESCE(SUM(cents),0) FROM payment WHERE first=1")[0]
+        )
 
     def holds(self, address):
         """What a wallet got from this company. Nobody spends in practice."""
@@ -410,5 +482,8 @@ class PracticeLedger(Ledger):
         return self._setting("backup:" + wallet, False)
 
     def deposits(self, cursor):
-        rows = self.db.execute("SELECT id, units, tx, payer, memo FROM received WHERE id>? ORDER BY id", (int(cursor or 1),)).fetchall()  # 1 is the opening balance
+        self._check_network()
+        rows = self.db.execute(
+            "SELECT id, units, tx, payer, memo FROM received WHERE id>? ORDER BY id", (int(cursor or 1),)
+        ).fetchall()  # 1 is the opening balance
         return [Received(f"deposit-{i}", *rest) for i, *rest in rows], str(rows[-1][0]) if rows else cursor

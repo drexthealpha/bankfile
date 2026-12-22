@@ -28,7 +28,8 @@ Have three approvers. With two, a lost or stolen key cannot be replaced.
 - The server speaks plain HTTP and listens only on your own computer. Do not open it to a network without HTTPS in front.
 - The guided demo has no sign-in. It refuses to run on anything but your own computer.
 - The fingerprint wallet uses a library that its makers say has had no outside check.
-- Amounts, times and Stellar addresses are public on the ledger.
+- Amounts, times, Stellar addresses and the references that customers write are public on the ledger.
+- What customers pay waits about 20 seconds in an account that the server's key can move, then goes to the contract.
 
 ## Keys and secrets in this repository
 

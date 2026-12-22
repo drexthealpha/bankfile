@@ -1,4 +1,5 @@
 """Suppliers, their private links and their addresses."""
+
 import hashlib
 import json
 import secrets
@@ -17,7 +18,9 @@ def _hash(token):
 
 class Suppliers:
     def _supplier_of(self, account, name):
-        row = self.store.one("SELECT s.* FROM suppliers s JOIN accounts a ON a.supplier_id=s.id WHERE a.account=?", account)
+        row = self.store.one(
+            "SELECT s.* FROM suppliers s JOIN accounts a ON a.supplier_id=s.id WHERE a.account=?", account
+        )
         if row:
             return row
         with self.store.change() as db:
@@ -55,9 +58,13 @@ class Suppliers:
         token = secrets.token_urlsafe(32)
         with self.store.change():
             self.store.run("DELETE FROM invites WHERE supplier_id=?", supplier_id)
-            self.store.run("INSERT INTO invites(token, supplier_id, approver, expires) VALUES(?,?,?,?)",
-                           _hash(token), supplier_id, user["address"],
-                           int(time.time()) + INVITE_DAYS * DAY)
+            self.store.run(
+                "INSERT INTO invites(token, supplier_id, approver, expires) VALUES(?,?,?,?)",
+                _hash(token),
+                supplier_id,
+                user["address"],
+                int(time.time()) + INVITE_DAYS * DAY,
+            )
             self.store.run("UPDATE suppliers SET state='invited' WHERE id=? AND state='new'", supplier_id)
             self.store.note(user["name"], f"made a supplier link for {supplier['name']}")
         return token
@@ -66,7 +73,9 @@ class Suppliers:
         """(invite, supplier) for a link that is still good: one supplier, one new wallet, one confirmation."""
         row = self.store.one("SELECT * FROM invites WHERE token=? AND expires>?", _hash(token), int(time.time()))
         if row and row["used"]:
-            raise Problem("This link has been used. If you made a wallet with it, open the wallet page without the link.")
+            raise Problem(
+                "This link has been used. If you made a wallet with it, open the wallet page without the link."
+            )
         if not row:
             raise Problem("This link is no longer valid. Ask the company for a new one.")
         return row, self._supplier(row["supplier_id"])
@@ -83,7 +92,9 @@ class Suppliers:
             return self._ask("accept_token", supplier["id"], operation, address)
         current = self._ledger(self.ledger.payee, payee)
         if not current:
-            operation = self._ledger(self.ledger.draft, "link", [address, invite["approver"]], payee=payee, address=address)
+            operation = self._ledger(
+                self.ledger.draft, "link", [address, invite["approver"]], payee=payee, address=address
+            )
             return self._ask("link", supplier["id"], operation, address)
         if current == address:
             raise Problem("This address is already linked.")
@@ -103,8 +114,14 @@ class Suppliers:
         with self.store.change():
             if row["purpose"] == "link":  # keep it until the approver has compared the address and signed as well
                 self.store.run("DELETE FROM signings WHERE purpose='supplier-signed' AND subject=?", supplier["id"])
-                self.store.run("INSERT INTO signings VALUES(?,?,?,?,?)", secrets.token_urlsafe(18), "supplier-signed",
-                               supplier["id"], json.dumps(operation), int(time.time()) + INVITE_DAYS * DAY)
+                self.store.run(
+                    "INSERT INTO signings VALUES(?,?,?,?,?)",
+                    secrets.token_urlsafe(18),
+                    "supplier-signed",
+                    supplier["id"],
+                    json.dumps(operation),
+                    int(time.time()) + INVITE_DAYS * DAY,
+                )
                 self.store.run("UPDATE suppliers SET address=?, state='signed' WHERE id=?", address, supplier["id"])
         tx = ""
         if row["purpose"] == "request_change":
@@ -117,8 +134,11 @@ class Suppliers:
         """The supplier cannot sign with the old address. Two approvers must then agree to the new one."""
         invite, supplier = self.invited(token)
         if invite["passkey"]:  # the new address is the wallet that this link made
-            self.store.run("UPDATE suppliers SET new_address=(SELECT address FROM wallets WHERE passkey=?) WHERE id=?",
-                           invite["passkey"], supplier["id"])
+            self.store.run(
+                "UPDATE suppliers SET new_address=(SELECT address FROM wallets WHERE passkey=?) WHERE id=?",
+                invite["passkey"],
+                supplier["id"],
+            )
             supplier = self._supplier(supplier["id"])
         if not supplier["new_address"]:
             raise Problem("Choose the new address first.")

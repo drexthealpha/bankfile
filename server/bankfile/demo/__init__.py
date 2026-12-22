@@ -3,6 +3,7 @@
 It is a way through the real server, not a copy of it. Every step calls the same functions, every signature is made in
 the browser, and the contract judges every payment. Only the sign-in is different: the page says who it plays. That is
 why this mode is off unless it is asked for, runs only on this computer, and never touches the data of a real company."""
+
 import json
 import secrets
 import time
@@ -17,7 +18,10 @@ HERE = Path(__file__).resolve().parent
 WITHOUT_NETWORK = f"To see the same screens without the network: sh {HERE.parents[1] / 'start.sh'} practice"
 FILES = ("bank-file-1.xml", "bank-file-2.xml")
 SUPPLIER = "DE89370400440532013000"  # Steel Ltd in both sample files
-CUSTOMER_REFERENCE, CUSTOMER_AMOUNT = "RF88 2026 0042", "480.00"  # as an accounting system prints it on invoice 2026-0042
+CUSTOMER_REFERENCE, CUSTOMER_AMOUNT = (
+    "RF88 2026 0042",
+    "480.00",
+)  # as an accounting system prints it on invoice 2026-0042
 PEOPLE = ("ana", "ben", "carla")
 COOKIE = "bankfile_demo"
 
@@ -28,7 +32,9 @@ def add_demo(app, service, digest):
 
     def session():
         token = request.cookies.get(COOKIE)
-        return token and store.one("SELECT * FROM sessions WHERE token=? AND expires>?", digest(token), int(time.time()))
+        return token and store.one(
+            "SELECT * FROM sessions WHERE token=? AND expires>?", digest(token), int(time.time())
+        )
 
     def person(name):
         return store.one("SELECT * FROM users WHERE name=?", name if name in PEOPLE else "ana")
@@ -48,11 +54,18 @@ def add_demo(app, service, digest):
         token = None
         if not g.session:
             token = secrets.token_urlsafe(32)
-            store.run("INSERT INTO sessions VALUES(?,?,?,?)", digest(token), person("ana")["id"], secrets.token_urlsafe(24),
-                      int(time.time()) + 8 * 3600)
+            store.run(
+                "INSERT INTO sessions VALUES(?,?,?,?)",
+                digest(token),
+                person("ana")["id"],
+                secrets.token_urlsafe(24),
+                int(time.time()) + 8 * 3600,
+            )
             g.session = store.one("SELECT * FROM sessions WHERE token=?", digest(token))
         g.user = None  # no menu of a signed-in person on this page
-        answer = app.make_response(render_template("demo.html", company_id=service.company.id, explorer_site=ledger.explorer_site))
+        answer = app.make_response(
+            render_template("demo.html", company_id=service.company.id, explorer_site=ledger.explorer_site)
+        )
         if token:
             answer.set_cookie(COOKIE, token, httponly=True, samesite="Strict")
         return answer
@@ -73,17 +86,28 @@ def add_demo(app, service, digest):
     def state():
         if not g.session:
             abort(403)
-        return {"open": ledger.is_open(), "progress": ledger.progress, "contract": getattr(ledger, "state", {}).get("contract", ""),
-                "files": [_file(f) for f in store.all("SELECT * FROM files ORDER BY id")]}
+        return {
+            "open": ledger.is_open(),
+            "progress": ledger.progress,
+            "contract": getattr(ledger, "state", {}).get("contract", ""),
+            "files": [_file(f) for f in store.all("SELECT * FROM files ORDER BY id")],
+        }
 
     def _file(file):
         lines = store.all("SELECT * FROM lines WHERE file_id=? ORDER BY number, part", file["id"])
         batch = store.one("SELECT * FROM batches WHERE file_id=? ORDER BY id DESC LIMIT 1", file["id"])
-        return {"id": file["id"], "name": file["filename"],
-                "lines": [{k: line[k] for k in ("name", "account", "reference", "cents", "state", "hold", "reason")}
-                          | {"tx": ledger.explorer(line["tx"])} for line in lines],
-                "batch": batch and {k: batch[k] for k in ("id", "state", "total", "problem")}
-                | {"approved_by": [a["who"] for a in store.all("SELECT who FROM approvals WHERE batch_id=?", batch["id"])]}}
+        return {
+            "id": file["id"],
+            "name": file["filename"],
+            "lines": [
+                {k: line[k] for k in ("name", "account", "reference", "cents", "state", "hold", "reason")}
+                | {"tx": ledger.explorer(line["tx"])}
+                for line in lines
+            ],
+            "batch": batch
+            and {k: batch[k] for k in ("id", "state", "total", "problem")}
+            | {"approved_by": [a["who"] for a in store.all("SELECT who FROM approvals WHERE batch_id=?", batch["id"])]},
+        }
 
     # ---- the steps that need no signature ----
 
@@ -149,9 +173,18 @@ def add_demo(app, service, digest):
             return {"refusal": _in_words(problem.__cause__), "tx": ""}
         raise Problem("The contract did not refuse.")
 
-    steps = {"open": open_account, "upload": upload, "invite": invite, "batch": batch, "customer-pays": customer_pays, "statement": statement,
-             "pay-again": pay_again, "change-amount": change_amount, "swap-address": swap_address,
-             "approve-twice": approve_twice}
+    steps = {
+        "open": open_account,
+        "upload": upload,
+        "invite": invite,
+        "batch": batch,
+        "customer-pays": customer_pays,
+        "statement": statement,
+        "pay-again": pay_again,
+        "change-amount": change_amount,
+        "swap-address": swap_address,
+        "approve-twice": approve_twice,
+    }
 
     @app.post("/demo/do/<step>")
     def do(step):

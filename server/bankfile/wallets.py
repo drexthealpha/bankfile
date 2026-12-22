@@ -2,6 +2,7 @@
 
 The company pays the network fees, for a short list of calls only. It never holds a supplier's key and can never open
 a supplier's wallet. A wallet without a backup may hold only so much, because a lost phone could lock it for good."""
+
 import time
 
 from stellar_sdk import scval
@@ -32,17 +33,27 @@ class Wallets:
         limit = self.service.company.no_backup_cents
         if inside + more <= limit:
             return ""
-        return (f"The supplier's wallet has no backup, and a lost phone could lock it for good. So this company lets at most "
-                f"{rules.money(limit)} be in it; it holds {rules.money(inside)} now. Ask the supplier to open the wallet page "
-                "and add a backup. The line then becomes ready by itself.")
+        return (
+            f"The supplier's wallet has no backup, and a lost phone could lock it for good. So this company lets at most "
+            f"{rules.money(limit)} be in it; it holds {rules.money(inside)} now. Ask the supplier to open the wallet page "
+            "and add a backup. The line then becomes ready by itself."
+        )
 
     # ---- What the supplier's page shows ----
 
     def settings(self):
         state = self.ledger.state
-        return {"company": self.service.company.name, "contract": state["contract"], "token": state["token"], "rpc": RPC,
-                "passphrase": PASSPHRASE, "wallet_code": passkeys.WALLET_CODE, "verifier": passkeys.PASSKEY_VERIFIER,
-                "key_verifier": passkeys.KEY_VERIFIER, "limit": rules.money(self.service.company.no_backup_cents)}
+        return {
+            "company": self.service.company.name,
+            "contract": state["contract"],
+            "token": state["token"],
+            "rpc": RPC,
+            "passphrase": PASSPHRASE,
+            "wallet_code": passkeys.WALLET_CODE,
+            "verifier": passkeys.PASSKEY_VERIFIER,
+            "key_verifier": passkeys.KEY_VERIFIER,
+            "limit": rules.money(self.service.company.no_backup_cents),
+        }
 
     def for_invite(self, token):
         """What a private link has reached: create, making, backup, link or change."""
@@ -69,19 +80,38 @@ class Wallets:
 
     def _shown(self, wallet, step):
         address = wallet and wallet["address"]
-        return self.settings() | {"step": step, "wallet": address, "balance": rules.money(self.ledger.holds(address)) if address else "0.00",
-                                  "backup": bool(address) and self.ledger.has_backup(address)}
+        return self.settings() | {
+            "step": step,
+            "wallet": address,
+            "balance": rules.money(self.ledger.holds(address)) if address else "0.00",
+            "backup": bool(address) and self.ledger.has_backup(address),
+        }
 
     def lookup(self, passkey):
         """Tells a new device which wallet its passkey opens, in the form that the wallet library asks an index server.
         The library checks the answer against the chain and asks for the passkey before it trusts it."""
         wallet, found = self._row(passkey), []
         if wallet and wallet["address"]:
-            found = [{"contract_id": wallet["address"], "birth_wasm_hash": passkeys.WALLET_CODE,
-                      "current_wasm_hash": passkeys.WALLET_CODE, "derived_address": True, "collision": False,
-                      "creation_transaction_hash": wallet["tx"], "creation_ledger": wallet["ledger"], "incomplete": False}]
-        return {"credentialId": passkey, "contracts": found, "count": len(found), "schema": 2, "complete": True,
-                "indexed_through_ledger": self.ledger.latest_ledger()}
+            found = [
+                {
+                    "contract_id": wallet["address"],
+                    "birth_wasm_hash": passkeys.WALLET_CODE,
+                    "current_wasm_hash": passkeys.WALLET_CODE,
+                    "derived_address": True,
+                    "collision": False,
+                    "creation_transaction_hash": wallet["tx"],
+                    "creation_ledger": wallet["ledger"],
+                    "incomplete": False,
+                }
+            ]
+        return {
+            "credentialId": passkey,
+            "contracts": found,
+            "count": len(found),
+            "schema": 2,
+            "complete": True,
+            "indexed_through_ledger": self.ledger.latest_ledger(),
+        }
 
     # ---- Our records ----
 
@@ -149,14 +179,22 @@ class Wallets:
         invite, _ = self.service.invited(token)
         passkey = passkeys.new_wallet_passkey(func)
         if not passkey:
-            raise Problem("Only one new wallet of the known kind is paid for, with the supplier's passkey as its only key.")
+            raise Problem(
+                "Only one new wallet of the known kind is paid for, with the supplier's passkey as its only key."
+            )
 
         def write_down(prepared):
             with self.store.change() as db:
-                if not db.execute("UPDATE invites SET passkey=? WHERE token=? AND passkey IS NULL AND used=0", (passkey, invite["token"])).rowcount:
+                if not db.execute(
+                    "UPDATE invites SET passkey=? WHERE token=? AND passkey IS NULL AND used=0",
+                    (passkey, invite["token"]),
+                ).rowcount:
                     raise Problem("This link has already made its wallet.")
-                db.execute("INSERT INTO wallets(passkey, supplier_id, tx, valid_until) VALUES(?,?,?,?)",
-                           (passkey, invite["supplier_id"], prepared.tx, prepared.valid_until))
+                db.execute(
+                    "INSERT INTO wallets(passkey, supplier_id, tx, valid_until) VALUES(?,?,?,?)",
+                    (passkey, invite["supplier_id"], prepared.tx, prepared.valid_until),
+                )
+
         tx = self._send(func, entries, "", "", write_down)
         self.service._ledger(self._settled, passkey)
         return tx

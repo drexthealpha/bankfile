@@ -3,32 +3,64 @@
 It only checks the tests: the honest one must pass, each broken one must be caught.
 It says nothing about the real server.
 """
+
 import re
 import threading
-import time
 import unicodedata
 import xml.etree.ElementTree as ET
 from decimal import Decimal
 
-from files import BOLT, Q, STEEL
+import clock
+from payment_files import BOLT, STEEL, Q
 from target import Entry, Reply, Target
 
 # broken copy -> a case that must catch it
 MUTANTS = {
-    "key_has_file_number": "F05", "key_has_amount": "F13", "key_has_name": "F11", "key_not_normalised": "F07",
-    "key_case_kept": "F08", "key_without_supplier": "F10", "no_reference_paid": "F02", "any_currency": "F18",
-    "no_control_sum": "F20", "no_count": "F21", "no_inner_sum": "F22", "negative_made_positive": "F15",
-    "loose_amounts": "F17", "entities_on": "F25", "comment_cuts_text": "F30", "one_person_twice": "P02",
-    "anyone_approves": "P03", "altered_line_paid": "P04", "never_expires": "P06", "cancel_ignored": "P07",
-    "one_resumes": "P08", "repeat_any_amount": "P09", "same_person_repeat": "P10", "unsigned_link": "P11",
-    "one_swaps_address": "P12", "swap_at_once": "P13", "address_not_bound": "P14", "no_lock": "C01",
-    "forgets_after_crash": "C03", "pays_nothing": "F01",
-    "unclean_paid": "M01", "list_members_forgotten": "M03", "hyphen_splits": "M07", "contained_paid": "M04", "contained_by_letters": "M05", "contained_any_supplier": "M06",
-    
-    "same_amount_paid": "R01", "same_amount_any_supplier": "R04", "expected_ignored": "R05", "expected_beats_key": "R06",
-    "statement_repeats": "S01", "opening_fixed": "S01", "statement_again": "S03",
+    "key_has_file_number": "F05",
+    "key_has_amount": "F13",
+    "key_has_name": "F11",
+    "key_not_normalised": "F07",
+    "key_case_kept": "F08",
+    "key_without_supplier": "F10",
+    "no_reference_paid": "F02",
+    "any_currency": "F18",
+    "no_control_sum": "F20",
+    "no_count": "F21",
+    "no_inner_sum": "F22",
+    "negative_made_positive": "F15",
+    "loose_amounts": "F17",
+    "entities_on": "F25",
+    "comment_cuts_text": "F30",
+    "one_person_twice": "P02",
+    "anyone_approves": "P03",
+    "altered_line_paid": "P04",
+    "never_expires": "P06",
+    "cancel_ignored": "P07",
+    "one_resumes": "P08",
+    "repeat_any_amount": "P09",
+    "same_person_repeat": "P10",
+    "unsigned_link": "P11",
+    "one_swaps_address": "P12",
+    "swap_at_once": "P13",
+    "address_not_bound": "P14",
+    "no_lock": "C01",
+    "forgets_after_crash": "C03",
+    "pays_nothing": "F01",
+    "unclean_paid": "M01",
+    "list_members_forgotten": "M03",
+    "hyphen_splits": "M07",
+    "contained_paid": "M04",
+    "contained_by_letters": "M05",
+    "contained_any_supplier": "M06",
+    "same_amount_paid": "R01",
+    "same_amount_any_supplier": "R04",
+    "expected_ignored": "R05",
+    "expected_beats_key": "R06",
+    "statement_repeats": "S01",
+    "opening_fixed": "S01",
+    "statement_again": "S03",
 }
-NETS = [m for m, code in MUTANTS.items() if code[0] in "MRS"]     # faults in the later rules
+NETS = [m for m, code in MUTANTS.items() if code[0] in "MRS"]  # faults in the later rules
 
 
 DATE = r"[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{2,4}|[0-9]{4}-[0-9]{2}-[0-9]{2}"
@@ -43,7 +75,11 @@ def numbers(text):
 def named(text, split_hyphens=False):
     """(invoices named, is the text one number or a clean list)"""
     parts = re.split(r"-" if split_hyphens else r"\s*[,;+&\n]\s*|\s+-\s+|\s+(?:und|and)\s+", text.strip())
-    clean = [p for p in parts if re.fullmatch(r"[^\s+]*[0-9][^\s]*", p) and not re.fullmatch(DATE, p) and len(numbers(p)) == 1]
+    clean = [
+        p
+        for p in parts
+        if re.fullmatch(r"[^\s+]*[0-9][^\s]*", p) and not re.fullmatch(DATE, p) and len(numbers(p)) == 1
+    ]
     found = [numbers(p)[0] for p in clean]
     if len(parts) > 1:
         return numbers(text), len(clean) == len(parts) and len(set(found)) == len(found)
@@ -54,22 +90,25 @@ D0 = Decimal(10000)
 
 
 class Model(Target):
-    name, limit, wait = "model", "100", 1
+    limit, wait = "100", 1
 
     def __init__(self, bug=None):
         self.bug, self.chain, self.paid, self.lock = bug, [], {}, threading.RLock()
         self.batches, self.repeats, self.resumers, self.paused = {}, {}, set(), False
         self.address = {STEEL: "addr-steel", BOLT: "addr-bolt"}
         self.owner = {v: k for k, v in self.address.items()}
-        self.nets = bug is None or bug in NETS      # other faults are tested without the later rules in front of them
+        self.nets = bug is None or bug in NETS  # other faults are tested without the later rules in front of them
         self.texts, self.expected, self.told, self.closing = [], False, 0, D0
         self.pending, self.first, self.down, self.n = {}, {}, False, 0
 
-    clean_each = True
+    def start(self):
+        self.__init__(self.bug)
 
-    def start(self): self.__init__(self.bug)
-    def stop(self): pass
-    def ledger(self): return list(self.chain)
+    def stop(self):
+        pass
+
+    def ledger(self):
+        return list(self.chain)
 
     def key(self, line, number):
         iban, amount, ref, name = line
@@ -115,7 +154,9 @@ class Model(Target):
                     ref = tx.findtext(f".//{Q}EndToEndId")
                 lines.append((iban, value, ref, tx.findtext(f"{Q}Cdtr/{Q}Nm")))
             everything += amounts
-            if self.bug not in ("no_inner_sum", "no_control_sum") and Decimal(block.findtext(Q + "CtrlSum")) != sum(amounts):
+            if self.bug not in ("no_inner_sum", "no_control_sum") and Decimal(block.findtext(Q + "CtrlSum")) != sum(
+                amounts
+            ):
                 raise ValueError("block sum")
         if self.bug != "no_control_sum" and Decimal(head.findtext(Q + "CtrlSum")) != sum(everything):
             raise ValueError("control sum")
@@ -135,17 +176,21 @@ class Model(Target):
     def approve(self, b, who, seconds=60):
         if b and (who in "AB" or self.bug == "anyone_approves"):
             batch = self.batches[b]
-            over = batch["off"] or (time.time() >= batch["end"] and self.bug != "never_expires")
-            if over or not batch["who"]:    # approvals start from zero
-                batch.update(who=[], off=False, end=time.time() + seconds, address=dict(self.address))
+            over = batch["off"] or (clock.now() >= batch["end"] and self.bug != "never_expires")
+            if over or not batch["who"]:  # approvals start from zero
+                batch.update(who=[], off=False, end=clock.now() + seconds, address=dict(self.address))
             batch["who"].append(who)
         return Reply(True, "")
 
     def approved(self, b):
         need = 2 if sum(x[1] for x in b["lines"]) > Decimal(self.limit) else 1
         people = b["who"] if self.bug == "one_person_twice" else set(b["who"])
-        return (len(people) >= need and not self.paused and not b["off"]
-                and (time.time() < b["end"] or self.bug == "never_expires"))
+        return (
+            len(people) >= need
+            and not self.paused
+            and not b["off"]
+            and (clock.now() < b["end"] or self.bug == "never_expires")
+        )
 
     def pay(self, b, changed=None):
         if not b or self.down or self.bug == "pays_nothing":
@@ -168,10 +213,20 @@ class Model(Target):
             found, clean = named(line[2], self.bug == "hyphen_splits")
             if self.nets and not clean and self.bug != "unclean_paid":
                 continue
-            if not self.expected and self.nets and self.bug != "same_amount_paid" and k not in self.repeats and any(
-                    p[3] == amount and (p[0] == iban or self.bug == "same_amount_any_supplier") for p in self.texts):
+            if (
+                not self.expected
+                and self.nets
+                and self.bug != "same_amount_paid"
+                and k not in self.repeats
+                and any(p[3] == amount and (p[0] == iban or self.bug == "same_amount_any_supplier") for p in self.texts)
+            ):
                 continue
-            if self.nets and k not in self.paid and self.bug != "contained_paid" and any(self.inside(iban, line[2], found, p) for p in self.texts):
+            if (
+                self.nets
+                and k not in self.paid
+                and self.bug != "contained_paid"
+                and any(self.inside(iban, line[2], found, p) for p in self.texts)
+            ):
                 continue
             if k in self.paid and not (self.expected and self.bug == "expected_beats_key"):
                 ok = self.repeats.get(k)
@@ -181,7 +236,7 @@ class Model(Target):
                     continue
                 del self.repeats[k]
             if self.bug == "no_lock":
-                time.sleep(0.05)
+                clock.sleep(0.05)
             self.texts.append((iban, found[:1] if self.bug == "list_members_forgotten" else found, line[2], amount))
             self.paid[k] = b["who"][0]
             self.n += 1
@@ -192,8 +247,10 @@ class Model(Target):
         """Does this text contain the number of an earlier payment to the same supplier, as a whole number?"""
         if paid[0] != iban and self.bug != "contained_any_supplier" or not paid[1]:
             return False
+
         def digits(x):
             return re.sub("^[A-Z]+", "", x)
+
         if self.bug == "contained_by_letters":
             return any(digits(p) in f for f in found for p in paid[1])
         return any(digits(p) == digits(f) for f in found for p in paid[1])
@@ -215,7 +272,7 @@ class Model(Target):
         self.expected = False
 
     def statement(self):
-        new = self.chain[0 if self.bug == "statement_repeats" else self.told:]
+        new = self.chain[0 if self.bug == "statement_repeats" else self.told :]
         if not new and self.bug != "statement_again":
             return None
         new = new or self.chain
@@ -224,15 +281,22 @@ class Model(Target):
 
         def amount(x, side):
             return f"<Amt>{x}</Amt><CdtDbtInd>{side}</CdtDbtInd>"
-        balances = "".join(f"<Bal><Tp><CdOrPrtry><Cd>{c}</Cd></CdOrPrtry></Tp>{amount(x, 'CRDT')}</Bal>"
-                           for c, x in (("OPBD", opening), ("CLBD", self.closing)))
-        return f'<Document xmlns="camt">{balances}{"".join(f"<Ntry>{amount(e.amount, chr(68) + "BIT")}</Ntry>" for e in new)}</Document>'
+
+        balances = "".join(
+            f"<Bal><Tp><CdOrPrtry><Cd>{c}</Cd></CdOrPrtry></Tp>{amount(x, 'CRDT')}</Bal>"
+            for c, x in (("OPBD", opening), ("CLBD", self.closing))
+        )
+        entries = "".join(f"<Ntry>{amount(e.amount, 'DBIT')}</Ntry>" for e in new)
+        return f'<Document xmlns="camt">{balances}{entries}</Document>'
 
     def approve_repeat(self, iban, ref, amount, who):
         self.repeats[self.key((iban, Decimal(amount), ref, None), None)] = (Decimal(amount), who)
 
-    def cancel(self, b, who): self.batches[b]["off"] = self.bug != "cancel_ignored"
-    def pause(self, who): self.paused, self.resumers = True, set()
+    def cancel(self, b, who):
+        self.batches[b]["off"] = self.bug != "cancel_ignored"
+
+    def pause(self, who):
+        self.paused, self.resumers = True, set()
 
     def resume(self, who):
         self.resumers.add(who)
@@ -250,21 +314,27 @@ class Model(Target):
     def request_change(self, iban, by):
         new = f"new-{iban}"
         if by in ("old", "AB") or self.bug == "one_swaps_address":
-            self.pending[iban] = (new, time.time() + (0 if self.bug == "swap_at_once" else self.wait))
+            self.pending[iban] = (new, clock.now() + (0 if self.bug == "swap_at_once" else self.wait))
         return new
 
     def apply_change(self, iban):
         new, when = self.pending.get(iban, (None, 0))
-        if new and time.time() >= when:
+        if new and clock.now() >= when:
             self.address[iban] = new
 
-    def submit_and_kill(self, xml, seconds): self.submit(xml)
+    def submit_and_kill(self, xml, seconds):
+        self.submit(xml)
 
     def wipe(self):
         self.batches = {}
         if self.bug == "forgets_after_crash":
             self.paid = {}
 
-    def restart(self): self.wipe()
-    def cut_network(self): self.down = True
-    def restore_network(self): self.down = False
+    def restart(self):
+        self.wipe()
+
+    def cut_network(self):
+        self.down = True
+
+    def restore_network(self):
+        self.down = False
