@@ -8,19 +8,21 @@ import re
 import time
 
 import requests
-from stellar_sdk import Address, Keypair, Network, SorobanServer, StrKey, TransactionBuilder, scval, xdr
+from stellar_sdk import (Address, FeeBumpTransaction, FeeBumpTransactionEnvelope, Keypair, Network, SorobanServer, StrKey,
+                         TransactionBuilder, scval, xdr)
 from stellar_sdk.auth import authorize_entry
-from stellar_sdk.exceptions import PrepareTransactionException
+from stellar_sdk.exceptions import BaseRequestError, PrepareTransactionException
 from stellar_sdk.soroban_rpc import GetTransactionStatus, SendTransactionStatus
 
 PASSPHRASE = Network.TESTNET_NETWORK_PASSPHRASE
 RPC_URL = "https://soroban-testnet.stellar.org"
 NO_REFERENCE = bytes(32)
+MAX_PLAIN_FEE = 2**32 - 1  # stroops, about 429 lumens
 ERRORS = (
     "BadSetup NotApprover Paused BadAmount Overflow NoReference AlreadyLinked NotLinked SamePerson "
     "NoChange ChangePending TooEarly BadAddress BatchNotFound BatchExpired BatchCancelled BadExpiry "
     "BatchMismatch SecondApprovalNeeded LineNotInBatch AlreadyPaid RepeatNotApproved BadSequence "
-    "OverBatchTotal NoLines NotPaused AlreadyApproved TooManyKeys RepeatedKey"
+    "OverBatchTotal NoLines NotPaused AlreadyApproved TooManyKeys RepeatedKey TooFewApprovers"
 ).split()
 
 
@@ -98,20 +100,37 @@ class Testnet:
                         raise
                     time.sleep(5)
 
+    @staticmethod
+    def ask(function, *args):
+        """Calls the public RPC server, and tries again while it is too busy to answer."""
+        for wait in (2, 5, 10, 20, None):
+            try:
+                return function(*args)
+            except (BaseRequestError, requests.RequestException):
+                if wait is None:
+                    raise
+                time.sleep(wait)
+
     def builder(self, source):
-        account = self.rpc.load_account(source.public_key)
+        account = self.ask(self.rpc.load_account, source.public_key)
         return TransactionBuilder(account, PASSPHRASE, base_fee=2000).set_timeout(180)
 
     def send(self, tx, *signers):
         """Signs, sends and waits. Returns (hash, result) whether it succeeded or failed on the ledger."""
+        fee = tx.transaction.fee
+        if fee > MAX_PLAIN_FEE:  # only a fee bump has room for it
+            tx.transaction.fee = 100
         for signer in signers:
             tx.sign(signer)
-        sent = self.rpc.send_transaction(tx)
+        if fee > MAX_PLAIN_FEE:
+            tx = FeeBumpTransactionEnvelope(FeeBumpTransaction(signers[0], fee + 100_000, tx), PASSPHRASE)
+            tx.sign(signers[0])
+        sent = self.ask(self.rpc.send_transaction, tx)
         if sent.status != SendTransactionStatus.PENDING:
             code = sent.error_result_xdr and xdr.TransactionResult.from_xdr(sent.error_result_xdr).result.code.name
             raise Refused(f"not accepted: {sent.status.value} {code}")
         for _ in range(90):
-            result = self.rpc.get_transaction(sent.hash)
+            result = self.ask(self.rpc.get_transaction, sent.hash)
             if result.status != GetTransactionStatus.NOT_FOUND:
                 return sent.hash, result
             time.sleep(1)
@@ -125,13 +144,13 @@ class Testnet:
 
     def prepare(self, tx):
         try:
-            return self.rpc.prepare_transaction(tx)
+            return self.ask(self.rpc.prepare_transaction, tx)
         except PrepareTransactionException as error:
             raise Refused(error.simulate_transaction_response.error) from error
 
     def _prepare(self, build, cosigners):
         """Simulates, adds the co-signers' signatures, and simulates again with them."""
-        simulation = self.rpc.simulate_transaction(build(None))
+        simulation = self.ask(self.rpc.simulate_transaction, build(None))
         if simulation.error:
             raise Refused(simulation.error)
         auth = []
@@ -156,7 +175,7 @@ class Testnet:
 
     def view(self, source, contract, function, args):
         tx = self.builder(source).append_invoke_contract_function_op(contract, function, args).build()
-        simulation = self.rpc.simulate_transaction(tx)
+        simulation = self.ask(self.rpc.simulate_transaction, tx)
         if simulation.error:
             raise Refused(simulation.error)
         return scval.to_native(simulation.results[0].xdr)
@@ -220,7 +239,7 @@ def refusal(result):
 def data_key(contract, *key):
     """Ledger key of a persistent contract entry, for example data_key(id, "Paid", key)."""
     name, *rest = key
-    value = scval.to_vec([scval.to_symbol(name), *(scval.to_bytes(r) for r in rest)])
+    value = scval.to_vec([scval.to_symbol(name), *(scval.to_bytes(r) if isinstance(r, bytes) else r for r in rest)])
     return _contract_data(contract, value)
 
 

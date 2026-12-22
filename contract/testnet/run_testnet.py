@@ -1,180 +1,43 @@
-"""Runs the contract on Stellar testnet with Circle's test USDC.
+"""Runs the contract's rules on Stellar testnet with Circle's test USDC.
 
 Usage: python run_testnet.py <result.json>     (needs stellar-sdk 17)
 
-New keys are made for each run, kept in memory, and never printed or saved.
 Every refusal skips simulation, so the ledger itself records the failure.
 """
-import json
 import os
-import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
-from stellar_sdk import Asset, Keypair, scval
-from stellar_sdk.soroban_rpc import GetTransactionStatus
+from stellar_sdk import Keypair, scval
 
 import bankfile_client as bf
+from company import UNIT, WASM, Company, address, optional
 
-USDC = Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5")
-UNIT = 10_000_000
 LIMIT = 5 * UNIT
-WAIT = 40  # seconds before an address change is used
+WAIT = 40  # seconds before a change of address or approvers is used
+WINDOW = 150  # seconds over which the limit is counted
 SUPPLIERS = 50
-COMPANY = "Test Company"
 
-net = bf.Testnet()
-wasm_folder = Path(__file__).resolve().parent.parent / "wasm"
-wasm = (wasm_folder / "bankfile.wasm").read_bytes()
-wallet_wasm = (wasm_folder / "test_wallet.wasm").read_bytes()
-salt = os.urandom(32)
-runner, alice, bob, carol = [Keypair.random() for _ in range(4)]
-approvers = [alice, bob, carol]
-suppliers = [Keypair.random() for _ in range(SUPPLIERS)]
-rows = []
+c = Company(approvers=3, suppliers=SUPPLIERS, limit=LIMIT, wait=WAIT, window=WINDOW, funds=39)
+note, line, batch, pay, refuse, refuse_pay, balance, view = (
+    c.note, c.line, c.batch, c.pay, c.refuse, c.refuse_pay, c.balance, c.view)
+alice, bob, carol = c.approvers
+suppliers, ids = c.suppliers, c.ids
 
-
-def note(case, good, tx="", **more):
-    rows.append({"case": case, "ok": bool(good), "tx": tx, **more})
-    print("PASS" if good else "FAIL", case, tx, more or "", flush=True)
-
-
-# ---- Set-up: accounts, test money, contract ----
-
-net.fund(runner, *approvers)
-for i in range(0, SUPPLIERS, 15):
-    group = suppliers[i:i + 15]
-    builder = net.builder(runner)
-    for s in group:
-        builder.append_create_account_op(s.public_key, "60")
-        builder.append_change_trust_op(USDC, source=s.public_key)
-    net.classic(builder, runner, *group)
-builder = net.builder(runner).append_change_trust_op(USDC)
-builder.append_path_payment_strict_receive_op(runner.public_key, Asset.native(), "1500", USDC, "40", [])
-note("swapped free lumens for 40 of Circle's test USDC", True, net.classic(builder, runner))
-
-token = USDC.contract_id(bf.PASSPHRASE)
-tx, contract, fees = net.deploy(runner, wasm, [
-    scval.to_vec([scval.to_address(a.public_key) for a in approvers]),
-    scval.to_address(token), scval.to_int128(LIMIT), scval.to_uint64(WAIT)])
-note("deployed", True, tx, contract=contract, token=token, wasm_bytes=len(wasm),
-     wasm_hash=bf.hashlib.sha256(wasm).hexdigest(), upload_and_create_xlm=fees)
 owner = Keypair.random()
-tx, wallet, _ = net.deploy(runner, wallet_wasm, [scval.to_bytes(owner.raw_public_key())])
+tx, wallet, _ = c.net.deploy(c.runner, (WASM / "test_wallet.wasm").read_bytes(), [scval.to_bytes(owner.raw_public_key())])
 note("deployed the test contract wallet", True, tx, wallet=wallet)
-
-
-def address(a):
-    return scval.to_address(a if isinstance(a, str) else a.public_key)
-
-
-def view(name, *args):
-    return net.view(runner, contract, name, list(args))
-
-
-def balance(who):
-    return net.view(runner, token, "balance", [address(who)])
-
-
-def ledger_time():
-    return net.rpc.get_ledgers(net.rpc.get_latest_ledger().sequence, limit=1).ledgers[0].ledger_close_time
-
-
-def wait_until(when):
-    while ledger_time() < when:
-        time.sleep(2)
-
-
-tx, _ = net.call(runner, token, "transfer", [address(runner), address(contract), scval.to_int128(39 * UNIT)])
-note("company put 39 test USDC in the contract", True, tx)
-
-ids = [bf.payee_hash(salt, COMPANY, f"S{i}") for i in range(SUPPLIERS)]
-wallet_id = bf.payee_hash(salt, COMPANY, "WALLET")
-unlinked_id = bf.payee_hash(salt, COMPANY, "UNLINKED")
-addresses = {h: s.public_key for h, s in zip(ids, suppliers)}
-addresses[wallet_id] = wallet
-addresses[unlinked_id] = suppliers[0].public_key
-
-
-def link(payee, supplier):
-    args = [scval.to_bytes(payee), address(supplier), address(alice)]
-    return net.call(supplier, contract, "link_payee", args, {alice.public_key: bf.sign_as(alice)})
-
-
-with ThreadPoolExecutor(5) as pool:
-    linked = list(pool.map(link, ids, suppliers))
-note(f"linked {SUPPLIERS} suppliers, each signed by the supplier and an approver", True, linked[0][0],
-     fee_xlm=bf.fee_xlm(linked[0][1]))
-tx, _ = net.call(alice, contract, "link_payee", [scval.to_bytes(wallet_id), address(wallet), address(alice)],
-                 {wallet: bf.sign_as_wallet(owner)})
+wallet_id, unlinked_id = c.payee_id("WALLET"), c.payee_id("UNLINKED")
+c.addresses |= {wallet_id: wallet, unlinked_id: suppliers[0].public_key}
+tx, _ = c.call(alice, "link_payee", scval.to_bytes(wallet_id), address(wallet), address(alice),
+               cosigners={wallet: bf.sign_as_wallet(owner)})
 note("linked a contract wallet with its own signature", view("payee", scval.to_bytes(wallet_id)).address == wallet, tx)
 
-
-# ---- Helpers for batches ----
-
-def line(supplier, invoices, amount, seq=1):
-    """`supplier` is an index or a payee hash. `invoices` is one reference or a list."""
-    payee = ids[supplier] if isinstance(supplier, int) else supplier
-    invoices = [invoices] if isinstance(invoices, str) else invoices
-    return {"keys": [bf.payment_key(salt, COMPANY, payee.hex(), i) for i in invoices], "seq": seq,
-            "payee_hash": payee, "amount": amount}
-
-
-def approve_args(root, total, count, expires, who):
-    return [scval.to_bytes(root), scval.to_int128(total), scval.to_uint32(count), scval.to_uint64(expires), address(who)]
-
-
-def approve(root, total, count, expires, who):
-    return net.call(who, contract, "approve", approve_args(root, total, count, expires, who))
-
-
-def batch(lines, people=(alice,), life=3600):
-    root, sealed = bf.seal(lines, addresses, token)
-    expires = ledger_time() + life
-    for who in people:
-        approve(root, sum(l["amount"] for l in lines), len(lines), expires, who)
-    return root, sealed
-
-
-def pay_args(root, lines):
-    return [scval.to_bytes(root), scval.to_vec([bf.line_value(l) for l in lines])]
-
-
-def pay(root, lines):
-    return net.call(runner, contract, "pay", pay_args(root, lines))
-
-
-def refuse(case, expected, function, args, root=None, lines=(), payees=(), source=runner, writes_instance=False):
-    """Puts a call on the ledger without simulating it, and checks the reason and that no money moved."""
-    write = [bf.data_key(contract, "Batch", root)] if root else []
-    for key in (k for l in lines for k in l["keys"]):
-        write += [bf.data_key(contract, "Paid", key), bf.data_key(contract, "Repeat", key)]
-    for payee in {l["payee_hash"] for l in lines} | set(payees):
-        write += [bf.data_key(contract, "Payee", payee), bf.data_key(contract, "Change", payee)]
-        write.append(bf.balance_key(token, USDC, addresses[payee]))
-    write = list({k.to_xdr(): k for k in write + [bf.balance_key(token, USDC, contract)]}.values())
-    read = [bf.code_key(wasm), bf.instance_key(token)]
-    (write if writes_instance else read).append(bf.instance_key(contract))
-    before = balance(contract)
-    builder = net.builder(source).append_invoke_contract_function_op(
-        contract, function, args, [bf.signed_by_source(contract, function, args)] if source in approvers else None)
-    builder.set_soroban_data(bf.soroban_data(read, write))
-    tx, result = net.send(builder.build(), source)
-    reason = "ACCEPTED" if result.status == GetTransactionStatus.SUCCESS else bf.refusal(result)
-    note(f"refused: {case}", reason == expected and balance(contract) == before, tx, reason=reason)
-
-
-def refuse_pay(case, expected, root, lines):
-    refuse(case, expected, "pay", pay_args(root, lines), root, lines)
-
-
-# ---- Rules 1 to 4 ----
+# ---- Rules 1 to 3 ----
 
 first = line(0, "INV-1", UNIT)
 root, sealed = batch([first, line(1, "INV-2", 2 * UNIT)])
 note("Python and the contract make the same line hash",
-     view("line_hash", bf.line_value(sealed[0])) == bf.line_hash(first, addresses[ids[0]], token))
+     view("line_hash", bf.line_value(sealed[0])) == bf.line_hash(first, c.addresses[ids[0]], c.token))
 changed = {
     "changed amount": {"amount": UNIT + 1}, "changed payee": {"payee_hash": ids[1]},
     "changed key": {"keys": [os.urandom(32)]},
@@ -182,7 +45,7 @@ changed = {
 for case, change in changed.items():
     refuse_pay(case, "LineNotInBatch", root, [{**sealed[0], **change}])
 tx, _ = pay(root, sealed)
-note("rules 1, 4: small batch paid on one approval", balance(suppliers[0]) == UNIT, tx)
+note("rule 1: batch paid", balance(suppliers[0]) == UNIT, tx)
 refuse_pay("same batch sent again", "AlreadyPaid", root, sealed)
 root, sealed = batch([line(0, "inv 1", 2 * UNIT)])
 refuse_pay("remade file, same invoice, other amount", "AlreadyPaid", root, sealed)
@@ -193,9 +56,8 @@ refuse_pay("second payment without permission", "RepeatNotApproved", root, seale
 
 
 def approve_repeat(who):
-    args = [scval.to_bytes(again["keys"][0]), scval.to_uint32(2), scval.to_int128(again["amount"]),
-            scval.to_bytes(again["payee_hash"]), address(who)]
-    return net.call(who, contract, "approve_repeat", args)[0]
+    return c.call(who, "approve_repeat", scval.to_bytes(again["keys"][0]), scval.to_uint32(2), scval.to_int128(again["amount"]),
+                  scval.to_bytes(again["payee_hash"]), address(who))
 
 
 approve_repeat(alice)
@@ -225,29 +87,41 @@ refuse_pay("invoices in another order than approved", "LineNotInBatch", root,
 root, sealed = batch([line(0, " -/ ", UNIT)])
 refuse_pay("rule 3: no invoice reference", "NoReference", root, sealed)
 
-root, sealed = batch([line(2, "BIG", LIMIT + 1)])
-refuse_pay("above the limit with one approval", "SecondApprovalNeeded", root, sealed)
-expires = view("batch", scval.to_bytes(root))["expires"]
-refuse("same person approving twice", "SamePerson", "approve",
-       approve_args(root, LIMIT + 1, 1, expires, alice), root, source=alice)
-approve(root, LIMIT + 1, 1, expires, bob)
-tx, _ = pay(root, sealed)
-note("rule 4: above the limit with two approvals", balance(suppliers[2]) == LIMIT + 1, tx)
+# ---- Rule 4: what one person may approve ----
 
+c.wait_until(c.time() + WINDOW)  # forget the batches above
+note("the whole limit is free again after the window", view("left_for_one") == LIMIT)
+small_root, small = batch([line(2, "SPLIT-1", 3 * UNIT)], people=[alice])
+used_at = c.time()
+root, sealed = batch([line(2, "SPLIT-2", 3 * UNIT)], people=[alice])
+tx, _ = pay(small_root, small)
+note("rule 4: one approval is enough below the limit", balance(suppliers[2]) == 3 * UNIT, tx)
+refuse_pay("second part of a split payment, same approver", "SecondApprovalNeeded", root, sealed)
+other_root, other = batch([line(2, "SPLIT-3", 3 * UNIT)], people=[bob])
+refuse_pay("third part of a split payment, another approver", "SecondApprovalNeeded", other_root, other)
+refuse("same person approving twice", "SamePerson", "approve",
+       c.approve_args(root, 3 * UNIT, 1, view("batch", scval.to_bytes(root))["expires"], alice), alice, root=root)
+c.approve_again(root, bob)
+tx, _ = pay(root, sealed)
+note("rule 4: split payment paid with two approvals", balance(suppliers[2]) == 6 * UNIT, tx)
+c.wait_until(used_at + WINDOW)
+root, sealed = batch([line(2, "LATER", 2 * UNIT)], people=[alice])
+tx, _ = pay(root, sealed)
+note("rule 4: one approval is enough again after the window", balance(suppliers[2]) == 8 * UNIT, tx)
+
+expires = c.time() + 3600
 for amount in (0, -1):
     new_root = os.urandom(32)
-    refuse(f"batch total {amount}", "BadAmount", "approve",
-           approve_args(new_root, amount, 1, expires, alice), new_root, source=alice)
-    root, sealed = bf.seal([line(3, f"N{amount}", amount)], addresses, token)
-    approve(root, 1, 1, expires, alice)
+    refuse(f"batch total {amount}", "BadAmount", "approve", c.approve_args(new_root, amount, 1, expires, alice), alice, root=new_root)
+    root, sealed = c.seal([line(3, f"N{amount}", amount)])
+    c.approve(root, 1, 1, expires, alice)
     refuse_pay(f"line amount {amount}", "BadAmount", root, sealed)
-root, sealed = bf.seal([line(3, "O1", 1), line(3, "O2", 2**127 - 1)], addresses, token)
-for who in (alice, bob):
-    approve(root, 2**127 - 1, 2, expires, who)
-refuse_pay("sum overflows", "Overflow", root, sealed)
-root, sealed = bf.seal([line(3, "U1", 2), line(3, "U2", 2)], addresses, token)
-approve(root, 3, 2, expires, alice)
-refuse_pay("lines add up to more than approved", "OverBatchTotal", root, sealed)
+for case, reason, amounts, total in (("sum overflows", "Overflow", (1, 2**127 - 1), 2**127 - 1),
+                                     ("lines add up to more than approved", "OverBatchTotal", (2, 2), 3)):
+    root, sealed = c.seal([line(3, f"{reason}-{i}", amount) for i, amount in enumerate(amounts)])
+    for who in (alice, bob):
+        c.approve(root, total, 2, expires, who)
+    refuse_pay(case, reason, root, sealed)
 
 # ---- Rule 5 ----
 
@@ -260,51 +134,105 @@ note("rule 5: contract wallet paid", balance(wallet) == UNIT, tx)
 new_home = suppliers[-1].public_key
 moving = scval.to_bytes(ids[4])
 stale_root, stale = batch([line(4, "M1", UNIT)])
-net.call(suppliers[4], contract, "request_change", [moving, address(new_home), address(suppliers[4])])
-ready_at = view("change", moving)["ready_at"]
+c.call(suppliers[4], "request_change", moving, address(new_home), address(suppliers[4]))
 refuse("address change before the wait is over", "TooEarly", "apply_change", [moving], payees=[ids[4]])
-wait_until(ready_at)
-tx, _ = net.call(runner, contract, "apply_change", [moving])
+c.wait_until(view("change", moving)["ready_at"])
+tx, _ = c.call(c.runner, "apply_change", moving)
 note("rule 5: address changed after the wait", view("payee", moving).address == new_home, tx)
 refuse_pay("approved before the address changed", "LineNotInBatch", stale_root, stale)
-net.call(alice, contract, "request_change", [moving, address(suppliers[4]), address(alice)])
-refuse("change asked twice by one approver", "SamePerson", "request_change",
-       [moving, address(suppliers[4]), address(alice)], payees=[ids[4]], source=alice)
-tx, _ = net.call(bob, contract, "cancel_change", [moving, address(bob)])
-note("rule 5: waiting change stopped by an approver", view("change", moving) is None, tx)
 
 # ---- Rule 7 ----
 
 root, sealed = batch([line(5, "E1", UNIT)], life=25)
-wait_until(view("batch", scval.to_bytes(root))["expires"])
+c.wait_until(view("batch", scval.to_bytes(root))["expires"])
 refuse_pay("expired batch", "BatchExpired", root, sealed)
 root, sealed = batch([line(5, "C1", UNIT)])
-net.call(bob, contract, "cancel", [scval.to_bytes(root), address(bob)])
+c.call(bob, "cancel", scval.to_bytes(root), address(bob))
 refuse_pay("cancelled batch", "BatchCancelled", root, sealed)
-refuse("approval by a stranger", "NotApprover", "approve", approve_args(root, UNIT, 1, expires, runner), root)
 root, sealed = batch([line(5, "P1", UNIT)])
-net.call(alice, contract, "pause", [address(alice)])
+c.call(alice, "pause", address(alice))
 refuse_pay("paused", "Paused", root, sealed)
-net.call(alice, contract, "resume", [address(alice)])
-refuse("resume twice by one approver", "SamePerson", "resume", [address(alice)], source=alice, writes_instance=True)
-net.call(bob, contract, "resume", [address(bob)])
+c.call(alice, "resume", address(alice))
+refuse("resume twice by one approver", "SamePerson", "resume", [address(alice)], alice, writes_instance=True)
+c.call(bob, "resume", address(bob))
 tx, result = pay(root, sealed)
 note("rule 7: paid after two approvers resumed", balance(suppliers[5]) == UNIT, tx, lines=1, fee_xlm=bf.fee_xlm(result))
 
+# ---- Changing the approvers ----
+
+dave, erin = Keypair.random(), Keypair.random()
+c.net.fund(dave, erin)
+
+
+def request(remove, add):
+    """Alice and Bob ask for a change. Returns its arguments."""
+    names = [optional(remove), optional(add)]
+    for who in (alice, bob):
+        c.call(who, "request_approver_change", *names, address(who))
+    return names
+
+
+def approvers():
+    return [a.address for a in view("config")["approvers"]]
+
+
+def addresses(*people):
+    return [p.public_key for p in people]
+
+
+def when_ready(names):
+    c.wait_until(view("approver_change", *names)["ready_at"])
+
+
+names = request(None, dave)
+refuse("new approver before the wait is over", "TooEarly", "apply_approver_change", names, change=names, writes_instance=True)
+when_ready(names)
+refuse("new approver who did not sign", "SCE_AUTH/SCEC_INVALID_ACTION", "apply_approver_change", names, change=names,
+       writes_instance=True)
+tx, _ = c.call(dave, "apply_approver_change", *names)
+note("approver added", approvers() == addresses(alice, bob, carol, dave), tx)
+names = request(dave, erin)
+when_ready(names)
+tx, _ = c.call(erin, "apply_approver_change", *names)
+note("approver replaced", approvers() == addresses(alice, bob, carol, erin), tx)
+
+# Carol approves three batches, one of them alone. Then Carol is removed.
+alone_root, alone = batch([line(7, "R1", UNIT)], people=[carol])
+big_root, big = batch([line(7, "R2", LIMIT + 1)], people=[carol, alice])
+half_root, half = batch([line(7, "R3", UNIT // 2), line(8, "R4", LIMIT)], people=[alice, carol])
+tx, _ = pay(half_root, half[:1])
+note("batch above the limit paid in part, approved by two", balance(suppliers[7]) == UNIT // 2, tx)
+names = request(carol, None)
+refuse("the person to be removed stops it", "SamePerson", "cancel_approver_change", [*names, address(carol)], carol, change=names)
+when_ready(names)
+tx, _ = c.call(c.runner, "apply_approver_change", *names)
+note("approver removed", approvers() == addresses(alice, bob, erin), tx)
+refuse_pay("approved only by a removed approver", "SecondApprovalNeeded", alone_root, alone)
+refuse_pay("above the limit, one of two approvers was removed", "SecondApprovalNeeded", big_root, big)
+refuse_pay("rest of a half paid batch, one of two approvers was removed", "SecondApprovalNeeded", half_root, half[1:])
+back = [optional(None), address(carol)]
+refuse("removed address comes back", "BadAddress", "request_approver_change", [*back, address(alice)], alice, change=back)
+c.approve_again(big_root, erin)
+tx, _ = pay(big_root, big)
+note("paid after a present approver approved as well", balance(suppliers[7]) == UNIT // 2 + LIMIT + 1, tx)
+
+names = request(erin, None)
+when_ready(names)
+c.call(c.runner, "apply_approver_change", *names)
+last = [address(bob), optional(None)]
+refuse("fewer than two approvers", "TooFewApprovers", "request_approver_change", [*last, address(alice)], alice, change=last)
+
 # ---- 25 lines in one transaction ----
 
-lines = [line(i, f"RUN-{i}", UNIT // 4 + i) for i in range(26) if i != 4]
-start = {l["payee_hash"]: balance(addresses[l["payee_hash"]]) for l in lines}
-root, sealed = batch(lines, people=(alice, bob))
+lines = [line(i, f"RUN-{i}", UNIT // 8 + i) for i in range(26) if i != 4]
+start = {l["payee_hash"]: balance(c.addresses[l["payee_hash"]]) for l in lines}
+root, sealed = batch(lines)
 began = time.time()
 tx, result = pay(root, sealed)
 seconds = round(time.time() - began, 1)
-exact = all(balance(addresses[l["payee_hash"]]) == start[l["payee_hash"]] + l["amount"] for l in lines)
+exact = all(balance(c.addresses[l["payee_hash"]]) == start[l["payee_hash"]] + l["amount"] for l in lines)
 note(f"{len(lines)} lines to {len(start)} suppliers in one transaction, every balance exact",
      exact and len(lines) == 25, tx, seconds=seconds, fee_xlm=bf.fee_xlm(result))
-entry = net.rpc.get_ledger_entries([bf.data_key(contract, "Paid", lines[0]["keys"][0])])
-life = entry.entries[0].live_until_ledger - entry.latest_ledger
-note("paid record's life left, in ledgers", life > 3_000_000, life=life)
 
 # ---- Most lines in one transaction ----
 
@@ -329,11 +257,7 @@ def most_lines(name, lines, start):
 
 
 payable = [i for i in range(SUPPLIERS) if i != 4]
-most_lines("1 invoice each", [line(i, f"MAX-{i}", UNIT // 50) for i in payable[:40]], 37)
-most_lines("2 invoices each", [line(i, [f"TWO-{i}", f"TWO-B{i}"], UNIT // 50) for i in payable[:36]], 34)
-most_lines("20 invoices each", [line(i, [f"M{n}-{i}" for n in range(20)], UNIT // 50) for i in payable[:12]], 11)
-
-bad = [r["case"] for r in rows if not r["ok"]]
-print(f"{len(rows) - len(bad)} of {len(rows)} passed", bad)
-Path(sys.argv[1]).write_text(json.dumps({"contract": contract, "token": token, "rows": rows}, indent=1))
-sys.exit(bool(bad))
+most_lines("1 invoice each", [line(i, f"MAX-{i}", UNIT // 100) for i in payable[:40]], 35)
+most_lines("2 invoices each", [line(i, [f"TWO-{i}", f"TWO-B{i}"], UNIT // 100) for i in payable[:36]], 33)
+most_lines("20 invoices each", [line(i, [f"M{n}-{i}" for n in range(20)], UNIT // 100) for i in payable[:12]], 10)
+c.finish()

@@ -38,6 +38,8 @@ pub struct Batch {
     pub expires: u64,
     pub first: Address,
     pub second: Option<Address>,
+    // Fixed at the first approval, from what was approved before it.
+    pub needs_two: bool,
     pub paid_total: i128,
     pub paid_count: u32,
     pub cancelled: bool,
@@ -48,8 +50,20 @@ pub struct Batch {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Change {
     pub new: Address,
+    // The supplier's old address, or the first of two approvers.
     pub by: Address,
+    pub second: Option<Address>,
     // When the change may be applied. `None` until a second approver agrees.
+    pub ready_at: Option<u64>,
+}
+
+/// A waiting change of the approvers. What it changes is in its key.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct ApproverChange {
+    pub by: Address,
+    pub second: Option<Address>,
+    // As in `Change`.
     pub ready_at: Option<u64>,
 }
 
@@ -63,16 +77,19 @@ pub struct Repeat {
     pub approver: Address,
 }
 
-/// Company settings. Fixed at setup, except `paused`.
+/// Company settings. Only `approvers` and `paused` can change after setup.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
     pub approvers: Vec<Address>,
     pub token: Address,
-    // A batch above this total needs two approvers.
+    // The most that may be approved by one person alone within `window`.
     pub limit: i128,
-    // Seconds between a requested address change and its use.
+    // Seconds between a requested change, of a supplier's address or of the
+    // approvers, and its use.
     pub change_wait: u64,
+    // Seconds over which `limit` is counted.
+    pub window: u64,
     pub paused: bool,
 }
 
@@ -86,6 +103,12 @@ pub enum DataKey {
     Payee(BytesN<32>),
     Change(BytesN<32>),
     Repeat(BytesN<32>),
+    // Batches approved by one person within the window.
+    Alone,
+    // Who to remove and who to add.
+    ApproverChange(Option<Address>, Option<Address>),
+    // Set for an address that was an approver and may not be one again.
+    Removed(Address),
 }
 
 #[contracterror]
@@ -121,6 +144,7 @@ pub enum Error {
     AlreadyApproved = 27,
     TooManyKeys = 28,
     RepeatedKey = 29,
+    TooFewApprovers = 30,
 }
 
 #[contractevent]
@@ -196,4 +220,25 @@ pub struct ChangeCancelled {
 pub struct PauseChanged {
     pub paused: bool,
     pub approver: Address,
+}
+
+#[contractevent]
+pub struct ApproverChangeRequested {
+    pub remove: Option<Address>,
+    pub add: Option<Address>,
+    pub by: Address,
+    pub ready_at: Option<u64>,
+}
+
+#[contractevent]
+pub struct ApproverChangeApplied {
+    pub remove: Option<Address>,
+    pub add: Option<Address>,
+}
+
+#[contractevent]
+pub struct ApproverChangeCancelled {
+    pub remove: Option<Address>,
+    pub add: Option<Address>,
+    pub by: Address,
 }

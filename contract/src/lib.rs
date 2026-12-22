@@ -9,6 +9,7 @@
 //! See INTERFACE.md for how the hashes are made.
 #![no_std]
 
+mod approvers;
 mod merkle;
 mod store;
 mod types;
@@ -31,20 +32,22 @@ pub struct BankFile;
 
 #[contractimpl]
 impl BankFile {
-    /// Sets the company's approvers, its token, the total above which two
-    /// people must approve, and the wait before an address change is used.
+    /// Sets the company's approvers, its token, how much one person may
+    /// approve alone within a time window, and the wait before a change of a
+    /// supplier's address or of the approvers is used.
     pub fn __constructor(
         env: Env,
         approvers: Vec<Address>,
         token: Address,
         limit: i128,
         change_wait: u64,
+        window: u64,
     ) -> Result<(), Error> {
         let repeated = approvers
             .iter()
             .enumerate()
             .any(|(i, a)| approvers.first_index_of(&a) != Some(i as u32));
-        if approvers.len() < 2 || repeated || limit < 0 || change_wait == 0 {
+        if approvers.len() < 2 || repeated || limit < 0 || change_wait == 0 || window == 0 {
             return Err(Error::BadSetup);
         }
         let config = Config {
@@ -52,6 +55,7 @@ impl BankFile {
             token,
             limit,
             change_wait,
+            window,
             paused: false,
         };
         store::save_config(&env, &config);
@@ -73,7 +77,7 @@ impl BankFile {
         if address == approver {
             return Err(Error::SamePerson);
         }
-        store::require_approver(&config, &approver)?;
+        approvers::require(&config, &approver)?;
         address.require_auth();
 
         let key = DataKey::Payee(payee_hash.clone());
@@ -109,27 +113,26 @@ impl BankFile {
         if by_supplier {
             by.require_auth();
         } else {
-            store::require_approver(&config, &by)?;
+            approvers::require(&config, &by)?;
         }
 
         let key = DataKey::Change(payee_hash.clone());
-        let complete = match store::get::<Change>(&env, &key) {
+        let first = match store::get::<Change>(&env, &key) {
             Some(waiting) if waiting.ready_at.is_some() => return Err(Error::ChangePending),
-            _ if by_supplier => true,
-            None => false,
-            Some(waiting) if waiting.new != new => return Err(Error::ChangePending),
-            Some(waiting) if waiting.by == by => return Err(Error::SamePerson),
-            Some(_) => true,
+            Some(waiting) if !by_supplier && config.approvers.contains(&waiting.by) => {
+                if waiting.new != new {
+                    return Err(Error::ChangePending);
+                }
+                Some(waiting.by)
+            }
+            _ => None,
         };
-        let ready_at = if complete {
-            let ready_at = env.ledger().timestamp().checked_add(config.change_wait);
-            Some(ready_at.ok_or(Error::Overflow)?)
-        } else {
-            None
-        };
+        let complete = by_supplier || approvers::is_second(&config, &first, &by)?;
+        let ready_at = wait_if(&env, &config, complete)?;
         let change = Change {
             new: new.clone(),
-            by: by.clone(),
+            second: first.as_ref().map(|_| by.clone()),
+            by: first.unwrap_or(by.clone()),
             ready_at,
         };
         store::set(&env, &key, &change);
@@ -146,12 +149,13 @@ impl BankFile {
     /// Puts a requested change into use once its wait is over.
     // Anyone may call.
     pub fn apply_change(env: Env, payee_hash: BytesN<32>) -> Result<(), Error> {
-        store::config_if_running(&env)?;
+        let config = store::config_if_running(&env)?;
         let key = DataKey::Change(payee_hash.clone());
         let change: Change = store::get(&env, &key).ok_or(Error::NoChange)?;
-        match change.ready_at {
-            Some(ready_at) if env.ledger().timestamp() >= ready_at => (),
-            _ => return Err(Error::TooEarly),
+        require_wait_over(&env, change.ready_at)?;
+        let by_supplier = change.by == linked_address(&env, &payee_hash)?;
+        if !by_supplier && !approvers::both_still(&config, &change.by, &change.second) {
+            return Err(Error::NotApprover);
         }
         store::set(&env, &DataKey::Payee(payee_hash.clone()), &change.new);
         store::remove(&env, &key);
@@ -169,7 +173,7 @@ impl BankFile {
         if by == linked_address(&env, &payee_hash)? {
             by.require_auth();
         } else {
-            store::require_approver(&store::config(&env), &by)?;
+            approvers::require(&store::config(&env), &by)?;
         }
         let key = DataKey::Change(payee_hash.clone());
         if store::get::<Change>(&env, &key).is_none() {
@@ -180,12 +184,105 @@ impl BankFile {
         Ok(())
     }
 
+    // ---- Approvers ----
+
+    // These calls also work while paused. Otherwise a stolen key could keep
+    // the contract paused and so prevent its own removal.
+
+    /// Asks to remove an approver, add one, or replace one by another.
+    // Two approvers must each make the same request. The wait starts with the
+    // second. Requests for different people wait side by side, so nobody can
+    // block one with another.
+    pub fn request_approver_change(
+        env: Env,
+        remove: Option<Address>,
+        add: Option<Address>,
+        by: Address,
+    ) -> Result<(), Error> {
+        let config = store::config(&env);
+        approvers::require(&config, &by)?;
+        approvers::after_change(&env, &config, &remove, &add)?;
+
+        let key = DataKey::ApproverChange(remove.clone(), add.clone());
+        let waiting: Option<ApproverChange> = store::get(&env, &key);
+        if waiting.as_ref().is_some_and(|w| w.ready_at.is_some()) {
+            return Err(Error::ChangePending);
+        }
+        let first = waiting.map(|w| w.by);
+        let complete = approvers::is_second(&config, &first, &by)?;
+        let ready_at = wait_if(&env, &config, complete)?;
+        let change = ApproverChange {
+            by: first.filter(|_| complete).unwrap_or(by.clone()),
+            second: complete.then(|| by.clone()),
+            ready_at,
+        };
+        store::set(&env, &key, &change);
+        ApproverChangeRequested {
+            remove,
+            add,
+            by,
+            ready_at,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// Puts a requested change of the approvers into use once its wait is over.
+    // Anyone may call, but a new approver must sign, to show that the address
+    // works: a mistyped one could leave too few people to approve anything.
+    pub fn apply_approver_change(
+        env: Env,
+        remove: Option<Address>,
+        add: Option<Address>,
+    ) -> Result<(), Error> {
+        let mut config = store::config(&env);
+        let key = DataKey::ApproverChange(remove.clone(), add.clone());
+        let change: ApproverChange = store::get(&env, &key).ok_or(Error::NoChange)?;
+        require_wait_over(&env, change.ready_at)?;
+        if !approvers::both_still(&config, &change.by, &change.second) {
+            return Err(Error::NotApprover);
+        }
+        config.approvers = approvers::after_change(&env, &config, &remove, &add)?;
+        if let Some(new) = &add {
+            new.require_auth();
+        }
+        if let Some(old) = &remove {
+            store::set(&env, &DataKey::Removed(old.clone()), &true);
+        }
+        store::save_config(&env, &config);
+        store::remove(&env, &key);
+        ApproverChangeApplied { remove, add }.publish(&env);
+        Ok(())
+    }
+
+    /// Stops a waiting change of the approvers.
+    // Any one approver may do it, except the one who would be removed.
+    pub fn cancel_approver_change(
+        env: Env,
+        remove: Option<Address>,
+        add: Option<Address>,
+        by: Address,
+    ) -> Result<(), Error> {
+        approvers::require(&store::config(&env), &by)?;
+        if remove.as_ref() == Some(&by) {
+            return Err(Error::SamePerson);
+        }
+        let key = DataKey::ApproverChange(remove.clone(), add.clone());
+        if store::get::<ApproverChange>(&env, &key).is_none() {
+            return Err(Error::NoChange);
+        }
+        store::remove(&env, &key);
+        ApproverChangeCancelled { remove, add, by }.publish(&env);
+        Ok(())
+    }
+
     // ---- Batches ----
 
     /// Approves a batch.
-    // The first call opens it. A second approver repeats the same numbers.
-    // An expired or cancelled batch starts again from no approvals, and
-    // keeps its record of what was already paid.
+    // The first call opens it and decides whether one person is enough. A
+    // second approver repeats the same numbers. A batch that is expired,
+    // cancelled, or approved only by people who were removed starts again from
+    // no approvals, and keeps its record of what was already paid.
     pub fn approve(
         env: Env,
         batch_root: BytesN<32>,
@@ -195,7 +292,7 @@ impl BankFile {
         approver: Address,
     ) -> Result<(), Error> {
         let config = store::config_if_running(&env)?;
-        store::require_approver(&config, &approver)?;
+        approvers::require(&config, &approver)?;
         if total <= 0 || count == 0 {
             return Err(Error::BadAmount);
         }
@@ -210,18 +307,26 @@ impl BankFile {
             .as_ref()
             .map_or((0, 0), |batch| (batch.paid_total, batch.paid_count));
         let batch = match old {
-            Some(mut open) if !open.cancelled && now < open.expires => {
-                if open.first == approver {
+            Some(open)
+                if !open.cancelled
+                    && now < open.expires
+                    && !approvers::of_batch(&config, &open).is_empty() =>
+            {
+                let people = approvers::of_batch(&config, &open);
+                if people.contains(&approver) {
                     return Err(Error::SamePerson);
                 }
-                if open.second.is_some() {
+                if people.len() > 1 {
                     return Err(Error::AlreadyApproved);
                 }
                 if (open.total, open.count, open.expires) != (total, count, expires) {
                     return Err(Error::BatchMismatch);
                 }
-                open.second = Some(approver.clone());
-                open
+                Batch {
+                    first: people.first_unchecked(),
+                    second: Some(approver.clone()),
+                    ..open
+                }
             }
             _ => Batch {
                 total,
@@ -229,6 +334,7 @@ impl BankFile {
                 expires,
                 first: approver.clone(),
                 second: None,
+                needs_two: !approvers::count_alone(&env, &config, total),
                 paid_total,
                 paid_count,
                 cancelled: false,
@@ -241,7 +347,7 @@ impl BankFile {
             total,
             count,
             expires,
-            ready: has_enough_approvals(&batch, &config),
+            ready: approvers::are_enough(&config, &batch),
         }
         .publish(&env);
         Ok(())
@@ -259,7 +365,7 @@ impl BankFile {
         approver: Address,
     ) -> Result<(), Error> {
         let config = store::config_if_running(&env)?;
-        store::require_approver(&config, &approver)?;
+        approvers::require(&config, &approver)?;
         if amount <= 0 {
             return Err(Error::BadAmount);
         }
@@ -300,7 +406,7 @@ impl BankFile {
         if env.ledger().timestamp() >= batch.expires {
             return Err(Error::BatchExpired);
         }
-        if !has_enough_approvals(&batch, &config) {
+        if !approvers::are_enough(&config, &batch) {
             return Err(Error::SecondApprovalNeeded);
         }
         if lines.is_empty() {
@@ -311,7 +417,7 @@ impl BankFile {
         let from = env.current_contract_address();
         for line in lines.iter() {
             let to = check_line(&env, &config, &batch_root, &line)?;
-            record_payment(&env, &batch, &line)?;
+            record_payment(&env, &config, &batch, &line)?;
             add_to_batch(&mut batch, line.amount)?;
             token.transfer(&from, &to, &line.amount);
             Payment {
@@ -329,7 +435,7 @@ impl BankFile {
     /// Stops the unpaid rest of a batch.
     // Any one approver may do it, also while paused.
     pub fn cancel(env: Env, batch_root: BytesN<32>, approver: Address) -> Result<(), Error> {
-        store::require_approver(&store::config(&env), &approver)?;
+        approvers::require(&store::config(&env), &approver)?;
         let key = DataKey::Batch(batch_root.clone());
         let mut batch: Batch = store::get(&env, &key).ok_or(Error::BatchNotFound)?;
         if batch.cancelled {
@@ -352,7 +458,7 @@ impl BankFile {
     // resume.
     pub fn pause(env: Env, approver: Address) -> Result<(), Error> {
         let mut config = store::config(&env);
-        store::require_approver(&config, &approver)?;
+        approvers::require(&config, &approver)?;
         config.paused = true;
         store::save_config(&env, &config);
         env.storage().instance().remove(&DataKey::ResumeVote);
@@ -368,19 +474,17 @@ impl BankFile {
     // Work restarts, and the result is true, when a second approver votes.
     pub fn resume(env: Env, approver: Address) -> Result<bool, Error> {
         let mut config = store::config(&env);
-        store::require_approver(&config, &approver)?;
+        approvers::require(&config, &approver)?;
         if !config.paused {
             return Err(Error::NotPaused);
         }
         let votes = env.storage().instance();
-        match votes.get::<_, Address>(&DataKey::ResumeVote) {
-            None => {
-                votes.set(&DataKey::ResumeVote, &approver);
-                return Ok(false);
-            }
-            Some(first) if first == approver => return Err(Error::SamePerson),
-            Some(_) => votes.remove(&DataKey::ResumeVote),
+        let first = votes.get(&DataKey::ResumeVote);
+        if !approvers::is_second(&config, &first, &approver)? {
+            votes.set(&DataKey::ResumeVote, &approver);
+            return Ok(false);
         }
+        votes.remove(&DataKey::ResumeVote);
         config.paused = false;
         store::save_config(&env, &config);
         PauseChanged {
@@ -411,6 +515,20 @@ impl BankFile {
     /// The waiting address change of a supplier.
     pub fn change(env: Env, payee_hash: BytesN<32>) -> Option<Change> {
         store::get(&env, &DataKey::Change(payee_hash))
+    }
+
+    /// The waiting change of the approvers that names exactly these people.
+    pub fn approver_change(
+        env: Env,
+        remove: Option<Address>,
+        add: Option<Address>,
+    ) -> Option<ApproverChange> {
+        store::get(&env, &DataKey::ApproverChange(remove, add))
+    }
+
+    /// The largest batch that one person may approve alone now.
+    pub fn left_for_one(env: Env) -> i128 {
+        approvers::left_for_one(&env, &store::config(&env))
     }
 
     /// The unused permission for one more payment on a key.
@@ -452,8 +570,20 @@ fn next_seq(paid: &Paid) -> Result<u32, Error> {
     paid.last_seq.checked_add(1).ok_or(Error::Overflow)
 }
 
-fn has_enough_approvals(batch: &Batch, config: &Config) -> bool {
-    batch.total <= config.limit || batch.second.is_some()
+/// When a change may be used, once the request for it is complete.
+fn wait_if(env: &Env, config: &Config, complete: bool) -> Result<Option<u64>, Error> {
+    if !complete {
+        return Ok(None);
+    }
+    let ready_at = env.ledger().timestamp().checked_add(config.change_wait);
+    ready_at.map(Some).ok_or(Error::Overflow)
+}
+
+fn require_wait_over(env: &Env, ready_at: Option<u64>) -> Result<(), Error> {
+    match ready_at {
+        Some(ready_at) if env.ledger().timestamp() >= ready_at => Ok(()),
+        _ => Err(Error::TooEarly),
+    }
 }
 
 /// Checks that a line is exactly what was approved. Returns where to pay it.
@@ -478,13 +608,12 @@ fn check_line(
     if merkle::root(env, leaf, line) != *batch_root {
         return Err(Error::LineNotInBatch);
     }
-    store::keep(env, &DataKey::Payee(line.payee_hash.clone()));
     Ok(to)
 }
 
 /// Marks every key of a line as paid. Refuses the line if one key was used,
 /// unless it has a single key and a second person allowed this exact payment.
-fn record_payment(env: &Env, batch: &Batch, line: &Line) -> Result<(), Error> {
+fn record_payment(env: &Env, config: &Config, batch: &Batch, line: &Line) -> Result<(), Error> {
     if line.seq != 1 && line.keys.len() != 1 {
         return Err(Error::BadSequence);
     }
@@ -500,7 +629,7 @@ fn record_payment(env: &Env, batch: &Batch, line: &Line) -> Result<(), Error> {
             return Err(Error::BadSequence);
         }
         if paid.count > 0 {
-            use_repeat_permission(env, batch, line, &key)?;
+            use_repeat_permission(env, config, batch, line, &key)?;
         } else {
             paid.joined = line.keys.len();
         }
@@ -512,8 +641,11 @@ fn record_payment(env: &Env, batch: &Batch, line: &Line) -> Result<(), Error> {
     Ok(())
 }
 
+/// Uses up the permission for this exact payment. It must come from an approver
+/// other than the batch's first one, so that two people agreed.
 fn use_repeat_permission(
     env: &Env,
+    config: &Config,
     batch: &Batch,
     line: &Line,
     key: &BytesN<32>,
@@ -523,7 +655,9 @@ fn use_repeat_permission(
     let same_payment = repeat.seq == line.seq
         && repeat.amount == line.amount
         && repeat.payee_hash == line.payee_hash;
-    if !same_payment || repeat.approver == batch.first {
+    let by_another = config.approvers.contains(&repeat.approver)
+        && approvers::of_batch(config, batch).first() != Some(repeat.approver);
+    if !same_payment || !by_another {
         return Err(Error::RepeatNotApproved);
     }
     store::remove(env, &key);
