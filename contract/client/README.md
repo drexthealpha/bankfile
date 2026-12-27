@@ -31,11 +31,11 @@ impl Badge {
 ## What is in it
 
 * `Client`, and every type and `Error` of the contract.
-* Calls return soroban-sdk's own `Error`, so compare with `Error::AlreadyPaid.into()`.
+* A refused `try_` call gives this contract's `Error`, so compare with `Error::AlreadyPaid`.
 * Your contract does not carry the payout contract inside it: this example builds to 832 bytes.
 * `WASM`, the built contract, for `env.register(WASM, (...))` in tests. The crate does not compile when the file is not the one whose SHA-256 is written in `src/lib.rs`.
 
-It is made for soroban-sdk 25 (tested with 25.3.0). Use version 25 in your own `Cargo.toml` too: with another one the two `Env` types do not match. For soroban-sdk 30, change the version in this crate's `Cargo.toml`: it compiles with 30.1.0, but we did not run it, and version 30 needs the Stellar command line tool for the wasm build.
+It is made for soroban-sdk 30 (tested with 30.0.0). Use version 30 in your own `Cargo.toml` too: with another one the two `Env` types do not match. Build your contract with `stellar contract build`, from version 30 or newer of the Stellar command line tool.
 
 Every function, error and hash is explained in [INTERFACE.md](../INTERFACE.md).
 

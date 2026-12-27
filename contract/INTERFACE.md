@@ -175,7 +175,7 @@ The server cannot use an approver's signature for another batch, or a second tim
 
 ## Events
 
-First topic is the name; `*` marks further topics; the rest is a map.
+First topic is the name; `*` marks further topics; the rest is a map. A field without a value (`ready_at`, `remove` or `add`) is left out of the map.
 
 `payment(payee_hash*, keys, seq, amount)`, `batch_approved(batch_root*, approver, total, count, expires, ready)`,
 `batch_cancelled(batch_root*, approver)`, `repeat_approved(key*, seq, amount, payee_hash, approver)`,
@@ -231,10 +231,10 @@ Each line went to a different supplier with a normal account. Use at most 25 lin
 
 ```
 cargo test                                   # 79 tests
-./build.sh                                   # writes wasm/, needs Node.js for wasm-opt
+./build.sh                                   # writes wasm/, needs stellar-cli 30.0.1
 pip install -r testnet/requirements.txt
 python testnet/run_testnet.py result.json    # every rule, about 20 minutes, makes its own keys
 python testnet/who_may_call.py result.json   # every function as four callers, about 10 minutes
 ```
 
-SDK 25.3.0 is used because it builds with plain cargo. SDK 30 needs the Stellar command line tool.
+Built against Protocol 30: soroban-sdk 30.0.0 and stellar-cli 30.0.1.

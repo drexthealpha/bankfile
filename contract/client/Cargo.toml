@@ -11,10 +11,10 @@ readme = "README.md"
 include = ["src", "tests", "README.md", "bankfile.wasm"]
 
 [dependencies]
-soroban-sdk = ">=25.3.0, <26"
+soroban-sdk = ">=30.0.0, <31"
 
 [dev-dependencies]
-soroban-sdk = { version = ">=25.3.0, <26", features = ["testutils"] }
+soroban-sdk = { version = ">=30.0.0, <31", features = ["testutils"] }
 
 [profile.dev]
 debug = 0

@@ -15,7 +15,8 @@ from test_payments import balanced
 
 from bankfile.ledger import LedgerDown, LedgerRefused
 from bankfile.ledger.soroban import PASSPHRASE, UNITS_PER_CENT, SorobanLedger
-from bankfile.service import Problem, Service
+from bankfile.ledger.testnet import CIRCLE
+from bankfile.service import Company, Problem, Service
 from bankfile.store import Store
 
 pytestmark = pytest.mark.skipif(not os.environ.get("BANKFILE_TESTNET"), reason="set BANKFILE_TESTNET=1")
@@ -270,3 +271,24 @@ def test_a_contract_wallet_is_linked_and_paid(people):
     file_id = people.pay_file(pain([(OTHER, "New BV", "12.00", "N-1")], msg="M9"))
     assert people.states(file_id) == [("paid", None)] and Address(wallet).address == linked(people, OTHER)
     assert ledger.view(ledger.state["token"], "balance", scval.to_address(wallet)) == 1_200 * UNITS_PER_CENT
+
+
+def test_an_account_in_circles_usdc(tmp_path):
+    """BANKFILE_ASSET=USDC: a customer's payment fills the account, and a supplier is paid from it."""
+    company = Company("c2", "Us", COMPANY.account, "USD", 100_000, b"u" * 32)
+    ledger = SorobanLedger(tmp_path, WASM / "bankfile.wasm", change_wait=5, window=1, asset="USDC")
+    people = People(Service(Store(tmp_path / "db"), ledger, company, wait_seconds=75))
+    service = people.service
+    service.open_account("ben")
+    assert (ledger.asset, ledger.balance(), ledger.opening_cents()) == (CIRCLE["USDC"], 0, 0)
+    ledger.play_customer(300, "RF8820260042")
+    time.sleep(6)
+    service.receive()
+    assert ledger.balance() == 300
+    service._supplier_of(STEEL, "Steel Ltd")
+    people.enrol(STEEL)
+    usd = pain([(STEEL, "Steel", "2.00", "INV-7")]).replace(b'Ccy="EUR"', b'Ccy="USD"')
+    paid = people.pay_file(usd)
+    assert people.states(paid) == [("paid", None)] and ledger.balance() == 100
+    print("USDC round: contract", ledger.state["contract"], "payment", people.lines(paid)[0]["tx"])
+    assert balanced(service, service.make_statement("ana"))[:2] == (0, 100)

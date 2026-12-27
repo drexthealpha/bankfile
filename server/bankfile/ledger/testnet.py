@@ -19,3 +19,11 @@ def lumens(stroops):
     """A short text such as 0.08, 13.8 or 2057."""
     value = stroops / LUMEN
     return f"{value:.2f}" if value < 10 else f"{value:.1f}" if value < 100 else f"{value:.0f}"
+
+
+# Circle's own coins on the test network, from Circle's pages: developers.circle.com/stablecoins/usdc-contract-addresses
+# and /eurc-contract-addresses. The issuer is part of it, because anybody can issue a coin that is called USDC.
+CIRCLE = {
+    "USDC": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "EURC": "EURC:GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO",
+}

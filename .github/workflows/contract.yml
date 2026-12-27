@@ -17,9 +17,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: stellar/stellar-cli@f2a7b74175c34585f3b30a1abf42a2d41cbcc390 # v30.0.1
         with:
-          node-version: 22
+          version: 30.0.1
       - name: Install the Rust version that made the file in wasm/
         run: |
           rustup toolchain install 1.97.0 --profile minimal --target wasm32v1-none

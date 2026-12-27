@@ -55,9 +55,10 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Cheats, Ledger):
     explorer_site = "https://stellar.expert/explorer/testnet"
     network = RPC  # approvers' browsers ask it directly
 
-    def __init__(self, folder: Path, wasm: Path, change_wait=300, window=86_400):
+    def __init__(self, folder: Path, wasm: Path, change_wait=300, window=86_400, asset=""):
         self.file, self.key_file, self.wasm = folder / "stellar.json", folder / "server-keys.json", wasm
         self.change_wait, self.window = change_wait, window  # seconds; set for good when the account is opened
+        self.wanted = asset  # "USDC", "EURC" or "" for our own test euro; also set for good then
         self.state = json.loads(self.file.read_text()) if self.file.exists() else {}
         self._local = threading.local()
         self._pool = ThreadPoolExecutor(8)

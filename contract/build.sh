@@ -1,15 +1,11 @@
 #!/bin/sh
 # Builds the contract and writes it, made smaller, to wasm/.
-# Needs Rust with the wasm32v1-none target, and Node.js for binaryen's wasm-opt.
-# Set WASM_OPT to use a wasm-opt that is already installed.
+# Needs Rust with the wasm32v1-none target, and the Stellar command line tool 30.0.1: https://developers.stellar.org/docs/tools/cli
+# Another version of either gives a file with another SHA-256.
 set -eu
 cd "$(dirname "$0")"
-target=${CARGO_TARGET_DIR:-target}
-WASM_OPT=${WASM_OPT:-npx --yes --package=binaryen@132.0.0 wasm-opt}
-cargo build --locked --release --target wasm32v1-none --workspace
-mkdir -p wasm
-for name in bankfile test_wallet; do
-    $WASM_OPT --mvp-features --enable-mutable-globals -Oz --converge \
-        "$target/wasm32v1-none/release/$name.wasm" -o "wasm/$name.wasm"
+stellar --version | head -n 1 | grep -q "^stellar 30\.0\.1" || { echo "This needs stellar-cli 30.0.1 (stellar --version)."; exit 1; }
+for package in bankfile test-wallet; do
+    stellar contract build --locked --package "$package" --out-dir wasm
 done
 sha256sum wasm/*.wasm

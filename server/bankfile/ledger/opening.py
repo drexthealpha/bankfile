@@ -14,7 +14,7 @@ from stellar_sdk import xdr as X
 from stellar_sdk.exceptions import AccountNotFoundException
 
 from . import LedgerDown, LedgerRefused
-from .testnet import FRIENDBOT, LEDGERS_PER_DAY, LUMEN, PASSPHRASE, UNITS_PER_CENT, lumens
+from .testnet import CIRCLE, FRIENDBOT, LEDGERS_PER_DAY, LUMEN, PASSPHRASE, UNITS_PER_CENT, lumens
 
 OPENING_CENTS = 1_000_000
 FREE = 9_990 * LUMEN  # what one new test account can pass on
@@ -31,6 +31,13 @@ class Opening:
     def opening_cents(self):
         return self.state["opening_cents"]
 
+    def own_asset(self):
+        """What the account holds: the asset it was opened with, else the one asked for, else our own test euro."""
+        code, issuer = (
+            self.state.get("asset") or CIRCLE.get(self.wanted) or f"EUR:{self._key('test_token_issuer').public_key}"
+        ).split(":")
+        return Asset(code, issuer)
+
     def _say(self, text):
         self.progress = text
         print(text, flush=True)
@@ -42,13 +49,14 @@ class Opening:
                 return
             sender, issuer = self._key("sender"), self._key("test_token_issuer")
             list(self._pool.map(self._fund, (sender.public_key, issuer.public_key)))
-            asset = Asset("EUR", issuer.public_key)
+            asset = self.own_asset()
             token = asset.contract_id(PASSPHRASE)
             code = self._pool.submit(self._put_code, sender)  # other accounts, so all can go at the same time
             receiver = self._pool.submit(self.open_receiver)
             if "token" not in self.state:
-                self._run(issuer, lambda b: b.append_create_stellar_asset_contract_from_asset_op(asset))
-                self._save(token=token, asset=f"EUR:{issuer.public_key}")
+                if asset.issuer == issuer.public_key:  # Circle's coins have their contract on the network already
+                    self._run(issuer, lambda b: b.append_create_stellar_asset_contract_from_asset_op(asset))
+                self._save(token=token, asset=f"{asset.code}:{asset.issuer}")
             receiver.result()
             self._save(wasm_hash=code.result())
 
@@ -71,7 +79,7 @@ class Opening:
                 sender, lambda b: b.append_create_contract_op(self.state["wasm_hash"], sender.public_key, arguments)
             )
             self._save(contract=scval.from_address(result).address)
-        if not self.balance():
+        if not self.balance() and self.own_asset().issuer == issuer.public_key:  # others' money comes from a payment
             self._run(
                 issuer,
                 lambda b: b.append_invoke_contract_function_op(

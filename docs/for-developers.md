@@ -18,7 +18,7 @@ Read [how-it-works.md](how-it-works.md) first.
 ```
 ./start.sh test                          # server, no network, 2 to 4 minutes. Part of it needs Node.js, else it is skipped
 cd contract && cargo test                # contract, no network. The first build takes some minutes
-cd contract && ./build.sh                # builds the contract file; needs Node.js and: rustup target add wasm32v1-none
+cd contract && ./build.sh                # builds the contract file; needs stellar-cli 30.0.1 and: rustup target add wasm32v1-none
 wallet/test.sh                           # wallet with the real server, on testnet, about 7 minutes, needs Node.js and Chrome
 python3 docs/check_claims.py             # does README.md still tell the truth?
 ```
@@ -31,7 +31,7 @@ On testnet, after `./start.sh test` has installed what is needed (6 to 8 minutes
 cd server && BANKFILE_TESTNET=1 .venv/bin/python -m pytest tests -k testnet
 ```
 
-`build.sh` with Rust 1.97.0 gives exactly the file in `contract/wasm/`. That is how you can tell that the file comes from the source.
+`build.sh` with Rust 1.97.0 and stellar-cli 30.0.1 gives exactly the file in `contract/wasm/`. That is how you can tell that the file comes from the source.
 
 ## Read a new kind of file
 

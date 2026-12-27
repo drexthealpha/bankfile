@@ -8,4 +8,4 @@ description = "Smallest contract wallet, used only to test payees that are contr
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-soroban-sdk = "=25.3.0"
+soroban-sdk = "=30.0.0"

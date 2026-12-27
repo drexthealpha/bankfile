@@ -33,6 +33,7 @@ def load_company(folder: Path) -> Company:
     """The company file holds the secret salt. If it is lost, old invoices look new, so back it up."""
     path = folder / "company.json"
     if not path.exists():
+        currency = {"": "EUR", "EURC": "EUR", "USDC": "USD"}.get(os.environ.get("BANKFILE_ASSET", ""))
         account = rules.normal_account(os.environ.get("BANKFILE_ACCOUNT", "NL91ABNA0417164300"))
         limit = rules.to_cents(os.environ.get("BANKFILE_LIMIT", "1000.00"))
         no_backup = rules.to_cents(os.environ.get("BANKFILE_NO_BACKUP_LIMIT", "100.00"))
@@ -40,11 +41,13 @@ def load_company(folder: Path) -> Company:
             sys.exit(
                 "BANKFILE_ACCOUNT must be an IBAN, and BANKFILE_LIMIT and BANKFILE_NO_BACKUP_LIMIT amounts such as 1000.00."
             )
+        if not currency:
+            sys.exit("BANKFILE_ASSET must be USDC or EURC. Without it the account holds our own test euro.")
         values = {
             "id": secrets.token_hex(8),
             "name": os.environ.get("BANKFILE_COMPANY", "Demo Company"),
             "account": account,
-            "currency": "EUR",
+            "currency": currency,
             "limit_cents": limit,
             "no_backup_cents": no_backup,
             "salt": secrets.token_hex(32),
@@ -58,10 +61,14 @@ def load_company(folder: Path) -> Company:
 
 
 def load_ledger(folder: Path):
+    asset = os.environ.get("BANKFILE_ASSET", "")
     kind, wait = os.environ.get("BANKFILE_LEDGER", "testnet"), int(os.environ.get("BANKFILE_CHANGE_WAIT", "300"))
     window = int(os.environ.get("BANKFILE_LIMIT_HOURS", "24")) * 3600
     if kind == "practice":
         from .ledger.practice import PracticeLedger
+
+        if asset:
+            sys.exit("The practice ledger holds only its own test euro. Leave BANKFILE_ASSET out.")
 
         return PracticeLedger(folder / "practice-ledger.db", wait, window)
     if kind != "testnet":
@@ -69,7 +76,11 @@ def load_ledger(folder: Path):
     from .ledger.soroban import SorobanLedger
 
     return SorobanLedger(
-        folder, Path(os.environ.get("BANKFILE_WASM", HERE.parent / "contract" / "wasm" / "bankfile.wasm")), wait, window
+        folder,
+        Path(os.environ.get("BANKFILE_WASM", HERE.parent / "contract" / "wasm" / "bankfile.wasm")),
+        wait,
+        window,
+        asset,
     )
 
 
@@ -171,6 +182,8 @@ def start_demo(service, host, port):
     """Everything that only the guided demo needs. Returns the port it runs on."""
     if host not in ("127.0.0.1", "localhost"):
         sys.exit("The guided demo has no sign-in, so it runs only on this computer. Leave BANKFILE_HOST out.")
+    if os.environ.get("BANKFILE_ASSET"):
+        sys.exit("The guided demo makes its own test euro. Leave BANKFILE_ASSET out, or start without the demo.")
     try:
         service.ledger.check()
     except LedgerDown as e:
