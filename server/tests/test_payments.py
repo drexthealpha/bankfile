@@ -477,6 +477,28 @@ def test_only_an_approver_with_a_reason_releases_a_possible_repeat(service, peop
     assert people.states(third) == [("held", "doubt")]  # one release is for one line
 
 
+@pytest.mark.parametrize(
+    ("name", "amount", "number", "held"),
+    [
+        ("Steel Ltd", "250.00", "INV-7", True),  # a thief changed the bank account
+        ("STEEL LTD.", "990.00", "Invoice no. inv-7", True),  # and the amount, and how the number is written
+        ("Thief", "250.00", "INV-7", True),
+        ("Bolt SA", "90.00", "INV-7", False),  # two suppliers may count their invoices in the same way
+        ("Steel Ltd", "250.00", "INV-8", False),
+    ],
+)
+def test_a_paid_invoice_is_held_when_it_comes_with_another_bank_account(service, people, name, amount, number, held):
+    people.pay_file(pain([INV7]))
+    file_id = service.upload("ana", "b.xml", pain([(OTHER, name, amount, number)], msg="M2"))
+    people.enrol(OTHER)  # even when an approver let the new account in
+    service.check_lines(file_id)
+    line = people.lines(file_id)[0]
+    assert (line["state"], line["hold"]) == (("held", "doubt") if held else ("ready", None))
+    if held:
+        assert "at another bank account" in line["reason"] and "INV-7 was paid" in line["reason"]
+        assert service.ledger.paid(bytes.fromhex(line["key"])).count == 0
+
+
 def test_expected_equal_payments_such_as_rent_pass_for_that_supplier_and_amount(service, people):
     people.pay_file(pain([(STEEL, "Steel", "900.00", "RENT/11")]))
     second = service.upload("ana", "b.xml", pain([(STEEL, "Steel", "900.00", "RENT/12")], msg="M2"))

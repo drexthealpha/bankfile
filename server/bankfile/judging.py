@@ -228,7 +228,32 @@ class Judging:
                 doubts[f"line:{other['id']}"] = (
                     f"Possible repeat of {name}, {when}. The supplier and the amount are the same."
                 )
+        doubts |= self._paid_elsewhere(line, supplier, own | hidden)
         return {k: v for k, v in doubts.items() if k not in json.loads(line["cleared"])}
+
+    def _paid_elsewhere(self, line, supplier, numbers):
+        """The same invoice number under another bank account, for the same name or the same amount. For the ledger that is
+        another supplier, so the contract cannot see it: a thief who changes the bank account would be paid a second time."""
+        doubts, name = {}, rules.normal_reference(line["name"])
+        if line["salary"]:
+            return doubts  # everybody's salary for September has the same text
+        for other in self.store.all(
+            "SELECT l.*, m.at FROM lines l LEFT JOIN movements m ON m.line_id=l.id WHERE l.supplier_id<>?"
+            " AND NOT (l.file_id=? AND l.number=?)"
+            " AND (l.state IN ('paid','batched','sending') OR (l.state='ready' AND l.id<?)) ORDER BY l.id DESC",
+            supplier["id"],
+            line["file_id"],
+            line["number"],
+            line["id"],
+        ):
+            same_name = name and rules.normal_reference(other["name"]) == name
+            if self._own_references(other) & numbers and (same_name or other["cents"] == line["cents"]):
+                when = f"was paid {other['at'][:10]}" if other["at"] else "is waiting to be paid"
+                doubts[f"line:{other['id']}"] = (
+                    f"{other['reference']} {when} to {other['name']} at another bank account. "
+                    "Call the supplier, on a number that you had before."
+                )
+        return doubts
 
     @staticmethod
     def _another_month(line, other):
