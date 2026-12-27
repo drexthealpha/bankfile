@@ -30,12 +30,12 @@ Companies that pay suppliers from a list and want digital dollars or euros. The 
 |---|---|---|
 | [Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/user-interface/payments) | says nothing about it | says nothing about it |
 | [Trustpair](https://trustpair.com/?p=2756) | detects duplicates | checks who owns the bank account |
-| [Wise](https://wise.com/gb/blog/duplicate-payments) | advises how to look for them | [compares the name](https://docs.wise.com/guides/product/send-money/recipients/recipient-verification) in some currencies |
+| [Wise](https://wise.com/gb/blog/duplicate-payments) | advises how to look for them | [compares the name](https://docs.wise.com/guides/product/send-money/recipients/recipient-verification); the payer may go on |
 | [DalliPay](https://github.com/radynamics/DalliPay), bank files on another ledger | says nothing about it | says nothing about it |
 
 Known parts: two approvers, limits, warnings, bank files paid on a ledger. New here: a contract keeps both promises for each invoice, not a server.
 
-Measured on 27 December 2026: paid 3.3 seconds after the last approver signs. That transaction paid three invoices for 0.011 lumens. Getting and changing digital euros is not counted.
+Measured on 27 December 2026: paid 3 to 5 seconds after the last signature. That transaction paid three invoices for 0.011 lumens. Getting and changing digital euros is not counted.
 
 ## Check it yourself
 
@@ -46,8 +46,8 @@ Measured on 27 December 2026: paid 3.3 seconds after the last approver signs. Th
 | The contract refused each trick | [paid again](https://stellar.expert/explorer/testnet/tx/2a8279d88fe03e4deec4ed063f478d90bf1a40b67031e718663d1d133ef0eb86), [amount changed](https://stellar.expert/explorer/testnet/tx/10c24c0c00abdcb71415d288a76b9e2c1122d31278b858f592266c2de36dceb9), [a thief let in](https://stellar.expert/explorer/testnet/tx/09507a8e8c0f70444609276c3ed828e0a2c26df4bd549365730ff188977d1ed5) |
 | It pays Circle's test USDC | [a payment](https://stellar.expert/explorer/testnet/tx/00cc98e99e93d8386484417c566abc5f9d794abdc9c8c8a759ab5fbfce1e1b32) |
 | These links are real and match this code | `python3 docs/check_claims.py --ledger` |
-| 327 server tests, 85 contract tests | `./start.sh test`, and `cd contract && cargo test` |
-| 82 attacks on the whole system fail in practice mode, 32 of them also on the test network | [tests/attack](tests/attack/README.md) |
+| 318 server tests, 85 contract tests | `./start.sh test`, and `cd contract && cargo test` |
+| 82 attacks fail in practice mode, 27 of them also on the test network | [tests/attack](tests/attack/README.md) |
 | Two real accounting systems close their invoices | [tests/accounting](tests/accounting/README.md) |
 
 Contract code: `ec54604aa9334224dc79c1164c21318362aa428240c3ec3fb77bcf3547f5b3d7`.
