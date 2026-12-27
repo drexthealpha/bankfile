@@ -52,7 +52,7 @@ export function Notice({ kind = "info", title, children }: { kind?: keyof typeof
   const Icon = looks[kind]
   return (
     <Alert variant={kind === "bad" ? "destructive" : "default"}>
-      <Icon />
+      <Icon className={kind === "good" ? "text-primary!" : ""} />
       <AlertTitle className="line-clamp-none">{title}</AlertTitle>
       {children && <AlertDescription className="block space-y-2">{children}</AlertDescription>}
     </Alert>
