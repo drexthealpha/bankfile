@@ -8,7 +8,7 @@
 2. **Environment variables:** none needed. Optional: `BANKFILE_PORT` (4310), `BANKFILE_OPEN=0` (no browser), `BANKFILE_DATA`.
 3. **Start:** `./start.sh`
 
-Your browser opens the guided demo on Stellar's test network. It takes two minutes. No network? `./start.sh practice`. Nothing to install: [online/](online/README.md) makes one page that runs the whole demo.
+Your browser opens the guided demo on Stellar's test network. No network? `./start.sh practice`. Nothing to install: [online/](online/README.md) makes one page that runs the demo.
 
 ![The end of the demo: Steel Ltd is paid once, and the contract refused four ways to cheat](docs/demo.png)
 
@@ -20,7 +20,7 @@ Companies that pay suppliers from a list and want digital dollars or euros. The 
 
 **Paid twice.** The contract remembers every invoice, not the file. A remade file or two invoices in one payment cannot get one paid again, unless a second person agrees.
 
-**Paid to a thief.** An account that was never paid before? The colleague who ordered says for which order the bill is, and that order must be older than the bill. A private link then goes to the contact of that order. Only who has the link can say where to pay. So an approver who believes a false bill can pay nobody.
+**Paid to a thief.** An account that was never paid before? The colleague who ordered says which order the bill is for. That order must be older than the bill. A private link then goes to the contact of that order. Only who has the link can say where to pay. So an approver who believes a false bill can pay nobody.
 
 **A hacked server.** Approvers sign with their own wallet (Varial, once Freighter). The contract also wants the key of the company's page, which comes from another address than the server. A signature from any other page is worth nothing.
 
