@@ -61,11 +61,11 @@ def run(books, folder):
         (folder / "payments.pain001.xml").write_bytes(file)
         report.check(f"{name} wrote a bank payment file", b"pain.001" in file, f"{len(file)} bytes")
 
-        report.step("Our server: upload, who ordered sends two suppliers their link, two people approve")
+        report.step("Our server: an order is written down, upload, who ordered sends two suppliers their link, two people approve")
+        orders = {bill.account: office.dora.orders(bill.supplier) for bill in BILLS if bill.known}
         office.upload(file)
-        for bill in BILLS:
-            if bill.known:
-                office.link(bill.supplier, bill.account)
+        for account, order in orders.items():
+            office.link(order, account)
         lines = office.pay()
         for supplier, state, tx in lines:
             print(f"        {supplier:12}{state:6}{EXPLORER + tx if tx else ''}")

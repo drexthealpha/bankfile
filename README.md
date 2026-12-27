@@ -20,7 +20,7 @@ Companies that pay suppliers from a list and want digital dollars or euros. The 
 
 **Paid twice.** The contract remembers every invoice, not the file. A remade file or two invoices in one payment cannot get one paid again, unless a second person agrees.
 
-**Paid to a thief.** An account that was never paid before? The colleague who ordered says for which order the bill is, and a private link goes to the contact of that order. Only who has the link can say where to pay. So an approver who believes a false bill can pay nobody.
+**Paid to a thief.** An account that was never paid before? The colleague who ordered says for which order the bill is, and that order must be older than the bill. A private link then goes to the contact of that order. Only who has the link can say where to pay. So an approver who believes a false bill can pay nobody.
 
 **A hacked server.** Approvers sign with their own wallet (Varial, once Freighter). The contract also wants the key of the company's page, which comes from another address than the server. A signature from any other page is worth nothing.
 
@@ -46,7 +46,7 @@ Measured on 27 December 2026: paid 3 to 5 seconds after the last signature. That
 | The contract refused each trick | [paid again](https://stellar.expert/explorer/testnet/tx/2a8279d88fe03e4deec4ed063f478d90bf1a40b67031e718663d1d133ef0eb86), [amount changed](https://stellar.expert/explorer/testnet/tx/10c24c0c00abdcb71415d288a76b9e2c1122d31278b858f592266c2de36dceb9), [a thief let in](https://stellar.expert/explorer/testnet/tx/09507a8e8c0f70444609276c3ed828e0a2c26df4bd549365730ff188977d1ed5) |
 | It pays Circle's test USDC | [a payment](https://stellar.expert/explorer/testnet/tx/00cc98e99e93d8386484417c566abc5f9d794abdc9c8c8a759ab5fbfce1e1b32) |
 | These links are real and match this code | `python3 docs/check_claims.py --ledger` |
-| 318 server tests, 85 contract tests | `./start.sh test`, and `cd contract && cargo test` |
+| 309 server tests, 85 contract tests | `./start.sh test`, and `cd contract && cargo test` |
 | 82 attacks fail in practice mode, 27 of them also on the test network | [tests/attack](tests/attack/README.md) |
 | Two real accounting systems close their invoices | [tests/accounting](tests/accounting/README.md) |
 
@@ -62,7 +62,7 @@ Stellar empties its test network a few times a year.
 
 - **Test money only.** No outside security expert has checked this code.
 - One approver alone: up to 1000.00 in 24 hours.
-- An order written down after the bill came needs a second colleague who gives the same contact. **If both copy it from the thief, he is paid.**
+- A new supplier is paid only when somebody wrote the order down before the bill came. Forgot it? Pay that bill at your bank.
 - Amounts and addresses are public on the ledger, for salaries too.
 - The fingerprint wallet was tested without a real finger.
 - One company, one currency. It reads pain.001 versions 03 to 12.

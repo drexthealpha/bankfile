@@ -47,9 +47,10 @@ def test_whole_loop_with_kill_between_send_and_record(tmp_path, server_for, ledg
         (STEEL, "Steel Ltd", "20.00", ""),
         (BOLT, "Bolt SA", "730.50", "B88"),
     ]
+    order = dora.orders()
     first = ana.upload(pain(rows))
     assert states(first) == ["held"] * 3
-    enrol(server, *dora.sends_link(STEEL, second=ana), Keypair.random())
+    enrol(server, *dora.sends_link(STEEL, order=order), Keypair.random())
     assert states(first) == ["ready", "held", "held"]  # the clerk still has something to do in this file
     batch = ana.post(f"files/{first}/batch")["batch"]
 

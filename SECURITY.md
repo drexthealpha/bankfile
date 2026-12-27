@@ -17,7 +17,7 @@ If that button is missing, open an issue that says only "please contact me about
 | A clerk | Upload a false invoice | Only an approver who looks |
 | One approver | Alone release up to the limit (1000.00 in each 24 hours) to suppliers that someone else ordered from, also save up several days' approvals and pay them at once. Pause payments | The limit. Set it to what you can afford to lose. For a supplier they ordered from themselves, the contract wants another approver. They cannot let a supplier in without the supplier signing |
 | Two approvers together | Everything | Nothing. Choose them with care |
-| A colleague who orders | Let a wrong supplier in, by sending the link to a thief | The contact is written down with the order. After the bill came, another colleague must give the same contact without seeing it. **If both copy it from the thief, the thief is let in**, and approvers see only who ordered |
+| A colleague who orders | Let a wrong supplier in, by sending the link to a thief | The contact is written down with the order, before the bill comes. A later order lets nobody in. A colleague who still sends the link to somebody else lets that one in, and approvers see who it was |
 | Whoever sets the company up | Name wrong people | Before you put money in, compare the page People with everybody |
 | A supplier | Only choose where their own money goes | |
 

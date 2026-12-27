@@ -37,8 +37,7 @@ for _name in (
     "new_supplier "  # () -> iban with no address linked
     "link "  # (iban, signed=True, who="A") -> Reply; signed: with the code of the link that `who` sent
     "request_change "  # (iban, by) by is "old" or "A" -> new address
-    "ordered "  # (iban, contact, first=True) a colleague says which order the bill is for -> Reply with the order
-    "second_says "  # (order, contact) another colleague gives the contact -> Reply
+    "ordered "  # (iban, contact, first=True, who="D") a colleague says which order the bill is for -> Reply with the order
     "opened "  # (iban) who reads the contact says where to pay -> address; its owner is the contact
     "approve_elsewhere "  # (batch, who) the approver signs on the page of a thief -> Reply
     "apply_change "  # (iban) -> Reply

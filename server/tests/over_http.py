@@ -110,16 +110,18 @@ class Browser:
         own = base64.b64encode(sign(self.key, request)).decode() if self.approves else by_page
         return self.post("sign/finish", id=request["id"], signature=own, page_signature=by_page)
 
+    def orders(self, supplier="Steel Ltd", amount="5000.00", contact="office@steel.example"):
+        return self.post("orders", supplier=supplier, amount=amount, contact=contact)["id"]
+
     def sends_link(
-        self, account, supplier="Steel Ltd", amount="5000.00", contact="office@steel.example", second=None, wrote=None
+        self, account, supplier="Steel Ltd", amount="5000.00", contact="office@steel.example", order=None, wrote=None
     ):
-        """Says who ordered. `second`: another colleague who gives the contact too, when the bill came first. `wrote`: what
-        a test does with the new order, such as making it older."""
-        order, code = self.post("orders", supplier=supplier, amount=amount, contact=contact)["id"], Keypair.random()
+        """Says who ordered. `order`: written down earlier. `wrote`: what a test does with a new one, such as making it
+        older."""
+        order = order or self.orders(supplier, amount, contact)
+        code = Keypair.random()
         if wrote:
             wrote(order)
-        if second:
-            second.post(f"orders/{order}/second", contact=contact)
         self.sign("vouch", f"{order}|{account}|{code.raw_public_key().hex()}")
         return self.post(f"orders/{order}/link", account=account)["token"], code
 

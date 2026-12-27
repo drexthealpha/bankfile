@@ -325,21 +325,17 @@ class Practice(Target):
         return new.public_key
 
     # ---- a thief's bill, and what people do about it ----
-    def ordered(self, iban, contact, first=True):
-        """Dora says which order the bill is for. `first`: she wrote it down before the bill came."""
-        dora = self.people["D"]
-        order = dora.post("orders", supplier="Steel Ltd", amount="99.00", contact=contact)["id"]
+    def ordered(self, iban, contact, first=True, who="D"):
+        """A colleague says which order the bill is for. `first`: it was written down before the bill came."""
+        colleague = self.people[who]
+        order = colleague.post("orders", supplier="Steel Ltd", amount="99.00", contact=contact)["id"]
         if first:
             self.long_ago(order)
         code = Keypair.random()
-        r = self.sign("D", "vouch", f"{order}|{iban}|{code.raw_public_key().hex()}")
+        r = self.sign(who, "vouch", f"{order}|{iban}|{code.raw_public_key().hex()}")
         if r.ok:
-            self.links[iban] = (contact, dora.post(f"orders/{order}/link", account=iban)["token"], code)
+            self.links[iban] = (contact, colleague.post(f"orders/{order}/link", account=iban)["token"], code)
         return Reply(r.ok, r.text, order)
-
-    def second_says(self, order, contact):
-        r = self.people["P"].ask("POST", f"orders/{order}/second", json={"contact": contact})
-        return Reply(r.ok, r.text)
 
     def opened(self, iban):
         """Whoever reads the contact opens the link and says where to pay. Returns that address."""

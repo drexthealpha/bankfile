@@ -6,7 +6,6 @@ import pytest
 from helpers import OTHER, STEEL, coded, pain, sign
 from stellar_sdk import Keypair
 
-from bankfile.orders import same_contact
 from bankfile.service import Problem
 
 REAL, FALSE = (
@@ -61,20 +60,12 @@ def test_a_changed_account_under_the_same_or_a_changed_name(service, people, nam
     assert service.ledger.holds(supplier.public_key) == 90_000 and not service.ledger.holds(thief.public_key)
 
 
-def test_a_colleague_who_gives_the_contact_of_the_thief(service, people):
-    """The lazy lookup: the colleague wrote nothing down, and copies the contact out of the bill or his mail."""
+def test_colleagues_who_take_the_contact_from_the_bill(service, people):
+    """Nobody wrote the order down. Afterwards everybody copies the contact out of the bill."""
     file_id = bill(service)
-    order = people.order("dora", contact=FALSE, first=False)
-    with pytest.raises(Problem, match="Another colleague must first"):
-        people.sends_link(OTHER, "dora", order)
-    with pytest.raises(Problem, match="Another colleague must do"):
-        service.second_contact(people.user("dora"), order, FALSE)
-    with pytest.raises(Problem, match="gave another contact.*may be false"):
-        service.second_contact(people.user("ana"), order, REAL)
-    with pytest.raises(Problem, match="gave a contact already"):  # one try, so nobody can guess until it fits
-        service.second_contact(people.user("ana"), order, FALSE)
-    with pytest.raises(Problem, match="Another colleague must first"):
-        people.sends_link(OTHER, "dora", order)
+    for name in ("dora", "ana", "ben", "carla"):
+        with pytest.raises(Problem, match="after the bill came"):
+            people.sends_link(OTHER, name, people.order(name, contact=FALSE, first=False))
     assert try_to_pay(service, people, file_id) == ("held", "supplier")
 
 
@@ -83,7 +74,7 @@ def test_a_second_bill_from_another_account_does_not_make_the_order_older(servic
     service.upload("ana", "first.xml", pain([("BE85735556927306", "Stee1 Limited", "900.00", "INV-8")], msg="INV-8"))
     order = people.order("dora", contact=FALSE, first=False)
     file_id = bill(service)
-    with pytest.raises(Problem, match="Another colleague must first"):
+    with pytest.raises(Problem, match="after the bill came"):
         people.sends_link(OTHER, "dora", order)
     assert try_to_pay(service, people, file_id) == ("held", "supplier")
 
@@ -103,16 +94,6 @@ def test_a_supplier_who_lost_the_old_account(service, people):
     assert service.ledger.payee(payee) == steel.public_key
     people.pay_file(pain([(STEEL, "Steel Ltd", "30.00", "INV-30")]))
     assert service.ledger.holds(steel.public_key) == 3_000
-
-
-def test_an_honest_new_supplier_with_a_public_contact(service, people):
-    """Nobody had written the order down, so a second colleague gives the contact too. It is the same company's."""
-    file_id = bill(service, "New BV")
-    order = people.order("dora", "New BV", contact="anna@new.example", first=False)
-    service.second_contact(people.user("carla"), order, "Info@new.example")
-    people.supplier_says(OTHER, people.sends_link(OTHER, "dora", order), Keypair.random())
-    people.signs("ben", "approve", service.make_batch("ana", file_id))
-    assert people.states(file_id) == [("paid", None)]
 
 
 def test_an_honest_new_supplier_without_a_public_contact(service, people):
@@ -151,20 +132,3 @@ def test_an_order_is_used_for_one_account_and_only_by_who_wrote_it(service, peop
     for amount, contact in (("x", REAL), ("5.00", "steel"), ("5.00", "ask Bob"), ("5.00", "")):
         with pytest.raises(Problem):
             service.note_order(people.user("dora"), "Steel Ltd", amount, contact)
-
-
-@pytest.mark.parametrize(
-    "one, other, same",
-    [
-        ("a@steel.example", "B@Steel.example", True),
-        ("a@steel.example", "a@stee1.example", False),
-        ("a@gmail.com", "b@gmail.com", False),
-        ("a@gmail.com", "A@gmail.com", True),
-        ("+31 6 1234 5678", "06-12345678", True),
-        ("06 1234 5678", "06 1234 5679", False),
-        ("a@steel.example", "06 1234 5678", False),
-        ("a@ste\u0435l.example", "a@ste\u0435l.example", False),  # a letter of another alphabet
-    ],
-)
-def test_when_two_contacts_are_the_same(one, other, same):
-    assert same_contact(one, other) is same

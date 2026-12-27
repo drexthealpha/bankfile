@@ -36,9 +36,9 @@ class Office:
     def pay_page(self):
         return self.server.pages + "/#/pay"
 
-    def link(self, name, account):
-        """Dora ordered, Carla gives the same contact because the bill came first, and the supplier signs."""
-        token, code = self.dora.sends_link(account, supplier=name, second=self.carla)
+    def link(self, order, account):
+        """Dora says that the bill is for her order, and the supplier signs."""
+        token, code = self.dora.sends_link(account, order=order)
         enrol(self.server, token, code, Keypair.random())
 
     def upload(self, file):

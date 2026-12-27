@@ -321,14 +321,11 @@ class Model(Target):
             self.pending[iban] = (new, clock.now() + (0 if self.bug == "swap_at_once" else self.wait))
         return new
 
-    def ordered(self, iban, contact, first=True):
+    def ordered(self, iban, contact, first=True, who="D"):
         if first or self.bug == "late_contact_believed":
             self.links[iban] = contact
             return Reply(True, "", 1)
         return Reply(False, "", 1)
-
-    def second_says(self, order, contact):
-        return Reply(False, "")
 
     def opened(self, iban):
         self.address[iban] = address = f"at-{iban}"

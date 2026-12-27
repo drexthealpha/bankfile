@@ -45,11 +45,11 @@ What is in order goes to the approvers by itself. Before an approver signs, the 
 It may be a new supplier, a changed account, a lost one, or a thief. All go the same way:
 
 1. Whoever orders somewhere for the first time writes it down: from whom, up to how much, and the e-mail address or telephone number that they ordered with.
-2. A bill asks for money to an unknown account. The colleague who ordered says for which of the own orders it is. A colleague who wrote nothing down is asked first, and sees the bill only after that.
+2. A bill asks for money to an unknown account. The colleague who ordered says for which of the own orders it is. Only a colleague with an order sees the bill.
 3. The page makes a link with a secret code, for the contact of the order. The contract learns the other half of the code.
 4. The supplier opens the link, chooses a wallet and signs. The contract accepts only an address that is signed with the code.
 
-An order that was written down after the bill came, or after another unpaid bill with nearly the same name, may be the thief's own story. Then another colleague must give the contact as well, without seeing the first one's. Two addresses at the same company count as the same; a free mail address must be equal.
+An order that was written down after the bill came, or after another unpaid bill with nearly the same name, may be the thief's own story, also when several colleagues repeat it. It opens no account. The bill stays on hold, and an honest one is paid at the bank as before. So write down your new suppliers before you hand in the first file.
 
 ## Money that comes in
 
@@ -72,7 +72,8 @@ One file must never be lost: `server/data/company.json`. It holds the company's 
 ## What it cannot do
 
 - It cannot tell whether an invoice is honest, or whether a clerk typed the wrong number. The same invoice under a really different number looks new.
-- If two colleagues both take a contact from the thief, he is let in. See [SECURITY.md](../SECURITY.md).
+- It cannot pay a new supplier when nobody wrote the order down before the bill came.
+- A colleague who sends the link to a thief lets him in. See [SECURITY.md](../SECURITY.md).
 - It gives a statement, and not every accounting system can read one. Two that can, unchanged, are tested in [tests/accounting](../tests/accounting/README.md).
 
 The exact functions, codes and errors are in [contract/INTERFACE.md](../contract/INTERFACE.md).

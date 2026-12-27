@@ -56,7 +56,7 @@ function Upload() {
     go(`/file/${(await api("files", form)).id}`)
   }
   return (
-    <Task icon={FileUpIcon} title="Hand in a payment file" text="The file that your accounting system makes for the bank, or CSV or Excel. What is in order goes to the approvers by itself."
+    <Task icon={FileUpIcon} title="Hand in a payment file" text="The file that your accounting system makes for the bank, or CSV or Excel. What is in order goes to the approvers by itself. A new supplier? Write the order down first, on the page Orders."
       action={<Do icon={FileUpIcon} busy="Checking every line" act={send}>Hand it in</Do>}>
       <Input ref={chosen} type="file" name="file" aria-label="Payment file" />
     </Task>

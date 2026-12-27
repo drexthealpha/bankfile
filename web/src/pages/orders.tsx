@@ -1,6 +1,6 @@
 // The one check for an account that nobody here has paid before. Who ordered says so first, from what he wrote down when
 // he ordered, and the supplier's private link goes to the contact of that order.
-import { CircleHelpIcon, CopyIcon, MailIcon, NotebookPenIcon, SendIcon, ShieldQuestionIcon, TruckIcon } from "lucide-react"
+import { CircleHelpIcon, CopyIcon, MailIcon, NotebookPenIcon, SendIcon, TruckIcon } from "lucide-react"
 import { useState } from "react"
 import { Ask, day, Do, money, Notice, Rows, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
@@ -52,23 +52,17 @@ export function Orders(props: Props) {
         const free = data.mine.filter((o: Json) => !o.account), open = data.mine.filter((o: Json) => o.account && links[o.id])
         return (
           <>
-            {data.second.map((o: Json) => (
-              <Task key={o.id} icon={ShieldQuestionIcon} title={`How do you reach ${o.supplier}?`} text={`${o.who} ordered there, and wrote it down only after the bill came. Look the ${o.kind} up yourself: on an earlier order, or on the supplier's own website. Not in the bill, and not in a new mail.`}>
-                <Ask icon={ShieldQuestionIcon} label="Say it" fields={[{ name: "contact", label: o.kind === "e-mail address" ? "E-mail address" : "Telephone number" }]}
-                  send={async (said) => { await api(`orders/${o.id}/second`, said); await done() }} />
-              </Task>
-            ))}
             {data.bills.map((bill: Json) => (
               <Task key={bill.id} icon={CircleHelpIcon} title={`Which of your orders is this bill for?`} text={<>{bill.name || "Somebody"} asks for {about.currency} {money(bill.cents)} at account {bill.id}, invoice {bill.reference || "without a number"}. Nobody here has paid that account before.</>}>
                 <Rows heads={["You ordered from", "Up to", "Contact", ""]} rows={free.map((o: Json) => [o.supplier, money(o.cents), o.contact,
-                  o.late.includes(bill.id) && !o.second ? <span className="text-sm">You wrote this down after the bill came. Another colleague must first give the contact too, on this page.</span>
+                  o.late.includes(bill.id) ? <span className="text-sm">Written down after the bill came, so it does not count.</span>
                     : <Do size="sm" icon={SendIcon} busy="Telling the contract" act={() => send(o, bill.id)}>This one</Do>])} />
-                <p className="text-sm text-muted-foreground">None of them? Then leave it. A bill that nobody ordered is not paid.</p>
+                <p className="text-sm text-muted-foreground">None of them? Then leave it. BankFile pays no new account when nobody wrote the order down before the bill came.</p>
               </Task>
             ))}
-            {data.waiting > 0 && !data.bills.length && !free.length && <Notice kind="todo" title={`${data.waiting} ${data.waiting === 1 ? "bill waits" : "bills wait"} for who ordered`}>Was it you? Write your order down here. You see the bill after that.</Notice>}
+            {data.waiting > 0 && !data.bills.length && !free.length && <Notice kind="todo" title={`${data.waiting} ${data.waiting === 1 ? "bill waits" : "bills wait"} for who ordered`}>Who wrote the order down before the bill came sees the bill here. If nobody did, BankFile does not pay it.</Notice>}
             {open.map((o: Json) => <Send key={o.id} order={o} link={links[o.id]} />)}
-            <Task icon={NotebookPenIcon} title="Write an order down" text="When you order somewhere for the first time. It takes a moment, and later nobody can pass off a bill or a new account as your supplier's.">
+            <Task icon={NotebookPenIcon} title="Write an order down" text="When you order somewhere for the first time, and before the bill comes. It takes a moment, and later nobody can pass off a bill or a new account as your supplier's.">
               <Ask icon={NotebookPenIcon} label="Write it down" fields={[{ name: "supplier", label: "From whom" }, { name: "amount", label: `For how much at most, in ${about.currency}`, mode: "decimal" },
                 { name: "contact", label: "Their e-mail address or telephone number", hint: "The one that you ordered with." }]}
                 send={async (said) => { const order = { ...said, supplier: plain(said.supplier), contact: plain(said.contact) }; await api("orders", { ...order, signature: await signOrder(me.name, order) }); await done() }} />

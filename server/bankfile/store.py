@@ -23,8 +23,8 @@ CREATE TABLE IF NOT EXISTS suppliers(id TEXT PRIMARY KEY, name TEXT NOT NULL, pa
   records_lost INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS accounts(account TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers(id));
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, who TEXT NOT NULL, supplier TEXT NOT NULL, cents INTEGER NOT NULL,
-  contact TEXT NOT NULL, signature TEXT NOT NULL DEFAULT '', at TEXT NOT NULL, last_file INTEGER NOT NULL, asked TEXT NOT NULL DEFAULT '[]',
-  second TEXT NOT NULL DEFAULT '', account TEXT REFERENCES suppliers(id));
+  contact TEXT NOT NULL, signature TEXT NOT NULL DEFAULT '', at TEXT NOT NULL, last_file INTEGER NOT NULL,
+  account TEXT REFERENCES suppliers(id));
 CREATE TABLE IF NOT EXISTS expected(supplier_id TEXT NOT NULL REFERENCES suppliers(id), cents INTEGER NOT NULL,
   who TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(supplier_id, cents));
 CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers(id),

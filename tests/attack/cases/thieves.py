@@ -30,15 +30,13 @@ def _(t):
     assert w.new() and all(e.iban == REAL for e in w.new()), "the thief was paid"
 
 
-@case("T03", "5", "a colleague in a hurry takes the contact from the thief's bill")
+@case("T03", "5", "three colleagues take the contact from the thief's bill")
 def _(t):
     iban = t.new_supplier()
     w = Watch(t)
     t.submit(bill(iban))
-    order = t.ordered(iban, FALSE, first=False)
-    assert not order.ok, "a contact that came after the bill was believed"
-    t.second_says(order.batch, REAL)
-    assert not t.ordered(iban, FALSE, first=False).ok, "the contact was believed the second time"
+    for who in "DAB":
+        assert not t.ordered(iban, FALSE, first=False, who=who).ok, "a contact that came after the bill was believed"
     t.submit(bill(iban)), w.is_(), still_works(t)
 
 
