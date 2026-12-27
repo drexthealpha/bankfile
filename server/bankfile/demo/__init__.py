@@ -5,14 +5,12 @@ the browser, and the contract judges every payment. Only the sign-in is differen
 why this mode is off unless it is asked for, runs only on this computer, and never touches the data of a real company."""
 
 import json
-import secrets
-import time
 from pathlib import Path
 
-from flask import abort, g, redirect, render_template, request, send_from_directory, url_for
+from flask import abort, g, request
 
+from ..api import download
 from ..core import Problem
-from ..wallet_web import go_to_name
 
 HERE = Path(__file__).resolve().parent
 WITHOUT_NETWORK = f"To see the same screens without the network: sh {HERE.parents[1] / 'start.sh'} practice"
@@ -22,70 +20,42 @@ CUSTOMER_REFERENCE, CUSTOMER_AMOUNT = (
     "RF88 2026 0042",
     "480.00",
 )  # as an accounting system prints it on invoice 2026-0042
-PEOPLE = ("ana", "ben", "carla")
-COOKIE = "bankfile_demo"
+PEOPLE = ("ana", "ben", "carla", "dora")
 
 
-def add_demo(app, service, digest):
-    """Adds the page and its steps to the web server. `digest` turns a session token into what the database keeps."""
+def add_demo(app, service, start_session, pages):
+    """Adds the steps of the demo to the web server."""
     store, ledger = service.store, service.ledger
-
-    def session():
-        token = request.cookies.get(COOKIE)
-        return token and store.one(
-            "SELECT * FROM sessions WHERE token=? AND expires>?", digest(token), int(time.time())
-        )
 
     def person(name):
         return store.one("SELECT * FROM users WHERE name=?", name if name in PEOPLE else "ana")
 
     @app.before_request
     def play():
-        """The demo page names the person it plays in a header. The normal screens use the person last chosen."""
-        g.session = session()
-        if g.session:
-            name = request.headers.get("X-Demo-Person")
-            g.user = person(name) if name else store.one("SELECT * FROM users WHERE id=?", g.session["user_id"])
+        """The demo page names the person it plays in a header. The normal pages are those of the person last chosen."""
+        if g.session and (name := request.headers.get("X-Demo-Person")):
+            g.user = person(name)
 
-    @app.get("/demo")
-    def demo():
-        if moved := go_to_name():
-            return moved
-        token = None
-        if not g.session:
-            token = secrets.token_urlsafe(32)
-            store.run(
-                "INSERT INTO sessions VALUES(?,?,?,?)",
-                digest(token),
-                person("ana")["id"],
-                secrets.token_urlsafe(24),
-                int(time.time()) + 8 * 3600,
-            )
-            g.session = store.one("SELECT * FROM sessions WHERE token=?", digest(token))
-        g.user = None  # no menu of a signed-in person on this page
-        answer = app.make_response(
-            render_template("demo.html", company_id=service.company.id, explorer_site=ledger.explorer_site)
-        )
-        if token:
-            answer.set_cookie(COOKIE, token, httponly=True, samesite="Strict")
-        return answer
+    @app.post("/api/demo/start")
+    def start():
+        return {"token": start_session(person("ana")["id"])}
 
-    @app.get("/demo/as/<name>")
+    @app.post("/api/demo/as/<name>")
     def play_as(name):
-        """Look at the normal screens as one of the three people."""
+        """Look at the normal pages as one of the people."""
         if not g.session:
-            return redirect("/demo")
+            abort(401)
         store.run("UPDATE sessions SET user_id=? WHERE token=?", person(name)["id"], g.session["token"])
-        return redirect("/")
+        return {}
 
-    @app.get("/demo/files/<name>")
+    @app.get("/api/demo/files/<name>")
     def demo_file(name):
-        return send_from_directory(HERE, name) if name in FILES else abort(404)
+        return download((HERE / name).read_bytes(), name) if name in FILES else abort(404)
 
-    @app.get("/demo/state")
+    @app.get("/api/demo/state")
     def state():
         if not g.session:
-            abort(403)
+            abort(401)
         return {
             "open": ledger.is_open(),
             "progress": ledger.progress,
@@ -120,25 +90,21 @@ def add_demo(app, service, digest):
 
     def upload():
         name = FILES[int(request.get_json()["file"]) - 1]
-        return {"file": service.upload("ana", name, (HERE / name).read_bytes())}
-
-    def invite():
-        return {"token": service.invite(person("ben"), SUPPLIER)}
-
-    def batch():
-        return {"batch": service.make_batch("ana", int(request.get_json()["file"]))}
+        file_id = service.upload("ana", name, (HERE / name).read_bytes())
+        service.send_ready(file_id)
+        return {"file": file_id}
 
     def customer_pays():
         """The customer is played here. Everything after the payment is the server's normal work."""
         reference, cents = service.payment_request(CUSTOMER_REFERENCE, CUSTOMER_AMOUNT)
         with service.sending:
             tx = service._ledger(ledger.play_customer, cents, reference)
-        return {"tx": ledger.explorer(tx), "page": url_for("pay_page", reference=reference, amount=CUSTOMER_AMOUNT)}
+        return {"tx": ledger.explorer(tx), "page": f"{pages}/#/pay?reference={reference}&amount={CUSTOMER_AMOUNT}"}
 
     def statement():
         number = service.make_statement("ana")
         row = store.one("SELECT * FROM statements WHERE id=?", number)
-        return {"opening": row["opening"], "closing": row["closing"], "file": f"/statements/{number}.xml"}
+        return {"opening": row["opening"], "closing": row["closing"], "file": f"/api/statements/{number}.xml"}
 
     # ---- trying to cheat: a server gone bad skips its own checks and asks the contract directly ----
 
@@ -163,8 +129,8 @@ def add_demo(app, service, digest):
         root, line, batch_lines, sent = _first_payment()
         return _refused(ledger.try_pay, root, line, batch_lines, sent, line.cents * 10)
 
-    def swap_address():
-        return _refused(ledger.try_change, bytes.fromhex(service._supplier(SUPPLIER)["payee_hash"]))
+    def let_in():
+        return _refused(ledger.try_let_in, bytes.fromhex(service._supplier(SUPPLIER)["payee_hash"]))
 
     def approve_twice():
         try:
@@ -176,18 +142,16 @@ def add_demo(app, service, digest):
     steps = {
         "open": open_account,
         "upload": upload,
-        "invite": invite,
-        "batch": batch,
         "customer-pays": customer_pays,
         "statement": statement,
         "pay-again": pay_again,
         "change-amount": change_amount,
-        "swap-address": swap_address,
+        "let-in": let_in,
         "approve-twice": approve_twice,
     }
 
-    @app.post("/demo/do/<step>")
+    @app.post("/api/demo/do/<step>")
     def do(step):
-        if not g.session or not secrets.compare_digest(request.headers.get("X-Csrf", ""), g.session["csrf"]):
-            abort(403)
+        if not g.session:
+            abort(401)
         return steps[step]() if step in steps else abort(404)

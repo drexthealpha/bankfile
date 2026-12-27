@@ -1,6 +1,7 @@
 """Why a line may or may not be paid. Every line is judged against our records and the ledger."""
 
 import json
+import re
 import time
 from datetime import date, datetime, timedelta, timezone
 
@@ -129,15 +130,16 @@ class Judging:
             return (
                 "AM05",
                 "repeat",
-                (
-                    f"This invoice was already paid {self._times(next(iter(paid.values())))}. "
-                    "Paying it again needs an approver."
-                ),
+                self._already_paid(line, *paid.items()),
             )
         if doubts:
             return "AM05", "doubt", next(iter(doubts.values())) + " An approver can release it with a reason."
         if not address:
-            return "AC01", "supplier", "This supplier has no linked Stellar address yet."
+            return (
+                "AC01",
+                "supplier",
+                "Nobody here has paid this account before. The colleague who ordered must say so.",
+            )
         if line["hold"] == "ledger" and line["reason"]:
             return "NARR", "ledger", line["reason"]
         if line["date"] > today:
@@ -147,6 +149,25 @@ class Judging:
         ):
             return "NARR", "backup", reason
         return None
+
+    def _already_paid(self, line, item):
+        key, paid = item
+        first = self.store.one(
+            "SELECT l.* FROM lines l JOIN line_keys k ON k.line_id=l.id WHERE k.key=? AND l.state='paid' ORDER BY l.id",
+            key.hex(),
+        )
+        number = rules.normal_reference(rules.the_number(line["reference"]))
+        named = rules.invoices_of(first["reference"], first["shape"]) if first else []
+        before = next((n for n in named if rules.normal_reference(n) == number), line["reference"])
+        pieces = [re.findall(r"[^\W\d_]+|\d+", rules.the_number(text).upper()) for text in (before, line["reference"])]
+        other_name = first and rules.normal_reference(first["name"]) != rules.normal_reference(line["name"])
+        if pieces[0] != pieces[1] or other_name:  # 1/12 and 11/2, or two suppliers with one account
+            return (
+                f"{before} of {first['name']} was already paid {self._times(paid)}. This line says "
+                f"{line['reference']} of {line['name']}, which counts as the same. If it is another invoice, an approver "
+                "lets it through."
+            )
+        return f"This invoice was already paid {self._times(paid)}. Paying it again needs an approver."
 
     def _on_the_way(self, line, supplier):
         """Cents that this supplier will get from lines before this one."""

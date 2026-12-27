@@ -32,6 +32,11 @@ def line_leaf(line, token):
     )
 
 
+def code_message(contract, payee, address):
+    """What the holder of a private link signs with its code: pay this supplier of this company at this address."""
+    return scval.to_address(contract).to_xdr_bytes() + payee + scval.to_address(address).to_xdr_bytes()
+
+
 def _levels(leaves):
     levels = [list(leaves)]
     while len(levels[-1]) > 1:

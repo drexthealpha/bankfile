@@ -8,7 +8,7 @@ Reads the payment file your accounting system already makes, pays it through the
 ./start.sh demo
 ```
 
-This makes a new test company and opens one page in your browser. You press one button after another and play the clerk, two approvers, a supplier and a customer: from a bank file to a paid supplier, a paid invoice and one statement. Then you try to cheat, and the contract refuses. It needs Python 3.11 or newer and internet, no account and no money. It has no sign-in, so it runs only on your own computer and keeps apart from real data.
+This makes a new test company and opens one page in your browser. You press one button after another and play the clerk, two approvers, a colleague, a supplier and a customer: from a bank file to a paid supplier, a paid invoice and one statement. Then you try to cheat, and the contract refuses. It needs Python 3.11 or newer and internet, no account and no money. It has no sign-in, so it runs only on your own computer and keeps apart from real data.
 
 Where the browser offers a fingerprint, face or screen lock, the supplier's wallet uses it. Otherwise the demo uses a test wallet kept in the page, and says so. `./start.sh practice` is the same demo without a network.
 
@@ -21,13 +21,23 @@ The start looks at the test network first and says what it does. If the contract
 BANKFILE_LEDGER=practice ./start.sh     # the same screens without any ledger
 ```
 
-Open http://127.0.0.1:4310. The first start prints three names and passwords, once: `ana` prepares, `ben` and `carla` approve. Lost one? `./start.sh password ben` prints a new one.
+Open http://localhost:4310. The pages come from there, and this server answers at the next port. The first start prints four names and passwords, once: `ana` prepares, `ben` and `carla` approve, `dora` orders. Lost one? `./start.sh password ben` prints a new one. A new person: `./start.sh person NAME preparer`, `approver` or `colleague`.
 
-1. `ben` and `carla` sign in, each in their own browser, and connect their Stellar wallet. One of them opens the account (about a minute).
-2. `ana` uploads a file. `tests/samples/own-number-and-supplier-number.xml` is one that an accounting system wrote. For CSV and Excel she first confirms which column is which.
-3. `ben` makes a private link for a supplier. Open it in another window. The supplier chooses "Use my fingerprint or face (no app needed)" or "I already have a Stellar wallet", and signs. `ben` confirms.
-4. `ana` releases or rejects held lines and sends the batch for approval. `carla` approves, because who linked a supplier cannot pay it alone. One approver alone can release 1000.00 in 24 hours, all approvers counted together; above that both must approve. The server then pays.
-5. `ana` makes a statement (camt.053) and downloads the status report (pain.002) or the same list with results.
+1. Everybody signs in, each in an own browser. `ben` and `carla` press "Connect my wallet". One of them opens the account (about half a minute).
+2. `dora` writes an order down: from whom, up to how much, and the contact that she ordered with.
+3. `ana` hands in a file. `tests/samples/own-number-and-supplier-number.xml` is one that an accounting system wrote. For CSV and Excel she first says which column is which. What is in order goes to the approvers by itself.
+4. A bill for an account that nobody here has paid waits on the page Orders. `dora` says which of her orders it is for, and sends the link that she gets to the contact of the order. The supplier opens it and signs.
+5. `ben` and `carla` open Approve and press one button each. One approver alone can release 1000.00 in 24 hours, all approvers counted together; above that both must approve. The last approval pays, in the same transaction.
+6. `ana` makes a statement (camt.053) and downloads the status report (pain.002) or the same list with results.
+
+## For a real company: the pages at another place
+
+On one computer this server also hands out the pages. Whoever takes that computer over could then change them. So with a real address the server refuses to start until the pages come from somewhere else:
+
+1. Put the folder `../pages` on a web address of another host. Any host of plain files will do.
+2. Start the server with `BANKFILE_URL=https://bank.example.com` (its own address, behind a proxy that adds HTTPS) and `BANKFILE_PAGES=https://pages.example.org`. It prints the link that people open; the link names the server.
+
+Each person's page makes a key and keeps it. The contract wants that key next to the wallet, so a signature that was made on any other page counts for nothing. Somebody has a new browser? Two approvers agree on the page People.
 
 ## Why a line is held
 
@@ -39,7 +49,7 @@ Open http://127.0.0.1:4310. The first start prints three names and passwords, on
 | Same supplier and amount as another line of the file or a payment of the last 90 days, or a shared number | an approver, with a reason; equal payments such as rent can be marked as expected |
 | The number lies inside a paid `INV-1 - INV-3`, which may have meant a range | an approver, with a reason |
 | Our records were lost less than 90 days ago, and the supplier is from before that | an approver, after checking that it was not paid |
-| Supplier has no linked address | supplier signs, approver confirms |
+| Nobody here has paid the account before | who ordered sends the link, and the supplier signs |
 | Supplier's fingerprint wallet has no backup, and more than 100.00 would be in it | releases itself when the supplier adds a backup |
 | Payment date in the future | releases itself on that day |
 
@@ -53,7 +63,7 @@ When the file marks a payment as a salary (ISO purpose `SALA`, on the payment or
 
 ## Customers pay you
 
-1. Print two things on your invoices: the payment reference that your accounting system makes, and the address of the page `/pay`. A payment term is a good place for the address.
+1. Print two things on your invoices: the payment reference that your accounting system makes, and the address of the payment page, which the page Statements shows. A payment term is a good place for the address.
 2. The customer opens the page, types reference and amount, and gets a code to scan, a link for the wallet, and the same details as text. The page needs no sign-in, and does not say whether an invoice exists.
 3. The payment appears under Statements within a minute, and on the next statement as a credit with the payer's address and the reference. The accounting system closes the invoice when it imports that statement.
 
@@ -78,8 +88,8 @@ Import each statement **once**. Some accounting systems book the money again whe
 ## What protects the money
 
 - The contract, not this server, decides whether a payment is allowed. Approval keys stay in the approvers' browsers.
-- An approver's browser does not trust this server for the list. It works out the batch code from the lines on the screen with the formulas in `../contract/INTERFACE.md`, asks the contract over the public network where each supplier is paid, and refuses to sign if anything differs. The same goes for supplier links, repeated payments and new approvers. The code is `bankfile/static/check.js`.
-- For that check the company secret is sent to approvers, only after sign-in and only with a request to sign. Suppliers and clerks never get it. The browser keeps a hash of it, to notice another company account.
+- A person's page does not trust this server. It works out the batch code from the lines on the screen with the formulas in `../contract/INTERFACE.md`, asks the contract over the public network where each supplier is paid, and refuses to sign if anything differs. The same goes for orders, repeated payments and new people. The code is `../web/public/check.js`.
+- For that check the company secret is sent to who signs, only after sign-in and only with a request to sign. Suppliers never get it. The browser keeps a hash of it, to notice another company account.
 - Two approvers together can replace one (page Approvers). Approvals of a person who left no longer count.
 - A payment is written down before it is sent. After a crash the server asks the ledger what was paid.
 - Each statement holds only what moved since the last one, opens with the last closing balance, and is refused if the ledger's balance differs. Old statements never change.
@@ -95,15 +105,13 @@ The server's own account pays every network fee, also for suppliers with a finge
 
 ## Limits
 
-- The page that checks the list also comes from this server. The check stops a wrong list, a changed database or a manipulated answer. It does not stop someone who replaces the page itself; for that the page would have to come from another place, such as a browser extension.
 - The contract knows account numbers and addresses as codes, not supplier names. The browser remembers each name it signed for and refuses if the name of an account changes, but the first time it cannot know.
-- Approvers sign with Varial, which was called Freighter: `tests/wallet/run.py` runs the real one. Other wallets are not tried. Only the guided demo and practice mode keep keys in the browser. A supplier's own wallet must be a contract wallet (C...), which signs outside and pastes the signed request.
-- Fingerprint wallets need a site with a name and HTTPS, or `localhost`. The limit without a backup is a rule of this server, not of the contract. More limits: `../wallet/README.md`.
-- One company, one currency (EUR), one token. With only two approvers, a lost key cannot be replaced; have three. Give a new person a sign-in with `./start.sh person NAME approver`.
+- Approvers, and suppliers who want to, sign with Varial, which was called Freighter: `../tests/wallet/run.py` runs the real one. Other wallets are not tried. Only the guided demo and practice mode keep a person's own key in the browser.
+- Fingerprint wallets need a site with a name and HTTPS, or `localhost`. The limit without a backup is a rule of this server, not of the contract. More limits: `../web/WALLET.md`.
+- One company, one currency, one token: our own test euro, or Circle's test coins with `BANKFILE_ASSET=USDC` or `EURC`. With only two approvers, a lost wallet cannot be replaced; have three.
 - The 90 day check uses this server's records, so it is weaker after they are lost. The check for paid invoice numbers uses the ledger.
-- The payment page is on this server. To let customers reach it, publish `/pay` and `/static` through your web server, and nothing else.
 - Money received is read from the network's event list, which goes back about a week. A longer stop can make the statement refuse.
-- No HTTPS here. Behind a proxy that adds it, set `BANKFILE_HTTPS=1` and `BANKFILE_URL=https://your.name`. Passkeys belong to that name: the server refuses to start under another one while suppliers depend on it, unless `BANKFILE_ACCEPT_NEW_NAME=1`.
+- No HTTPS here; a proxy must add it. Passkeys belong to the name of the pages: the server refuses to start under another one while suppliers depend on it, unless `BANKFILE_ACCEPT_NEW_NAME=1`.
 - The status report schema is an unofficial copy, see `schemas/README.md`.
 
 ## Tests
@@ -114,6 +122,6 @@ The server's own account pays every network fee, also for suppliers with a finge
 BANKFILE_TESTNET=1 .venv/bin/python -m pytest tests -k "testnet"
 ```
 
-Settings: `BANKFILE_DATA`, `BANKFILE_HOST`, `BANKFILE_PORT`, `BANKFILE_COMPANY`, `BANKFILE_ACCOUNT`, `BANKFILE_LIMIT`, `BANKFILE_NO_BACKUP_LIMIT` (most in a wallet without a backup, 100.00), `BANKFILE_LIMIT_HOURS` (hours over which the limit for one approver is counted, 24), `BANKFILE_CHANGE_WAIT` (seconds before a new supplier address or approver counts, 300), `BANKFILE_WASM`. Company settings count only at the first start. `BANKFILE_OPEN=0` keeps the demo from opening a browser.
+Settings: `BANKFILE_ASSET`, `BANKFILE_URL`, `BANKFILE_PAGES`, `BANKFILE_DATA`, `BANKFILE_HOST`, `BANKFILE_PORT`, `BANKFILE_COMPANY`, `BANKFILE_ACCOUNT`, `BANKFILE_LIMIT`, `BANKFILE_NO_BACKUP_LIMIT` (most in a wallet without a backup, 100.00), `BANKFILE_LIMIT_HOURS` (hours over which the limit for one approver is counted, 24), `BANKFILE_CHANGE_WAIT` (seconds before a new supplier address or approver counts, 300), `BANKFILE_WASM`. Company settings count only at the first start. `BANKFILE_OPEN=0` keeps the demo from opening a browser.
 
-Layout: `bankfiles/` turns files into lines and writes the answers; it [works without the rest](bankfiles/README.md). `bankfile/service.py` puts the payment core together: `files`, `judging` (why a line is held), `releasing`, `batches`, `signing`, `suppliers`, `wallets`, `paying`, `books`. `bankfile/ledger/` talks to the contract or the practice ledger; `ledger/opening.py` sets a company up. `bankfile/web.py` is the web server, `bankfile/screens/` and `wallet_web.py` hold its pages, `bankfile/demo/` the guided demo. The supplier's wallet pages come from `../wallet/built`. `testnet.json` names an example company and its transactions; `../README.md` links to them. `bankfile/static/stellar-sdk-17.5.0.min.js` is Stellar's own library, unchanged (Apache 2.0).
+Layout: `bankfiles/` turns files into lines and writes the answers; it [works without the rest](bankfiles/README.md). `bankfile/service.py` puts the payment core together: `files`, `judging` (why a line is held), `releasing`, `orders` (who ordered from whom), `batches`, `signing`, `suppliers`, `wallets`, `paying`, `books`. `bankfile/ledger/` talks to the contract or the practice ledger; `ledger/opening.py` sets a company up. `bankfile/web.py` is the web server, `bankfile/api/` and `wallet_web.py` hold what it answers, `bankfile/demo/` the guided demo. The pages are in `../pages`, made from `../web`. `testnet.json` names an example company and its transactions; `../README.md` links to them.

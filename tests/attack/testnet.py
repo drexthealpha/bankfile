@@ -95,11 +95,11 @@ class Testnet(Practice):
 
     def open_account(self):
         for _ in range(4):  # testnet can be slow; a repeated try continues where the last one stopped
-            r = self.form("A", "/account/open")
+            r = self.people["A"].ask("POST", "open", json={})
             if r.ok or "already open" in r.text:
                 return
             time.sleep(10)
-        self.ok(r)
+        raise AssertionError(r.text)
 
     # ---- straight to the contract, without the server ----
     def state(self):
@@ -114,8 +114,8 @@ class Testnet(Practice):
         client = ContractClient(self.state()["contract"], RPC, Network.TESTNET_NETWORK_PASSPHRASE)
         try:
             tx = client.invoke(function, list(args), source=self.stranger.public_key, signer=self.stranger)
-            if who:
-                tx.sign_auth_entries(self.keys[who])
+            for key in self.keys[who] if who else ():
+                tx.sign_auth_entries(key)
             tx.sign_and_submit()
             return Reply(True, "")
         except Exception as e:
@@ -132,7 +132,8 @@ class Testnet(Practice):
             scval.to_int128(total * UNITS_PER_CENT),
             scval.to_uint32(count),
             scval.to_uint64(expires or until),
-            scval.to_address(self.keys[who].public_key),
+            scval.to_address(self.keys[who][0].public_key),
+            scval.to_vec([]),
         )
         assert r.ok or who == "X", "the approval did not arrive, so nothing was tested: " + r.text[:200]
         return r

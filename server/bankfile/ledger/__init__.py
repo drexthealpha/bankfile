@@ -79,7 +79,13 @@ class BatchView:
 class Change:
     new: str
     by: str
-    ready_at: int | None  # None: a second approver must agree first
+    ready_at: int
+
+
+@dataclass(frozen=True)
+class Vouch:
+    by: str  # who ordered from the supplier
+    code: str  # the public half of the code in the link, as hex
 
 
 @dataclass(frozen=True)
@@ -98,6 +104,7 @@ class Ledger:
     label = ""
     practice = False
     explorer_site = ""  # where people can look at transactions
+    address = ""  # of the company's contract
     network = ""  # where a browser can ask the contract itself, "" when there is no network
 
     progress = ""  # what the set-up of the account is doing, in one plain line
@@ -109,7 +116,7 @@ class Ledger:
     def is_open(self) -> bool:
         raise NotImplementedError
 
-    def open_account(self, approvers, limit_cents) -> None:
+    def open_account(self, people, limit_cents) -> None:
         raise NotImplementedError
 
     def opening_cents(self) -> int:
@@ -121,8 +128,9 @@ class Ledger:
     def explorer(self, tx) -> str:
         return ""
 
-    # People sign: approve, repeat, cancel, pause, resume, link, request_change, cancel_change, accept_token,
-    # approver_request, approver_cancel, and approver_apply (signed by the new approver)
+    # People sign: approve, repeat, cancel, pause, resume, vouch, cancel_change, approver_request, approver_cancel, and
+    # approver_apply (signed by the new person). They sign with two keys: their own, and the one of their page.
+    # Suppliers sign: accept_token, link, request_change.
     def draft(self, action, signers, **args) -> dict:
         raise NotImplementedError
 
@@ -135,7 +143,8 @@ class Ledger:
     def add_signature(self, operation, signer, signature: bytes) -> dict:
         raise NotImplementedError
 
-    def prepare(self, operation) -> Prepared:
+    def prepare(self, operation, root=b"", lines=(), batch=()) -> Prepared:
+        """`lines`: with the approval that completes a batch, these lines of it are paid in the same step."""
         raise NotImplementedError
 
     # The server sends: nobody signs, the contract checks the approval
@@ -176,7 +185,7 @@ class Ledger:
         raise NotImplementedError
 
     def linked_by(self, payee) -> str | None:
-        raise NotImplementedError  # whose approval alone does not pay this supplier
+        raise NotImplementedError  # who vouched for this supplier, and so cannot pay it alone
 
     def batch(self, root) -> BatchView | None:
         raise NotImplementedError
@@ -184,10 +193,16 @@ class Ledger:
     def change(self, payee) -> Change | None:
         raise NotImplementedError
 
-    def approvers(self) -> list:
+    def vouched(self, payee) -> Vouch | None:
         raise NotImplementedError
 
-    def approver_change(self, remove, add) -> ApproverChange | None:
+    def people(self) -> dict:
+        raise NotImplementedError  # {address: page key}; for a colleague who does not approve both are the same
+
+    def approvers(self) -> list:
+        return [address for address, page in self.people().items() if address != page]
+
+    def approver_change(self, remove, add, page) -> ApproverChange | None:
         raise NotImplementedError
 
     def left_for_one(self) -> int:

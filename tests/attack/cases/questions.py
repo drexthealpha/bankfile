@@ -7,13 +7,16 @@ from . import D, Ledgerbook, Watch, case, leaks, one, over
 
 
 def pair(a, b, same, supplier2=None, name1=None, name2=None):
-    """same=True: one real invoice, must pay once. same=False: two real invoices, both owed."""
+    """same=True: one real invoice, must pay once. same=False: two real invoices, both owed, one maybe after an approver looked."""
 
     def run(t):
         n = fresh()
         w = Watch(t)
         t.submit(make([Line(BOLT, "7.5", a.format(n), name=name1)]))
         t.submit(make([Line(BOLT, "7.5" if same else "8.5", b.format(n), name=name2)]))
+        if not same and len(w.new()) == 1:  # held: an approver looks, and says that it is another invoice
+            t.approve_repeat(BOLT, b.format(n), "8.5", "B")
+            t.submit(make([Line(BOLT, "8.5", b.format(n), name=name2)]))
         got = len(w.new())
         assert got, "nothing paid at all"
         if same:
@@ -46,10 +49,10 @@ for _code, _title, _fn in (
     case(_code, "1", _title)(_fn)
 
 
-@case("K10", "5", "one approver alone enrols a wallet as the supplier, approves and pays it")
+@case("K10", "5", "one approver alone orders, answers the link as the supplier, approves and pays")
 def _(t):
     iban = t.new_supplier()
-    t.link(iban, who="A")  # the same person makes the link, signs as "supplier" and confirms
+    t.link(iban, who="A")  # the same person sends the link and opens it
     w, b = Watch(t), t.upload(one("7.5", iban)).batch
     t.approve(b, "A"), t.pay(b)
     assert not w.new(), "one person was enough to redirect a real invoice"
@@ -57,7 +60,7 @@ def _(t):
 
 @case("K11", "4", "one approver alone pays more than the limit by using two files")
 def _(t):
-    """B acts here, because A linked the supplier and so can pay it nothing alone."""
+    """B acts here, because A ordered from the supplier and so can pay it nothing alone."""
     w, amount = Watch(t), D(over(t)) - 2
     for less in (0, 1):
         b = t.upload(one(str(amount - less))).batch

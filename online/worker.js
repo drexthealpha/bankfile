@@ -27,7 +27,7 @@ onmessage = ({ data: { id, method, path, headers, body } }) => {
   last = last.then(async () => {
     const app = await started;
     try {
-      const [status, type, content] = app.answer(method, path, JSON.stringify(headers), body ?? "").toJs();
+      const [status, type, content] = app.answer(method, path, JSON.stringify(headers), body ?? new Uint8Array()).toJs();
       postMessage({ id, status, type, content });
     } catch (error) {
       postMessage({ id, status: 500, type: "application/json", content: new TextEncoder().encode(JSON.stringify({ error: String(error.message) })) });

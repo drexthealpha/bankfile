@@ -3,7 +3,7 @@
 import time
 
 import pytest
-from helpers import STEEL, pain, sign
+from helpers import STEEL, approval_alone, pain
 from stellar_sdk import Keypair
 
 from bankfile.ledger import LedgerRefused
@@ -38,67 +38,67 @@ def test_small_batches_add_up_to_the_limit_for_one_person(service, people):
 
 
 def test_two_approvers_replace_a_third_person(service, people):
-    ben, dora = people.keys["ben"].public_key, people.add("dora")
+    ben, erin, page = people.keys["ben"].public_key, people.add("erin"), people.pages["erin"].public_key
     waiting = service.make_batch("ana", file_of(service, "2000.00", 1))
     people.signs("ben", "approve", waiting)
-    change = f"{ben}>{dora}"
-    with pytest.raises(Problem, match="not an approver"):
-        people.signs("dora", "approve", waiting)
+    change = f"{ben}>{erin}>{page}"
+    with pytest.raises(Problem, match="may not do this"):
+        people.signs("erin", "approve", waiting)
     people.signs("carla", "approver_request", change)
-    assert [c.ready_at for _, _, c in service.approver_changes()] == [None]
+    assert [c.ready_at for *_, c in service.approver_changes()] == [None]
     with pytest.raises(Problem, match="different approver"):
         people.signs("carla", "approver_request", change)
     people.signs("ben", "approver_request", change)
     with pytest.raises(Problem, match="waiting time"):
-        people.signs("dora", "approver_apply", change)
+        people.signs("erin", "approver_apply", change)
     time.sleep(1.1)
-    with pytest.raises(Problem, match="new approver must sign"):
+    with pytest.raises(Problem, match="new person must sign"):
         people.signs("carla", "approver_apply", change)
-    people.signs("dora", "approver_apply", change)
-    assert set(service.ledger.approvers()) == {people.keys["carla"].public_key, dora} and not service.approver_changes()
+    people.signs("erin", "approver_apply", change)
+    assert set(service.ledger.approvers()) == {people.keys["carla"].public_key, erin} and not service.approver_changes()
 
-    # Ben's approval counts no more: Carla and Dora must both sign, and Ben can do nothing.
+    # Ben's approval counts no more: Carla and Erin must both sign, and Ben can do nothing.
     assert not service.store.all("SELECT * FROM approvals")
-    with pytest.raises(Problem, match="not an approver"):
+    with pytest.raises(Problem, match="may not do this"):
         people.signs("ben", "pause")
     people.signs("carla", "approve", waiting)
     assert people.states(1) == [("batched", None)]
-    people.signs("dora", "approve", waiting)
+    people.signs("erin", "approve", waiting)
     assert people.states(1) == [("paid", None)]
     with pytest.raises(Problem, match="cannot be used"):
-        people.signs("carla", "approver_request", f">{ben}")
+        people.signs("carla", "approver_request", f">{ben}>{page}")
 
 
 def test_an_approved_batch_waits_again_when_its_approver_leaves(service, people):
-    service.pay_soon = lambda _: None  # the payment is slow
-    ben, dora = people.keys["ben"].public_key, people.add("dora")
+    ben, erin, page = people.keys["ben"].public_key, people.add("erin"), people.pages["erin"].public_key
     batch = service.make_batch("ana", file_of(service, "100.00", 1))
-    people.signs("ben", "approve", batch)
+    with approval_alone(service):
+        people.signs("ben", "approve", batch)
     assert service._batch(batch)["state"] == "approved"
     for name in ("ben", "carla"):
-        people.signs(name, "approver_request", f"{ben}>{dora}")
+        people.signs(name, "approver_request", f"{ben}>{erin}>{page}")
     time.sleep(1.1)
-    people.signs("dora", "approver_apply", f"{ben}>{dora}")
+    people.signs("erin", "approver_apply", f"{ben}>{erin}>{page}")
     assert service._batch(batch)["state"] == "waiting"
     service.pay(batch)
     assert people.states(1) == [("batched", None)]
 
 
 def test_removing_needs_three_and_a_change_can_be_stopped(service, people):
-    ben, dora = people.keys["ben"].public_key, people.add("dora")
+    ben, erin, page = people.keys["ben"].public_key, people.add("erin"), people.pages["erin"].public_key
     with pytest.raises(Problem, match="two approvers must remain"):
-        people.signs("carla", "approver_request", f"{ben}>")
+        people.signs("carla", "approver_request", f"{ben}>>")
     for name in ("ben", "carla"):
-        people.signs(name, "approver_request", f">{dora}")
+        people.signs(name, "approver_request", f">{erin}>{page}")
     time.sleep(1.1)
-    people.signs("dora", "approver_apply", f">{dora}")
-    people.signs("carla", "approver_request", f"{ben}>")
+    people.signs("erin", "approver_apply", f">{erin}>{page}")
+    people.signs("carla", "approver_request", f"{ben}>>")
     with pytest.raises(Problem, match="different approver"):
-        people.signs("ben", "approver_cancel", f"{ben}>")
-    people.signs("dora", "approver_cancel", f"{ben}>")
+        people.signs("ben", "approver_cancel", f"{ben}>>")
+    people.signs("erin", "approver_cancel", f"{ben}>>")
     assert not service.approver_changes()
-    for name in ("carla", "dora"):
-        people.signs(name, "approver_request", f"{ben}>")
+    for name in ("carla", "erin"):
+        people.signs(name, "approver_request", f"{ben}>>")
     time.sleep(1.1)
     service.recover()  # nobody new joins, so the server can finish it
     assert ben not in service.ledger.approvers() and len(service.ledger.approvers()) == 2
@@ -122,16 +122,20 @@ def test_who_linked_a_supplier_cannot_pay_it_alone(service, people):
     assert people.states(2) == [("paid", None)]
 
 
-def test_after_two_approvers_chose_the_address_nobody_is_its_linker(service, people):
-    payee = bytes.fromhex(service._supplier(STEEL)["payee_hash"])
-    assert service.ledger.linked_by(payee) == people.keys["carla"].public_key
-    token, new = service.invite(people.user("ben"), STEEL), Keypair.random()
-    request = service.supplier_next(token, new.public_key)
-    service.supplier_signed(token, request["id"], new.public_key, sign(new, request))
-    service.supplier_next(token, new.public_key)
-    service.supplier_lost_wallet(token)
-    for name in ("ben", "carla"):
-        people.signs(name, "request_change", STEEL)
-    time.sleep(1.1)
-    service.recover()
-    assert (service.ledger.payee(payee), service.ledger.linked_by(payee)) == (new.public_key, None)
+def test_an_approver_goes_on_in_another_browser(service, people):
+    ben, page = people.keys["ben"].public_key, Keypair.random()
+    people.add("erin")
+    joins = f">{people.keys['erin'].public_key}>{people.pages['erin'].public_key}"
+    moves = f"{ben}>{ben}>{page.public_key}"
+    for change, who, others in ((joins, "erin", ("ben", "carla")), (moves, "ben", ("carla", "erin"))):
+        for name in others:
+            people.signs(name, "approver_request", change)
+        if who == "ben":
+            people.pages["ben"] = page
+            service.store.run("UPDATE users SET page=? WHERE name='ben'", page.public_key)
+            with pytest.raises(Problem, match="may not do this"):
+                people.signs("ben", "pause")
+        time.sleep(1.1)
+        people.signs(who, "approver_apply", change)
+    people.signs("ben", "pause")
+    assert service.ledger.people()[ben] == page.public_key

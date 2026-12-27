@@ -2,7 +2,7 @@
 Guided demo, one person plays everyone: python -m bankfile demo
 The same without a network: python -m bankfile practice
 Set a new password: python -m bankfile password NAME
-Add a person: python -m bankfile person NAME preparer|approver"""
+Add a person: python -m bankfile person NAME preparer|approver|colleague"""
 
 import json
 import os
@@ -23,10 +23,10 @@ from .demo import WITHOUT_NETWORK
 from .ledger import LedgerDown
 from .service import Company, Problem, Service
 from .store import Store
-from .web import create_app, hash_password
+from .web import create_app, create_pages, hash_password
 
 HERE = Path(__file__).resolve().parent.parent
-FIRST_USERS = (("ana", "preparer"), ("ben", "approver"), ("carla", "approver"))
+FIRST_USERS = (("ana", "preparer"), ("ben", "approver"), ("carla", "approver"), ("dora", "colleague"))
 
 
 def load_company(folder: Path) -> Company:
@@ -111,7 +111,7 @@ def check_name(store, site):
     if old and old != name and count and os.environ.get("BANKFILE_ACCEPT_NEW_NAME") != "1":
         sys.exit(
             f"{count} supplier wallets were made at {old}. Their passkeys will not work at {name}: only suppliers with a backup "
-            "could still reach their money. Set BANKFILE_URL back, or BANKFILE_ACCEPT_NEW_NAME=1 to go on."
+            "could still reach their money. Set BANKFILE_PAGES back, or BANKFILE_ACCEPT_NEW_NAME=1 to go on."
         )
     store.put("site_name", name)
 
@@ -148,16 +148,29 @@ class Worker(threading.Thread):
             self.event.clear()
 
 
-def free_port(host, port):
-    """The wanted port, or any free one when another program uses it. Only the demo may move."""
-    for wanted in (port, 0):
-        with socket.socket() as s:
-            try:
-                s.bind((host, wanted))
-                return s.getsockname()[1]
-            except OSError:
-                continue
+def free_ports(host, port):
+    """The wanted port and the next one, or two free ones when another program uses one. Only the demo may move."""
+    for wanted in (port, *range(port + 10, port + 500, 10)):
+        try:
+            for one in (wanted, wanted + 1):
+                with socket.socket() as s:
+                    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # as the web server does
+                    s.bind((host, one))
+            return wanted
+        except OSError:
+            continue
     sys.exit("No free port on this computer.")
+
+
+def check_pages(site, pages):
+    """A company's pages must come from somewhere else than this server. Otherwise who takes over this server also
+    decides what approvers see, and the keys of their pages are his."""
+    server, page = urlsplit(site), urlsplit(pages)
+    if page.scheme != "https" or not page.hostname or page.hostname == server.hostname:
+        sys.exit(
+            "BANKFILE_URL is the address of this server. Put the folder pages/ on another web address, at another host, and "
+            "set BANKFILE_PAGES to it, such as https://pages.example.org. See server/README.md."
+        )
 
 
 def change_people(store, command, *given):
@@ -168,7 +181,12 @@ def change_people(store, command, *given):
         if not store.run("UPDATE users SET password=? WHERE name=?", hash_password(password), name).rowcount:
             sys.exit("There is no such person.")
         print(f"New password for {name}: {password}")
-    elif command == "person" and len(given) == 2 and given[0].isalnum() and given[1] in ("preparer", "approver"):
+    elif (
+        command == "person"
+        and len(given) == 2
+        and given[0].isalnum()
+        and given[1] in ("preparer", "approver", "colleague")
+    ):
         name, role = given[0].lower(), given[1]
         if store.one("SELECT 1 FROM users WHERE name=?", name):
             sys.exit("There is a person with this name already.")
@@ -189,8 +207,8 @@ def start_demo(service, host, port):
     except LedgerDown as e:
         sys.exit(f"Stellar's test network does not answer ({e}). {WITHOUT_NETWORK}")
     threading.Thread(target=get_ready, args=(service.ledger,), daemon=True).start()
-    port = free_port(host, port)
-    url = f"http://localhost:{port}/demo"
+    port = free_ports(host, port)
+    url = f"http://localhost:{port}/#/demo"
     print(
         f"\nGuided demo: {url}\nIt opens in your browser. If not, open this address yourself. Stop with Ctrl+C.\n",
         flush=True,
@@ -215,22 +233,25 @@ def main():
     service = Service(store, load_ledger(folder), load_company(folder), wait_seconds=75)
     first_users(store, quiet=demo)
     worker = Worker(service)
-    service.pay_soon = worker.wake
+    service.pay_soon, service.send_waiting = worker.wake, service.send_ready
     worker.start()
     host, port = os.environ.get("BANKFILE_HOST", "127.0.0.1"), int(os.environ.get("BANKFILE_PORT", "4310"))
-    site = "" if demo else os.environ.get("BANKFILE_URL", "")
-    check_name(store, site or "http://localhost")
+    site = "" if demo else os.environ.get("BANKFILE_URL", "").rstrip("/")
+    pages = "" if demo else os.environ.get("BANKFILE_PAGES", "").rstrip("/")
+    if site:
+        check_pages(site, pages)
     if demo:
         port = start_demo(service, host, port)
-    else:
-        print(f"Bank file payments on {service.ledger.label}: {site or f'http://localhost:{port}'}", flush=True)
-    serve(
-        create_app(service, https=os.environ.get("BANKFILE_HTTPS") == "1", demo=demo, site=site),
-        host=host,
-        port=port,
-        threads=8,
-        ident=None,
-    )
+    pages = pages or f"http://localhost:{port}"  # on one computer: the pages at one port, this server at the next
+    check_name(store, pages)
+    if not demo:
+        print(f"Bank file payments on {service.ledger.label}: {pages}/#/{site and f'?server={site}'}", flush=True)
+    if not site:
+        own = {"host": host, "port": port, "threads": 4, "ident": None}
+        threading.Thread(target=serve, args=(create_pages(),), kwargs=own, daemon=True).start()
+        port += 1
+    app = create_app(service, pages=pages, demo=demo)
+    serve(app, host=host, port=port, threads=8, ident=None)
 
 
 if __name__ == "__main__":

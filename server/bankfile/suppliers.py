@@ -1,7 +1,6 @@
 """Suppliers, their private links and their addresses."""
 
 import hashlib
-import json
 import secrets
 import time
 
@@ -39,6 +38,7 @@ class Suppliers:
             db.execute("UPDATE accounts SET supplier_id=? WHERE supplier_id=?", (supplier_id, account))
             db.execute("UPDATE lines SET supplier_id=? WHERE supplier_id=?", (supplier_id, account))
             db.execute("UPDATE wallets SET supplier_id=? WHERE supplier_id=?", (supplier_id, account))
+            db.execute("UPDATE orders SET account=? WHERE account=?", (supplier_id, account))
             db.execute("DELETE FROM invites WHERE supplier_id=?", (account,))
             db.execute("DELETE FROM suppliers WHERE id=?", (account,))
             self.store.note(who, f"added account ending {account[-4:]} to supplier {target['name']}")
@@ -50,24 +50,21 @@ class Suppliers:
             raise Problem("There is no such supplier.")
         return row
 
-    def invite(self, user, supplier_id):
-        """Make a private link. It ends the supplier's earlier one."""
-        supplier = self._supplier(supplier_id)
-        if user["role"] != "approver" or not user["address"]:
-            raise Problem("An approver with an approval key must make the link.")
+    def invite(self, user, supplier_id, order):
+        """Make a private page for a supplier. It ends the supplier's earlier one."""
         token = secrets.token_urlsafe(32)
         with self.store.change():
             self.store.run("DELETE FROM invites WHERE supplier_id=?", supplier_id)
             self.store.run(
-                "INSERT INTO invites(token, supplier_id, approver, expires) VALUES(?,?,?,?)",
-                _hash(token),
-                supplier_id,
-                user["address"],
-                int(time.time()) + INVITE_DAYS * DAY,
+                "INSERT INTO invites(token, supplier_id, expires) VALUES(?,?,?)",
+                *(_hash(token), supplier_id, int(time.time()) + INVITE_DAYS * DAY),
             )
             self.store.run("UPDATE suppliers SET state='invited' WHERE id=? AND state='new'", supplier_id)
-            self.store.note(user["name"], f"made a supplier link for {supplier['name']}")
+            self.store.note(user["name"], f"ordered from {order['supplier']} and made a link for {order['contact']}")
         return token
+
+    def is_used(self, token):
+        return bool(self.store.one("SELECT 1 FROM invites WHERE token=? AND used=1", _hash(token)))
 
     def invited(self, token):
         """(invite, supplier) for a link that is still good: one supplier, one new wallet, one confirmation."""
@@ -80,9 +77,10 @@ class Suppliers:
             raise Problem("This link is no longer valid. Ask the company for a new one.")
         return row, self._supplier(row["supplier_id"])
 
-    def supplier_next(self, token, address):
-        """What the supplier must sign next: first accept the token if needed, then the link or the change."""
-        invite, supplier = self.invited(token)
+    def supplier_next(self, token, address, code, lost=False):
+        """What the supplier must sign next: first accept the token if needed, then where to be paid. `code`: what the
+        supplier's page signed with the code in the link. `lost`: the supplier no longer has the old wallet."""
+        _, supplier = self.invited(token)
         address = rules.stellar_address(address)
         if not address:
             raise Problem("This is not a Stellar address. It starts with G or C.")
@@ -91,58 +89,29 @@ class Suppliers:
             operation = self._ledger(self.ledger.draft, "accept_token", [address], address=address)
             return self._ask("accept_token", supplier["id"], operation, address)
         current = self._ledger(self.ledger.payee, payee)
-        if not current:
-            operation = self._ledger(
-                self.ledger.draft, "link", [address, invite["approver"]], payee=payee, address=address
-            )
-            return self._ask("link", supplier["id"], operation, address)
         if current == address:
-            raise Problem("This address is already linked.")
-        self.store.run("UPDATE suppliers SET new_address=? WHERE id=?", address, supplier["id"])
-        operation = self._ledger(self.ledger.draft, "request_change", [current], payee=payee, new=address)
-        return self._ask("request_change", supplier["id"], operation, current) | {"change": True}
+            raise Problem("You are paid at this address already.")
+        if current and not lost:
+            operation = self._ledger(self.ledger.draft, "request_change", [current], payee=payee, new=address)
+            return self._ask("request_change", supplier["id"], operation, current)
+        operation = self._ledger(self.ledger.draft, "link", [address], payee=payee, address=address, code=code)
+        return self._ask("link", supplier["id"], operation, address)
 
     def supplier_signed(self, token, signing_id, address, signature):
-        """Returns ('next' when another signature is needed, else 'done', transaction if one was sent)."""
+        """Returns ('next' when another signature is needed, else 'done', transaction)."""
         _, supplier = self.invited(token)
         asked = self.store.one("SELECT * FROM signings WHERE id=? AND subject=?", signing_id, supplier["id"])
         if not asked:
             raise Problem("This request is too old. Start again.")
-        row, operation = self._signed(signing_id, address, signature)
+        row, operation = self._signed(signing_id, {address: signature})
+        tx = self._send_and_wait(operation)
         if row["purpose"] == "accept_token":
-            return "next", self._send_and_wait(operation)
-        with self.store.change():
-            if row["purpose"] == "link":  # keep it until the approver has compared the address and signed as well
-                self.store.run("DELETE FROM signings WHERE purpose='supplier-signed' AND subject=?", supplier["id"])
-                self.store.run(
-                    "INSERT INTO signings VALUES(?,?,?,?,?)",
-                    secrets.token_urlsafe(18),
-                    "supplier-signed",
-                    supplier["id"],
-                    json.dumps(operation),
-                    int(time.time()) + INVITE_DAYS * DAY,
-                )
-                self.store.run("UPDATE suppliers SET address=?, state='signed' WHERE id=?", address, supplier["id"])
-        tx = ""
-        if row["purpose"] == "request_change":
-            tx = self._send_and_wait(operation)
-            self.store.run("UPDATE suppliers SET new_address=NULL WHERE id=?", supplier["id"])
-        self._use_invite(token, supplier, "signed with the supplier's own wallet")
+            return "next", tx
+        self._use_invite(token, supplier, "said where to be paid, with the supplier's own wallet")
+        now_paid_at = self._ledger(self.ledger.payee, bytes.fromhex(supplier["payee_hash"]))
+        self.store.run("UPDATE suppliers SET address=?, state='linked' WHERE id=?", now_paid_at, supplier["id"])
+        self.check_lines()
         return "done", tx
-
-    def supplier_lost_wallet(self, token):
-        """The supplier cannot sign with the old address. Two approvers must then agree to the new one."""
-        invite, supplier = self.invited(token)
-        if invite["passkey"]:  # the new address is the wallet that this link made
-            self.store.run(
-                "UPDATE suppliers SET new_address=(SELECT address FROM wallets WHERE passkey=?) WHERE id=?",
-                invite["passkey"],
-                supplier["id"],
-            )
-            supplier = self._supplier(supplier["id"])
-        if not supplier["new_address"]:
-            raise Problem("Choose the new address first.")
-        self._use_invite(token, supplier, "asked for a new address without the old wallet")
 
     def _use_invite(self, token, supplier, what):
         self.store.run("UPDATE invites SET used=1 WHERE token=?", _hash(token))
@@ -159,8 +128,8 @@ class Suppliers:
                 self.store.run("UPDATE suppliers SET address=? WHERE id=?", self.ledger.payee(payee), supplier["id"])
                 self.store.note("server", f"used the new address of {supplier['name']} after the waiting time")
 
-        for remove, add, change in self.approver_changes():
+        for remove, add, page, change in self.approver_changes():
             if not add and change.ready_at and change.ready_at <= time.time():  # with a new person, that person signs
                 self._send_and_wait(prepared=self.ledger.prepare_remove_approver(remove))
-                self._after_approver_change("approver_apply", f"{remove}>")
-                self.store.note("server", f"removed approver {remove} after the waiting time")
+                self._after_approver_change("approver_apply", f"{remove}>{add}>{page}")
+                self.store.note("server", f"removed {remove} after the waiting time")

@@ -25,7 +25,7 @@ fn approvers_can_be_added_replaced_and_removed() {
 fn approvers_change_only_after_two_requests_and_the_wait() {
     let c = Company::new();
     let dave = Address::generate(&c.env);
-    let (remove, add) = (Some(c.carol.clone()), Some(dave.clone()));
+    let (remove, add) = (Some(c.carol.clone()), Some(with_page(&dave)));
     let request = |who: &Address| c.contract.try_request_approver_change(&remove, &add, who);
     let apply = || c.contract.try_apply_approver_change(&remove, &add);
     assert_refused!(apply(), Error::NoChange);
@@ -44,7 +44,8 @@ fn approvers_change_only_after_two_requests_and_the_wait() {
     assert!(apply().is_err());
     c.env.mock_all_auths();
     assert!(apply().is_ok());
-    assert_eq!(c.env.auths()[0].0, dave);
+    let signers: StdVec<Address> = c.env.auths().into_iter().map(|(who, _)| who).collect();
+    assert_eq!(signers, [dave.clone(), page_of(&dave)]);
     assert_refused!(apply(), Error::NoChange);
 }
 
@@ -78,7 +79,7 @@ fn approvers_useless_changes_are_refused() {
     let dave = Address::generate(&c.env);
     let request = |remove: Option<&Address>, add: Option<&Address>| {
         c.contract
-            .try_request_approver_change(&remove.cloned(), &add.cloned(), &c.alice)
+            .try_request_approver_change(&remove.cloned(), &add.map(with_page), &c.alice)
     };
     assert_refused!(request(None, None), Error::BadAddress);
     assert_refused!(request(None, Some(&c.bob)), Error::BadAddress);
@@ -87,6 +88,27 @@ fn approvers_useless_changes_are_refused() {
     // A removed address stays out, or its old approvals would count again.
     c.change_approvers(Some(&c.carol), Some(&dave));
     assert_refused!(request(None, Some(&c.carol)), Error::BadAddress);
+}
+
+#[test]
+fn approvers_can_go_on_in_another_browser() {
+    let c = Company::new();
+    c.supplier(1);
+    let (root, lines) = c.approved_by(&c.carol, 10, LIMIT + 1);
+    let elsewhere = Person {
+        address: c.carol.clone(),
+        page: Address::generate(&c.env),
+    };
+    let (remove, add) = (Some(c.carol.clone()), Some(elsewhere.clone()));
+    for who in [&c.alice, &c.bob] {
+        c.contract.request_approver_change(&remove, &add, who);
+    }
+    c.env.ledger().set_timestamp(START + WAIT);
+    c.contract.apply_approver_change(&remove, &add);
+    assert!(c.contract.config().people.contains(&elsewhere));
+    // The same person, so what she signed before still counts.
+    c.again(&root, &c.bob);
+    c.contract.pay(&root, &lines);
 }
 
 #[test]
@@ -109,7 +131,7 @@ fn approvers_a_wrong_change_can_be_stopped_but_not_by_the_one_to_be_removed() {
 fn approvers_a_stolen_key_cannot_prevent_its_removal() {
     let c = Company::new();
     let (thief, none) = (&c.carol, None::<Address>);
-    let friend = Some(Address::generate(&c.env));
+    let friend = Some(with_page(&Address::generate(&c.env)));
     c.contract.pause(thief);
     c.contract.request_approver_change(&none, &friend, thief);
     c.change_approvers(Some(thief), None);
@@ -143,7 +165,10 @@ fn removed_one_of_two_approvals_no_longer_counts() {
             Error::SecondApprovalNeeded
         );
         let b = c.contract.batch(&root).unwrap();
-        let approve = |who| c.contract.try_approve(&root, &total, &1, &b.expires, who);
+        let approve = |who| {
+            c.contract
+                .try_approve(&root, &total, &1, &b.expires, who, &c.later())
+        };
         assert_refused!(approve(&c.bob), Error::SamePerson);
         assert!(approve(&c.alice).is_ok());
         assert_refused!(approve(&c.alice), Error::SamePerson);
@@ -181,7 +206,8 @@ fn removed_the_rest_of_a_half_paid_batch_stops_too() {
     let root = c.seal(&mut lines);
     let lines = Vec::from_slice(&c.env, &lines);
     for who in [&c.alice, &c.carol] {
-        c.contract.approve(&root, &1_200, &2, &EXPIRES, who);
+        c.contract
+            .approve(&root, &1_200, &2, &EXPIRES, who, &c.later());
     }
     c.contract.pay(&root, &lines.slice(0..1));
     c.change_approvers(Some(&c.carol), None);
@@ -222,7 +248,7 @@ fn removed_one_person_cannot_become_both_approver_and_repeater() {
     let line = std::vec![c.line(10, 2, 1, 7)];
     let root = c.contract.line_hash(&line[0]);
     for who in [&c.carol, &c.bob] {
-        c.contract.approve(&root, &7, &1, &EXPIRES, who);
+        c.contract.approve(&root, &7, &1, &EXPIRES, who, &c.later());
     }
     c.change_approvers(Some(&c.carol), None);
     // Only Bob is left of the three signatures.
@@ -231,37 +257,19 @@ fn removed_one_person_cannot_become_both_approver_and_repeater() {
 }
 
 #[test]
-fn removed_their_request_to_change_a_payee_stops_counting() {
+fn removed_their_word_for_a_new_address_stops_counting() {
     let c = Company::new();
     let old = c.supplier(1);
-    c.supplier(2);
-    c.supplier(3);
-    let new = Address::generate(&c.env);
-    let request = |payee: u8, who: &Address| c.contract.request_change(&c.hash(payee), &new, who);
-    request(1, &c.carol);
-    request(1, &c.alice);
-    request(2, &c.carol);
-    request(3, &c.alice);
-    request(3, &c.carol);
+    c.link(1, &Address::generate(&c.env), &c.carol);
     c.change_approvers(Some(&c.carol), None);
-    // Carol was the first to ask, then the second.
     assert_refused!(c.contract.try_apply_change(&c.hash(1)), Error::NotApprover);
-    assert_refused!(c.contract.try_apply_change(&c.hash(3)), Error::NotApprover);
     assert_eq!(c.contract.payee(&c.hash(1)), Some(old));
-    // Alice is the first of two again, not the second.
-    request(2, &c.alice);
-    assert_eq!(c.contract.change(&c.hash(2)).unwrap().ready_at, None);
-    request(2, &c.bob);
-    let now = c.env.ledger().timestamp();
-    c.env.ledger().set_timestamp(now + WAIT);
-    c.contract.apply_change(&c.hash(2));
-    assert_eq!(c.contract.payee(&c.hash(2)), Some(new.clone()));
 }
 
 #[test]
 fn removed_their_request_to_change_the_approvers_stops_counting() {
     let c = Company::new();
-    let friend = Some(Address::generate(&c.env));
+    let friend = Some(with_page(&Address::generate(&c.env)));
     for who in [&c.carol, &c.alice] {
         c.contract.request_approver_change(&None, &friend, who);
     }

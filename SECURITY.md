@@ -12,19 +12,22 @@ If that button is missing, open an issue that says only "please contact me about
 
 | If this one is dishonest or hacked | What they can do | What stops them |
 |---|---|---|
-| Our server | Show wrong things, or stop working. It cannot pay without approvals | The contract, and the check in the approver's browser |
-| Our server, with a replaced web page | Trick approvers into signing a wrong list | **Nothing here yet.** The page would have to come from somewhere else |
+| Our server, also with a web page of its own | Stop working, or show wrong names. It cannot pay, let a supplier in, or get a signature that counts | The contract wants two signatures from each person: of the wallet, and of the key that the company's own page keeps. That page comes from another address and works out itself what is signed. `tests/wallet/run.py` plays a server that sends approvers a page of a thief |
+| The place that the pages come from | Everything that approvers and colleagues can do | Choose a host that has nothing to do with the server. `pages/` is in this repository, so anybody can compare it |
 | A clerk | Upload a false invoice | Only an approver who looks |
-| One approver | Alone release up to the limit (1000.00 in each 24 hours) to suppliers that someone else confirmed, also save up several days' approvals and pay them at once. Pause payments | The limit. Set it to what you can afford to lose. For a supplier they confirmed themselves, the contract wants another approver |
+| One approver | Alone release up to the limit (1000.00 in each 24 hours) to suppliers that someone else ordered from, also save up several days' approvals and pay them at once. Pause payments | The limit. Set it to what you can afford to lose. For a supplier they ordered from themselves, the contract wants another approver. They cannot let a supplier in without the supplier signing |
 | Two approvers together | Everything | Nothing. Choose them with care |
+| A colleague who orders | Let a wrong supplier in, by sending the link to a thief | The contact is written down with the order. After the bill came, another colleague must give the same contact without seeing it. **If both copy it from the thief, the thief is let in**, and approvers see only who ordered |
+| Whoever sets the company up | Name wrong people | Before you put money in, compare the page People with everybody |
 | A supplier | Only choose where their own money goes | |
 
-Have three approvers. With two, a lost or stolen key cannot be replaced.
+Have three approvers. With two, a lost wallet or browser cannot be replaced.
 
 ## Known weak points
 
-- The guided demo and practice mode keep demo keys in the browser. Anyone who can use that browser can use them. Otherwise approvers sign with their own wallet.
-- The company secret in `server/data/company.json` must be kept private and backed up. Without it, paid invoices look new. Approvers' browsers receive it when they sign.
+- The guided demo and practice mode keep demo keys in the browser, and the guided demo's pages come from the same computer as its server.
+- The key of a page lies in the browser's storage. Alone it can say who ordered, for a colleague without a wallet; it can approve nothing.
+- The company secret in `server/data/company.json` must be kept private and backed up. Without it, paid invoices look new. The browsers of the company's people receive it when they sign.
 - The server speaks plain HTTP and listens only on your own computer. Do not open it to a network without HTTPS in front.
 - The guided demo has no sign-in. It refuses to run on anything but your own computer.
 - The fingerprint wallet uses a library that its makers say has had no outside check.

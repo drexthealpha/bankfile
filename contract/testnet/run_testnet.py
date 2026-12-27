@@ -38,14 +38,8 @@ tx, wallet, _ = c.net.deploy(
 note("deployed the test contract wallet", True, tx, wallet=wallet)
 wallet_id, unlinked_id = c.payee_id("WALLET"), c.payee_id("UNLINKED")
 c.addresses |= {wallet_id: wallet, unlinked_id: suppliers[0].public_key}
-tx, _ = c.call(
-    alice,
-    "link_payee",
-    scval.to_bytes(wallet_id),
-    address(wallet),
-    address(alice),
-    cosigners={wallet: bf.sign_as_wallet(owner)},
-)
+code = c.vouch(wallet_id, alice)
+tx, _ = c.call(alice, "link_payee", *c.link_args(code, wallet_id, wallet), cosigners={wallet: bf.sign_as_wallet(owner)})
 note("linked a contract wallet with its own signature", view("payee", scval.to_bytes(wallet_id)).address == wallet, tx)
 
 # ---- Rules 1 to 3 ----
@@ -176,10 +170,10 @@ root, sealed = batch([line(wallet_id, "W1", UNIT)])
 tx, _ = pay(root, sealed)
 note("rule 5: contract wallet paid", balance(wallet) == UNIT, tx)
 
-carols = scval.to_bytes(ids[9])  # Carol linked this supplier, as if it were Carol's own wallet
-note("the contract remembers who linked a supplier", view("linked_by", carols).address == carol.public_key)
+carols = scval.to_bytes(ids[9])  # Carol vouched for this supplier, as if it were Carol's own wallet
+note("the contract remembers who vouched for a supplier", view("linked_by", carols).address == carol.public_key)
 root, sealed = batch([line(9, "OWN", UNIT // 10)], people=[carol])
-refuse_pay("approved only by the person who linked the supplier", "OnlyLinkerApproved", root, sealed)
+refuse_pay("approved only by the person who vouched for the supplier", "OnlyLinkerApproved", root, sealed)
 c.approve_again(root, bob)
 tx, _ = pay(root, sealed)
 note("rule 5: paid after another approver approved as well", balance(suppliers[9]) == UNIT // 10, tx)
@@ -187,12 +181,36 @@ note("rule 5: paid after another approver approved as well", balance(suppliers[9
 new_home = suppliers[-1].public_key
 moving = scval.to_bytes(ids[4])
 stale_root, stale = batch([line(4, "M1", UNIT)])
-c.call(suppliers[4], "request_change", moving, address(new_home), address(suppliers[4]))
+c.call(suppliers[4], "request_change", moving, address(new_home))
 refuse("address change before the wait is over", "TooEarly", "apply_change", [moving], payees=[ids[4]])
 c.wait_until(view("change", moving)["ready_at"])
 tx, _ = c.call(c.runner, "apply_change", moving)
 note("rule 5: address changed after the wait", view("payee", moving).address == new_home, tx)
 refuse_pay("approved before the address changed", "LineNotInBatch", stale_root, stale)
+
+thief, lost = Keypair.random(), scval.to_bytes(ids[3])
+c.net.fund(thief)
+refuse(
+    "a new address without a code",
+    "NotVouched",
+    "link_payee",
+    c.link_args(Keypair.random(), ids[3], thief.public_key),
+    thief,
+    payees=[ids[3]],
+)
+code = c.vouch(ids[3], bob)
+refuse(
+    "a new address with another code",
+    "SCE_CRYPTO/SCEC_INVALID_INPUT",
+    "link_payee",
+    c.link_args(Keypair.random(), ids[3], thief.public_key),
+    thief,
+    payees=[ids[3]],
+)
+tx, _ = c.call(suppliers[-2], "link_payee", *c.link_args(code, ids[3], suppliers[-2].public_key))
+change = view("change", lost)
+note("rule 5: a supplier who lost the wallet waits too", change["by"].address == bob.public_key, tx)
+c.call(alice, "cancel_change", lost, address(alice))
 
 # ---- Rule 7 ----
 
@@ -215,18 +233,19 @@ note("rule 7: paid after two approvers resumed", balance(suppliers[5]) == UNIT, 
 
 dave, erin = Keypair.random(), Keypair.random()
 c.net.fund(dave, erin)
+joins = {who: c.net.person(who) for who in (dave, erin)}
 
 
 def request(remove, add):
     """Alice and Bob ask for a change. Returns its arguments."""
-    names = [optional(remove), optional(add)]
+    names = [optional(remove), joins[add] if add else optional(None)]
     for who in (alice, bob):
         c.call(who, "request_approver_change", *names, address(who))
     return names
 
 
 def approvers():
-    return [a.address for a in view("config")["approvers"]]
+    return [p["address"].address for p in view("config")["people"]]
 
 
 def addresses(*people):
@@ -283,7 +302,7 @@ note("approver removed", approvers() == addresses(alice, bob, erin), tx)
 refuse_pay("approved only by a removed approver", "SecondApprovalNeeded", alone_root, alone)
 refuse_pay("above the limit, one of two approvers was removed", "SecondApprovalNeeded", big_root, big)
 refuse_pay("rest of a half paid batch, one of two approvers was removed", "SecondApprovalNeeded", half_root, half[1:])
-back = [optional(None), address(carol)]
+back = [optional(None), c.net.person(carol)]
 refuse(
     "removed address comes back", "BadAddress", "request_approver_change", [*back, address(alice)], alice, change=back
 )
@@ -302,6 +321,17 @@ refuse(
     [*last, address(alice)],
     alice,
     change=last,
+)
+
+# ---- The approval that completes a batch pays it in the same transaction ----
+
+root, sealed = c.seal([line(5, "AT-ONCE", UNIT)])
+numbers = c.approve_args(root, UNIT, 1, c.time() + 3600, alice)
+began, before = time.time(), balance(suppliers[5])
+tx, result = c.call(alice, "approve", *numbers[:-1], c.pay_args(root, sealed)[1])
+seconds = round(time.time() - began, 1)
+note(
+    "approved and paid at once", balance(suppliers[5]) == before + UNIT, tx, seconds=seconds, fee_xlm=bf.fee_xlm(result)
 )
 
 # ---- 25 lines in one transaction ----

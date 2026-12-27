@@ -75,52 +75,80 @@ impl Wallet {
     }
 }
 
-#[test]
-fn rule5_a_payee_can_be_a_contract_wallet() {
+/// A company whose approver Ann has real keys: one in the wallet, one in the company's page.
+fn with_real_keys() -> (Company, Wallet, Wallet) {
     let mut c = Company::new();
-    // Real signatures: the approver and the supplier are both contract wallets.
-    let approver = Wallet::new(&c.env, 1);
-    let supplier = Wallet::new(&c.env, 2);
-    let id = c.env.register(
-        BankFile,
-        (
-            vec![&c.env, approver.address.clone(), c.alice.clone()],
-            c.token.address.clone(),
-            LIMIT,
-            WAIT,
-            WINDOW,
-        ),
-    );
+    let (wallet, page) = (Wallet::new(&c.env, 1), Wallet::new(&c.env, 2));
+    let ann = Person {
+        address: wallet.address.clone(),
+        page: page.address.clone(),
+    };
+    let people = vec![&c.env, ann, with_page(&c.alice), with_page(&c.carol)];
+    let settings = (people, c.token.address.clone(), LIMIT, WAIT, WINDOW);
+    let id = c.env.register(BankFile, settings);
     StellarAssetClient::new(&c.env, &c.token.address).mint(&id, &FUNDS);
     c.contract = BankFileClient::new(&c.env, &id);
+    (c, wallet, page)
+}
 
+#[test]
+fn rule5_a_payee_can_be_a_contract_wallet() {
+    let (c, _, _) = with_real_keys();
+    let supplier = Wallet::new(&c.env, 3);
+    c.vouch(1, &c.carol);
     let payee_hash = c.hash(1);
-    let args: Vec<Val> = (&payee_hash, &supplier.address, &approver.address).into_val(&c.env);
-    let sign = |wallet: &Wallet, key| wallet.sign(&c, "link_payee", args.clone(), key);
-    let by_approver = sign(&approver, &approver.key);
-    let link = || {
+    let code = c.coded(CODE, 1, &supplier.address);
+    let args: Vec<Val> = (&payee_hash, &supplier.address, &code).into_val(&c.env);
+    let link = |key: &SigningKey| {
+        let signed = supplier.sign(&c, "link_payee", args.clone(), key);
+        c.env.set_auths(&[signed]);
         c.contract
-            .try_link_payee(&payee_hash, &supplier.address, &approver.address)
+            .try_link_payee(&payee_hash, &supplier.address, &code)
     };
-
-    // No signature from the wallet, then one made with a wrong key.
-    c.env.set_auths(core::slice::from_ref(&by_approver));
-    assert!(link().is_err());
-    c.env
-        .set_auths(&[by_approver.clone(), sign(&supplier, &approver.key)]);
-    assert!(link().is_err());
+    assert!(link(&SigningKey::from_bytes(&[9; 32])).is_err());
     assert_eq!(c.contract.payee(&payee_hash), None);
-
     // The wallet's own __check_auth accepts its real key.
-    c.env
-        .set_auths(&[by_approver, sign(&supplier, &supplier.key)]);
-    assert!(link().is_ok());
-    assert_eq!(
-        c.contract.payee(&payee_hash),
-        Some(supplier.address.clone())
-    );
-
+    assert!(link(&supplier.key).is_ok());
     c.env.mock_all_auths();
     c.pay_one(c.line(10, 1, 1, 300));
     assert_eq!(c.balance(&supplier.address), 300);
+}
+
+/// A thief changed the page on the company's server, and Ann signs what her wallet shows her there.
+#[test]
+fn rule4_a_signature_from_another_page_is_worth_nothing() {
+    let (c, wallet, page) = with_real_keys();
+    let root = c.hash(50);
+    let args: Vec<Val> = (&root, 5i128, 1u32, EXPIRES, &wallet.address).into_val(&c.env);
+    let sign = |who: &Wallet, key| who.sign(&c, "approve", args.clone(), key);
+    let approve = |signed: &[SorobanAuthorizationEntry]| {
+        c.env.set_auths(signed);
+        c.contract
+            .try_approve(&root, &5, &1, &EXPIRES, &wallet.address, &c.later())
+    };
+    let by_wallet = sign(&wallet, &wallet.key);
+    assert!(approve(core::slice::from_ref(&by_wallet)).is_err());
+    assert!(approve(&[by_wallet.clone(), sign(&page, &wallet.key)]).is_err());
+    assert_eq!(c.contract.batch(&root), None);
+    assert!(approve(&[by_wallet, sign(&page, &page.key)]).is_ok());
+}
+
+/// The second approval and the payment in one step.
+#[test]
+fn rule4_the_approval_that_completes_a_batch_can_pay_it() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let lines = vec![&c.env, c.line(10, 1, 1, LIMIT + 1)];
+    let root = c.contract.line_hash(&lines.first_unchecked());
+    let approve = |who: &Address| {
+        c.contract
+            .try_approve(&root, &(LIMIT + 1), &1, &EXPIRES, who, &lines)
+    };
+    assert_refused!(approve(&c.alice), Error::SecondApprovalNeeded);
+    assert_eq!(c.contract.batch(&root), None);
+    c.contract
+        .approve(&root, &(LIMIT + 1), &1, &EXPIRES, &c.alice, &c.later());
+    assert!(approve(&c.bob).is_ok());
+    assert_eq!(c.balance(&supplier), LIMIT + 1);
+    assert_refused!(c.contract.try_pay(&root, &lines), Error::AlreadyPaid);
 }

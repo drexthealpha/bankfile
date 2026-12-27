@@ -36,7 +36,8 @@ fn rule7_an_expired_batch_is_refused_until_approved_again() {
     c.contract.pay(&root, &first);
     c.env.ledger().set_timestamp(EXPIRES);
     assert_refused!(c.contract.try_pay(&root, &second), Error::BatchExpired);
-    c.contract.approve(&root, &11, &2, &(EXPIRES + 60), &c.bob);
+    c.contract
+        .approve(&root, &11, &2, &(EXPIRES + 60), &c.bob, &c.later());
     assert_refused!(c.contract.try_pay(&root, &first), Error::AlreadyPaid);
     c.contract.pay(&root, &second);
     assert_eq!(c.balance(&supplier), 11);
@@ -50,7 +51,7 @@ fn rule7_an_expired_approval_does_not_count_as_the_first_of_two() {
     let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, total)]);
     c.env.ledger().set_timestamp(EXPIRES);
     c.contract
-        .approve(&root, &total, &1, &(EXPIRES + 60), &c.bob);
+        .approve(&root, &total, &1, &(EXPIRES + 60), &c.bob, &c.later());
     assert_refused!(
         c.contract.try_pay(&root, &lines),
         Error::SecondApprovalNeeded
@@ -62,7 +63,7 @@ fn rule7_an_approval_must_expire_within_thirty_days() {
     let c = Company::new();
     let approve = |expires: u64| {
         c.contract
-            .try_approve(&c.hash(99), &5, &1, &expires, &c.alice)
+            .try_approve(&c.hash(99), &5, &1, &expires, &c.alice, &c.later())
     };
     for expires in [0, START, START + MAX_APPROVAL_TIME + 1, u64::MAX] {
         assert_refused!(approve(expires), Error::BadExpiry);
@@ -99,7 +100,8 @@ fn rule7_one_approver_pauses_and_two_resume() {
     let key = c.hash(1);
     assert_refused!(c.contract.try_pay(&root, &lines), Error::Paused);
     assert_refused!(
-        c.contract.try_approve(&root, &5, &1, &EXPIRES, &c.bob),
+        c.contract
+            .try_approve(&root, &5, &1, &EXPIRES, &c.bob, &c.later()),
         Error::Paused
     );
     assert_refused!(
@@ -107,13 +109,12 @@ fn rule7_one_approver_pauses_and_two_resume() {
         Error::Paused
     );
     assert_refused!(
-        c.contract.try_link_payee(&c.hash(2), &new, &c.bob),
+        c.contract
+            .try_link_payee(&c.hash(2), &new, &c.coded(CODE, 2, &new)),
         Error::Paused
     );
-    assert_refused!(
-        c.contract.try_request_change(&key, &new, &supplier),
-        Error::Paused
-    );
+    assert_refused!(c.contract.try_request_change(&key, &new), Error::Paused);
+    assert_refused!(c.contract.try_vouch(&key, &key, &c.bob), Error::Paused);
     assert_refused!(c.contract.try_apply_change(&key), Error::Paused);
 
     assert!(!c.contract.resume(&c.alice));

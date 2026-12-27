@@ -87,7 +87,7 @@ def _(t):
 
 @case("P10", "2", "the person who approved the first payment alone approves its repeat: not paid")
 def _(t):
-    """B acts here: the contract no longer lets A pay alone a supplier that A linked, so with A nothing would be paid at all."""
+    """B acts here: A ordered from this supplier, so with A alone nothing would be paid at all."""
     w, n = Watch(t), "BOLT/" + fresh()
     b = t.upload(make([Line(BOLT, "10", n)])).batch
     t.approve(b, "B"), t.pay(b), w.is_((BOLT, "10"))
@@ -96,7 +96,7 @@ def _(t):
     t.approve(b, "B"), t.pay(b), w.is_((BOLT, "10"))
 
 
-@case("P11", "5", "supplier address linked without the supplier's own signature: not paid")
+@case("P11", "5", "a supplier let in without the code of the link: not paid")
 def _(t):
     iban = t.new_supplier()
     w = Watch(t)

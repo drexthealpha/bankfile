@@ -45,14 +45,35 @@ pub struct Batch {
     pub cancelled: bool,
 }
 
-/// Where a supplier is paid, and who alone said so.
+/// Someone of the company, and the key that only the company's own page has.
+///
+/// A person signs with both. So a page from anywhere else, such as one that a
+/// thief put on the company's server, gets a signature that is worth nothing.
+/// Someone with a wallet (`address` is not `page`) may approve payments. The
+/// others may only vouch for a supplier.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Person {
+    pub address: Address,
+    pub page: Address,
+}
+
+/// Where a supplier is paid, and who vouched for that.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Payee {
     pub address: Address,
-    // The approver who linked the supplier. `None` once two approvers agreed
-    // on an address.
-    pub linked_by: Option<Address>,
+    pub linked_by: Address,
+}
+
+/// Who ordered from a supplier, and the code that this person sent to the
+/// contact of the order. Only who has the code can say where to pay.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Vouch {
+    pub by: Address,
+    // The public half. The other half is in the link that was sent.
+    pub code: BytesN<32>,
 }
 
 /// A waiting change of a supplier's address.
@@ -60,20 +81,19 @@ pub struct Payee {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Change {
     pub new: Address,
-    // The supplier's old address, or the first of two approvers.
+    // The supplier's old address, or who vouched for the new one.
     pub by: Address,
-    pub second: Option<Address>,
-    // When the change may be applied. `None` until a second approver agrees.
-    pub ready_at: Option<u64>,
+    // When the change may be applied.
+    pub ready_at: u64,
 }
 
-/// A waiting change of the approvers. What it changes is in its key.
+/// A waiting change of the people. What it changes is in its key.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct ApproverChange {
     pub by: Address,
     pub second: Option<Address>,
-    // As in `Change`.
+    // `None` until a second approver agrees.
     pub ready_at: Option<u64>,
 }
 
@@ -87,11 +107,11 @@ pub struct Repeat {
     pub approver: Address,
 }
 
-/// Company settings. Only `approvers` and `paused` can change after setup.
+/// Company settings. Only `people` and `paused` can change after setup.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
-    pub approvers: Vec<Address>,
+    pub people: Vec<Person>,
     pub token: Address,
     // The most that may be approved by one person alone within `window`.
     pub limit: i128,
@@ -115,9 +135,10 @@ pub enum DataKey {
     Repeat(BytesN<32>),
     // Batches approved by one person within the window.
     Alone,
-    // Who to remove and who to add.
-    ApproverChange(Option<Address>, Option<Address>),
-    // Set for an address that was an approver and may not be one again.
+    Vouch(BytesN<32>),
+    // Hash of who to remove and who to add: a key has little room.
+    ApproverChange(BytesN<32>),
+    // Set for an address that belonged to a person and may not again.
     Removed(Address),
 }
 
@@ -131,7 +152,6 @@ pub enum Error {
     BadAmount = 4,
     Overflow = 5,
     NoReference = 6,
-    AlreadyLinked = 7,
     NotLinked = 8,
     SamePerson = 9,
     NoChange = 10,
@@ -156,6 +176,7 @@ pub enum Error {
     RepeatedKey = 29,
     TooFewApprovers = 30,
     OnlyLinkerApproved = 31,
+    NotVouched = 32,
 }
 
 #[contractevent]
@@ -201,7 +222,14 @@ pub struct PayeeLinked {
     #[topic]
     pub payee_hash: BytesN<32>,
     pub address: Address,
-    pub approver: Address,
+    pub by: Address,
+}
+
+#[contractevent]
+pub struct Vouched {
+    #[topic]
+    pub payee_hash: BytesN<32>,
+    pub by: Address,
 }
 
 #[contractevent]
@@ -210,7 +238,7 @@ pub struct ChangeRequested {
     pub payee_hash: BytesN<32>,
     pub new: Address,
     pub by: Address,
-    pub ready_at: Option<u64>,
+    pub ready_at: u64,
 }
 
 #[contractevent]
@@ -236,7 +264,7 @@ pub struct PauseChanged {
 #[contractevent]
 pub struct ApproverChangeRequested {
     pub remove: Option<Address>,
-    pub add: Option<Address>,
+    pub add: Option<Person>,
     pub by: Address,
     pub ready_at: Option<u64>,
 }
@@ -244,12 +272,12 @@ pub struct ApproverChangeRequested {
 #[contractevent]
 pub struct ApproverChangeApplied {
     pub remove: Option<Address>,
-    pub add: Option<Address>,
+    pub add: Option<Person>,
 }
 
 #[contractevent]
 pub struct ApproverChangeCancelled {
     pub remove: Option<Address>,
-    pub add: Option<Address>,
+    pub add: Option<Person>,
     pub by: Address,
 }

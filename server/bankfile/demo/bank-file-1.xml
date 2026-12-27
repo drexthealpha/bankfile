@@ -35,9 +35,9 @@
       <CdtTrfTxInf>
         <PmtId><InstrId>3</InstrId><EndToEndId>RUN1-3</EndToEndId></PmtId>
         <Amt><InstdAmt Ccy="EUR">999.00</InstdAmt></Amt>
-        <Cdtr><Nm>Unknown Srl</Nm></Cdtr>
+        <Cdtr><Nm>Steel Limited</Nm></Cdtr>
         <CdtrAcct><Id><IBAN>IT60X0542811101000000123456</IBAN></Id></CdtrAcct>
-        <RmtInf><Ustrd>UNK-5</Ustrd></RmtInf>
+        <RmtInf><Ustrd>INV-2026/0433</Ustrd></RmtInf>
       </CdtTrfTxInf>
     </PmtInf>
   </CstmrCdtTrfInitn>

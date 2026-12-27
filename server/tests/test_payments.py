@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from conftest import COMPANY
-from helpers import BOLT, OTHER, STEEL, pain, sign
+from helpers import BOLT, OTHER, STEEL, approval_alone, coded, pain, sign
 from stellar_sdk import Keypair
 
 from bankfile.ledger import LedgerDown
@@ -160,9 +160,8 @@ def test_withdraw_cancel_and_expiry_give_lines_back(service, people, monkeypatch
 def test_pause_stops_paying_and_two_people_resume(service, people):
     file_id = service.upload("ana", "a.xml", pain([INV7]))
     batch = service.make_batch("ana", file_id)
-    pay, service.pay_soon = service.pay_soon, lambda _: None
-    people.signs("ben", "approve", batch)
-    service.pay_soon = pay
+    with approval_alone(service):
+        people.signs("ben", "approve", batch)
     people.signs("carla", "pause")
     service.recover()
     assert (
@@ -207,73 +206,64 @@ def test_wrong_signatures_are_refused(service, people):
     batch = service.make_batch("ana", service.upload("ana", "a.xml", pain([INV7])))
     request = service.begin(people.user("ben"), "approve", batch)
     with pytest.raises(Problem, match="does not match"):
-        service.finish(people.user("ben"), request["id"], sign(Keypair.random(), request))
+        service.finish(people.user("ben"), request["id"], sign(Keypair.random(), request), b"")
     with pytest.raises(Problem, match="not asked"):
-        service.finish(people.user("carla"), request["id"], sign(people.keys["carla"], request))
+        service.finish(people.user("carla"), request["id"], sign(people.keys["carla"], request), b"")
+    # The wallet's signature alone, as a page from another place gets it, is worth nothing.
+    with pytest.raises(Problem, match="does not match"):
+        service.finish(people.user("ben"), request["id"], sign(people.keys["ben"], request), bytes(64))
     with pytest.raises(Problem, match="Only an approver"):
         service.begin(people.user("ana"), "approve", batch)
 
 
 def test_supplier_link_works_once_and_only_for_that_supplier(service, people):
     service._supplier_of(OTHER, "New BV")
-    token = service.invite(people.user("ben"), OTHER)
+    old, token = people.sends_link(OTHER), people.sends_link(OTHER)
     assert token not in str([tuple(r) for r in service.store.all("SELECT * FROM invites")])
-    old, token = token, service.invite(people.user("ben"), OTHER)
     with pytest.raises(Problem, match="no longer valid"):
         service.invited(old)
     key = Keypair.random()
+    code = coded(service, people.codes[token], OTHER, key.public_key)
     for secret in (key.secret, "GABC"):
         with pytest.raises(Problem, match="not a Stellar address"):
-            service.supplier_next(token, secret)
-    while (request := service.supplier_next(token, key.public_key))["purpose"] != "link":
+            service.supplier_next(token, secret, code)
+    while (request := service.supplier_next(token, key.public_key, code))["purpose"] != "link":
         service.supplier_signed(token, request["id"], key.public_key, sign(key, request))
     with pytest.raises(Problem, match="does not match"):
         service.supplier_signed(token, request["id"], key.public_key, sign(Keypair.random(), request))
+    # Who has the page but not the code in the link, such as this server, chooses nothing.
+    with pytest.raises(Problem, match="link that the company sent"):
+        service.supplier_next(token, key.public_key, coded(service, people.codes[old], OTHER, key.public_key))
     service.supplier_signed(token, request["id"], key.public_key, sign(key, request))
     with pytest.raises(Problem, match="has been used"):
-        service.supplier_next(token, key.public_key)
-    with pytest.raises(Problem, match="another approver"):
-        people.signs("carla", "link", OTHER)
-    people.signs("ben", "link", OTHER)
+        service.supplier_next(token, key.public_key, code)
     assert service.ledger.payee(bytes.fromhex(service._supplier(OTHER)["payee_hash"])) == key.public_key
 
 
-def change_address(service, people, old_key, sign_with_old=True):
-    new = Keypair.random()
-    token = service.invite(people.user("ben"), STEEL)
-    request = service.supplier_next(token, new.public_key)
-    assert request["purpose"] == "accept_token"
-    service.supplier_signed(token, request["id"], new.public_key, sign(new, request))
-    request = service.supplier_next(token, new.public_key)
-    assert request["address"] == service._supplier(STEEL)["address"]
-    if sign_with_old:
-        service.supplier_signed(token, request["id"], old_key.public_key, sign(old_key, request))
-    else:
-        service.supplier_lost_wallet(token)
-    return new
+def paid_at(service, account=STEEL):
+    return service.ledger.payee(bytes.fromhex(service._supplier(account)["payee_hash"]))
 
 
 def test_change_of_address_by_the_supplier_waits(service, people):
-    old = Keypair.random()
-    payee = bytes.fromhex(service._supplier(STEEL)["payee_hash"])
-    service.ledger.db.execute("UPDATE payee SET address=? WHERE hash=?", (old.public_key, payee.hex()))
+    old, new = Keypair.random(), Keypair.random()
+    payee = service._supplier(STEEL)["payee_hash"]
+    service.ledger.db.execute("UPDATE payee SET address=? WHERE hash=?", (old.public_key, payee))
     service.store.run("UPDATE suppliers SET address=? WHERE id=?", old.public_key, STEEL)
     service.ledger.change_wait = 60
-    new = change_address(service, people, old)
+    people.supplier_says(STEEL, people.sends_link(STEEL), new, old=old)
     service.finish_changes()
-    assert service.ledger.payee(payee) == old.public_key
+    assert paid_at(service) == old.public_key == service._supplier(STEEL)["address"]
     service.ledger.db.execute("UPDATE payee SET ready=?", (int(time.time()),))  # the minute is over
     service.recover()
-    assert service.ledger.payee(payee) == service._supplier(STEEL)["address"] == new.public_key
+    assert paid_at(service) == service._supplier(STEEL)["address"] == new.public_key
 
 
-def test_change_without_the_old_wallet_needs_two_approvers_and_can_be_stopped(service, people):
-    payee = bytes.fromhex(service._supplier(STEEL)["payee_hash"])
-    new = change_address(service, people, None, sign_with_old=False)
-    people.signs("ben", "request_change", STEEL)
-    assert service.ledger.change(payee).ready_at is None
-    people.signs("carla", "request_change", STEEL)
-    assert service.ledger.change(payee).ready_at and service.ledger.change(payee).new == new.public_key
+def test_a_supplier_that_lost_its_wallet_waits_and_can_be_stopped(service, people):
+    new, payee = Keypair.random(), bytes.fromhex(service._supplier(STEEL)["payee_hash"])
+    before = paid_at(service)
+    people.supplier_says(STEEL, people.sends_link(STEEL), new, lost=True)
+    change = service.ledger.change(payee)
+    assert (change.new, change.by) == (new.public_key, people.pages["dora"].public_key) and paid_at(service) == before
     people.signs("ben", "cancel_change", STEEL)
     assert service.ledger.change(payee) is None
 
@@ -542,7 +532,7 @@ def test_stop_around_the_send(service, people, monkeypatch, sent):
     real = service.ledger.send
 
     def dying(prepared):
-        if json.loads(prepared.body)["action"] == "pay":
+        if "pay" in prepared.body:
             if sent:
                 real(prepared)
             raise Killed
@@ -564,8 +554,8 @@ def test_stop_around_the_send(service, people, monkeypatch, sent):
 def test_network_lost_while_paying(service, people, monkeypatch):
     file_id = service.upload("ana", "a.xml", pain([INV7]))
     batch = service.make_batch("ana", file_id)
-    service.pay_soon = lambda _: None
-    people.signs("ben", "approve", batch)
+    with approval_alone(service):
+        people.signs("ben", "approve", batch)
 
     def gone(_):
         raise LedgerDown("gone")
@@ -585,8 +575,8 @@ def test_a_transaction_that_is_too_large_is_sent_again_in_smaller_parts(service,
 
     def limited(prepared):
         body = json.loads(prepared.body)
-        if body["action"] == "pay":
-            sizes.append(len(body["args"]["lines"]))
+        if "pay" in body or body["action"] == "pay":
+            sizes.append(len((body.get("pay") or body["args"])["lines"]))
             if sizes[-1] > 8:
                 return dropped.add(prepared.tx)
         send(prepared)
@@ -595,7 +585,14 @@ def test_a_transaction_that_is_too_large_is_sent_again_in_smaller_parts(service,
     monkeypatch.setattr(service.ledger, "send", limited)
     monkeypatch.setattr(service.ledger, "outcome", lambda p: "failed" if p.tx in dropped else outcome(p))
     file_id = people.pay_file(pain([(STEEL, "Steel", f"{n}.00", f"A-{n}") for n in range(1, 21)]))
-    assert set(people.states(file_id)) == {("paid", None)} and sizes == [20, 12, 6, 6, 6, 2]
+    assert set(people.states(file_id)) == {("paid", None)} and sizes == [
+        20,
+        12,
+        6,
+        6,
+        6,
+        2,
+    ]  # the first with the approval
 
 
 def test_lost_records_are_rebuilt_from_the_ledger(service, people, tmp_path):

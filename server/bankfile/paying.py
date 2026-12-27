@@ -4,6 +4,7 @@ import json
 import os
 import time
 
+from .core import Problem
 from .ledger import LedgerDown, LedgerRefused, Prepared
 from .store import now
 
@@ -80,6 +81,38 @@ class Paying:
                     line_ids[0],
                 )
             return
+        self._send_lines(batch, prepared, line_ids)
+
+    def send_approval(self, operation, batch_id):
+        """Send an approval. The one that completes a batch pays its first lines in the same step, so nobody waits for a
+        second transaction. If the ledger would refuse a line, the approval goes alone and `pay` finds the line."""
+        with self.sending:
+            self.settle_open_sends()
+            batch = self.read_batch(batch_id)
+            given = self.store.one("SELECT COUNT(*) AS n FROM approvals WHERE batch_id=?", batch_id)["n"]
+            line_ids = self._next_lines(batch_id) if given + 1 >= batch["approvals_needed"] else []
+            if line_ids:
+                frozen = self._batch_lines(batch_id)
+                lines = [frozen[i] for i in line_ids]
+                try:
+                    prepared = self.ledger.prepare(
+                        operation, bytes.fromhex(batch["root"]), lines, list(frozen.values())
+                    )
+                except LedgerRefused:
+                    return self._send_and_wait(operation)
+                try:
+                    self._send_lines(batch, prepared, line_ids)
+                    outcome = self.ledger.outcome(prepared)
+                except LedgerDown:
+                    outcome = "unknown"  # it is written down, so the next round finds out
+                if outcome == "failed":  # nothing of it counted, so the approval can go alone and `pay` finds out why
+                    return self._send_and_wait(operation)
+                if outcome != "done":
+                    raise Problem("The ledger did not confirm this. Look again in a minute before you repeat it.")
+                return prepared.tx
+            return self._send_and_wait(operation)
+
+    def _send_lines(self, batch, prepared, line_ids):
         with self.store.change() as db:  # written before sending: after a crash we know what to look for
             send_id = db.execute(
                 "INSERT INTO sends(batch_id, tx, body, valid_until, line_ids, state) VALUES(?,?,?,?,?,'sending')",

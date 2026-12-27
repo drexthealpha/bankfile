@@ -22,8 +22,10 @@ fn rule4_above_the_limit_a_second_person_must_approve() {
         c.contract.try_pay(&root, &lines),
         Error::SecondApprovalNeeded
     );
-    let approve =
-        |total: i128, who: &Address| c.contract.try_approve(&root, &total, &1, &EXPIRES, who);
+    let approve = |total: i128, who: &Address| {
+        c.contract
+            .try_approve(&root, &total, &1, &EXPIRES, who, &c.later())
+    };
     assert_refused!(approve(total, &c.alice), Error::SamePerson);
     assert_refused!(approve(total + 1, &c.bob), Error::BatchMismatch);
     assert_refused!(
@@ -81,7 +83,8 @@ fn rule4_a_line_is_bound_to_the_token() {
     let line = c.line(10, 1, 1, 100);
     let other_token = Address::generate(&c.env);
     let root = merkle::leaf(&c.env, &line, &supplier, &other_token);
-    c.contract.approve(&root, &100, &1, &EXPIRES, &c.alice);
+    c.contract
+        .approve(&root, &100, &1, &EXPIRES, &c.alice, &c.later());
     assert_refused!(
         c.contract.try_pay(&root, &vec![&c.env, line]),
         Error::LineNotInBatch
@@ -115,7 +118,8 @@ fn rule4_understated_totals_and_counts_are_refused() {
     ];
     for (total, count, error) in attempts {
         for who in [&c.alice, &c.bob] {
-            c.contract.approve(&root, &total, &count, &EXPIRES, who);
+            c.contract
+                .approve(&root, &total, &count, &EXPIRES, who, &c.later());
         }
         assert_refused!(c.contract.try_pay(&root, &lines), error);
         c.contract.cancel(&root, &c.alice);
@@ -130,11 +134,12 @@ fn rule4_zero_negative_and_empty_are_refused() {
     for (total, count) in [(0, 1), (-1, 1), (i128::MIN, 1), (5, 0)] {
         assert_refused!(
             c.contract
-                .try_approve(&root, &total, &count, &EXPIRES, &c.alice),
+                .try_approve(&root, &total, &count, &EXPIRES, &c.alice, &c.later()),
             Error::BadAmount
         );
     }
-    c.contract.approve(&root, &5, &1, &EXPIRES, &c.alice);
+    c.contract
+        .approve(&root, &5, &1, &EXPIRES, &c.alice, &c.later());
     for amount in [0, -1, i128::MIN] {
         let lines = vec![&c.env, c.line(10, 1, 1, amount)];
         assert_refused!(c.contract.try_pay(&root, &lines), Error::BadAmount);
@@ -150,7 +155,8 @@ fn rule4_sums_that_overflow_are_refused() {
     let mut lines = std::vec![c.line(10, 1, 1, 5), c.line(11, 1, 1, i128::MAX)];
     let root = c.seal(&mut lines);
     for who in [&c.alice, &c.bob] {
-        c.contract.approve(&root, &i128::MAX, &2, &EXPIRES, who);
+        c.contract
+            .approve(&root, &i128::MAX, &2, &EXPIRES, who, &c.later());
     }
     let lines = Vec::from_slice(&c.env, &lines);
     assert_refused!(c.contract.try_pay(&root, &lines), Error::Overflow);
@@ -161,7 +167,7 @@ fn rule4_sums_that_overflow_are_refused() {
         .approve_repeat(&c.hash(20), &2, &i128::MAX, &c.hash(1), &c.bob);
     let (root, lines) = c.approved(std::vec![c.line(20, 2, 1, i128::MAX)]);
     c.contract
-        .approve(&root, &i128::MAX, &1, &EXPIRES, &c.carol);
+        .approve(&root, &i128::MAX, &1, &EXPIRES, &c.carol, &c.later());
     assert_refused!(c.contract.try_pay(&root, &lines), Error::Overflow);
 }
 
@@ -171,7 +177,8 @@ fn rule4_a_payment_above_the_balance_is_refused_and_not_recorded() {
     c.supplier(1);
     let total = FUNDS + 1;
     let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, total)]);
-    c.contract.approve(&root, &total, &1, &EXPIRES, &c.bob);
+    c.contract
+        .approve(&root, &total, &1, &EXPIRES, &c.bob, &c.later());
     assert!(c.contract.try_pay(&root, &lines).is_err());
     assert_eq!(c.contract.paid(&c.hash(10)).count, 0);
 }
@@ -179,7 +186,10 @@ fn rule4_a_payment_above_the_balance_is_refused_and_not_recorded() {
 #[test]
 fn rule4_only_approvers_can_approve_and_they_must_sign() {
     let c = Company::new();
-    let approve = |who: &Address| c.contract.try_approve(&c.hash(99), &5, &1, &EXPIRES, who);
+    let approve = |who: &Address| {
+        c.contract
+            .try_approve(&c.hash(99), &5, &1, &EXPIRES, who, &c.later())
+    };
     assert_refused!(approve(&Address::generate(&c.env)), Error::NotApprover);
     c.env.set_auths(&[]);
     assert!(approve(&c.alice).is_err());
@@ -259,7 +269,8 @@ fn window_cancelling_or_waiting_does_not_undo_the_decision() {
     let (root, lines) = c.approved_by(&c.alice, 11, 1);
     let expires = START + 2 * WINDOW;
     c.contract.cancel(&root, &c.alice);
-    c.contract.approve(&root, &1, &1, &expires, &c.alice);
+    c.contract
+        .approve(&root, &1, &1, &expires, &c.alice, &c.later());
     c.env.ledger().set_timestamp(START + WINDOW);
     assert_eq!(c.contract.left_for_one(), LIMIT);
     assert_refused!(

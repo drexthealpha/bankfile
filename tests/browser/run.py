@@ -1,0 +1,115 @@
+"""Plays the guided demo and every normal page in Chromium, in practice mode: no network and no money. About a minute.
+
+    server/.venv/bin/python tests/browser/run.py [FOLDER for pictures]
+
+It fails on an error in the console, on a page that is wider than the screen, and on a step that does not end."""
+
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+PORT = 4387
+SITE = f"http://localhost:{PORT}"
+CHEATS = ("Pay an invoice again", "Change an amount", "Let a thief in", "Approve twice")
+PAGES = {
+    "ana": ("home", "file/1", "file/2", "orders", "suppliers", "statements", "people", "log"),
+    "ben": ("approve", "home", "file/1", "orders", "suppliers", "people"),
+    "dora": ("orders", "people"),
+}
+
+
+def settle(page):
+    """Until nothing on the page is at work."""
+    page.locator("[aria-busy], button [role=status]").first.wait_for(state="detached", timeout=60_000)
+    if problem := page.locator("[role=alert].text-destructive").all_inner_texts():
+        raise AssertionError(problem)
+
+
+def demo(page):
+    """Presses what the demo offers until its end. Returns how often it had to press."""
+    page.goto(SITE)
+    presses = 0
+    while not page.locator("text=Now cheat").count():
+        page.locator("ol [data-slot=card-footer] button").first.click()
+        page.wait_for_timeout(150)
+        settle(page)
+        presses += 1
+        if (sign := page.get_by_role("button", name="Sign", exact=True)).count():
+            sign.click()
+            sign.wait_for(state="detached")
+            settle(page)
+            presses += 1
+    for name in CHEATS:
+        page.get_by_role("button", name=name, exact=True).click()
+        page.wait_for_timeout(150)
+        settle(page)
+        if (sign := page.get_by_role("button", name="Sign", exact=True)).count():
+            sign.click()
+            sign.wait_for(state="detached")
+        settle(page)
+    page.locator("text=/refused:/").nth(3).wait_for()
+    return presses
+
+
+def main(folder=""):
+    faults, seen = [], 0
+    with tempfile.TemporaryDirectory() as data, sync_playwright() as playwright:
+        settings = os.environ | {"BANKFILE_DATA": data, "BANKFILE_PORT": str(PORT), "BANKFILE_OPEN": "0"}
+        command = [sys.executable, "-u", "-m", "bankfile", "practice"]
+        server = subprocess.Popen(command, cwd=ROOT / "server", env=settings, stdout=subprocess.PIPE, text=True)
+        next(line for line in server.stdout if "It opens in your browser" in line)
+        time.sleep(1)
+        chrome = playwright.chromium.launch()
+        try:
+            for width, scheme in ((1440, "light"), (390, "dark"), (1440, "dark"), (390, "light")):
+                page = chrome.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme).new_page()
+                page.on("pageerror", lambda e: faults.append(str(e)))
+                page.on("console", lambda m: m.type == "error" and faults.append(m.text))
+
+                def look(name, page=page, width=width, scheme=scheme):
+                    nonlocal seen
+                    seen += 1
+                    if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
+                        faults.append(f"{name} is wider than {width}")
+                    if folder:
+                        page.screenshot(path=f"{folder}/{name.replace('/', '-')}-{width}-{scheme}.png", full_page=True)
+
+                if not seen:
+                    print("the demo ended after", demo(page), "presses, and refused every cheat")
+                    look("demo")
+                    kept = page.evaluate("[JSON.stringify(localStorage), sessionStorage.getItem('bankfile-token')]")
+                else:  # the same company in another size, with the keys that the demo made
+                    page.goto(SITE)
+                    fill = """([kept, token]) => { for (const [k, v] of Object.entries(JSON.parse(kept)))
+                        localStorage.setItem(k, v); sessionStorage.setItem('bankfile-token', token) }"""
+                    page.evaluate(fill, kept)
+                    page.reload()
+                    page.wait_for_selector("text=Look at the normal pages")
+                    look("demo")
+                for name, places in PAGES.items():
+                    page.goto(f"{SITE}/#/demo")
+                    page.get_by_role("button", name=f"As {name.title()}").click()
+                    page.wait_for_selector("nav")
+                    for place in places:
+                        page.goto(f"{SITE}/#/{place}")
+                        page.wait_for_timeout(250)
+                        settle(page)
+                        look(f"{name}-{place}")
+                page.goto(f"{SITE}/#/pay?reference=RF88%202026%200042&amount=480.00")
+                page.wait_for_selector("text=Scan this with your wallet")
+                look("pay")
+        finally:
+            server.send_signal(signal.SIGTERM)
+    print(f"{seen} pages looked at, {len(faults)} faults", *dict.fromkeys(faults), sep="\n  ")
+    return bool(faults)
+
+
+if __name__ == "__main__":
+    sys.exit(main(*sys.argv[1:]))

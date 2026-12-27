@@ -54,9 +54,15 @@ def python_for_browsers(folder):
 
 def main(folder):
     folder.mkdir(parents=True, exist_ok=True)
-    for name in ("index.html", "page.js", "worker.js", "in_browser.py"):
+    shutil.copytree(HERE.parent / "pages", folder, dirs_exist_ok=True)
+    for name in ("page.js", "worker.js", "in_browser.py"):
         shutil.copy(HERE / name, folder)
-    shutil.copytree(SERVER / "bankfile/static", folder / "static", dirs_exist_ok=True)
+    index = folder / "index.html"
+    index.write_text(
+        index.read_text().replace(
+            '<script src="./check.js">', '<script src="./page.js"></script>\n<script src="./check.js">'
+        )
+    )
     python_for_browsers(folder / "python")
     fixed = {
         one.split("==")[0].lower(): one
@@ -80,7 +86,7 @@ def main(folder):
     # `serve` is only imported by the start command, and never called here.
     with zipfile.ZipFile(folder / "bankfile.zip", "w", zipfile.ZIP_DEFLATED) as parts:
         for path in sorted([*(SERVER / "bankfile").rglob("*"), *(SERVER / "bankfiles").rglob("*")]):
-            if path.is_file() and "__pycache__" not in path.parts and "static" not in path.parts:
+            if path.is_file() and "__pycache__" not in path.parts:
                 parts.write(path, path.relative_to(SERVER))
         parts.writestr("waitress.py", "serve = None\n")
         parts.write(HERE.parent / "contract/wasm/bankfile.wasm", "contract/bankfile.wasm")

@@ -26,7 +26,7 @@ impl Badge {
 }
 ```
 
-[`tests/pay_once.rs`](tests/pay_once.rs) is this example with everything around it: set up the contract, link a payee, approve twice, pay, and see the second payment refused. Run it with `cargo test`.
+[`tests/pay_once.rs`](tests/pay_once.rs) is this example with everything around it: set up the contract, let a payee in, approve twice, pay, and see the second payment refused. Run it with `cargo test`.
 
 ## What is in it
 
@@ -54,7 +54,7 @@ ana, ben, carla, runner, grantee = [Keypair.random() for _ in range(5)]
 Testnet().fund(ana, ben, carla, runner, grantee)                     # free test money
 p = Payouts.create(Path("contract/wasm/bankfile.wasm").read_bytes(), "My fund", os.urandom(32), runner, [ana, ben, carla])
 p.fund(100 * 10**7, runner)
-p.link("grantee 1", grantee, carla)                                  # the grantee signs too
+p.link("grantee 1", grantee, carla)                                  # carla vouches, the grantee signs
 plan = p.plan([("grantee 1", "GRANT-14", 5 * 10**7)])
 p.approve(plan, ana)
 p.approve(plan, ben)

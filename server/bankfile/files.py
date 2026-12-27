@@ -114,17 +114,20 @@ class Files:
         self.store.note(who, f"confirmed the columns of file {file_id}")
 
     def choose_columns_again(self, who, file_id):
-        """The columns were wrong. Possible until a line of the file is in a batch."""
+        """The columns were wrong. Possible until somebody approved a batch of the file."""
         with self.store.change() as db:
             used = self.store.one(
                 "SELECT 1 FROM lines WHERE file_id=? AND (state IN ('batched','sending','paid') OR id IN"
-                " (SELECT line_id FROM batch_lines))",
+                " (SELECT line_id FROM batch_lines b JOIN approvals a ON a.batch_id=b.batch_id))",
                 file_id,
             )
             if used or not self.store.one(
                 "SELECT 1 FROM files WHERE id=? AND state='open' AND mapping IS NOT NULL", file_id
             ):
                 raise Problem("The columns of this file can no longer be changed.")
+            db.execute("UPDATE lines SET batch_id=NULL WHERE file_id=?", (file_id,))
+            db.execute("DELETE FROM batch_lines WHERE batch_id IN (SELECT id FROM batches WHERE file_id=?)", (file_id,))
+            db.execute("DELETE FROM batches WHERE file_id=?", (file_id,))
             db.execute("DELETE FROM lines WHERE file_id=?", (file_id,))
             db.execute("UPDATE files SET state='columns', mapping=NULL WHERE id=?", (file_id,))
             self.store.note(who, f"wants to choose the columns of file {file_id} again")

@@ -1,6 +1,5 @@
 """Suppliers' passkey wallets: the limit without a backup, private links, and what the company pays for. No network."""
 
-import hashlib
 import itertools
 
 import pytest
@@ -16,8 +15,6 @@ from bankfile.ledger.practice import PracticeLedger
 from bankfile.ledger.testnet import LUMEN
 from bankfile.service import Problem, Service
 from bankfile.store import Store
-from bankfile.wallet_web import BUILT
-from bankfile.web import create_app
 
 WALLET, OTHER_WALLET, TOKEN, CONTRACT = (StrKey.encode_contract(bytes([n]) * 32) for n in (1, 2, 3, 4))
 
@@ -91,11 +88,11 @@ def new_wallet(passkey=b"passkey-1", code=WALLET_CODE, extra=()):
 def linked_wallet(people, account=STEEL):
     """A supplier with a passkey wallet and no backup. The link itself is written straight into the ledger's file."""
     service = people.service
-    token = service.invite(people.user("ben"), account)
+    token = people.sends_link(account)
     service.wallets.pay_fee(new_wallet(account.encode()), [], token)
-    service.wallets.skip_backup(token)
     service.ledger.db.execute(
-        "INSERT INTO payee(hash, address) VALUES(?,?)", (service._supplier(account)["payee_hash"], service.ledger.made)
+        "INSERT INTO payee(hash, address, linked_by) VALUES(?,?,?)",
+        (service._supplier(account)["payee_hash"], service.ledger.made, people.pages["dora"].public_key),
     )
     service.ledger._set("token:" + service.ledger.made, True)
     service.check_lines()
@@ -146,7 +143,7 @@ def test_the_limit_does_not_touch_other_suppliers(office):
 
 def test_a_link_makes_one_wallet_and_a_crash_does_not_lose_it(office):
     service, wallets = office.service, office.service.wallets
-    token = service.invite(office.user("ben"), STEEL)
+    token = office.sends_link(STEEL)
     assert wallets.for_invite(token)["step"] == "create"
     service.ledger.answer = "unknown"  # sent, but no answer came
     with pytest.raises(Problem, match="did not confirm"):
@@ -154,14 +151,14 @@ def test_a_link_makes_one_wallet_and_a_crash_does_not_lose_it(office):
     assert wallets.for_invite(token)["step"] == "making"
     service.ledger.answer = "done"
     shown = wallets.for_invite(token)
-    assert (shown["step"], shown["wallet"], shown["supplier"]) == ("backup", WALLET, "Steel Ltd")
+    assert (shown["step"], shown["wallet"], shown["supplier"]) == ("link", WALLET, "Steel Ltd")
     with pytest.raises(Problem, match="does not pay for this call"):
         wallets.pay_fee(new_wallet(b"passkey-2"), [], token)
 
 
 def test_a_wallet_that_never_reached_the_network_frees_the_link(office):
     service, wallets = office.service, office.service.wallets
-    token = service.invite(office.user("ben"), STEEL)
+    token = office.sends_link(STEEL)
     service.ledger.answer = "dead"
     with pytest.raises(Problem):
         wallets.pay_fee(new_wallet(), [], token)
@@ -176,18 +173,17 @@ def test_a_wallet_that_never_reached_the_network_frees_the_link(office):
 
 def test_a_new_link_ends_the_old_one_and_a_used_link_says_so(office):
     service = office.service
-    old, new = (service.invite(office.user("ben"), STEEL) for _ in range(2))
+    old, new = (office.sends_link(STEEL) for _ in range(2))
     with pytest.raises(Problem, match="no longer valid"):
         service.wallets.for_invite(old)
     service.wallets.pay_fee(new_wallet(), [], new)
-    service.supplier_lost_wallet(new)  # the wallet page's "ask for the change"
-    assert service._supplier(STEEL)["new_address"] == WALLET
+    service._use_invite(new, service._supplier(STEEL), "signed")
     with pytest.raises(Problem, match="has been used"):
         service.wallets.for_invite(new)
 
 
 def test_the_company_pays_only_for_the_short_list(office):
-    service, wallets = office.service, office.service.wallets
+    wallets = office.service.wallets
     linked_wallet(office)
     boss, thief = office.keys["ben"], scval.to_address(Keypair.random().public_key)
     mine, amount = scval.to_address(WALLET), scval.to_int128(1)
@@ -210,7 +206,7 @@ def test_the_company_pays_only_for_the_short_list(office):
     for func, words in refused.items():
         with pytest.raises(Problem, match=words):
             wallets.pay_fee(func, [])
-    token = service.invite(office.user("ben"), BOLT)
+    token = office.sends_link(BOLT)
     for func in (new_wallet(code="00" * 32), new_wallet(extra=[thief])):
         with pytest.raises(Problem, match="known kind"):
             wallets.pay_fee(func, [], token)
@@ -230,37 +226,3 @@ def test_a_new_site_name_is_refused_while_wallets_depend_on_the_old(office, monk
         check_name(store, "http://localhost")
     monkeypatch.setenv("BANKFILE_ACCEPT_NEW_NAME", "1")
     check_name(store, "http://localhost")
-
-
-def test_the_shipped_pages_are_the_recorded_ones():
-    lines = (BUILT / "SHA256SUMS").read_text().splitlines()
-    recorded = {name: digest for digest, name in (line.split("  ") for line in lines)}
-    assert recorded == {
-        f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in BUILT.iterdir() if f.name != "SHA256SUMS"
-    }
-    source = BUILT.parent / "page"
-    for name in (
-        "index.html",
-        "app.js",
-        "shared.js",
-        "page.css",
-    ):  # these are copied; wallet/rebuild.sh checks the bundles
-        assert (BUILT / name).read_bytes() == (source / name).read_bytes()
-
-
-def test_the_pages_run_only_their_own_scripts(office):
-    web = create_app(office.service).test_client()
-    for page in ("/wallet/", "/wallet/recover.html"):
-        answer = web.get(page, headers={"Host": "localhost"})
-        policy = answer.headers["Content-Security-Policy"]
-        assert answer.status_code == 200 and "unsafe" not in policy and "script-src 'self'" in policy
-    assert "'sha256-" in policy and TOKEN in answer.text
-    assert (
-        web.get("/wallet/?x=1", headers={"Host": "127.0.0.1:4310"}).headers["Location"]
-        == "http://localhost:4310/wallet/?x=1"
-    )
-    assert web.get("/wallet/other.js").status_code == 404
-    link = office.service.invite(office.user("ben"), STEEL)
-    page = web.get(f"/supplier/{link}").text
-    assert f'href="/wallet/#{link}"' in page and "I already have a Stellar wallet" in page
-    assert web.post("/wallet/api/relay", json={}).status_code == 400

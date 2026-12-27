@@ -56,18 +56,17 @@ class Wallets:
         }
 
     def for_invite(self, token):
-        """What a private link has reached: create, making, backup, link or change."""
+        """What a private link has reached: create, making or link."""
         invite, supplier = self.service.invited(token)
         wallet = self._settled(invite["passkey"])
         if not wallet:
             step = "create"
         elif not wallet["address"]:
             step = "making"
-        elif not wallet["skipped_backup"] and not self.ledger.has_backup(wallet["address"]):
-            step = "backup"
         else:
-            step = "change" if self.ledger.payee(bytes.fromhex(supplier["payee_hash"])) else "link"
-        return self._shown(wallet, step) | {"supplier": supplier["name"]}
+            step = "link"
+        paid_at = self.ledger.payee(bytes.fromhex(supplier["payee_hash"]))
+        return self._shown(wallet, step) | {"supplier": supplier["name"], "paid_at": paid_at or ""}
 
     def for_passkey(self, passkey):
         """The wallet that a passkey opens, without a private link."""
@@ -138,11 +137,6 @@ class Wallets:
             wallet = self._row(passkey)
         return wallet
 
-    def skip_backup(self, token):
-        invite, supplier = self.service.invited(token)
-        self.store.run("UPDATE wallets SET skipped_backup=1 WHERE passkey=?", invite["passkey"])
-        self.store.note(f"supplier {supplier['name']}", "chose a wallet without a backup")
-
     # ---- Paying the fee ----
 
     def pay_fee(self, func, auth, token=None):
@@ -154,6 +148,8 @@ class Wallets:
         company = self.ledger.company_addresses()
         if any(passkeys.signer_of(entry) in company | {None} for entry in entries):
             raise Problem("A supplier's request cannot use the company's keys.")
+        if token and self.service.is_used(token):
+            token = None  # the page goes on with the wallet that the link made
         if token and not self._settled(self.service.invited(token)[0]["passkey"]):
             return self._create(token, func, entries)
         wallet, what = self._allowed(func, company)

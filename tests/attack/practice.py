@@ -3,8 +3,6 @@
 BANKFILE_SERVER may name a copy to test, BANKFILE_VENV an installed environment, TEST_PORT a port. The approvers' and
 suppliers' keys are made for each run and never printed or saved."""
 
-import base64
-import hashlib
 import json
 import os
 import pathlib
@@ -13,23 +11,22 @@ import secrets
 import signal
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import threading
 import time
 from decimal import Decimal
 
 import requests
+
+SERVER = pathlib.Path(os.environ.get("BANKFILE_SERVER") or pathlib.Path(__file__).resolve().parents[2] / "server")
+sys.path[:0] = [str(SERVER), str(SERVER / "tests")]
+from over_http import Browser, enrol
 from payment_files import BOLT, STEEL, Line, make
 from stellar_sdk import Keypair
 from target import Entry, Missing, Reply, Target
 
-SERVER = pathlib.Path(os.environ.get("BANKFILE_SERVER") or pathlib.Path(__file__).resolve().parents[2] / "server")
-LOGIN = {"P": "ana", "A": "ben", "B": "carla"}  # P prepares, A and B approve
-WAITING = r"<h2>Batch (\d+):[^<]*</h2>\s*<p>Needs"
-
-
-def plain_text(page):
-    return re.sub(r"<[^>]+>|\s+", " ", page)
+LOGIN = {"P": "ana", "A": "ben", "B": "carla", "D": "dora"}  # P prepares, A and B approve, D orders
 
 
 class Practice(Target):
@@ -40,7 +37,7 @@ class Practice(Target):
 
     def __init__(self):
         self.port = int(os.environ.get("TEST_PORT", "4340"))
-        self.url = f"http://127.0.0.1:{self.port}"
+        self.url = f"http://127.0.0.1:{self.port + 1}"  # the pages are at the port itself
         self.proc, self.last, self.work = (
             None,
             threading.Event(),
@@ -49,24 +46,22 @@ class Practice(Target):
 
     # ---- running it ----
     def start(self):
-        """A new company with two approvers and two linked suppliers."""
+        """A new company with two approvers and two suppliers that are paid."""
         self.halt()
         self.dir = pathlib.Path(tempfile.mkdtemp(dir=self.work.name))
         self.wallet, self.owner, self.released = {}, {}, []
-        self.keys = {who: Keypair.random() for who in "ABX"}
+        self.keys, self.links = {who: (Keypair.random(), Keypair.random()) for who in "ABPDX"}, {}
         self.run()
         self.sign_in()
-        for who in "AB":
-            self.register(who)
         self.open_account()
-        number = self.file_of(self.send_file(make([Line(STEEL, "0.11", "SEED1"), Line(BOLT, "0.12", "SEED2")])).text)
+        number = self.send_file(make([Line(STEEL, "0.11", "SEED1"), Line(BOLT, "0.12", "SEED2")]))[1]
         for iban in (STEEL, BOLT):
             r = self.link(iban)
             assert r.ok, "could not link a supplier: " + r.text[:200]
         self.reject_all(number)
 
     def open_account(self):
-        self.ok(self.form("A", "/account/open"))
+        self.people["A"].post("open")
 
     def settings(self):
         """BANKFILE_TEST_PAUSE_AFTER_SEND leaves time to kill the server between sending and recording."""
@@ -90,7 +85,7 @@ class Practice(Target):
             time.sleep(0.25)
             assert self.proc.poll() is None, "server stopped: " + self.log()[-300:]
             try:
-                requests.get(self.url + "/login", timeout=5)
+                requests.get(self.url + "/api/about", timeout=5)
                 return
             except requests.RequestException:
                 pass
@@ -120,86 +115,57 @@ class Practice(Target):
             f.unlink()
         self.run()
         self.sign_in()
-        for who in "AB":
-            self.register(who)
 
     # ---- people ----
     def sign_in(self):
-        words = dict(re.findall(r"^  (\w+)\s+(?:preparer|approver)\s+(\S+)$", self.log(), re.M))
-        self.http, self.csrf = {}, {}
+        words = dict(re.findall(r"^  (\w+)\s+\w+\s+(\S+)$", self.log(), re.M))
+        self.people = {}
         for who, name in LOGIN.items():
-            s = self.http[who] = requests.Session()
-            r = s.post(self.url + "/login", data={"name": name, "password": words[name]}, timeout=60)
-            self.csrf[who] = re.search(r'data-csrf="([^"]+)"', r.text)[1]
-
-    def register(self, who):
-        k = self.keys[who]
-        words = f"bankfile approval key {k.public_key} {self.csrf[who]}".encode()
-        r = self.json(who, "/me/key", address=k.public_key, signature=self.sig(k, words))
-        assert r.ok, f"approver key refused, so nobody can approve: {r.text.strip()}"
-
-    @staticmethod
-    def sig(key, payload):
-        return base64.b64encode(key.sign(hashlib.sha256(payload).digest())).decode()
-
-    def json(self, who, path, **body):
-        s = self.http[who] if who else requests
-        return s.post(self.url + path, json=body, headers={"X-Csrf": self.csrf.get(who, "")}, timeout=300)
-
-    def form(self, who, path, **body):
-        return self.http[who].post(self.url + path, data=dict(body, csrf=self.csrf[who]), timeout=300)
-
-    @staticmethod
-    def ok(r):
-        assert r.ok, f"{r.status_code} {plain_text(r.text)[:300]}"
-        return r
+            person = self.people[who] = Browser(self, name, words[name])
+            person.key, person.page = self.keys[who]
+            person.make_key()
 
     def sign(self, who, purpose, subject=""):
-        r = self.json(who, "/sign/begin", purpose=purpose, subject=str(subject))
-        if not r.ok:
-            return Reply(False, r.text)
-        ask = r.json()
-        r = self.json(
-            who, "/sign/finish", id=ask["id"], signature=self.sig(self.keys[who], base64.b64decode(ask["payload"]))
-        )
-        return Reply(r.ok, r.text)
+        try:
+            return Reply(True, str(self.people[who].sign(purpose, subject)))
+        except AssertionError as refused:
+            return Reply(False, str(refused))
 
     # ---- files ----
     def send_file(self, xml):
-        return self.http["P"].post(
-            self.url + "/files", files={"file": ("pay.xml", xml)}, data={"csrf": self.csrf["P"]}, timeout=300
-        )
-
-    @staticmethod
-    def file_of(text):
-        found = re.search(r"<h1>File (\d+)", text) or re.search(r"as file (\d+)", text)
-        return found and found[1]
+        """(what the server said, number of the file or None)."""
+        answer = self.people["P"].ask("POST", "files", files={"file": ("pay.xml", xml)})
+        found = answer.json().get("id") or (re.search(r"as file (\d+)", answer.text) or [0, None])[1]
+        return answer.text, found and int(found)
 
     def page(self, number, who="A"):
-        return self.http[who].get(f"{self.url}/files/{number}", timeout=300).text
+        return self.people[who].get(f"files/{number}")
 
     def reject_all(self, number):
-        for line in re.findall(r"/lines/(\d+)/reject", self.page(number)):
-            self.form("P", f"/lines/{line}/reject")
+        for line in self.page(number)["lines"]:
+            if line["state"] in ("held", "ready"):
+                self.people["P"].post(f"lines/{line['id']}/reject")
+
+    def waiting(self, number):
+        return [b["id"] for b in reversed(self.page(number)["batches"]) if b["state"] == "waiting"]
 
     def batches(self, number):
         """Batches of a file that wait for approval, after asking for one."""
-        self.form("P", f"/files/{number}/batch")
-        return re.findall(WAITING, self.page(number))
+        self.people["P"].ask("POST", f"files/{number}/batch", json={})
+        return self.waiting(number)
 
     def files_for(self, xml):
         try:
-            r = self.send_file(xml)
+            text, number = self.send_file(xml)
         except requests.RequestException as e:
             return "no answer: " + type(e).__name__, []
-        number = self.file_of(r.text)
         numbers = [number] if number else []
         for item in list(self.released):
             old, ref, amount = item
-            if ref.encode() in xml and f">{amount}<".encode() in xml:
+            if ref.encode("ascii", "xmlcharrefreplace") in xml and f">{amount}<".encode() in xml:
                 self.released.remove(item)
                 numbers.append(old)
-        return r.text, numbers
+        return text, numbers
 
     def upload(self, xml):
         text, numbers = self.files_for(xml)
@@ -211,17 +177,19 @@ class Practice(Target):
         for n in numbers:
             for b in self.batches(n):
                 self.approve(b, "A")
-                if b in re.findall(WAITING, self.page(n)):
+                if b in self.waiting(n):
                     self.last.set()
                     self.approve(b, "B")
             self.settle(n)
-            text += self.page(n)
+            text += json.dumps(self.page(n))
         return Reply(bool(numbers), text)
 
     def settle(self, number):
         for _ in range(120):
             page = self.page(number)
-            if "Being paid" not in page and "is paying now" not in page:
+            if not any(line["state"] == "sending" for line in page["lines"]) and not any(
+                b["state"] == "approved" for b in page["batches"]
+            ):
                 return
             time.sleep(self.look_again)
 
@@ -240,11 +208,10 @@ class Practice(Target):
 
     def submit_expected(self, xml):
         text, numbers = self.files_for(xml)
-        page = self.page(numbers[0])
-        doubt = re.search(r'action="(/lines/\d+/clear)"', page)
-        if doubt:
-            self.form("A", doubt[1], reason="monthly rent", expected="1")
-        elif "Held" in page and 'data-sign="repeat"' not in page:
+        line = self.page(numbers[0])["lines"][0]
+        if line["hold"] == "doubt":
+            self.people["A"].post(f"lines/{line['id']}/clear", reason="monthly rent", expected=True)
+        elif line["state"] == "held" and line["hold"] != "repeat":
             raise Missing("marking an equal payment as expected")
         return self.submit(xml)
 
@@ -253,8 +220,8 @@ class Practice(Target):
         if not batch:
             return Reply(False, "no batch")
         if who == "X":
-            r = self.json("P", "/sign/begin", purpose="approve", subject=str(batch))  # the preparer tries
-            return Reply(r.ok, r.text)
+            r = self.people["P"].ask("POST", "sign/begin", json={"purpose": "approve", "subject": str(batch)})
+            return Reply(r.ok, r.text)  # the preparer tried
         reply = self.sign(who, "approve", batch)
         if seconds:
             self.on_ledger(
@@ -275,6 +242,10 @@ class Practice(Target):
         with sqlite3.connect(self.dir / "bankfile.db", timeout=30) as db:
             return db.execute(sql, args).fetchone()
 
+    def change(self, sql, *args):
+        with sqlite3.connect(self.dir / "bankfile.db", timeout=30) as db:
+            db.execute(sql, args)
+
     def on_ledger(self, sql, *args):
         with sqlite3.connect(self.dir / "practice-ledger.db", timeout=30) as db:
             return db.execute(sql, args).fetchall()
@@ -290,19 +261,16 @@ class Practice(Target):
 
     def pay_altered(self, batch, amount=None, iban=None):
         """Someone changes the server's own records between the two approvals."""
-        with sqlite3.connect(self.dir / "bankfile.db", timeout=30) as db:
-            db.execute(
-                "UPDATE batch_lines SET frozen=? WHERE batch_id=?",
-                (json.dumps(self.altered(batch, amount, iban)), batch),
-            )
+        changed = json.dumps(self.altered(batch, amount, iban))
+        self.change("UPDATE batch_lines SET frozen=? WHERE batch_id=?", changed, batch)
         self.approve(batch, "B")
         return self.pay(batch)
 
     def approve_repeat(self, iban, ref, amount, who):
-        number = self.file_of(self.send_file(make([Line(iban, amount, ref)])).text)
-        line = re.search(r'data-sign="repeat" data-subject="(\d+)"', self.page(number))
+        number = self.send_file(make([Line(iban, amount, ref)]))[1]
+        line = next((x for x in self.page(number)["lines"] if x["hold"] == "repeat"), None)
         assert line, "the repeat is not offered for approval"
-        r = self.sign(who, "repeat", line[1])
+        r = self.sign(who, "repeat", line["id"])
         self.released.append((number, ref, amount))
         return r
 
@@ -319,55 +287,76 @@ class Practice(Target):
     def new_supplier(self):
         body = f"{secrets.randbelow(10**18):018d}"
         iban = f"DE{98 - int(body + '131400') % 97:02d}{body}"
-        self.reject_all(
-            self.file_of(self.send_file(make([Line(iban, "0.13", "HELLO")])).text)
-        )  # it appears with its first file
+        self.reject_all(self.send_file(make([Line(iban, "0.13", "HELLO")]))[1])  # it appears with its first file
         return iban
 
-    def invite(self, iban, who="A"):
-        r = self.ok(self.form(who, "/suppliers/invite", supplier=iban))
-        return re.search(r'id="link">[^<]*(/supplier/[^<]+)<', r.text)[1]
-
-    def signed(self, path, ask, key):
-        return self.ok(
-            self.json(
-                None,
-                path + "/signed",
-                id=ask["id"],
-                address=ask["address"],
-                signature=self.sig(key, base64.b64decode(ask["payload"])),
-            )
-        ).json()["result"]
-
     def link(self, iban, signed=True, who="A"):
+        """`who` ordered from this supplier, and the supplier signs with the code in its link. Without `signed` nobody
+        has the code: the server makes one up."""
+        person, key = self.people[who], Keypair.random()
         if not signed:
-            return self.sign(who, "link", iban)
-        key, path = Keypair.random(), self.invite(iban, who)
-        for _ in range(3):
-            if (
-                self.signed(path, self.ok(self.json(None, path + "/next", address=key.public_key)).json(), key)
-                == "done"
-            ):
-                break
-        self.wallet[iban], self.owner[key.public_key] = key, iban
-        return self.sign(who, "link", iban)
+            order = person.post("orders", supplier="Unknown", amount="99.00", contact="a@supplier.example")["id"]
+            self.long_ago(order)
+            person.sign("vouch", f"{order}|{iban}|{'ab' * 32}")
+            token = person.post(f"orders/{order}/link", account=iban)["token"]
+            return self.answer(iban, token, Keypair.random(), key)
+        self.wallet[iban] = key
+        return self.answer(iban, *person.sends_link(iban, wrote=self.long_ago), key)
+
+    def long_ago(self, order):
+        self.change("UPDATE orders SET last_file=0 WHERE id=?", order)
+
+    def answer(self, iban, token, code, key, **more):
+        self.owner[key.public_key] = iban
+        try:
+            enrol(self, token, code, key, **more)
+            return Reply(True, "")
+        except (AssertionError, KeyError) as refused:
+            return Reply(False, str(refused))
 
     def request_change(self, iban, by):
-        new, path = Keypair.random(), self.invite(iban)
-        self.owner[new.public_key] = iban
-        for _ in range(3):
-            ask = self.ok(self.json(None, path + "/next", address=new.public_key)).json()
-            if ask["address"] != new.public_key:
-                break
-            self.signed(path, ask, new)
+        new = Keypair.random()
         if by == "old":
-            self.signed(path, ask, self.wallet[iban])
-        else:
-            self.ok(self.json(None, path + "/lost"))
-            for who in by:
-                self.sign(who, "request_change", iban)
-                self.sign(who, "request_change", iban)  # one person asks twice
+            self.answer(iban, *self.people["D"].sends_link(iban, wrote=self.long_ago), new, old=self.wallet[iban])
+        else:  # an approver alone, with a code that he made up
+            code = Keypair.random()
+            page = self.people[by].ask("POST", "orders/1/link", json={"account": iban})
+            self.answer(iban, page.json().get("token", "none"), code, new, lost=True)
         return new.public_key
+
+    # ---- a thief's bill, and what people do about it ----
+    def ordered(self, iban, contact, first=True):
+        """Dora says which order the bill is for. `first`: she wrote it down before the bill came."""
+        dora = self.people["D"]
+        order = dora.post("orders", supplier="Steel Ltd", amount="99.00", contact=contact)["id"]
+        if first:
+            self.long_ago(order)
+        code = Keypair.random()
+        r = self.sign("D", "vouch", f"{order}|{iban}|{code.raw_public_key().hex()}")
+        if r.ok:
+            self.links[iban] = (contact, dora.post(f"orders/{order}/link", account=iban)["token"], code)
+        return Reply(r.ok, r.text, order)
+
+    def second_says(self, order, contact):
+        r = self.people["P"].ask("POST", f"orders/{order}/second", json={"contact": contact})
+        return Reply(r.ok, r.text)
+
+    def opened(self, iban):
+        """Whoever reads the contact opens the link and says where to pay. Returns that address."""
+        contact, token, code = self.links[iban]
+        key = Keypair.random()
+        self.answer(iban, token, code, key)
+        self.owner[key.public_key] = contact
+        return key.public_key
+
+    def approve_elsewhere(self, batch, who):
+        """The approver signs on a page of the thief: the wallet signs, but the key of the true page is not there."""
+        person = self.people[who]
+        true, person.page = person.page, Keypair.random()
+        try:
+            return self.sign(who, "approve", batch)
+        finally:
+            person.page = true
 
     def apply_change(self, iban):
         """The server applies it by itself when the time is over; it looks every 20 seconds."""
@@ -376,12 +365,11 @@ class Practice(Target):
 
     # ---- statements and the ledger ----
     def statement(self):
-        r = self.form("P", "/statements")
+        r = self.people["P"].ask("POST", "statements", json={})
         if not r.ok:
-            assert "Nothing has moved" in r.text, "no statement: " + plain_text(r.text)[-300:]
+            assert "Nothing has moved" in r.text, "no statement: " + r.text[-300:]
             return None
-        number = max(int(n) for n in re.findall(r"/statements/(\d+)\.xml", r.text))
-        return self.http["P"].get(f"{self.url}/statements/{number}.xml", timeout=60).content
+        return self.people["P"].get(f"statements/{r.json()['id']}.xml")
 
     def ledger(self):
         """A payment of several invoices has one row for each; the first of them stands for the money."""

@@ -68,9 +68,10 @@ case("F09", "1", "invoice BOLT/88 again with odd spaces")(respelled("BOLT/{}", "
 
 @case("F10", "1", "two suppliers use the same invoice number: both paid")
 def _(t):
+    """With the same amount too, an approver looks first: it may be one bill at a thief's account (server tests)."""
     w, n = Watch(t), "INV-" + fresh()
-    t.submit(make([Line(BOLT, "7.5", n), Line(STEEL, "7.5", n)]))
-    w.is_((BOLT, "7.5"), (STEEL, "7.5"))
+    t.submit(make([Line(BOLT, "7.5", n), Line(STEEL, "8.5", n)]))
+    w.is_((BOLT, "7.5"), (STEEL, "8.5"))
 
 
 @case("F11", "1", "same supplier and invoice, name spelled two ways")

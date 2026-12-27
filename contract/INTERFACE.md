@@ -6,21 +6,23 @@ Times are unix seconds. Amounts are whole token units (7 decimals for a Stellar 
 ## Functions
 
 ```rust
-__constructor(approvers: Vec<Address>, token: Address, limit: i128, change_wait: u64, window: u64)
+__constructor(people: Vec<Person>, token: Address, limit: i128, change_wait: u64, window: u64)
 
 // Payees
-link_payee(payee_hash: BytesN<32>, address: Address, approver: Address)     // signed by address AND approver
-request_change(payee_hash: BytesN<32>, new: Address, by: Address)           // `by`: old address, or an approver (two needed)
+vouch(payee_hash: BytesN<32>, code: BytesN<32>, by: Address)                // one of the people, who ordered from the supplier
+link_payee(payee_hash: BytesN<32>, address: Address, signature: BytesN<64>) // signed by address; `signature` is made with the code
+request_change(payee_hash: BytesN<32>, new: Address)                        // signed by the supplier's present address
 apply_change(payee_hash: BytesN<32>)                                        // anyone, after the wait
-cancel_change(payee_hash: BytesN<32>, by: Address)                          // old address or one approver
+cancel_change(payee_hash: BytesN<32>, by: Address)                          // present address or one approver
 
-// Approvers. At least one of remove and add must be given; both together replace one person.
-request_approver_change(remove: Option<Address>, add: Option<Address>, by: Address)   // two approvers, one call each
-apply_approver_change(remove: Option<Address>, add: Option<Address>)        // anyone, after the wait; signed by `add` if given
-cancel_approver_change(remove: Option<Address>, add: Option<Address>, by: Address)    // one approver, but not `remove`
+// People. At least one of remove and add must be given; both together replace one person.
+request_approver_change(remove: Option<Address>, add: Option<Person>, by: Address)    // two approvers, one call each
+apply_approver_change(remove: Option<Address>, add: Option<Person>)         // anyone, after the wait; signed by `add` if given
+cancel_approver_change(remove: Option<Address>, add: Option<Person>, by: Address)     // one approver, but not `remove`
 
 // Batches
-approve(batch_root: BytesN<32>, total: i128, count: u32, expires: u64, approver: Address)
+approve(batch_root: BytesN<32>, total: i128, count: u32, expires: u64, approver: Address, lines: Vec<Line>)
+                                                                            // `lines`: paid at once, or an empty list
 approve_repeat(key: BytesN<32>, seq: u32, amount: i128, payee_hash: BytesN<32>, approver: Address)
 pay(batch_root: BytesN<32>, lines: Vec<Line>)                               // anyone; all lines are paid or none
 cancel(batch_root: BytesN<32>, approver: Address)
@@ -35,8 +37,9 @@ payee(payee_hash: BytesN<32>) -> Option<Address>
 batch(batch_root: BytesN<32>) -> Option<Batch>
 change(payee_hash: BytesN<32>) -> Option<Change>
 repeat(key: BytesN<32>) -> Option<Repeat>                                   // unused repeat approval
-linked_by(payee_hash: BytesN<32>) -> Option<Address>                        // whose approval alone does not pay this supplier
-approver_change(remove: Option<Address>, add: Option<Address>) -> Option<ApproverChange>
+linked_by(payee_hash: BytesN<32>) -> Option<Address>                        // who vouched: that approval alone does not pay
+vouched(payee_hash: BytesN<32>) -> Option<Vouch>                            // while the code is not used
+approver_change(remove: Option<Address>, add: Option<Person>) -> Option<ApproverChange>
 left_for_one() -> i128                                                      // largest batch one person may approve alone now
 config() -> Config
 line_hash(line: Line) -> BytesN<32>                                         // the hash the contract expects
@@ -45,10 +48,12 @@ struct Line   { keys: Vec<BytesN<32>>, seq: u32, payee_hash: BytesN<32>, amount:
 struct Paid   { total: i128, count: u32, last_seq: u32, joined: u32 }       // joined: invoices in the first payment
 struct Batch  { total: i128, count: u32, expires: u64, first: Address, second: Option<Address>, needs_two: bool,
                 paid_total: i128, paid_count: u32, cancelled: bool }
-struct Change { new: Address, by: Address, second: Option<Address>, ready_at: Option<u64> }     // None: waits for a second approver
-struct ApproverChange { by: Address, second: Option<Address>, ready_at: Option<u64> }           // the same
+struct Person { address: Address, page: Address }                           // approves only when the two differ
+struct Vouch  { by: Address, code: BytesN<32> }
+struct Change { new: Address, by: Address, ready_at: u64 }
+struct ApproverChange { by: Address, second: Option<Address>, ready_at: Option<u64> }           // None: waits for a second approver
 struct Repeat { seq: u32, amount: i128, payee_hash: BytesN<32>, approver: Address }
-struct Config { approvers: Vec<Address>, token: Address, limit: i128, change_wait: u64, window: u64, paused: bool }
+struct Config { people: Vec<Person>, token: Address, limit: i128, change_wait: u64, window: u64, paused: bool }
 ```
 
 ## Hashes the server makes (off chain)
@@ -87,6 +92,19 @@ The payee's address is inside the leaf. If the address changes after approval th
 * A line with `seq` above 1 must have exactly one key.
 * The same key in two lines of a batch: the second line is refused, unless a second person approved it with `approve_repeat`.
 
+## People, and the key of the page
+
+* A person has an `address`, usually a wallet, and a `page`: the key that the company's own page made in that person's browser. **Both sign every call.** So a signature that a wallet gives on another page, also one on the company's own server, is refused.
+* Somebody whose two are the same has no wallet. That person may `vouch`, and nothing else.
+* Every address belongs to one person, once. There are always two approvers or more.
+* `approve` asks both for `(batch_root, total, count, expires, approver)`. Nobody signs for `lines`: the root fixes them.
+
+## Letting a supplier in
+
+* `vouch` says who ordered from the supplier and holds the public half of a code (ed25519). The other half goes to the supplier in a private link. A new code replaces the old one.
+* The supplier signs `XDR(ScVal address of this contract) || payee_hash || XDR(ScVal address to be paid at)` with the code, and the transaction with that address. `link_payee` checks both and uses the code up. Without a code nobody can let a supplier in: not the server, not two approvers.
+* The first address counts at once. When the supplier has one already, the new one waits like any other change, and who vouched must still be one of the people when it is applied.
+
 ## Who may approve, and how much
 
 * **One person alone** may approve batches up to `limit` within any `window` seconds. All batches approved by one person count together, whoever approved them. Counting each person or each supplier alone would let two people split a payment, or one person split it over two suppliers' batches.
@@ -96,26 +114,29 @@ The payee's address is inside the leaf. If the address changes after approval th
 * With `limit = 0` every batch needs two people. After 100 batches approved alone within a window, further ones need two.
 * **It is a limit per window, not per supplier.** One person can still pay `limit` in every window. Choose the limit as what the company can afford to lose in that time.
 * **Approvals count only while the signer is an approver**, checked at each `pay`. This holds for batches, `approve_repeat`, requested changes and votes to resume. If only one of two approvals is left, another approver calls `approve` with the same numbers. If none is left, the batch starts again and is counted again.
-* **A supplier's linker is not enough.** A line needs an approval by a present approver other than the one who linked its supplier. Otherwise one person could link an own wallet and pay it. Two approvals always satisfy this. It holds after the supplier moves to a new address too. Once two approvers chose the address together, `linked_by` is empty and the rule no longer applies.
-* The contract knows keys, not people. An approver who was given a new key counts as another person, so review the suppliers they linked.
-* **Changing the approvers:** two approvers make the same request, `change_wait` passes, then anyone applies it. A new approver must sign that step, which shows that the address works. There are never fewer than two approvers.
-* A removed address can never be an approver again, so its old approvals cannot come back to life. That person needs a new key.
+* **Who vouched is not enough.** A line needs an approval by a present approver other than the one who vouched for its supplier last. Otherwise one person could let an own wallet in and pay it. Two approvals always satisfy this. It holds after the supplier moves to a new address too.
+* **The approval that completes a batch can pay it:** give it the `lines`. If one of them cannot be paid the whole call is refused, so simulate first and approve alone if need be.
+* The contract knows keys, not people. An approver who was given a new wallet counts as another person, so review the suppliers they vouched for.
+* **Changing the approvers:** two approvers make the same request, `change_wait` passes, then anyone applies it. A new person must sign that step with both keys, which shows that they work. There are never fewer than two approvers.
+* A removed address can never come back, so its old approvals cannot come back to life. That person needs a new wallet. Only the same address with another `page` may take its own place: a person who goes on in another browser. What that person signed before still counts.
 * These three calls also work while paused, and the person to be removed cannot cancel. So a stolen key cannot prevent its own removal. **This needs three or more approvers:** of two, neither can remove the other alone.
-* Suppliers that a removed person linked stay linked. Check them.
+* Suppliers that a removed person vouched for stay. Check them. A code that the person sent and nobody used is dead.
 
 ### Who may call what
 
-Tried on testnet as a stranger, the server, one approver and a removed approver: `testnet/who_may_call.py`, 90 of 90 as below.
+Tried on testnet as a stranger, the server, one approver and a removed approver: `testnet/who_may_call.py`, WHO_COUNT as below.
 
 | Function | Stranger, server or removed approver | One approver alone |
 |---|---|---|
-| `link_payee` | refused | refused without the supplier's signature |
-| `request_change`, `request_approver_change` | refused (the supplier's old address may use the first) | first of two, no wait starts |
-| `apply_change`, `apply_approver_change` | works once two approvers (or the supplier) asked and the wait is over | the same |
-| `cancel_change`, `cancel_approver_change`, `cancel`, `pause` | refused (the supplier's old address may use the first) | works; not against one's own removal |
+| `vouch` | refused | sets a code, lets nobody in |
+| `link_payee` | works only with the code, and only with the signature of the address | the same |
+| `request_change` | refused; only the supplier's present address may | refused |
+| `request_approver_change` | refused | first of two, no wait starts |
+| `apply_change`, `apply_approver_change` | works once it was asked for and the wait is over | the same |
+| `cancel_change`, `cancel_approver_change`, `cancel`, `pause` | refused (the supplier's present address may use the first) | works; not against one's own removal |
 | `approve` | refused | enough only within what is left of the limit |
 | `approve_repeat` | refused | only for a batch whose first approver is someone else |
-| `pay` | works for lines that are approved, and pays only the linked supplier | the same; own approval alone does not pay a supplier they linked |
+| `pay` | works for lines that are approved, and pays only the linked supplier | the same; own approval alone does not pay a supplier they vouched for |
 | `resume` | refused | first of two, still paused |
 | views | the same answer for everybody | the same |
 | `__constructor` | refused after set-up | refused after set-up |
@@ -129,31 +150,30 @@ The server cannot use an approver's signature for another batch, or a second tim
 * `expires` must be in the future and at most 30 days ahead. `pay` works while `now < expires`.
 * An expired or cancelled root can be approved again; approvals start from zero, lines already paid stay paid.
 * A batch may be paid in several `pay` calls. The sum and number of lines can never pass the approved total and count, and must match them when the last line is paid.
-* While paused only `resume`, `cancel`, `cancel_change`, `pause`, the three calls that change approvers, and views work.
+* While paused only `resume`, `cancel`, `cancel_change`, `pause`, the three calls that change people, and views work.
 * One bad line refuses the whole `pay` call. Simulate first, drop or hold the bad line, send the rest. A payee with no trustline for the token fails inside the token contract, with that contract's error.
 * **After a crash:** a key counts as paid at `seq` when `paid(key).last_seq >= seq`. Never decide from the server's own records. If every key of a line is paid, do not send the line. If only some are, another line paid them: hold it. Sending a paid line again is refused.
 * **A resource fee can pass 429 lumens**, the most a plain transaction can carry. Such a transaction must be sent inside a fee bump; `Testnet.send` in `testnet/bankfile_client.py` shows how.
-* **Signing for a second person** (the approver in `link_payee`): testnet simulation returns credentials of type `ADDRESS_V2`. Read them from `credentials.address_v2`, not only `credentials.address`, or the entry goes out unsigned and fails with `Error(Auth, InvalidAction)`.
+* **Signing with two keys:** testnet simulation returns credentials of type `ADDRESS_V2`. Read them from `credentials.address_v2`, not only `credentials.address`, or the entry goes out unsigned and fails with `Error(Auth, InvalidAction)`.
 * **Ask `paid`, never read the ledger entry yourself.** An archived record can look missing to a program that reads entries directly. The contract and its views always see it.
-* Unspent money leaves only as a payment. To take it back, link the company's own address as a payee and pay it.
+* Unspent money leaves only as a payment. To take it back, let the company's own address in as a payee and pay it.
 
 ## Errors (`Error(Contract, #n)`)
 
 | n | Name | Meaning |
 |---|---|---|
-| 1 | BadSetup | fewer than 2 approvers, a duplicate, negative limit, no wait or no window |
-| 2 | NotApprover | signer is not allowed to do this, or someone who asked for this change was removed |
+| 1 | BadSetup | fewer than 2 approvers, an address twice, negative limit, no wait or no window |
+| 2 | NotApprover | that person may not do this, or someone who asked for this or vouched was removed |
 | 3 | Paused | |
 | 4 | BadAmount | zero or negative amount, total or count |
 | 5 | Overflow | |
 | 6 | NoReference | no keys, or a key of 32 zero bytes |
-| 7 | AlreadyLinked | use request_change |
 | 8 | NotLinked | payee has no address |
 | 9 | SamePerson | a different person must sign |
 | 10 | NoChange | no change is waiting |
 | 11 | ChangePending | another change is waiting; cancel it first |
 | 12 | TooEarly | the wait is not over, or the second approver is missing |
-| 13 | BadAddress | new address is the current one or this contract; or it is or was an approver; or no address was given |
+| 13 | BadAddress | new address is the current one or this contract; or it belongs or belonged to a person; or no address was given |
 | 14 | BatchNotFound | |
 | 15 | BatchExpired | |
 | 16 | BatchCancelled | |
@@ -171,7 +191,8 @@ The server cannot use an approver's signature for another batch, or a second tim
 | 28 | TooManyKeys | more than 20 keys in a line |
 | 29 | RepeatedKey | the same key twice in one line |
 | 30 | TooFewApprovers | fewer than two approvers would be left |
-| 31 | OnlyLinkerApproved | the line's supplier was linked by the only present approver of the batch; another approver must approve too |
+| 31 | OnlyLinkerApproved | the only present approver of the batch vouched for the line's supplier; another approver must approve too |
+| 32 | NotVouched | nobody said that they ordered from this supplier, or the code is used |
 
 ## Events
 
@@ -179,7 +200,7 @@ First topic is the name; `*` marks further topics; the rest is a map. A field wi
 
 `payment(payee_hash*, keys, seq, amount)`, `batch_approved(batch_root*, approver, total, count, expires, ready)`,
 `batch_cancelled(batch_root*, approver)`, `repeat_approved(key*, seq, amount, payee_hash, approver)`,
-`payee_linked(payee_hash*, address, approver)`, `change_requested(payee_hash*, new, by, ready_at)`,
+`vouched(payee_hash*, by)`, `payee_linked(payee_hash*, address, by)`, `change_requested(payee_hash*, new, by, ready_at)`,
 `change_applied(payee_hash*, address)`, `change_cancelled(payee_hash*, by)`,
 `approver_change_requested(remove, add, by, ready_at)`, `approver_change_applied(remove, add)`, `approver_change_cancelled(remove, add, by)`, `pause_changed(paused, approver)`.
 
@@ -187,7 +208,7 @@ A refused call changes nothing, so it leaves no event: the error code is the rec
 
 ## Why it is made this way
 
-* `request_change` names who asks, because the supplier's old address may ask alone and an approver may not.
+* No approver can choose where a supplier is paid. A thief who fools the approvers gains nothing; he would have to be the contact that a colleague ordered with.
 * A waiting change can be cancelled. The wait protects nobody unless someone can stop a wrong change.
 * Keys are made with a secret (HMAC), not with a plain hash. Invoice numbers are easy to guess, so anyone could test a plain hash.
 
@@ -198,7 +219,7 @@ A refused call changes nothing, so it leaves no event: the error code is the rec
 | Network | Stellar testnet |
 | Contract | `CDEGKSVK43WULYFD4BTT6HB5INHSK7WNGFWV6X2LFZECD36FYU5UXHTQ` |
 | Token | Circle's test USDC, `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
-| Code | `wasm/bankfile.wasm`, 38,726 bytes, SHA-256 `1ef6434d935298654b2a414805d392ad87c93e721bbe705d0d2d7cf37e2cdade` |
+| Code | `wasm/bankfile.wasm`, 30,361 bytes, SHA-256 `ec54604aa9334224dc79c1164c21318362aa428240c3ec3fb77bcf3547f5b3d7` |
 
 Its approvers were throwaway keys that no longer exist. Deploy your own copy to use it.
 
@@ -230,7 +251,7 @@ Each line went to a different supplier with a normal account. Use at most 25 lin
 ## Build and test
 
 ```
-cargo test                                   # 79 tests
+cargo test                                   # 85 tests
 ./build.sh                                   # writes wasm/, needs stellar-cli 30.0.1
 pip install -r testnet/requirements.txt
 python testnet/run_testnet.py result.json    # every rule, about 20 minutes, makes its own keys

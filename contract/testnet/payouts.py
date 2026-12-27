@@ -78,7 +78,7 @@ class Payouts:
             sender,
             wasm,
             [
-                scval.to_vec([_address(a) for a in approvers]),
+                scval.to_vec([net.person(a) for a in approvers]),
                 _address(token),
                 scval.to_int128(alone),
                 scval.to_uint64(wait),
@@ -110,16 +110,13 @@ class Payouts:
             giver, self.token, "transfer", [_address(giver), _address(self.contract), scval.to_int128(amount)]
         )[0]
 
-    def link(self, payee: str, person: Keypair, approver: Keypair) -> str:
-        """Ties the name you use for a payee to that person's address. Both sign. The approver cannot pay this payee alone."""
-        return self._call(
-            person,
-            "link_payee",
-            scval.to_bytes(self._payee(payee)),
-            _address(person),
-            _address(approver),
-            cosigners={approver.public_key: bf.sign_as(approver)},
-        )
+    def link(self, payee: str, person: Keypair, by: Keypair) -> str:
+        """Ties the name you use for a payee to that person's address. `by` vouches for the payee with a code, the payee
+        signs with that code, and `by` alone cannot pay this payee."""
+        code, about = Keypair.random(), self._payee(payee)
+        self._call(by, "vouch", scval.to_bytes(about), scval.to_bytes(code.raw_public_key()), _address(by))
+        said = code.sign(bf.code_message(self.contract, about, person.public_key))
+        return self._call(person, "link_payee", scval.to_bytes(about), _address(person), scval.to_bytes(said))
 
     def plan(self, payments, hours: int = 24) -> Plan:
         """`payments` are (payee, reference, amount in smallest units). `reference` is a list when one payment covers
@@ -151,6 +148,7 @@ class Payouts:
             scval.to_uint32(len(plan.lines)),
             scval.to_uint64(plan.expires),
             _address(who),
+            scval.to_vec([]),
         )
 
     def pay(self, plan: Plan) -> str:

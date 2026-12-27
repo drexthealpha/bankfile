@@ -9,24 +9,28 @@ from datetime import datetime, timezone
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL,
-  role TEXT NOT NULL CHECK(role IN ('preparer','approver')), password TEXT NOT NULL, address TEXT UNIQUE);
+  role TEXT NOT NULL CHECK(role IN ('preparer','approver','colleague')), password TEXT NOT NULL, address TEXT UNIQUE,
+  page TEXT UNIQUE);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
-  csrf TEXT NOT NULL, expires INTEGER NOT NULL);
+  nonce TEXT NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS login_failures(name TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS files(id INTEGER PRIMARY KEY, digest TEXT NOT NULL, filename TEXT NOT NULL,
   msg_id TEXT NOT NULL, version TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('open','refused','columns')), mapping TEXT,
   code TEXT, reason TEXT, notes TEXT NOT NULL DEFAULT '[]', raw BLOB NOT NULL, uploaded_by TEXT NOT NULL,
   uploaded_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS suppliers(id TEXT PRIMARY KEY, name TEXT NOT NULL, payee_hash TEXT UNIQUE NOT NULL,
-  address TEXT, state TEXT NOT NULL CHECK(state IN ('new','invited','signed','linked')), new_address TEXT,
+  address TEXT, state TEXT NOT NULL CHECK(state IN ('new','invited','linked')), new_address TEXT,
   records_lost INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS accounts(account TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers(id));
+CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, who TEXT NOT NULL, supplier TEXT NOT NULL, cents INTEGER NOT NULL,
+  contact TEXT NOT NULL, signature TEXT NOT NULL DEFAULT '', at TEXT NOT NULL, last_file INTEGER NOT NULL, asked TEXT NOT NULL DEFAULT '[]',
+  second TEXT NOT NULL DEFAULT '', account TEXT REFERENCES suppliers(id));
 CREATE TABLE IF NOT EXISTS expected(supplier_id TEXT NOT NULL REFERENCES suppliers(id), cents INTEGER NOT NULL,
   who TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(supplier_id, cents));
 CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers(id),
-  approver TEXT NOT NULL, expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, passkey TEXT);
+  expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, passkey TEXT);
 CREATE TABLE IF NOT EXISTS wallets(passkey TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers(id), address TEXT UNIQUE,
-  tx TEXT NOT NULL, valid_until INTEGER NOT NULL, ledger INTEGER, skipped_backup INTEGER NOT NULL DEFAULT 0);
+  tx TEXT NOT NULL, valid_until INTEGER NOT NULL, ledger INTEGER);
 CREATE TABLE IF NOT EXISTS fees(at INTEGER NOT NULL, what TEXT NOT NULL, wallet TEXT NOT NULL, tx TEXT NOT NULL, stroops INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS batches(id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id),
   root TEXT NOT NULL, total INTEGER NOT NULL, count INTEGER NOT NULL, expires INTEGER NOT NULL,
@@ -60,7 +64,8 @@ CREATE TABLE IF NOT EXISTS statements(id INTEGER PRIMARY KEY, opening INTEGER NO
   xml BLOB NOT NULL, made_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS signings(id TEXT PRIMARY KEY, purpose TEXT NOT NULL, subject TEXT NOT NULL,
   operation TEXT NOT NULL, expires INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS approver_changes(remove TEXT NOT NULL, added TEXT NOT NULL, PRIMARY KEY(remove, added));
+CREATE TABLE IF NOT EXISTS approver_changes(remove TEXT NOT NULL, added TEXT NOT NULL, page TEXT NOT NULL,
+  PRIMARY KEY(remove, added, page));
 CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY, at TEXT NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL);
 """
 

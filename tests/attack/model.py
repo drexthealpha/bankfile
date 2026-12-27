@@ -50,6 +50,9 @@ MUTANTS = {
     "list_members_forgotten": "M03",
     "hyphen_splits": "M07",
     "contained_paid": "M04",
+    "late_contact_believed": "T03",
+    "link_goes_astray": "T02",
+    "any_page_signs": "T05",
     "contained_by_letters": "M05",
     "contained_any_supplier": "M06",
     "same_amount_paid": "R01",
@@ -99,6 +102,7 @@ class Model(Target):
         self.owner = {v: k for k, v in self.address.items()}
         self.nets = bug is None or bug in NETS  # other faults are tested without the later rules in front of them
         self.texts, self.expected, self.told, self.closing = [], False, 0, D0
+        self.links = {}
         self.pending, self.first, self.down, self.n = {}, {}, False, 0
 
     def start(self):
@@ -316,6 +320,25 @@ class Model(Target):
         if by in ("old", "AB") or self.bug == "one_swaps_address":
             self.pending[iban] = (new, clock.now() + (0 if self.bug == "swap_at_once" else self.wait))
         return new
+
+    def ordered(self, iban, contact, first=True):
+        if first or self.bug == "late_contact_believed":
+            self.links[iban] = contact
+            return Reply(True, "", 1)
+        return Reply(False, "", 1)
+
+    def second_says(self, order, contact):
+        return Reply(False, "")
+
+    def opened(self, iban):
+        self.address[iban] = address = f"at-{iban}"
+        self.owner[address] = "thief" if self.bug == "link_goes_astray" else self.links[iban]
+        return address
+
+    def approve_elsewhere(self, b, who):
+        if self.bug == "any_page_signs":
+            self.approve(b, who)
+        return Reply(self.bug == "any_page_signs", "")
 
     def apply_change(self, iban):
         new, when = self.pending.get(iban, (None, 0))

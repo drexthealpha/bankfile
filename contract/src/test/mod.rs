@@ -8,18 +8,13 @@ use soroban_sdk::{
     testutils::{Address as _, Events as _, Ledger as _},
     token::{StellarAssetClient, TokenClient},
     vec,
-    xdr::{
-        self, HashIdPreimage, HashIdPreimageSorobanAuthorization, InvokeContractArgs, Limits,
-        ScVal, SorobanAddressCredentials, SorobanAuthorizationEntry, SorobanAuthorizedFunction,
-        SorobanAuthorizedInvocation, SorobanCredentials, VecM, WriteXdr,
-    },
-    Address, BytesN, Env, Event as _, IntoVal, TryFromVal, Val, Vec,
+    xdr::{self, ScVal, ToXdr as _},
+    Address, Bytes, BytesN, Env, Event as _, TryFromVal, Vec,
 };
 use std::vec::Vec as StdVec;
-use test_wallet::TestWallet;
 
 use crate::{
-    approvers::MAX_ALONE, merkle, BankFile, BankFileClient, Config, DataKey, Error, Line,
+    approvers::MAX_ALONE, merkle, BankFile, BankFileClient, Config, DataKey, Error, Line, Person,
     MAX_APPROVAL_TIME,
 };
 
@@ -45,6 +40,24 @@ mod safety;
 mod setup;
 mod wallets;
 
+/// The code that every link in these tests carries.
+const CODE: u8 = 77;
+
+/// An approver, with a page key made for this address.
+fn with_page(who: &Address) -> Person {
+    Person {
+        address: who.clone(),
+        page: page_of(who),
+    }
+}
+
+fn page_of(who: &Address) -> Address {
+    let env = who.env();
+    let hash = env.crypto().sha256(&who.clone().to_xdr(env)).to_array();
+    let page = xdr::ScAddress::Contract(xdr::ContractId(xdr::Hash(hash)));
+    Address::try_from_val(env, &ScVal::Address(page)).unwrap()
+}
+
 struct Company {
     env: Env,
     contract: BankFileClient<'static>,
@@ -63,8 +76,11 @@ impl Company {
             .register_stellar_asset_contract_v2(Address::generate(&env))
             .address();
         let [alice, bob, carol] = [(); 3].map(|_| Address::generate(&env));
-        let approvers = vec![&env, alice.clone(), bob.clone(), carol.clone()];
-        let id = env.register(BankFile, (approvers, token.clone(), LIMIT, WAIT, WINDOW));
+        let mut people = Vec::new(&env);
+        for who in [&alice, &bob, &carol] {
+            people.push_back(with_page(who));
+        }
+        let id = env.register(BankFile, (people, token.clone(), LIMIT, WAIT, WINDOW));
         StellarAssetClient::new(&env, &token).mint(&id, &FUNDS);
         Company {
             contract: BankFileClient::new(&env, &id),
@@ -80,13 +96,40 @@ impl Company {
         BytesN::from_array(&self.env, &[n; 32])
     }
 
-    /// Links supplier `n` to a new address. Carol does it, so that Alice or
-    /// Bob may approve payments alone.
+    /// Lets supplier `n` in with a new address. Carol vouches, so that Alice
+    /// or Bob may approve payments alone.
     fn supplier(&self, n: u8) -> Address {
+        self.supplier_of(n, &self.carol)
+    }
+
+    fn supplier_of(&self, n: u8, by: &Address) -> Address {
         let address = Address::generate(&self.env);
-        self.contract
-            .link_payee(&self.hash(n), &address, &self.carol);
+        self.link(n, &address, by);
         address
+    }
+
+    /// `by` vouches, and the holder of the code signs for the address.
+    fn link(&self, n: u8, address: &Address, by: &Address) {
+        self.vouch(n, by);
+        self.contract
+            .link_payee(&self.hash(n), address, &self.coded(CODE, n, address));
+    }
+
+    /// `by` ordered from supplier `n` and sent the code `CODE`.
+    fn vouch(&self, n: u8, by: &Address) {
+        let code = SigningKey::from_bytes(&[CODE; 32]);
+        let public = BytesN::from_array(&self.env, code.verifying_key().as_bytes());
+        self.contract.vouch(&self.hash(n), &public, by);
+    }
+
+    /// What the holder of a code signs: pay supplier `n` at this address.
+    fn coded(&self, code: u8, n: u8, address: &Address) -> BytesN<64> {
+        let mut said = self.contract.address.clone().to_xdr(&self.env);
+        said.append(&Bytes::from_array(&self.env, &[n; 32]));
+        said.append(&address.clone().to_xdr(&self.env));
+        let said: StdVec<u8> = said.iter().collect();
+        let signature = SigningKey::from_bytes(&[code; 32]).sign(&said);
+        BytesN::from_array(&self.env, &signature.to_bytes())
     }
 
     /// A line without its proof. Key and payee are given as small numbers.
@@ -136,8 +179,14 @@ impl Company {
     fn approved(&self, mut lines: StdVec<Line>) -> (BytesN<32>, Vec<Line>) {
         let root = self.seal(&mut lines);
         let total = lines.iter().map(|l| l.amount).sum();
-        self.contract
-            .approve(&root, &total, &(lines.len() as u32), &EXPIRES, &self.alice);
+        self.contract.approve(
+            &root,
+            &total,
+            &(lines.len() as u32),
+            &EXPIRES,
+            &self.alice,
+            &self.later(),
+        );
         (root, Vec::from_slice(&self.env, &lines))
     }
 
@@ -156,19 +205,25 @@ impl Company {
         let expires = self.env.ledger().timestamp() + 3600;
         let lines = std::vec![self.line(key, 1, 1, amount)];
         let root = self.contract.line_hash(&lines[0]);
-        self.contract.approve(&root, &amount, &1, &expires, who);
+        self.contract
+            .approve(&root, &amount, &1, &expires, who, &self.later());
         (root, Vec::from_slice(&self.env, &lines))
     }
 
     fn again(&self, root: &BytesN<32>, who: &Address) {
         let b = self.contract.batch(root).unwrap();
         self.contract
-            .approve(root, &b.total, &b.count, &b.expires, who);
+            .approve(root, &b.total, &b.count, &b.expires, who, &self.later());
+    }
+
+    /// No lines to pay together with an approval.
+    fn later(&self) -> Vec<Line> {
+        Vec::new(&self.env)
     }
 
     /// Alice and Bob ask for a change of the approvers, and the wait passes.
     fn agreed(&self, remove: Option<&Address>, add: Option<&Address>) {
-        let (remove, add) = (remove.cloned(), add.cloned());
+        let (remove, add) = (remove.cloned(), add.map(with_page));
         for who in [&self.alice, &self.bob] {
             self.contract.request_approver_change(&remove, &add, who);
         }
@@ -179,10 +234,11 @@ impl Company {
     fn change_approvers(&self, remove: Option<&Address>, add: Option<&Address>) {
         self.agreed(remove, add);
         self.contract
-            .apply_approver_change(&remove.cloned(), &add.cloned());
+            .apply_approver_change(&remove.cloned(), &add.map(with_page));
     }
 
     fn approvers(&self) -> StdVec<Address> {
-        self.contract.config().approvers.iter().collect()
+        let people = self.contract.config().people;
+        people.iter().map(|p| p.address).collect()
     }
 }

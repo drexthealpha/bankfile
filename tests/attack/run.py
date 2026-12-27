@@ -58,7 +58,7 @@ def main(which, *only):
     from testnet import Testnet
 
     got = attack({"practice": Practice, "testnet": Testnet}[which], only)
-    for group, label in (("FPCMRS", "score"), ("K", "questions")):
+    for group, label in (("FPTCMRS", "score"), ("K", "questions")):
         part = [v for k, v in got.items() if k[0] in group]
         if part:
             print(

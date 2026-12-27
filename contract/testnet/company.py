@@ -6,6 +6,7 @@ New keys are made for each run, kept in memory, and never printed or saved.
 import json
 import os
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -32,7 +33,7 @@ class Company:
     def __init__(self, approvers, suppliers, limit, wait, window, funds):
         """Makes the accounts, deploys the contract, gives it `funds` and links every supplier."""
         self.net = bf.Testnet()
-        self.rows = []
+        self.rows, self.vouching = [], threading.Lock()
         self.salt = os.urandom(32)
         self.wasm = (WASM / "bankfile.wasm").read_bytes()
         self.approvers = [Keypair.random() for _ in range(approvers)]
@@ -55,7 +56,7 @@ class Company:
 
         self.token = USDC.contract_id(bf.PASSPHRASE)
         self.setup = [
-            scval.to_vec([address(a) for a in self.approvers]),
+            scval.to_vec([self.net.person(a) for a in self.approvers]),
             address(self.token),
             scval.to_int128(limit),
             scval.to_uint64(wait),
@@ -84,7 +85,7 @@ class Company:
         with ThreadPoolExecutor(5) as pool:
             linked = list(pool.map(self.link, self.ids, self.suppliers))
         self.note(
-            f"linked {suppliers} suppliers, each signed by the supplier and an approver",
+            f"let {suppliers} suppliers in, each with a code from who vouched and the supplier's own signature",
             True,
             linked[0][0],
             fee_xlm=bf.fee_xlm(linked[0][1]),
@@ -128,15 +129,19 @@ class Company:
         return bf.payee_hash(self.salt, NAME, supplier)
 
     def link(self, payee, supplier):
-        approver = self.approvers[-1]  # who links a supplier cannot approve its payments alone
-        return self.call(
-            supplier,
-            "link_payee",
-            scval.to_bytes(payee),
-            address(supplier),
-            address(approver),
-            cosigners={approver.public_key: bf.sign_as(approver)},
-        )
+        with self.vouching:  # one account sends one transaction at a time
+            code = self.vouch(payee, self.approvers[-1])  # who vouches for a supplier cannot approve its payments alone
+        return self.call(supplier, "link_payee", *self.link_args(code, payee, supplier.public_key))
+
+    def vouch(self, payee, by):
+        """`by` ordered from this supplier. Returns the code that goes to the supplier."""
+        code = Keypair.random()
+        self.call(by, "vouch", scval.to_bytes(payee), scval.to_bytes(code.raw_public_key()), address(by))
+        return code
+
+    def link_args(self, code, payee, at):
+        said = code.sign(bf.code_message(self.contract, payee, at))
+        return [scval.to_bytes(payee), address(at), scval.to_bytes(said)]
 
     def line(self, supplier, invoices, amount, seq=1):
         """`supplier` is an index or a payee hash. `invoices` is one reference or a list."""
@@ -160,6 +165,7 @@ class Company:
             scval.to_uint32(count),
             scval.to_uint64(expires),
             address(who),
+            scval.to_vec([]),
         ]
 
     def approve(self, root, total, count, expires, who):
@@ -211,17 +217,26 @@ class Company:
             write += [bf.data_key(contract, "Paid", key), bf.data_key(contract, "Repeat", key)]
         for payee in {l["payee_hash"] for l in lines} | set(payees):
             write += [bf.data_key(contract, "Payee", payee), bf.data_key(contract, "Change", payee)]
+            write.append(bf.data_key(contract, "Vouch", payee))
             write.append(bf.balance_key(self.token, USDC, self.addresses[payee]))
         if change:
             write += [
-                bf.data_key(contract, "ApproverChange", *change),
-                *(bf.data_key(contract, "Removed", who) for who in change if who != scval.to_void()),
+                bf.data_key(contract, "ApproverChange", bf.change_id(*change)),
+                *(bf.data_key(contract, "Removed", who) for who in map(bf.who_in, change) if who),
             ]
         write = list({k.to_xdr(): k for k in write + [bf.balance_key(self.token, USDC, contract)]}.values())
         read = [bf.code_key(self.wasm), bf.instance_key(self.token)]
         (write if writes_instance else read).append(bf.instance_key(contract))
-        if not auth and address(source) in args:  # the sender's signature counts only for calls that name the sender
-            auth = [bf.signed_by_source(contract, function, args)]
+        if (
+            auth is None and address(source) in args
+        ):  # the sender's signature counts only for calls that name the sender
+            said = args[:-1] if function == "approve" else args  # nobody signs for the lines that go with an approval
+            auth = [bf.signed_by_source(contract, function, said)]
+            if (page := self.net.page_keys.get(source.public_key)) and page is not source:
+                until = self.net.ask(self.net.rpc.get_latest_ledger).sequence + 200
+                entry, more = bf.signed_apart(page, contract, function, said, until)
+                auth.append(entry)
+                write += more
         before = self.balance(contract)
         builder = self.net.builder(source).append_invoke_contract_function_op(contract, function, args, auth)
         tx, result = self.net.send(builder.set_soroban_data(bf.soroban_data(read, write)).build(), source)

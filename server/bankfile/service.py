@@ -13,6 +13,7 @@ from .files import Files
 from .judging import Judging
 from .ledger import LedgerDown, LedgerRefused
 from .ledger.testnet import LUMEN, lumens
+from .orders import Orders
 from .paying import Paying
 from .receiving import Receiving
 from .releasing import Releasing
@@ -26,17 +27,23 @@ ENOUGH_FOR = 10  # or when it is not enough for this many payments or new suppli
 __all__ = ["Company", "Problem", "Service"]
 
 
-class Service(Files, Judging, Releasing, Batches, Signing, Suppliers, Paying, Receiving, Books):
+class Service(Files, Judging, Releasing, Batches, Signing, Suppliers, Orders, Paying, Receiving, Books):
     def __init__(self, store, ledger, company, wait_seconds=60):
         self.store, self.ledger, self.company = store, ledger, company
         self.wait_seconds = wait_seconds  # how long to wait for the ledger to confirm
         self.wallets = Wallets(self)
+        self.send_waiting = lambda: None  # the running server sends by itself what became ready, such as on its day
         self.pay_soon = self.pay  # the running server replaces this with its background worker
         self._look_for_lost_records()
         self.sending = threading.RLock()  # one sender at a time: the sending account has one sequence number
 
     def approvers(self):
-        return self.store.all("SELECT * FROM users WHERE role='approver' AND address IS NOT NULL ORDER BY id")
+        return [u for u in self.colleagues() if u["address"]]
+
+    def colleagues(self):
+        """Everybody whose page has its key. An approver has a wallet too."""
+        ready = "page IS NOT NULL AND (role<>'approver' OR address IS NOT NULL)"
+        return self.store.all(f"SELECT * FROM users WHERE {ready} ORDER BY id")
 
     def _look_for_lost_records(self):
         """An open account that our records know nothing about: they were lost and are being rebuilt from the ledger."""
@@ -45,11 +52,11 @@ class Service(Files, Judging, Releasing, Batches, Signing, Suppliers, Paying, Re
             self.store.put("opened", True)
 
     def open_account(self, who):
-        addresses = [a["address"] for a in self.approvers()]
-        if len(addresses) < 2:
-            raise Problem("Two approvers must first make their approval key.")
+        people = {u["address"] or u["page"]: u["page"] for u in self.colleagues()}
+        if len(self.approvers()) < 2:
+            raise Problem("Two approvers must first connect their wallet.")
         with self.sending:
-            self._ledger(self.ledger.open_account, addresses, self.company.limit_cents)
+            self._ledger(self.ledger.open_account, people, self.company.limit_cents)
         self.store.put("opened", True)
         self.store.note(who, "opened the company account")
 
@@ -79,6 +86,7 @@ class Service(Files, Judging, Releasing, Batches, Signing, Suppliers, Paying, Re
                     self.pay(batch["id"])
             self.finish_changes()
         self.check_lines()
+        self.send_waiting()
 
     # ---- Network fees ----
 

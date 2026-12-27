@@ -19,12 +19,18 @@ def optional(address):
     return scval.to_address(address) if address else scval.to_void()
 
 
+def person(address, page):
+    if not address:
+        return scval.to_void()
+    return scval.to_struct({"address": scval.to_address(address), "page": scval.to_address(page)})
+
+
 class Signatures:
     def draft(self, action, signers, **args):
         if action == "accept_token":
             return self._draft_trustline(args["address"])
         if action == "approver_apply":
-            self._fund(args["add"])  # a new approver's account must exist before it can sign
+            list(self._pool.map(self._fund, {args["add"], args["page"]}))  # accounts must exist before they can sign
         function, arguments = self._arguments(action, signers, args)
         builder = TransactionBuilder(
             self._call(self.rpc.load_account, self._key("sender").public_key), PASSPHRASE, BASE_FEE
@@ -62,6 +68,7 @@ class Signatures:
                 scval.to_uint32(a["count"]),
                 scval.to_uint64(a["expires"]),
                 who,
+                scval.to_vec([]),
             ]
         if action == "repeat":
             return "approve_repeat", [
@@ -76,17 +83,19 @@ class Signatures:
         if action in ("pause", "resume"):
             return action, [who]
         if action == "link":
-            return "link_payee", [b32(a["payee"]), scval.to_address(a["address"]), who]
+            return "link_payee", [b32(a["payee"]), who, b32(a["code"])]
+        if action == "vouch":
+            return "vouch", [b32(a["payee"]), b32(bytes.fromhex(a["code"])), who]
         if action == "request_change":
-            return "request_change", [b32(a["payee"]), scval.to_address(a["new"]), who]
+            return "request_change", [b32(a["payee"]), scval.to_address(a["new"])]
         if action == "cancel_change":
             return "cancel_change", [b32(a["payee"]), who]
         if action in ("approver_request", "approver_cancel"):
             return {"approver_request": "request_approver_change", "approver_cancel": "cancel_approver_change"}[
                 action
-            ], [optional(a["remove"]), optional(a["add"]), who]
+            ], [optional(a["remove"]), person(a["add"], a["page"]), who]
         if action == "approver_apply":
-            return "apply_approver_change", [optional(a["remove"]), optional(a["add"])]
+            return "apply_approver_change", [optional(a["remove"]), person(a["add"], a["page"])]
         raise ValueError(action)
 
     def _draft_trustline(self, address):
@@ -158,7 +167,7 @@ class Signatures:
             "signed": sorted({*operation["signed"], signer}),
         }
 
-    def prepare(self, operation):
+    def prepare(self, operation, root=b"", lines=(), batch=()):
         if set(operation["signed"]) != set(operation["signers"]):
             raise LedgerRefused("a signature is still missing")
         if operation["action"] == "accept_token":
@@ -167,5 +176,7 @@ class Signatures:
                 envelope.hash_hex(), envelope.to_xdr(), envelope.transaction.preconditions.time_bounds.max_time
             )
         arguments = [X.SCVal.from_xdr(a) for a in operation["arguments"]]
+        if lines:
+            arguments[-1] = self._pay_arguments(root, lines, batch)[1]
         entries = [X.SorobanAuthorizationEntry.from_xdr(e) for e in operation["entries"].values()]
         return self._sign(self._key("sender"), self._invoke(operation["function"], arguments, entries))

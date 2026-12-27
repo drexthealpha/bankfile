@@ -1,10 +1,9 @@
 """The contract's error numbers in plain words (contract/INTERFACE.md)."""
 
 ERRORS = {
-    2: ("NotApprover", "that address is not an approver of this company"),
+    2: ("NotApprover", "that person may not do this in this company"),
     3: ("Paused", "payments are paused"),
     6: ("NoReference", "the line has no invoice reference"),
-    7: ("AlreadyLinked", "this supplier already has an address"),
     8: ("NotLinked", "this supplier has no linked address"),
     9: ("SamePerson", "a different approver must sign this"),
     10: ("NoChange", "no address change is waiting"),
@@ -28,6 +27,7 @@ ERRORS = {
     30: ("TooFewApprovers", "at least two approvers must remain"),
     31: (
         "OnlyLinkerApproved",
-        "the approver who linked this supplier cannot pay it alone; another approver must approve too",
+        "who ordered from this supplier cannot pay it alone; another approver must approve too",
     ),
+    32: ("NotVouched", "nobody of the company said that they ordered from this supplier"),
 }

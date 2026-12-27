@@ -70,6 +70,19 @@ class Batches:
         self.read_batch(batch_id)
         return batch_id
 
+    def send_ready(self, file_id=None):
+        """Send what is ready for approval, unless the clerk still has to do something in the same file. Nobody has to
+        press a button for that, and what waits for others goes later in a batch of its own."""
+        with self.sending:  # one at a time, or two would send the same lines
+            files = self.store.all(
+                "SELECT f.id, f.uploaded_by FROM files f WHERE (? IS NULL OR f.id=?)"
+                " AND EXISTS (SELECT 1 FROM lines WHERE file_id=f.id AND state='ready')"
+                " AND NOT EXISTS (SELECT 1 FROM lines WHERE file_id=f.id AND state='held' AND hold IN ('reference','many','unclear'))",
+                *(file_id, file_id),
+            )
+            for file in files:
+                self.make_batch(file["uploaded_by"], file["id"])
+
     def _batch_lines(self, batch_id):
         """{line id: PayLine} exactly as frozen when the batch was made."""
         result = {}
@@ -99,7 +112,7 @@ class Batches:
             self.ledger.for_each, self.ledger.linked_by, {p.payee for p in self._batch_lines(batch_id).values()}
         )
         linkers = sorted({who for who in linkers.values() if who})
-        needed = needed or (len(live) == 1 and live[0] in linkers)  # who linked a supplier cannot pay it alone
+        needed = needed or (len(live) == 1 and live[0] in linkers)  # who ordered cannot pay it alone
         known = {a["address"] for a in self.store.all("SELECT address FROM approvals WHERE batch_id=?", batch_id)}
         gone = known - set(self._ledger(self.ledger.approvers)) if known - set(live) else ()
         with self.store.change() as db:

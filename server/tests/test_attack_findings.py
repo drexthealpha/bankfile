@@ -66,9 +66,8 @@ def test_after_lost_records_every_line_to_an_earlier_supplier_waits_for_a_look(s
     fresh = people.service = Service(Store(tmp_path / "new.db"), service.ledger, COMPANY, wait_seconds=2)
     for name in ("ben", "carla"):
         fresh.store.run(
-            "INSERT INTO users(name, role, password, address) VALUES(?,'approver','x:x',?)",
-            name,
-            people.keys[name].public_key,
+            "INSERT INTO users(name, role, password, address, page) VALUES(?,'approver','x:x',?,?)",
+            *(name, people.keys[name].public_key, people.pages[name].public_key),
         )
     file_id = upload(
         people, (BOLT, "Bolt", "7.50", "B-1"), (BOLT, "Bolt", "3.00", "B-2"), (BOLT, "Bolt", "7.50", "A-1"), msg="M2"

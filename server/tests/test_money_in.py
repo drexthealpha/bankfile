@@ -110,13 +110,11 @@ def test_money_in_and_out_share_one_statement(people):
 
 def test_the_payment_page_needs_no_sign_in_and_catches_typing_mistakes(people):
     client = create_app(people.service).test_client()
-    page = client.get("/pay", query_string={"reference": "rf18 5390 0754 7034", "amount": "1250"})
-    link = etree.HTML(page.data).xpath("//a[starts-with(@href,'web+stellar:pay')]/@href")[0]
-    request = PayStellarUri.from_uri(link)
-    ledger = people.service.ledger
+    page = client.get("/api/pay", query_string={"reference": "rf18 5390 0754 7034", "amount": "1250"}).json
+    request, ledger = PayStellarUri.from_uri(page["link"]), people.service.ledger
     assert (request.destination, request.amount, request.memo) == (ledger.receiver(), "1250.00", RF)
     assert f"{request.asset_code}:{request.asset_issuer}" == ledger.asset
-    assert "viewBox" in page.text  # without it the page shows only a corner of the code
+    assert page["sure"] and len(page["code"]) == len(page["code"][0]) > 20
     for reference, amount, words in (
         (RF[:-1] + "5", "1", "typing mistake"),
         (RF, "1.005", "at most two"),
@@ -125,15 +123,10 @@ def test_the_payment_page_needs_no_sign_in_and_catches_typing_mistakes(people):
         ("", "5", "printed on the invoice"),
         ("<script>", "x", "plain number"),
     ):
-        page = client.get("/pay", query_string={"reference": reference, "amount": amount})
-        assert (
-            page.status_code == 200
-            and words in page.text
-            and "web+stellar" not in page.text
-            and "<script>" not in page.text
-        )
-    assert "no check digits" in client.get("/pay?reference=INV-7&amount=5").text
-    assert client.get("/statements").status_code == 302
+        page = client.get("/api/pay", query_string={"reference": reference, "amount": amount})
+        assert page.status_code == 400 and words in page.json["problem"] and "link" not in page.json
+    assert not client.get("/api/pay?reference=INV-7&amount=5").json["sure"]
+    assert client.get("/api/statements").status_code == 401
 
 
 def test_an_older_database_gets_the_new_columns(tmp_path):

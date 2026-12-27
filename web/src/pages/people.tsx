@@ -1,0 +1,51 @@
+import { ArrowRightLeftIcon, HistoryIcon, UserCheckIcon, UserMinusIcon, UserPlusIcon, UsersIcon, XIcon } from "lucide-react"
+import { Address, day, Notice, Rows, Sign, Task, Title, useServer, Waiting } from "@/components/parts"
+import { Badge } from "@/components/ui/badge"
+import type { Me } from "@/lib/keys"
+import type { Json } from "@/lib/server"
+import { MyKeys, type Props } from "@/pages/home"
+
+/** Who may do what. The contract keeps the list, and two approvers together change it. */
+export function People(props: Props) {
+  const { home, reload } = props, me: Me = home.me
+  const [data, again] = useServer("people", 20), done = async () => { await Promise.all([again(), reload()]) }
+  const may = me.role === "approver" && me.known
+  const own = (u: Json) => u.address || u.page
+  return (
+    <>
+      <Title icon={UsersIcon}>People</Title>
+      <MyKeys {...props} />
+      <Waiting data={data}>{data?.users && (() => {
+        const name = (address: string) => data.users.find((u: Json) => own(u) === address)?.name ?? "Somebody who left"
+        const counted = (u: Json) => data.counted.some((c: Json) => c.address === own(u) && c.page === u.page)
+        const subject = (u: Json) => `${data.counted.some((c: Json) => c.address === own(u)) ? own(u) : ""}>${own(u)}>${u.page}`
+        const gone = data.counted.filter((c: Json) => !data.users.some((u: Json) => own(u) === c.address))
+        const approvers = data.counted.filter((c: Json) => c.address !== c.page).length
+        return (
+          <>
+            {data.changes.map((c: Json) => (
+              <Task key={c.remove + c.add + c.page} icon={ArrowRightLeftIcon} title={c.add === c.remove ? `${name(c.add)} goes on in another browser` : `${c.remove ? `${name(c.remove)} leaves` : ""}${c.remove && c.add ? ", " : ""}${c.add ? `${name(c.add)} joins` : ""}`}
+                text={!c.ready_at ? "Another approver must agree. Call the person first." : c.ready_at * 1000 > Date.now() ? `It counts from ${day(c.ready_at)}. Until then it can be stopped.` : c.add ? `${name(c.add)} must now sign.` : "It counts in a moment."}
+                action={<>
+                  {may && !c.ready_at && c.by !== own(me) && <Sign me={me} purpose="approver_request" subject={`${c.remove}>${c.add}>${c.page}`} icon={UserCheckIcon} title="Do you agree?" label="Agree" done={done} />}
+                  {c.ready_at && c.ready_at * 1000 <= Date.now() && c.add === own(me) && c.page === me.page && <Sign me={me} purpose="approver_apply" subject={`${c.remove}>${c.add}>${c.page}`} icon={UserCheckIcon} title="Take part from now on?" label="Take part" done={done} />}
+                  {may && c.remove !== own(me) && <Sign me={me} purpose="approver_cancel" subject={`${c.remove}>${c.add}>${c.page}`} variant="outline" icon={XIcon} title="Stop this change?" label="Stop it" done={done} />}</>} />
+            ))}
+            <Task icon={UsersIcon} title="Who takes part" text="Approvers sign with their wallet and with this page. Colleagues say from whom they ordered.">
+              <Rows heads={["Name", "Work", "Signs with", ""]} rows={[...data.users.map((u: Json) => [<b className="font-medium">{u.name}</b>, u.role, own(u) ? <Address>{own(u)}</Address> : "not signed in yet",
+                counted(u) ? <><Badge>Takes part</Badge> {may && u.name !== me.name && (approvers > 2 || !u.address) && <Sign me={me} size="sm" variant="ghost" purpose="approver_request" subject={`${own(u)}>>`} icon={UserMinusIcon} title={`Remove ${u.name}?`} label="Remove" done={done} />}</>
+                  : u.page && may && !data.changes.some((c: Json) => c.page === u.page) ? <Sign me={me} size="sm" purpose="approver_request" subject={subject(u)} icon={UserPlusIcon} title={`Let ${u.name} in with this browser?`} label="Let in" done={done} /> : <Badge variant="outline">Not in the contract</Badge>]),
+                ...gone.map((c: Json) => ["Somebody who left", c.address === c.page ? "colleague" : "approver", <Address>{c.address}</Address>, may && <Sign me={me} size="sm" variant="ghost" purpose="approver_request" subject={`${c.address}>>`} icon={UserMinusIcon} title="Remove this one?" label="Remove" done={done} />])]} />
+            </Task>
+            {home.open && approvers < 3 && <Notice kind="todo" title="Have three approvers">With two, nobody can replace one who loses the wallet or the browser. On the server: <code>./start.sh person NAME approver</code></Notice>}
+          </>
+        )
+      })()}</Waiting>
+    </>
+  )
+}
+
+export function Log() {
+  const [data] = useServer("log")
+  return <><Title icon={HistoryIcon}>Log</Title><Waiting data={data}>{data?.rows && <Rows heads={["When", "Who", "What"]} rows={data.rows.map((r: Json) => [day(r.at), r.who, r.what])} />}</Waiting></>
+}

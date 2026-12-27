@@ -3,11 +3,12 @@
 | Folder | What it is | Language |
 |---|---|---|
 | `contract/` | the payment rules, on Stellar | Rust |
-| `server/` | reads files, shows the screens, writes statements | Python |
+| `server/` | reads files, keeps the records, writes statements. It answers with data only | Python |
+| `web/` | every page, made with React and shadcn/ui. `pages/` is what `npm run build` makes of it, so nobody needs Node.js to run it | TypeScript |
 | `server/bankfiles/` | reads payment files and writes the answers; [works without the rest](../server/bankfiles/README.md) | Python |
 | `contract/client/` | the contract for use in [your own contract](../contract/client/README.md) | Rust |
-| `wallet/` | the pages of a supplier's wallet opened with a fingerprint; `built/` is what the server shows | JavaScript |
-| [`tests/attack/`](../tests/attack/README.md) | 77 attempts to make the whole system pay wrongly | Python |
+| [`online/`](../online/README.md) | the whole demo in one web page, without a server | JavaScript, Python |
+| [`tests/attack/`](../tests/attack/README.md) | 82 attempts to make the whole system pay wrongly | Python |
 | [`tests/accounting/`](../tests/accounting/README.md) | the proof with two real accounting systems, downloaded unedited | Python |
 | [`tests/files/`](../tests/files/SOURCES.md) | 20 public payment files with their sources, read by our server and by a second reader | Python |
 
@@ -19,10 +20,13 @@ Read [how-it-works.md](how-it-works.md) first.
 ./start.sh test                          # server, no network, 2 to 4 minutes. Part of it needs Node.js, else it is skipped
 cd contract && cargo test                # contract, no network. The first build takes some minutes
 cd contract && ./build.sh                # builds the contract file; needs stellar-cli 30.0.1 and: rustup target add wasm32v1-none
-server/.venv/bin/python tests/wallet/run.py FOLDER   # two approvers with the real Varial extension, on testnet, 3 minutes
-wallet/test.sh                           # wallet with the real server, on testnet, about 7 minutes, needs Node.js and Chrome
+python tests/browser/run.py              # the demo and every page in Chromium, in practice mode, about a minute
+python tests/wallet/run.py FOLDER        # approvers and a supplier with the real Varial extension, then a thief's page
+python tests/passkey/run.py CHROME DIR   # suppliers with a fingerprint wallet, on testnet, about 7 minutes
 python3 docs/check_claims.py             # does README.md still tell the truth?
 ```
+
+The last three need the server's packages and `playwright`. After a change in `web/`: `cd web && npm ci && npm run build`.
 
 With two real accounting systems, on testnet: [tests/accounting](../tests/accounting/README.md). Attacks: [tests/attack](../tests/attack/README.md).
 

@@ -3,8 +3,8 @@
 Runs on the practice ledger. With BANKFILE_TESTNET=1 the same test also runs on Stellar testnet (some minutes)."""
 
 import os
-import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 import requests
@@ -12,6 +12,7 @@ from helpers import BOLT, STEEL, pain
 from over_http import Browser, Server, enrol
 from stellar_sdk import Keypair
 
+from bankfile.__main__ import check_pages
 from bankfiles import xmlsafe
 
 LEDGERS = ["practice"] + (["testnet"] if os.environ.get("BANKFILE_TESTNET") else [])
@@ -31,10 +32,14 @@ def test_whole_loop_with_kill_between_send_and_record(tmp_path, server_for, ledg
     server = server_for(ledger)
     server.start(BANKFILE_TEST_PAUSE_AFTER_SEND="600")
     passwords = server.passwords()
-    ana, ben, carla = (Browser(server, name, passwords[name]) for name in ("ana", "ben", "carla"))
-    for approver in (ben, carla):
-        approver.make_key()
-    assert ben.post("/account/open").ok and "10000.00" in ana.get("/")
+    ana, ben, carla, dora = (Browser(server, name, passwords[name]) for name in ("ana", "ben", "carla", "dora"))
+    for person in (ana, ben, carla, dora):
+        person.make_key()
+    ben.post("open")
+    assert ana.get("home")["balance"] == 1_000_000
+
+    def states(file_id):
+        return [line["state"] for line in ana.get(f"files/{file_id}")["lines"]]
 
     # Upload: one line is ready after its supplier signs, one has no reference, one names an unknown supplier.
     rows = [
@@ -42,40 +47,40 @@ def test_whole_loop_with_kill_between_send_and_record(tmp_path, server_for, ledg
         (STEEL, "Steel Ltd", "20.00", ""),
         (BOLT, "Bolt SA", "730.50", "B88"),
     ]
-    page = ana.upload(pain(rows))
-    assert page.text.count('<span class="state">Held</span>') == 3
-    wallet = Keypair.random()
-    link = re.search(r'id="link">([^<]+)<', ben.post("/suppliers/invite", supplier=STEEL).text)[1]
-    enrol(server, link, wallet)
-    ben.sign("link", STEEL)
-    ana.post("/files/1/batch")
+    first = ana.upload(pain(rows))
+    assert states(first) == ["held"] * 3
+    enrol(server, *dora.sends_link(STEEL, second=ana), Keypair.random())
+    assert states(first) == ["ready", "held", "held"]  # the clerk still has something to do in this file
+    batch = ana.post(f"files/{first}/batch")["batch"]
 
-    # Above the limit: two approvals. Then the server is killed after sending and before recording.
-    ben.sign("approve", 1)
-    carla.sign("approve", 1)
-    server.wait_for(lambda: "TEST: sent, not yet recorded" in server.output.read_text(), 120)
-    assert "Being paid" in ana.get("/files/1")
-    server.kill()
+    # Above the limit: two approvals. The second one pays, and the server is killed after sending and before recording.
+    ben.sign("approve", batch)
+    with pytest.raises(requests.RequestException), ThreadPoolExecutor(1) as pool:
+        second = pool.submit(carla.sign, "approve", batch)
+        server.wait_for(lambda: "TEST: sent, not yet recorded" in server.output.read_text(), 120)
+        assert states(first)[0] == "sending"
+        server.kill()
+        second.result()
     if ledger == "testnet":
         time.sleep(8)  # the ledger closes while the server is dead
     server.start()
-    server.wait_for(lambda: '<span class="state">Paid</span>' in ana.get("/files/1"), 180)
-    assert "8750.00" in ana.get("/")  # 10000.00 - 1250.00: paid once
+    server.wait_for(lambda: states(first)[0] == "paid", 180)
+    assert ana.get("home")["balance"] == 875_000  # paid once
 
     # The remade file with a new number pays nothing again; another restart changes nothing.
-    ana.upload(pain(rows[:1], msg="M2"))
-    assert "already paid once" in ana.get("/files/2")
+    again = ana.upload(pain(rows[:1], msg="M2"))
+    assert "already paid once" in ana.get(f"files/{again}")["lines"][0]["reason"]
     server.kill()
     server.start()
-    assert "8750.00" in ana.get("/")
+    assert ana.get("home")["balance"] == 875_000
 
     # The statement balances and fits the official schema; so does the status report.
-    ana.post("/statements")
-    statement = xmlsafe.read(ana.get("/statements/1.xml").encode())
+    ana.post("statements")
+    statement = xmlsafe.read(ana.get("statements/1.xml"))
     assert xmlsafe.schema_errors(statement, "camt.053.001.02") == []
     assert [a.text for a in statement.iterfind(".//{*}Bal/{*}Amt")] == ["10000.00", "8750.00"]
     assert [e.findtext("{*}Amt") for e in statement.iterfind(".//{*}Ntry")] == ["1250.00"]
-    status = xmlsafe.read(ana.get("/files/1/status.xml").encode())
+    status = xmlsafe.read(ana.get(f"files/{first}/status.xml"))
     assert xmlsafe.schema_errors(status, "pain.002.001.03") == []
     assert [s.text for s in status.iterfind(".//{*}TxSts")] == ["ACSC", "PDNG", "PDNG"]
     if ledger == "testnet":  # shown with pytest -s
@@ -88,17 +93,25 @@ def test_doors_are_closed(tmp_path, server_for):
     server = server_for("practice")
     server.start()
     passwords = server.passwords()
-    ana = Browser(server, "ana", passwords["ana"])
-    assert requests.get(server.url + "/files/1", timeout=9).url.endswith("/login")
-    assert ana.http.post(server.url + "/statements", timeout=9).status_code == 403  # no form token
-    assert ana.post("/account/open").status_code == 403  # a preparer may not
-    assert requests.get(server.url + "/supplier/wrong", timeout=9).status_code == 400
-    assert "script-src 'self'" in ana.http.get(server.url + "/", timeout=9).headers["Content-Security-Policy"]
-    answers = [
-        requests.post(server.url + "/login", data={"name": "ben", "password": "x"}, timeout=9).status_code
-        for _ in range(6)
-    ]
-    assert answers == [401] * 5 + [429]
+    ana, ben = (Browser(server, name, passwords[name]) for name in ("ana", "ben"))
+    for path in ("home", "files/1", "people", "orders", "suppliers", "statements", "log", "statements/1.xml"):
+        assert requests.get(f"{server.url}/api/{path}", timeout=9).status_code == 401
+    assert ana.ask("POST", "open").status_code == 403  # a preparer may not
+    assert ben.ask("POST", "files").status_code == 403
+    assert requests.get(server.url + "/api/supplier/wrong", timeout=9).status_code == 400
+    headers = ana.ask("GET", "home").headers
+    assert headers["Access-Control-Allow-Origin"] == f"http://localhost:{server.port}"  # the pages, and nobody else
+    assert "Set-Cookie" not in headers and headers["Content-Security-Policy"].startswith("default-src 'none'")
+    wrong = {"name": "ben", "password": "x"}
+    tries = [requests.post(server.url + "/api/login", json=wrong, timeout=9).status_code for _ in range(6)]
+    assert tries == [400] * 5 + [429]
     database = (tmp_path / "data" / "bankfile.db").read_bytes()
     assert not any(p.encode() in database for p in passwords.values())
     assert (tmp_path / "data" / "company.json").stat().st_mode & 0o077 == 0
+
+
+def test_a_company_s_pages_cannot_come_from_its_server():
+    check_pages("https://pay.example.com", "https://pages.example.org/bankfile")
+    for pages in ("", "https://pay.example.com", "https://pay.example.com:444/pages", "http://pages.example.org"):
+        with pytest.raises(SystemExit, match="at another host"):
+            check_pages("https://pay.example.com", pages)

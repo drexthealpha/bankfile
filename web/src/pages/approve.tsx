@@ -1,0 +1,50 @@
+// The approver's page: who gets how much, and one button. The list is what this browser worked out, not what it was told.
+import { CheckCheckIcon, CoffeeIcon, FileTextIcon, XIcon } from "lucide-react"
+import { useEffect, useState } from "react"
+import { checkedBy, Do, List, money, Notice, Sign, Task, Title, useServer, Waiting } from "@/components/parts"
+import { Button } from "@/components/ui/button"
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { prepare, type Checked, type Me } from "@/lib/keys"
+import type { Json } from "@/lib/server"
+import { MyKeys, type Props } from "@/pages/home"
+
+function Batch({ batch, me, currency, done }: { batch: Json; me: Me; currency: string; done: () => Promise<void> }) {
+  const [file, again] = useServer(`files/${batch.file_id}`)
+  const [checked, set] = useState<Checked | { failed: string }>()
+  const mine = file?.batches.find((b: Json) => b.id === batch.id)
+  const given = mine?.approvals.some((a: Json) => a.address === me.address)
+  useEffect(() => {
+    if (!mine || given) return
+    const check = () => prepare(me, "approve", batch.id).then(set, (e: Error) => set({ failed: e.message }))
+    check()
+    const timer = setInterval(check, 10 * 60_000) // what is asked to sign is good for 15 minutes
+    return () => clearInterval(timer)
+  }, [!!mine, given]) // eslint-disable-line
+  if (!file || (!given && !checked)) return <Waiting data={null} />
+  const who = mine.approvals.map((a: Json) => a.who).join(" and ")
+  const title = `${currency} ${money(batch.total)} for ${batch.count} ${batch.count === 1 ? "payment" : "payments"}`
+  const more = <Button asChild variant="ghost"><a href={`#/file/${batch.file_id}`}><FileTextIcon />The file</a></Button>
+  if (given) return <Task icon={CheckCheckIcon} title={title} text="You approved this. Another approver must approve it too." action={<>{more}
+    <Sign me={me} purpose="cancel" subject={batch.id} variant="outline" icon={XIcon} title="Cancel these payments?" label="Cancel it" done={async () => { await Promise.all([again(), done()]) }} /></>} />
+  if (!checked || "failed" in checked) return <Notice kind="bad" title={title}>{checked?.failed}</Notice>
+  return (
+    <Task icon={CheckCheckIcon} title={title} text={`${who ? `${who} approved it already.` : mine.approvals_needed > 1 ? "Two approvers are needed." : ""} ${checked.notice}`}
+      action={<><Do icon={CheckCheckIcon} busy="Look at your wallet" act={async () => { await checked.send(); await Promise.all([again(), done()]) }}>Approve</Do>{more}</>}>
+      <List lines={checked.lines} currency={currency} />
+      <p className="text-sm text-muted-foreground">{checkedBy(checked)}</p>
+    </Task>
+  )
+}
+
+export function Approve(props: Props) {
+  const { home, about, reload } = props
+  return (
+    <>
+      <Title icon={CheckCheckIcon}>Approve</Title>
+      <MyKeys {...props} />
+      {home.me.known && home.waiting.map((batch: Json) => <Batch key={batch.id} batch={batch} me={home.me} currency={about.currency} done={reload} />)}
+      {!home.waiting.length && <Empty><EmptyHeader><EmptyMedia variant="icon"><CoffeeIcon /></EmptyMedia><EmptyTitle>Nothing to approve</EmptyTitle>
+        <EmptyDescription>What needs you shows here by itself.</EmptyDescription></EmptyHeader></Empty>}
+    </>
+  )
+}

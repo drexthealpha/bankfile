@@ -1,4 +1,4 @@
-"""BankFile's server without a network of its own: `worker.js` calls `answer` for each request of the page.
+"""BankFile's server without a network of its own: `worker.js` calls `answer` for each request of the pages.
 
 A browser gives Python one thread, so what the server does side by side is done one after another here."""
 
@@ -56,10 +56,13 @@ start.check_name(service.store, "http://localhost")
 page = create_app(service, demo=True).test_client()
 waiting = [lambda: start.get_ready(ledger)]
 service.pay_soon = lambda _batch=None: waiting.append(service.recover)
+service.send_waiting = service.send_ready
 
 
 def answer(method, path, headers, body):
-    got = page.open(path, method=method, headers=json.loads(headers), data=body, base_url="http://localhost")
+    got = page.open(
+        path, method=method, headers=json.loads(headers), data=bytes(body.to_py()), base_url="http://localhost"
+    )
     return got.status_code, got.content_type, got.data
 
 

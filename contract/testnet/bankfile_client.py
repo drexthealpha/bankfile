@@ -21,7 +21,7 @@ from stellar_sdk import (
     scval,
     xdr,
 )
-from stellar_sdk.auth import authorize_entry
+from stellar_sdk.auth import authorize_entry, authorize_invocation
 from stellar_sdk.exceptions import BaseRequestError, PrepareTransactionException
 from stellar_sdk.soroban_rpc import GetTransactionStatus, SendTransactionStatus
 
@@ -30,10 +30,11 @@ RPC_URL = "https://soroban-testnet.stellar.org"
 NO_REFERENCE = bytes(32)
 MAX_PLAIN_FEE = 2**32 - 1  # stroops, about 429 lumens
 ERRORS = (
-    "BadSetup NotApprover Paused BadAmount Overflow NoReference AlreadyLinked NotLinked SamePerson "
+    "BadSetup NotApprover Paused BadAmount Overflow NoReference Unused7 NotLinked SamePerson "
     "NoChange ChangePending TooEarly BadAddress BatchNotFound BatchExpired BatchCancelled BadExpiry "
     "BatchMismatch SecondApprovalNeeded LineNotInBatch AlreadyPaid RepeatNotApproved BadSequence "
-    "OverBatchTotal NoLines NotPaused AlreadyApproved TooManyKeys RepeatedKey TooFewApprovers OnlyLinkerApproved"
+    "OverBatchTotal NoLines NotPaused AlreadyApproved TooManyKeys RepeatedKey TooFewApprovers OnlyLinkerApproved "
+    "NotVouched"
 ).split()
 
 
@@ -53,6 +54,11 @@ def payment_key(salt, company, supplier, invoice):
     """The key of an invoice, or NO_REFERENCE when the reference has no letters or digits."""
     reference = re.sub(r"[^A-Z0-9]", "", invoice.upper())
     return _keyed_hash(salt, "key", company, supplier, reference) if reference else NO_REFERENCE
+
+
+def code_message(contract, payee, address):
+    """What the holder of the code signs: pay this payee of this contract at this address."""
+    return scval.to_address(contract).to_xdr_bytes() + payee + scval.to_address(address).to_xdr_bytes()
 
 
 def line_hash(line, address, token):
@@ -107,6 +113,8 @@ class Refused(Exception):
 class Testnet:
     def __init__(self):
         self.rpc = SorobanServer(RPC_URL)
+        self.pages = {}  # {address: a function that signs its entry}, used whenever the contract asks for it
+        self.page_keys = {}  # {address of a person: the key of that person's page}
 
     def fund(self, *people):
         for person in people:
@@ -119,6 +127,16 @@ class Testnet:
                     if attempt == 5:
                         raise
                     time.sleep(5)
+
+    def person(self, who, approves=True):
+        """Someone of the company, as the contract wants to know them. An approver gets a page key of its own. In a real
+        service each person's page makes that key and keeps it."""
+        page = self.page_keys[who.public_key] = Keypair.random() if approves else who
+        if approves:
+            self.fund(page)
+        self.pages[page.public_key] = sign_as(page)
+        address, page = scval.to_address(who.public_key), scval.to_address(page.public_key)
+        return scval.to_struct({"address": address, "page": page})
 
     @staticmethod
     def ask(function, *args):
@@ -179,7 +197,7 @@ class Testnet:
             credentials = entry.credentials.address or entry.credentials.address_v2
             if credentials is not None:
                 who = Address.from_xdr_sc_address(credentials.address)
-                entry = cosigners[who.address](entry, simulation.latest_ledger + 200)
+                entry = (self.pages | cosigners)[who.address](entry, simulation.latest_ledger + 200)
             auth.append(entry)
         return self.prepare(build(auth))
 
@@ -225,6 +243,21 @@ def sign_as(person: Keypair):
     return lambda entry, until: authorize_entry(entry, person, until, PASSPHRASE)
 
 
+def signed_apart(person: Keypair, contract, function, args, until):
+    """Authorization by an account that does not send the transaction, made without a simulation. Returns the entry and
+    the ledger entries that it touches."""
+    call = signed_by_source(contract, function, args).root_invocation
+    entry = authorize_invocation(person, until, call, network_passphrase=PASSPHRASE)
+    credentials = entry.credentials.address or entry.credentials.address_v2
+    nonce = xdr.SCVal(xdr.SCValType.SCV_LEDGER_KEY_NONCE, nonce_key=xdr.SCNonceKey(credentials.nonce))
+    used = xdr.LedgerKeyContractData(credentials.address, nonce, xdr.ContractDataDurability.TEMPORARY)
+    account = xdr.LedgerKeyAccount(person.xdr_account_id())
+    return entry, [
+        xdr.LedgerKey(xdr.LedgerEntryType.CONTRACT_DATA, contract_data=used),
+        xdr.LedgerKey(xdr.LedgerEntryType.ACCOUNT, account=account),
+    ]
+
+
 def sign_as_wallet(owner: Keypair):
     """Signs an authorization entry as the test contract wallet owned by `owner`."""
 
@@ -265,6 +298,18 @@ def data_key(contract, *key):
     name, *rest = key
     value = scval.to_vec([scval.to_symbol(name), *(scval.to_bytes(r) if isinstance(r, bytes) else r for r in rest)])
     return _contract_data(contract, value)
+
+
+def change_id(remove, add):
+    """How the contract names a change of its people: the hash of who leaves and who joins."""
+    return hashlib.sha256(scval.to_vec([remove, add]).to_xdr_bytes()).digest()
+
+
+def who_in(value):
+    """The address in an optional address or person."""
+    if value.map is not None:
+        return value.map.sc_map[0].val
+    return value if value.address is not None else None
 
 
 def instance_key(contract):

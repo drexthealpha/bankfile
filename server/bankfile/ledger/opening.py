@@ -14,6 +14,7 @@ from stellar_sdk import xdr as X
 from stellar_sdk.exceptions import AccountNotFoundException
 
 from . import LedgerDown, LedgerRefused
+from .signatures import person
 from .testnet import CIRCLE, FRIENDBOT, LEDGERS_PER_DAY, LUMEN, PASSPHRASE, UNITS_PER_CENT, lumens
 
 OPENING_CENTS = 1_000_000
@@ -60,16 +61,18 @@ class Opening:
             receiver.result()
             self._save(wasm_hash=code.result())
 
-    def open_account(self, approvers, limit_cents):
+    def open_account(self, people, limit_cents):
         """Make the company's contract and fill it with test money. Each step is saved, so a stopped run can continue."""
         if self.is_open():
             raise LedgerRefused("the account is already open")
-        list(self._pool.map(self._fund, approvers))  # the ledger checks signatures only for accounts that exist
+        list(
+            self._pool.map(self._fund, {*people, *people.values()})
+        )  # the ledger checks signatures only for accounts that exist
         self.get_ready()
         sender, issuer, token = self._key("sender"), self._key("test_token_issuer"), self.state["token"]
         if "contract" not in self.state:
             arguments = [
-                scval.to_vec([scval.to_address(a) for a in approvers]),
+                scval.to_vec([person(address, page) for address, page in people.items()]),
                 scval.to_address(token),
                 scval.to_int128(limit_cents * UNITS_PER_CENT),
                 scval.to_uint64(self.change_wait),

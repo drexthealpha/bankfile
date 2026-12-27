@@ -36,6 +36,7 @@ from . import (
     Paid,
     Prepared,
     Receipt,
+    Vouch,
     merkle,
 )
 from .cheats import Cheats
@@ -43,7 +44,7 @@ from .errors import ERRORS
 from .opening import Opening
 from .passkeys import Passkeys
 from .receiver import Receiver
-from .signatures import Signatures, optional
+from .signatures import Signatures, optional, person
 from .testnet import BASE_FEE, LUMEN, MAX_FEE, PASSPHRASE, RPC, SEND_SECONDS, UNITS_PER_CENT, lumens
 
 RESERVE = 20 * LUMEN  # an account must always keep a little
@@ -63,6 +64,10 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Cheats, Ledger):
         self._local = threading.local()
         self._pool = ThreadPoolExecutor(8)
         self._keys, self._charged, self._opening, self._lock = None, {}, threading.Lock(), threading.Lock()
+
+    @property
+    def address(self):
+        return self.state.get("contract", "")
 
     # ---- connection ----
 
@@ -295,11 +300,15 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Cheats, Ledger):
             b["needs_two"],
         )
 
-    def approvers(self):
-        return [a.address for a in self._own_view("config")["approvers"]]
+    def vouched(self, payee):
+        found = self._own_view("vouched", scval.to_bytes(payee))
+        return found and Vouch(found["by"].address, found["code"].hex())
 
-    def approver_change(self, remove, add):
-        c = self._own_view("approver_change", optional(remove), optional(add))
+    def people(self):
+        return {p["address"].address: p["page"].address for p in self._own_view("config")["people"]}
+
+    def approver_change(self, remove, add, page):
+        c = self._own_view("approver_change", optional(remove), person(add, page))
         return c and ApproverChange(c["by"].address, c["ready_at"])
 
     def left_for_one(self):

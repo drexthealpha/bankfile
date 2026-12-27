@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from helpers import BOLT, OTHER, STEEL, pain
+from helpers import BOLT, OTHER, STEEL, coded, pain
 from stellar_sdk import Keypair
 
 from bankfile.ledger.practice import TOKEN
@@ -21,13 +21,18 @@ ROWS = [
 ]
 
 
-def browser(request, purpose, me, known=None, chain=None):
+PAGES = {}  # {address: page key}, as each person's browser knows its own
+
+
+def browser(request, purpose, me, known=None, chain=None, **more):
+    page = PAGES.get(me, me)
+    given = {"request": request, "purpose": purpose, "me": me, "page": page, "known": known or {}, "chain": chain}
     done = subprocess.run(
         ["node", str(Path(__file__).with_name("check_runner.js"))],
         text=True,
         capture_output=True,
         timeout=60,
-        input=json.dumps({"request": request, "purpose": purpose, "me": me, "known": known or {}, "chain": chain}),
+        input=json.dumps(given | more),
     )
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)
@@ -39,8 +44,9 @@ def office(service, people):
     file_id = service.upload("ana", "run.xml", pain(ROWS))
     batch_id = service.make_batch("ana", file_id)
     suppliers = service.store.all("SELECT * FROM suppliers")
+    PAGES.update(service.ledger.people())
     chain = {
-        "approvers": [a["address"] for a in service.approvers()],
+        "people": [{"address": address, "page": page} for address, page in service.ledger.people().items()],
         "token": TOKEN,
         "payees": {s["payee_hash"]: service.ledger.payee(bytes.fromhex(s["payee_hash"])) for s in suppliers},
     }
@@ -104,7 +110,9 @@ def test_a_server_that_asks_to_sign_another_list_gets_no_signature(office):
     other = service.make_batch(
         "ana", service.upload("ana", "x.xml", pain([(BOLT, "Bolt SA", "9000.00", "B-9")], msg="M2"))
     )
-    swapped = honest | {"payload": asked(people, subject=other)["payload"]}
+    bad = asked(people, subject=other)
+    assert "not the same" in browser(honest | {"payload": bad["payload"]}, "approve", me, chain=chain)["refused"]
+    swapped = honest | {part: bad[part] for part in ("payload", "page_payload")}
     assert "not the list you would sign" in browser(swapped, "approve", me, chain=chain)["refused"]
 
 
@@ -132,9 +140,10 @@ def test_an_address_the_contract_does_not_know_is_refused(office):
 def test_a_total_that_does_not_fit_the_list_is_refused(office):
     people, batch, chain, me = office
     request = asked(people, subject=batch)
-    body = json.loads(base64.b64decode(request["payload"]))
-    body["args"]["total"] += 1
-    request["payload"] = base64.b64encode(json.dumps(body).encode()).decode()
+    for part in ("payload", "page_payload"):
+        body = json.loads(base64.b64decode(request[part]))
+        body["args"]["total"] += 1
+        request[part] = base64.b64encode(json.dumps(body).encode()).decode()
     assert "adds up to 990.49 in 3 lines" in browser(request, "approve", me, chain=chain)["refused"]
 
 
@@ -147,7 +156,8 @@ def test_other_ways_to_mislead_an_approver(office):
     assert (
         "not what it says" in browser(request, "cancel", me, chain=chain)["refused"]
     )  # pressed one button, got another request
-    assert "not an approver" in browser(request, "approve", me, chain=chain | {"approvers": []})["refused"]
+    unknown = browser(request, "approve", me, chain=chain | {"people": []})
+    assert "does not know you in this browser" in unknown["refused"]
     assert "not what it says" in browser(request, "approve", people.keys["carla"].public_key, chain=chain)["refused"]
 
 
@@ -174,33 +184,37 @@ def test_repeats_and_supplier_links_are_checked_too(office):
         assert "not the one you would allow" in browser(lied, "repeat", me, chain=chain)["refused"]
 
     service._supplier_of(OTHER, "New BV")
-    people.enrol(OTHER, "ben", confirm=False)
-    request = asked(people, "link", OTHER)
-    facts = dict(browser(request, "link", me, chain=chain)["ok"]["facts"])
-    assert facts["Bank account"] == OTHER and facts["Will be paid at"] == service._supplier(OTHER)["address"]
-    request["check"]["supplier"] |= {"account": STEEL, "name": "Steel Ltd"}  # the thief's wallet, shown as Steel's
-    assert "not the one in the request" in browser(request, "link", me, chain=chain)["refused"]
+    code, order = "ab" * 32, people.order("ben", "New BV")
+    request = asked(people, "vouch", f"{order}|{OTHER}|{code}")
+    facts = dict(browser(request, "vouch", me, chain=chain, code=code)["ok"]["facts"])
+    assert (facts["Supplier"], facts["Bank account"]) == ("New BV", OTHER)
+    # The server puts a code of its own, or another supplier, in the place of what the page made and shows.
+    assert "not the code" in browser(request, "vouch", me, chain=chain, code="cd" * 32)["refused"]
+    request["check"]["supplier"] |= {"account": STEEL, "name": "Steel Ltd"}
+    assert "not the one in the request" in browser(request, "vouch", me, chain=chain, code=code)["refused"]
     assert "ok" in browser(asked(people, "pause"), "pause", me, chain=chain)
 
 
 def test_a_change_of_approvers_shows_both_addresses(office):
     people, _, chain, me = office
-    carla, dora = people.keys["carla"].public_key, people.add("dora")
-    request = asked(people, "approver_request", f"{carla}>{dora}")
-    facts = dict(browser(request, "approver_request", me, chain=chain)["ok"]["facts"])
-    assert facts["Leaves"].startswith(carla) and facts["Joins"].startswith(dora)
-    assert (
-        dict(
-            browser(asked(people, "approver_request", f">{dora}"), "approver_request", me, chain=chain)["ok"]["facts"]
-        )["Leaves"]
-        == "nobody"
-    )
+    carla, erin = people.keys["carla"].public_key, people.add("erin")
+    page = people.pages["erin"].public_key
+
+    def facts(subject):
+        return dict(
+            browser(asked(people, "approver_request", subject), "approver_request", me, chain=chain)["ok"]["facts"]
+        )
+
+    shown = facts(f"{carla}>{erin}>{page}")
+    assert shown["Leaves"].startswith(carla) and shown["Joins"].startswith(erin) and shown["Key of the page"] == page
+    assert facts(f">{erin}>{page}")["Leaves"] == "nobody"
 
 
-def test_the_company_secret_goes_only_to_approvers(service, people):
+def test_the_company_secret_never_goes_to_suppliers(service, people):
     service._supplier_of(OTHER, "New BV")
-    token = service.invite(people.user("ben"), OTHER)
-    asked_supplier = service.supplier_next(token, Keypair.random().public_key)
-    assert "check" not in asked_supplier and service.company.salt.hex() not in json.dumps(asked_supplier)
+    token = people.sends_link(OTHER)
+    key = Keypair.random()
+    said = service.supplier_next(token, key.public_key, coded(service, people.codes[token], OTHER, key.public_key))
+    assert "check" not in said and service.company.salt.hex() not in json.dumps(said)
     with pytest.raises(ValueError, match="Only an approver"):
         service.begin(people.user("ana"), "pause")

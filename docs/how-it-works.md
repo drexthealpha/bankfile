@@ -7,10 +7,11 @@ A **contract** here is a small program stored on the network. It holds the compa
 ```mermaid
 flowchart LR
     A[Accounting system] -- "1. bank file (pain.001)" --> S[BankFile server]
-    P[Supplier] -- "2. signs: pay me here" --> S
-    B[Ben, approver] -- "3. signs the list" --> S
-    C[Carla, approver] -- "4. signs the same list" --> S
-    S -- "5. lines and signatures" --> K{{Contract}}
+    D[Dora, who ordered] -- "2. private link" --> P[Supplier]
+    P -- "3. signs: pay me here" --> S
+    B[Ben, approver] -- "4. signs the list" --> S
+    C[Carla, approver] -- "5. signs the same list" --> S
+    S -- "lines and signatures" --> K{{Contract}}
     K -- "6. pays, or refuses" --> P
     C2[Customer] -- "7. pays an invoice" --> K
     K -- "8. what moved" --> S
@@ -28,23 +29,35 @@ The contract enforces these, even against our own server:
 3. **No invoice number, no payment.** One payment for several invoices marks each of them as paid.
 4. **Approvals are for an exact list.** If an amount, supplier, address or invoice changes afterwards, that line is refused.
 5. **Small sums need one approver, larger ones two.** Everything approved by one person alone counts together over a time window: 1000.00 in 24 hours unless you set another limit. Splitting a big payment into small ones does not help.
-6. **Money goes only to an address the supplier signed for** and an approver confirmed. Changing it needs the supplier's old address or two approvers, and then a wait (5 minutes in this test version). The approver who confirmed a supplier cannot pay that supplier alone, so nobody can add their own wallet and pay it.
-7. **People can be stopped.** An approval ends after its date and can be cancelled. One approver can pause all payments, two must agree to resume. Two approvers together can replace a third.
-8. **Names, bank account numbers and invoice texts never go on the ledger**, only codes that need the company's secret to make. Amounts and Stellar addresses are public.
+6. **Money goes only where the supplier said**, and only the holder of the link that a colleague sent can say it. A new address of a supplier who has one waits (5 minutes in this test version), and an approver or the old address can stop it. Who sent the link cannot pay that supplier alone, so nobody can let an own wallet in and pay it.
+7. **Everybody signs twice at once:** with the wallet, and with a key that the company's page keeps. So what is signed on any other page counts for nothing.
+8. **People can be stopped.** An approval ends after its date and can be cancelled. One approver can pause all payments, two must agree to resume. Two approvers together can replace a third.
+9. **Names, bank account numbers and invoice texts never go on the ledger**, only codes that need the company's secret to make. Amounts and Stellar addresses are public.
 
 ## What the server does before that
 
-It reads the file, refuses it if the totals do not add up, and **holds** every line it is not sure about, with a reason. A person then decides. Examples: no clear invoice number, an unknown supplier, the same supplier and amount within 90 days. The full list is in [server/README.md](../server/README.md#why-a-line-is-held).
+It reads the file, refuses it if the totals do not add up, and **holds** every line it is not sure about, with a reason. A person then decides. Examples: no clear invoice number, an account that nobody here has paid before, the same supplier and amount within 90 days. The full list is in [server/README.md](../server/README.md#why-a-line-is-held).
 
-Before an approver signs, their browser works out the code of the list by itself and asks the contract where each supplier is paid. If the server shows one list and asks for a signature on another, the browser refuses.
+What is in order goes to the approvers by itself. Before an approver signs, the page works out the code of the list and asks the contract where each supplier is paid. If the server shows one list and asks for a signature on another, the page refuses.
+
+## An account that nobody here has paid before
+
+It may be a new supplier, a changed account, a lost one, or a thief. All go the same way:
+
+1. Whoever orders somewhere for the first time writes it down: from whom, up to how much, and the e-mail address or telephone number that they ordered with.
+2. A bill asks for money to an unknown account. The colleague who ordered says for which of the own orders it is. A colleague who wrote nothing down is asked first, and sees the bill only after that.
+3. The page makes a link with a secret code, for the contact of the order. The contract learns the other half of the code.
+4. The supplier opens the link, chooses a wallet and signs. The contract accepts only an address that is signed with the code.
+
+An order that was written down after the bill came may be the thief's own story. Then another colleague must give the contact as well, without seeing the first one's. Two addresses at the same company count as the same; a free mail address must be equal.
 
 ## Money that comes in
 
-A customer opens the page `/pay`, types the reference and the amount from the invoice, and gets a code to scan or a link for any Stellar wallet. The payment carries the reference. It arrives in a small receiving account and is moved to the contract within about 20 seconds. The next statement lists it with its reference, and the accounting system closes the invoice. A reference with check digits (RF...) is checked twice for typing mistakes.
+A customer opens the payment page, types the reference and the amount from the invoice, and gets a code to scan or a link for any Stellar wallet. The payment carries the reference. It arrives in a small receiving account and is moved to the contract within about 20 seconds. The next statement lists it with its reference, and the accounting system closes the invoice. A reference with check digits (RF...) is checked twice for typing mistakes.
 
 ## Suppliers without a wallet
 
-A supplier opens its private link and uses a fingerprint, face or screen lock. That makes a wallet that is itself a small contract. There is nothing to install, and the company pays the network fees. A backup opens it when the phone is lost; without a backup the server lets at most 100.00 be in it. See [wallet/README.md](../wallet/README.md). A supplier that has a Stellar address gives that instead.
+A supplier opens its private link and uses a fingerprint, face or screen lock. That makes a wallet that is itself a small contract. There is nothing to install, and the company pays the network fees. A backup opens it when the phone is lost; without a backup the server lets at most 100.00 be in it. See [web/WALLET.md](../web/WALLET.md). A supplier that has a Stellar wallet uses that instead.
 
 ## Salaries
 
@@ -59,7 +72,7 @@ One file must never be lost: `server/data/company.json`. It holds the company's 
 ## What it cannot do
 
 - It cannot tell whether an invoice is honest, or whether a clerk typed the wrong number. The same invoice under a really different number looks new.
-- The page that checks the list comes from the same server. Someone who can replace that page can cheat an approver. See [SECURITY.md](../SECURITY.md).
+- If two colleagues both take a contact from the thief, he is let in. See [SECURITY.md](../SECURITY.md).
 - It gives a statement, and not every accounting system can read one. Two that can, unchanged, are tested in [tests/accounting](../tests/accounting/README.md).
 
 The exact functions, codes and errors are in [contract/INTERFACE.md](../contract/INTERFACE.md).

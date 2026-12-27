@@ -1,4 +1,4 @@
-"""The real server process, and people who use it over HTTP with their own keys. Nothing here looks inside the server."""
+"""The real server process, and people who ask it what the pages ask, with their own keys. Nothing here looks inside."""
 
 import base64
 import hashlib
@@ -10,11 +10,12 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import requests
 from helpers import sign
 from stellar_sdk import Keypair
+
+from bankfile.ledger.merkle import code_message
 
 HERE = Path(__file__).resolve().parent.parent
 
@@ -26,7 +27,8 @@ class Server:
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
-        self.url, self.output = f"http://127.0.0.1:{self.port}", folder / "output.txt"
+        self.pages = f"http://127.0.0.1:{self.port}"
+        self.url, self.output = f"http://127.0.0.1:{self.port + 1}", folder / "output.txt"
         self.environment = {
             **os.environ,
             "BANKFILE_DATA": str(folder / "data"),
@@ -44,7 +46,7 @@ class Server:
             stdout=open(self.output, "a"),
             stderr=subprocess.STDOUT,
         )
-        self.wait_for(lambda: requests.get(self.url + "/login", timeout=5).ok, 30)
+        self.wait_for(lambda: requests.get(self.url + "/api/about", timeout=5).ok, 30)
 
     def kill(self):
         self.process.send_signal(signal.SIGKILL)
@@ -68,61 +70,78 @@ class Server:
 
 
 class Browser:
-    """One signed-in person. The key stays here, as it stays in the browser of a real approver."""
+    """One signed-in person. The keys stay here, as they stay in the wallet and in the page of a real person."""
 
     def __init__(self, server, name, password):
-        self.server, self.http, self.key = server, requests.Session(), Keypair.random()
-        assert (
-            "Sign out"
-            in self.http.post(server.url + "/login", data={"name": name, "password": password}, timeout=30).text
-        )
-        self.csrf = re.search(r'data-csrf="([^"]+)"', self.get("/"))[1]
+        self.server, self.key, self.page = server, Keypair.random(), Keypair.random()
+        self.http = requests.Session()
+        token = self.post("login", name=name, password=password)["token"]
+        self.http.headers["Authorization"] = f"Bearer {token}"
+        self.me = self.get("home")["me"]
+        self.approves = self.me["role"] == "approver"
 
-    def upload(self, data, name="run.xml"):
-        return self.http.post(
-            self.server.url + "/files", data={"csrf": self.csrf}, files={"file": (name, data)}, timeout=300
-        )
+    def ask(self, method, path, **more):
+        return self.http.request(method, f"{self.server.url}/api/{path}", timeout=300, **more)
 
     def get(self, path):
-        answer = self.http.get(self.server.url + path, timeout=120)
+        answer = self.ask("GET", path)
         assert answer.ok, answer.text
-        return answer.text
+        return answer.json() if answer.headers["Content-Type"] == "application/json" else answer.content
 
-    def post(self, path, **form):
-        return self.http.post(self.server.url + path, data={"csrf": self.csrf, **form}, timeout=300)
-
-    def json(self, path, body):
-        answer = self.http.post(self.server.url + path, json=body, headers={"X-Csrf": self.csrf}, timeout=300)
+    def post(self, path, **body):
+        answer = self.ask("POST", path, json=body)
         assert answer.ok, answer.text
         return answer.json()
 
+    def upload(self, data, name="run.xml"):
+        answer = self.ask("POST", "files", files={"file": (name, data)})
+        assert answer.ok, answer.text
+        return answer.json()["id"]
+
     def make_key(self):
-        text = f"bankfile approval key {self.key.public_key} {self.csrf}".encode()
-        self.json(
-            "/me/key",
-            {
-                "address": self.key.public_key,
-                "signature": base64.b64encode(self.key.sign(hashlib.sha256(text).digest())).decode(),
-            },
-        )
+        """The page makes its key, and an approver connects a wallet."""
+        by_page = signed(self.page, self.me["page_words"].encode())
+        wallet = self.key.public_key if self.approves else ""
+        self.post("key", page=self.page.public_key, page_signature=by_page, address=wallet)
 
     def sign(self, purpose, subject=""):
-        request = self.json("/sign/begin", {"purpose": purpose, "subject": str(subject)})
-        return self.json(
-            "/sign/finish", {"id": request["id"], "signature": base64.b64encode(sign(self.key, request)).decode()}
-        )
+        request = self.post("sign/begin", purpose=purpose, subject=str(subject))
+        by_page = base64.b64encode(sign(self.page, {"payload": request["page_payload"]})).decode()
+        own = base64.b64encode(sign(self.key, request)).decode() if self.approves else by_page
+        return self.post("sign/finish", id=request["id"], signature=own, page_signature=by_page)
+
+    def sends_link(
+        self, account, supplier="Steel Ltd", amount="5000.00", contact="office@steel.example", second=None, wrote=None
+    ):
+        """Says who ordered. `second`: another colleague who gives the contact too, when the bill came first. `wrote`: what
+        a test does with the new order, such as making it older."""
+        order, code = self.post("orders", supplier=supplier, amount=amount, contact=contact)["id"], Keypair.random()
+        if wrote:
+            wrote(order)
+        if second:
+            second.post(f"orders/{order}/second", contact=contact)
+        self.sign("vouch", f"{order}|{account}|{code.raw_public_key().hex()}")
+        return self.post(f"orders/{order}/link", account=account)["token"], code
 
 
-def enrol(server, link, key):
-    """The supplier's side: no login, only the private link and the supplier's own key."""
-    path = urlsplit(link).path
-    assert "Never type a secret key" in requests.get(server.url + path, timeout=30).text
+def signed(key, data):
+    return base64.b64encode(key.sign(hashlib.sha256(data).digest())).decode()
+
+
+def enrol(server, token, code, key, lost=False, old=None):
+    """The supplier's side: no sign-in, only the private link with its code, and the supplier's own key. A supplier who is
+    paid already signs with the `old` wallet too, or says that it is `lost`."""
+    page = f"{server.url}/api/supplier/{token}"
+    about = requests.get(page, timeout=30).json()
+    said = code.sign(code_message(about["address"], bytes.fromhex(about["payee"]), key.public_key))
+    asked = {"address": key.public_key, "code": base64.b64encode(said).decode(), "lost": lost}
     result = "next"
     while result == "next":
-        request = requests.post(f"{server.url}{path}/next", json={"address": key.public_key}, timeout=300).json()
-        signature = base64.b64encode(sign(key, request)).decode()
-        result = requests.post(
-            f"{server.url}{path}/signed",
-            timeout=300,
-            json={"id": request["id"], "address": key.public_key, "signature": signature},
-        ).json()["result"]
+        request = requests.post(f"{page}/next", json=asked, timeout=300)
+        assert request.ok, request.text
+        request = request.json()
+        signer = key if request["address"] == key.public_key else old
+        answer = {"id": request["id"], "signature": base64.b64encode(sign(signer, request)).decode()}
+        answer = requests.post(f"{page}/signed", json=answer | {"address": signer.public_key}, timeout=300)
+        assert answer.ok, answer.text
+        result = answer.json()["result"]

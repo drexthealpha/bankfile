@@ -21,12 +21,11 @@ class Cheats:
         like = plain.transaction.soroban_data
         return self._try("pay", self._pay_arguments(root, [line], batch, changed_cents), like)
 
-    def try_change(self, payee):
-        """The server alone, with the only key it has, asks to send a supplier's money to itself."""
+    def try_let_in(self, payee):
+        """The server alone says where a supplier is paid: at the server's own account. Nobody has the code for that."""
         own = scval.to_address(self._key("sender").public_key)
-        return self._try(
-            "request_change", [scval.to_bytes(payee), own, own], self._simulate("payee", [scval.to_bytes(payee)])[1]
-        )
+        arguments = [scval.to_bytes(payee), own, scval.to_bytes(bytes(64))]
+        return self._try("link_payee", arguments, self._simulate("payee", [scval.to_bytes(payee)])[1])
 
     def _simulate(self, function, arguments):
         """(error text, what the call reads and writes) of a call from the server's own account."""

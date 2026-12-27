@@ -14,14 +14,9 @@ STORE = (  # where the browser itself gets it from: the maker's own signed packa
     "&x=id%3Dbcacfldlkkdogcmkkibnjlakofdplcbk%26uc"
 )
 KNOWN = {"67ade74e525b5ced4f5e2189167e0aeab55df1902691efbc20721f401cce337c": "5.55.0"}
-YES = ", ".join(
-    f"[data-testid={name}-button]"
-    for name in (
-        "grant-access-connect",
-        "grant-access-connect-anyway",
-        "sign-message-approve",
-        "sign-auth-entry-approve",
-    )
+YES = (  # the wallet's own buttons: this site may know me, sign a request, sign a transaction
+    "[data-testid=grant-access-connect-button], [data-testid=grant-access-connect-anyway-button],"
+    " [data-testid=sign-auth-entry-approve-button], [data-testid=sign-transaction-sign]"
 )
 WORD = "only-for-tests-1A!"
 
@@ -84,7 +79,10 @@ class Person:
                     press()
             window = opened.value
             button = window.locator(YES).first
-            button.wait_for()
+            try:
+                button.wait_for()
+            except Exception as error:
+                raise AssertionError(window.inner_text("body")) from error
             self.shown.append(" ".join(window.inner_text("body").split()))
             if os.environ.get("SHOT"):
                 window.screenshot(path=f"{os.environ['SHOT']}-{len(self.shown)}.png")

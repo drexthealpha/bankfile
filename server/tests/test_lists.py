@@ -4,7 +4,7 @@ import pytest
 from helpers import BOLT, STEEL, pain
 
 from bankfile.service import Problem
-from bankfile.web import create_app
+from bankfile.web import create_app, hash_password
 from bankfiles import table
 
 HEAD = "Supplier name;IBAN;Invoice number;Amount;Currency"
@@ -103,28 +103,21 @@ def test_the_same_invoice_in_a_bank_file_and_a_list_is_paid_once(
 
 
 def test_the_column_screen(service, people):
-    """The clerk's way through the page itself, with a separator question on the way."""
-    import re
-
-    from bankfile.web import hash_password
-
+    """What the clerk's page asks and sends, with a separator question on the way."""
     service.store.run("UPDATE users SET password=? WHERE name='ana'", hash_password("pw"))
     web = create_app(service).test_client()
-    web.post("/login", data={"name": "ana", "password": "pw"})
-    csrf = re.search(r'data-csrf="([^"]+)"', web.get("/").text)[1]
+    token = web.post("/api/login", json={"name": "ana", "password": "pw"}).json["token"]
+    asks = {"headers": {"Authorization": f"Bearer {token}"}}
     service.upload("ana", "a.csv", sheet((BOLT, "Bolt", "1250.50", "B-1")))
-    assert "say which column is which" in web.get("/files/1").text
-    page = web.get("/files/1/columns").text
-    fields = {
-        n: re.search(rf'name="{n}".*?</select>', page, re.S)[0]
-        for n in ("supplier", "amount", "reference", "currency_column")
-    }
-    form = {n: (re.search(r'value="(\d+)" selected', html) or [0, ""])[1] for n, html in fields.items()}
-    assert form == {"supplier": "1", "amount": "3", "reference": "2", "currency_column": "4"}
-    asked = web.post("/files/1/columns", data=form | {"csrf": csrf, "header_row": "1"})
-    assert asked.status_code == 200 and "point or a comma" in asked.text
-    web.post("/files/1/columns", data=form | {"csrf": csrf, "header_row": "1", "decimal": ","})
+    page = web.get("/api/files/1/columns", **asks).json
+    assert (
+        page["chosen"] == {"name": 0, "supplier": 1, "amount": 3, "reference": 2, "currency": 4} and not page["asked"]
+    )
+    said = {"chosen": page["chosen"], "header_row": 1, "answers": {}}
+    asked = web.post("/api/files/1/columns", json=said, **asks).json
+    assert asked["asked"] and "point or a comma" in str(asked["look"]["questions"])
+    assert web.post("/api/files/1/columns", json=said | {"answers": {"decimal": ","}}, **asks).json == {}
     assert people.lines(1)[0]["cents"] == 125_050
-    assert web.get("/files/1/results").data.startswith(HEAD.encode())
-    web.post("/files/1/columns/again", data={"csrf": csrf})
-    assert people.lines(1) == [] and web.get("/files/1/columns").status_code == 200
+    assert web.get("/api/files/1/results", **asks).data.startswith(HEAD.encode())
+    web.post("/api/files/1/columns/again", **asks)
+    assert people.lines(1) == [] and web.get("/api/files/1/columns", **asks).json["look"]

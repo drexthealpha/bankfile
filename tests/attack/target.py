@@ -1,6 +1,6 @@
 """What a server under attack must be able to do. Anything not offered is MISSING.
 
-People: A and B are approvers, X is not. A links the suppliers, unless a case says otherwise. Times are in seconds."""
+People: A and B are approvers, X is not. A ordered from the suppliers, unless a case says otherwise. Times are in seconds."""
 
 from collections import namedtuple
 
@@ -35,8 +35,12 @@ for _name in (
     "approve_repeat "  # (iban, ref, amount, who) -> Reply; pays when the batch is sent again
     "cancel pause resume "  # (batch, who) / (who) / (who)
     "new_supplier "  # () -> iban with no address linked
-    "link "  # (iban, signed=True, who="A") -> Reply
-    "request_change "  # (iban, by) by is "old", "A" or "AB" -> new address
+    "link "  # (iban, signed=True, who="A") -> Reply; signed: with the code of the link that `who` sent
+    "request_change "  # (iban, by) by is "old" or "A" -> new address
+    "ordered "  # (iban, contact, first=True) a colleague says which order the bill is for -> Reply with the order
+    "second_says "  # (order, contact) another colleague gives the contact -> Reply
+    "opened "  # (iban) who reads the contact says where to pay -> address; its owner is the contact
+    "approve_elsewhere "  # (batch, who) the approver signs on the page of a thief -> Reply
     "apply_change "  # (iban) -> Reply
     "submit_and_kill "  # (xml, seconds): kill -9 that long after sending
     "submit_expected "  # (xml) like submit; a person marks the held line as an expected equal payment
