@@ -33,7 +33,7 @@ class Signing:
         }
 
     def _check_material(self, purpose, subject):
-        """What an approver's browser needs to work out every code in the request itself (static/check.js).
+        """What an approver's browser needs to work out every code in the request itself (web/public/check.js).
         It holds the company secret, so it goes only to a signed-in approver, never to a supplier or into a page."""
         material = {"company": {"id": self.company.id, "salt": self.company.salt.hex()}}
         if purpose in ("approve", "cancel"):

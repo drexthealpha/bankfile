@@ -1,5 +1,5 @@
 [workspace]
-members = ["test-wallet"]
+members = ["test-wallet", "client"]
 
 [package]
 name = "bankfile"

@@ -197,6 +197,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bankfile-client"
+version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "base16ct"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

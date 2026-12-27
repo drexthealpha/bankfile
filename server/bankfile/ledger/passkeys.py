@@ -1,5 +1,5 @@
 """Suppliers' passkey wallets on the network. The wallet and its checker are OpenZeppelin's contracts, uploaded by the
-makers of the wallet library (see wallet/README.md). Here: what they look like, and which calls name whom."""
+makers of the wallet library (see web/WALLET.md). Here: what they look like, and which calls name whom."""
 
 from stellar_sdk import Address, InvokeHostFunction, Keypair, scval
 from stellar_sdk import xdr as X

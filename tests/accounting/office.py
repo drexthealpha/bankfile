@@ -42,8 +42,9 @@ class Office:
         enrol(self.server, token, code, Keypair.random())
 
     def upload(self, file):
-        """What the server says about the file."""
-        return self.ana.get(f"files/{self.ana.upload(file)}")["file"]["reason"]
+        """What the server says against the file, if anything."""
+        answer = self.ana.ask("POST", "files", files={"file": ("payments.xml", file)})
+        return answer.json().get("problem", "")
 
     def pay(self):
         """Both approve what waits. Returns [(supplier, state, transaction)] when nothing is on its way any more."""

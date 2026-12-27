@@ -3,14 +3,20 @@
   "private": true,
   "license": "Apache-2.0",
   "description": "The pages of BankFile. `npm run build` writes them to ../pages, which is committed.",
-  "scripts": { "build": "tsc --noEmit && vite build && node recover.mjs" },
+  "scripts": {
+    "build": "tsc --noEmit && vite build && node recover.mjs"
+  },
   "dependencies": {
+    "@radix-ui/react-checkbox": "1.4.4",
+    "@radix-ui/react-dialog": "1.3.4",
+    "@radix-ui/react-label": "2.1.20",
+    "@radix-ui/react-select": "2.4.4",
+    "@radix-ui/react-slot": "1.5.3",
     "@simplewebauthn/browser": "13.3.0",
     "@stellar/stellar-sdk": "17.5.0",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
     "lucide-react": "1.89.0",
-    "radix-ui": "1.8.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "smart-account-kit": "0.11.1"
@@ -19,7 +25,6 @@
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "5.2.0",
     "tailwindcss": "4.3.5",
     "tw-animate-css": "1.4.0",
     "typescript": "5.9.3",
