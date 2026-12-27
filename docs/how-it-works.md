@@ -49,7 +49,7 @@ It may be a new supplier, a changed account, a lost one, or a thief. All go the 
 3. The page makes a link with a secret code, for the contact of the order. The contract learns the other half of the code.
 4. The supplier opens the link, chooses a wallet and signs. The contract accepts only an address that is signed with the code.
 
-An order that was written down after the bill came may be the thief's own story. Then another colleague must give the contact as well, without seeing the first one's. Two addresses at the same company count as the same; a free mail address must be equal.
+An order that was written down after the bill came, or after another unpaid bill with nearly the same name, may be the thief's own story. Then another colleague must give the contact as well, without seeing the first one's. Two addresses at the same company count as the same; a free mail address must be equal.
 
 ## Money that comes in
 

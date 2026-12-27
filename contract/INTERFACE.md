@@ -124,7 +124,7 @@ The payee's address is inside the leaf. If the address changes after approval th
 
 ### Who may call what
 
-Tried on testnet as a stranger, the server, one approver and a removed approver: `testnet/who_may_call.py`, WHO_COUNT as below.
+Tried on testnet as a stranger, the server, one approver and a removed approver: `testnet/who_may_call.py`, 101 checks of 101, as below.
 
 | Function | Stranger, server or removed approver | One approver alone |
 |---|---|---|
@@ -217,7 +217,7 @@ A refused call changes nothing, so it leaves no event: the error code is the rec
 | | |
 |---|---|
 | Network | Stellar testnet |
-| Contract | `CDEGKSVK43WULYFD4BTT6HB5INHSK7WNGFWV6X2LFZECD36FYU5UXHTQ` |
+| Contract | `CAZPS3NOQA4BZOH7MVT36BXX2WBVZAHDS7IQRETMNG6XDIC5AENPBZMF` |
 | Token | Circle's test USDC, `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | Code | `wasm/bankfile.wasm`, 30,361 bytes, SHA-256 `ec54604aa9334224dc79c1164c21318362aa428240c3ec3fb77bcf3547f5b3d7` |
 
@@ -232,21 +232,19 @@ Nearly all of a payment's cost is rent for the new paid record. The contract pay
 
 **What is shown:** a unit test lets every record be archived and then tries to pay again: refused (`rule8_an_archived_paid_record...`). On testnet it cannot be shown before 30 December 2026, because 7 days is the shortest life. A paid record was left there for it; from that day until 19 January 2027 run `python testnet/archived_record.py check testnet/archived_record.json`.
 
-## Limits and costs, measured on testnet on 22 December 2026
+## Limits and costs, measured on testnet on 27 December 2026
 
 | Invoices per line | Most lines in one transaction | What stops it | Cost of that transaction |
 |---|---|---|---|
-| 1 | 33 | event size, 16,384 bytes | 91 lumens |
-| 2 | 31 | event size | 172 lumens |
-| 20 | 9 | 200 written entries | 498 lumens |
+| 1 | 33 | the budget of a transaction | 0.106 lumens |
+| 2 | 31 | the budget of a transaction | 0.184 lumens |
+| 20 | 9 | the network does not take it | 0.494 lumens |
 
 Each line went to a different supplier with a normal account. Use at most 25 lines per call, and fewer when lines carry many invoices: a call that must also restore archived suppliers writes more entries.
 
-**These prices change by the hour.** Above 7 GB of stored data the network raises rent steeply, and testnet passed that on this day: uploading almost the same code cost 758 lumens at 10:15 UTC and 2,667 at 11:38. Uploading code that is already there is nearly free.
-
-* 25 lines: 31.5 lumens at about 10:43 UTC, 69 about two hours later.
-* Creating a contract from uploaded code and linking a supplier cost one to a few lumens each. The table above is from the later run.
-* On mainnet the same upload was estimated at 52 lumens on this day. Payments there were not measured.
+* 25 lines: 0.080 lumens, 4.9 seconds. One line paid with the last approval: 0.009 lumens, 4.9 seconds.
+* **On mainnet a payment costs more, because a record lives 120 days there and 7 here.** The rent of these 25 lines times 120/7 makes 1.1 lumens. That is worked out, not measured.
+* **Rent changes.** Above a set amount of stored data the network raises it steeply. On 22 December 2026 testnet was above it, and the same 25 lines cost 31.5 to 69 lumens.
 
 ## Build and test
 

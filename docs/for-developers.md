@@ -83,7 +83,7 @@ sys.path.insert(0, "contract/testnet")
 import bankfile_client as bf
 from stellar_sdk import Keypair, scval
 
-CONTRACT = "CDOM5XJQ5Y3NJ3HUOB5ESGAMM2U2BJWBO25R2YBJCI5J7F2C3O4ZBPIE"   # the one linked in README.md
+CONTRACT = "CBQNDX556ACKC4FUXMLENPEYDCCONIZEOCEJMZW2TIH2Y7EGSSSI52LN"   # the one linked in README.md
 net, me = bf.Testnet(), Keypair.random()
 net.fund(me)                                   # free test money, only to be allowed to ask
 

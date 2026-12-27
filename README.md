@@ -35,13 +35,13 @@ Companies that pay suppliers from a list and want digital dollars or euros. The 
 
 Known parts: two approvers, limits, warnings, bank files paid on a ledger. New here: a contract keeps both promises for each invoice, not a server.
 
-Measured on 27 December 2026: paid 3.3 seconds after the last approver signs. That transaction paid two invoices for 0.011 lumens. Getting and changing digital euros is not counted.
+Measured on 27 December 2026: paid 3.3 seconds after the last approver signs. That transaction paid three invoices for 0.011 lumens. Getting and changing digital euros is not counted.
 
 ## Check it yourself
 
 | Claim | How to check |
 |---|---|
-| It paid 1250.00 and 480.00, once | [the payment](https://stellar.expert/explorer/testnet/tx/35b345cdde365fe5ad13af252616f3af16761023c2f94ddb8de217609ccfd6e3) by [the contract](https://stellar.expert/explorer/testnet/contract/CBQNDX556ACKC4FUXMLENPEYDCCONIZEOCEJMZW2TIH2Y7EGSSSI52LN), [made here](https://stellar.expert/explorer/testnet/tx/10dadeca21a951bbd775a596e22e60f97c5505e851e3c2917be91a732372fbc5) |
+| It paid three invoices with 1730.00 | [the payment](https://stellar.expert/explorer/testnet/tx/35b345cdde365fe5ad13af252616f3af16761023c2f94ddb8de217609ccfd6e3) by [the contract](https://stellar.expert/explorer/testnet/contract/CBQNDX556ACKC4FUXMLENPEYDCCONIZEOCEJMZW2TIH2Y7EGSSSI52LN), [made here](https://stellar.expert/explorer/testnet/tx/10dadeca21a951bbd775a596e22e60f97c5505e851e3c2917be91a732372fbc5) |
 | It was paid by a customer | [the customer's payment](https://stellar.expert/explorer/testnet/tx/8e3b6bad58d5791b4691b90f7eacc9bf1247fba1f6e6fceeb213d644287cec19) |
 | The contract refused each trick | [paid again](https://stellar.expert/explorer/testnet/tx/2a8279d88fe03e4deec4ed063f478d90bf1a40b67031e718663d1d133ef0eb86), [amount changed](https://stellar.expert/explorer/testnet/tx/10c24c0c00abdcb71415d288a76b9e2c1122d31278b858f592266c2de36dceb9), [a thief let in](https://stellar.expert/explorer/testnet/tx/09507a8e8c0f70444609276c3ed828e0a2c26df4bd549365730ff188977d1ed5) |
 | It pays Circle's test USDC | [a payment](https://stellar.expert/explorer/testnet/tx/00cc98e99e93d8386484417c566abc5f9d794abdc9c8c8a759ab5fbfce1e1b32) |
