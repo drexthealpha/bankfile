@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% import "base.html" as b with context %}{% block title %}Payments{% endblock %}
-{% macro make_key() %}{% if user.role == "approver" and not user.address %}<p>Your key is made in this browser and stays in this browser. It is a demo key for test money only.</p>
-<button id="make-key">Make my approval key</button>{% endif %}{% endmacro %}
+{% macro make_key() %}{% if user.role == "approver" and not user.address %}{% if practice %}<p>Practice has no network, so your key is made in this browser and stays in it. It is for pretended money only.</p>
+<button id="make-key">Make my approval key</button>{% else %}<p>You approve with the Stellar wallet that you have, set to the test network. It shows a short text to sign, which moves nothing. No wallet yet? <a href="https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk" target="_blank" rel="noopener">Varial</a>, which was called Freighter, works.</p>
+<button id="use-wallet" data-words="{{ wallet_words }}">Use my wallet</button>{% endif %}{% endif %}{% endmacro %}
 {% block main %}<h1>Payments</h1>
 {% if not is_open %}
 <section><h2>Open the company account</h2>
@@ -27,8 +28,8 @@ Left for network fees: {{ fees.left|lumens }} test lumens.{% if fees.payment %} 
 {% if f.state == "refused" %}<td colspan="5" class="refused">Whole file refused</td>{% elif f.state == "columns" %}<td colspan="5">Waiting for the columns to be confirmed</td>{% else %}<td>{{ f.n }}</td><td>{{ f.paid }}</td><td>{{ f.held }}</td><td>{{ f.refused }}</td><td>{{ f.open }}</td>{% endif %}</tr>{% endfor %}</table></div>
 {% else %}<p>No files yet.</p>{% endif %}
 {% if user.role == "approver" and user.address %}<section><h2>Your approval key</h2><p class="address">{{ user.address }}</p>
-<p>Demo key, kept only in this browser. Keep a backup, because without two approvers nobody can pay or replace anyone.</p>
-<button id="save-key" class="small">Save a backup file</button> <label class="small">Use a backup file <input type="file" id="load-key" accept=".json"></label>
+{% if practice %}<p>Practice key, kept only in this browser.</p>
+<button id="save-key" class="small">Save a backup file</button> <label class="small">Use a backup file <input type="file" id="load-key" accept=".json"></label>{% else %}<p>This is your own wallet. Your key never leaves it. Keep at least three approvers: without two nobody can pay or replace anyone.</p>{% endif %}
 {% if is_open %}<p>{% if paused %}<button data-sign="resume">Agree to start payments again</button>{% else %}<button data-sign="pause" class="danger">Stop all payments</button>{% endif %}</p>{% endif %}</section>{% endif %}
 {% endblock %}
 {% block script %}{% if user.role == "approver" %}{% include "signing.html" %}{% endif %}{% endblock %}

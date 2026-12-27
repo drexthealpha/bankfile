@@ -88,13 +88,13 @@
 
   /** An approver signs. Nothing the server says is believed: see check.js. Resolves to the transaction, or "" if refused. */
   const approverSigns = async ({ keys, address, purpose, subject = "", headers }) => {
-    const key = keys.find(address);
-    if (!key) throw new Error("Your approval key is not in this browser. Use your backup file on the Payments page.");
+    const key = keys.find(address); // a demo key; without one the person's own wallet signs
+    if (!key && page.practice) throw new Error("Your approval key is not in this browser. Use your backup file on the Payments page.");
     const request = await send("/sign/begin", { purpose, subject: String(subject) }, headers);
     const result = await BankfileCheck.check({ request, purpose, me: address, known: keys.company() });
     if (!await confirmed({ title: titles[purpose], note: `${request.notice} ${checkedNote(result)}`.trim(), ...result })) return "";
     keys.remember(result.known);
-    return (await send("/sign/finish", { id: request.id, signature: await signPayload(key, request.payload) }, headers)).tx;
+    return (await send("/sign/finish", { id: request.id, signature: await (key ? signPayload(key, request.payload) : BankfileWallet.sign(request.payload, address)) }, headers)).tx;
   };
   const registerKey = async (keys, headers) => {
     const key = keys.add(keys.all().length ? Keypair.fromSecret(keys.all()[0]) : Keypair.random());
@@ -132,6 +132,7 @@
     if (await approverSigns({ keys: mine, address: page.address, purpose, subject })) location.reload();
   }));
   click(by("make-key"), async () => { await registerKey(mine); location.reload(); });
+  click(by("use-wallet"), async () => { await send("/me/key", await BankfileWallet.prove(by("use-wallet").dataset.words)); location.reload(); });
   if (by("save-key")) by("save-key").onclick = () => {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([JSON.stringify({ warning: "Demo keys for testnet only", keys: mine.all(), company: mine.company() })]));

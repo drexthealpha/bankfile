@@ -7,6 +7,7 @@ Our own code is under [Apache-2.0](LICENSE). What is listed here keeps its own l
 | What | Where | Licence |
 |---|---|---|
 | Stellar JavaScript library 17.5.0, unchanged. It contains smaller libraries under MIT | `server/bankfile/static/stellar-sdk-17.5.0.min.js` | Apache-2.0, [text](server/bankfile/static/stellar-sdk.LICENSE) |
+| Varial's page library `@stellar/freighter-api` 6.0.1, the same bytes as `build/index.min.js` in the package on npm | `server/bankfile/static/freighter-api-6.0.1.min.js` | Apache-2.0, [text](LICENSE) |
 | Wallet library smart-account-kit and what it needs, joined into two files | `wallet/built/wallet.js`, `wallet/built/recover.html` | Apache-2.0, MIT and others, [every text](wallet/built/LICENSES.txt) |
 | ISO 20022 message definitions, unofficial copies | [server/bankfiles/schemas](server/bankfiles/schemas/README.md) | The rights stay with the organisations that wrote them. ISO 20022 gives a [free licence to use what it publishes](https://www.iso20022.org/intellectual-property-rights). **Not Apache-2.0** |
 | Five public sample payment files | [tests/files/kept](tests/files/SOURCES.md) | Apache-2.0, MIT and BSD-2-Clause, texts in `tests/files/kept/licences/` |

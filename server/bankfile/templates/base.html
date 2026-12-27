@@ -7,7 +7,7 @@
 <title>{% block title %}{% endblock %} - Bank file payments</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"><link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">{% block head %}{% endblock %}
 </head>
-<body data-csrf="{{ csrf }}" data-user="{{ user.name if user }}" data-address="{{ (user.address or '') if user }}">
+<body data-csrf="{{ csrf }}" data-practice="{{ "yes" if practice }}" data-user="{{ user.name if user }}" data-address="{{ (user.address or '') if user }}">
 <p class="banner">{% if practice %}Practice mode. No ledger and no money. Payments here are pretended.{% else %}Stellar testnet. The money is a test token with no value.{% endif %}</p>
 {% if user %}<header><strong>{{ company.name }}</strong>
 <nav><a href="/">Payments</a> <a href="/suppliers">Suppliers</a> <a href="/approvers">Approvers</a> <a href="/statements">Statements</a> <a href="/log">Log</a></nav>

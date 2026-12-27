@@ -19,6 +19,7 @@ Read [how-it-works.md](how-it-works.md) first.
 ./start.sh test                          # server, no network, 2 to 4 minutes. Part of it needs Node.js, else it is skipped
 cd contract && cargo test                # contract, no network. The first build takes some minutes
 cd contract && ./build.sh                # builds the contract file; needs stellar-cli 30.0.1 and: rustup target add wasm32v1-none
+server/.venv/bin/python tests/wallet/run.py FOLDER   # two approvers with the real Varial extension, on testnet, 3 minutes
 wallet/test.sh                           # wallet with the real server, on testnet, about 7 minutes, needs Node.js and Chrome
 python3 docs/check_claims.py             # does README.md still tell the truth?
 ```

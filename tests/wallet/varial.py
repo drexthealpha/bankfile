@@ -1,0 +1,91 @@
+"""The real Varial extension in Chromium, with a test wallet that is made on the spot and thrown away."""
+
+import hashlib
+import io
+import os
+import struct
+import sys
+import urllib.request
+import zipfile
+from pathlib import Path
+
+STORE = (  # where the browser itself gets it from: the maker's own signed package
+    "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=158.0&acceptformat=crx3"
+    "&x=id%3Dbcacfldlkkdogcmkkibnjlakofdplcbk%26uc"
+)
+KNOWN = {"67ade74e525b5ced4f5e2189167e0aeab55df1902691efbc20721f401cce337c": "5.55.0"}
+YES = ", ".join(
+    f"[data-testid={name}-button]"
+    for name in (
+        "grant-access-connect",
+        "grant-access-connect-anyway",
+        "sign-message-approve",
+        "sign-auth-entry-approve",
+    )
+)
+WORD = "only-for-tests-1A!"
+
+
+def download(folder):
+    """Unpacks the extension, unchanged, and says which version it is."""
+    package = Path(folder) / "varial.crx"
+    if not package.exists():
+        with urllib.request.urlopen(STORE, timeout=300) as answer:
+            package.write_bytes(answer.read())
+    data = package.read_bytes()
+    found = hashlib.sha256(data).hexdigest()
+    print(f"Varial {KNOWN.get(found, 'of a version that was not tried before')}, SHA-256 {found}")
+    if data[:4] != b"Cr24":
+        sys.exit("The store gave no extension.")
+    start = 12 + struct.unpack("<I", data[8:12])[0]
+    zipfile.ZipFile(io.BytesIO(data[start:])).extractall(Path(folder) / "varial")
+    return Path(folder) / "varial"
+
+
+class Person:
+    """One browser with one wallet, as one approver has it."""
+
+    def __init__(self, playwright, extension, folder):
+        proxy = os.environ.get("HTTPS_PROXY")
+        self.context = playwright.chromium.launch_persistent_context(
+            folder,
+            channel="chromium",
+            args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+            proxy={"server": proxy, "bypass": "localhost,127.0.0.1"} if proxy else None,
+            viewport={"width": 1280, "height": 900},
+        )
+        self.context.set_default_timeout(60_000)
+        worker = self.context.service_workers or [self.context.wait_for_event("serviceworker")]
+        self.home = worker[0].url.rsplit("/", 1)[0] + "/index.html#"
+        self.shown = []  # what the wallet asked this person, word for word
+        self._make_wallet()
+        self.page = self.context.new_page()
+
+    def _make_wallet(self):
+        page = self.context.new_page()
+        page.goto(self.home + "/account/welcome")
+        page.click("text=Create new wallet")
+        page.fill("[name=password]", WORD)
+        page.fill("[name=confirmPassword]", WORD)
+        page.check("[name=termsOfUse]", force=True)
+        page.click("button[type=submit]")
+        page.click("text=Do this later")
+        page.wait_for_selector("text=You’re all set!")
+        page.goto(self.home + "/manage-network/network-settings")
+        page.locator("select").select_option(label="Test Net")
+        page.wait_for_timeout(1500)
+        page.close()
+
+    def says_yes(self, press, times=1):
+        """Presses something in the page, then the wallet's own button in each window that the wallet opens."""
+        for turn in range(times):
+            with self.context.expect_page() as opened:
+                if not turn:
+                    press()
+            window = opened.value
+            button = window.locator(YES).first
+            button.wait_for()
+            self.shown.append(" ".join(window.inner_text("body").split()))
+            if os.environ.get("SHOT"):
+                window.screenshot(path=f"{os.environ['SHOT']}-{len(self.shown)}.png")
+            button.click()

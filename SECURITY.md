@@ -23,7 +23,7 @@ Have three approvers. With two, a lost or stolen key cannot be replaced.
 
 ## Known weak points
 
-- Demo keys live in the browser. Anyone who can use that browser can use them.
+- The guided demo and practice mode keep demo keys in the browser. Anyone who can use that browser can use them. Otherwise approvers sign with their own wallet.
 - The company secret in `server/data/company.json` must be kept private and backed up. Without it, paid invoices look new. Approvers' browsers receive it when they sign.
 - The server speaks plain HTTP and listens only on your own computer. Do not open it to a network without HTTPS in front.
 - The guided demo has no sign-in. It refuses to run on anything but your own computer.

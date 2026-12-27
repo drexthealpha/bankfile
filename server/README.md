@@ -23,7 +23,7 @@ BANKFILE_LEDGER=practice ./start.sh     # the same screens without any ledger
 
 Open http://127.0.0.1:4310. The first start prints three names and passwords, once: `ana` prepares, `ben` and `carla` approve. Lost one? `./start.sh password ben` prints a new one.
 
-1. `ben` and `carla` sign in, each in their own browser window, and make an approval key. One of them opens the account (about a minute).
+1. `ben` and `carla` sign in, each in their own browser, and connect their Stellar wallet. One of them opens the account (about a minute).
 2. `ana` uploads a file. `tests/samples/own-number-and-supplier-number.xml` is one that an accounting system wrote. For CSV and Excel she first confirms which column is which.
 3. `ben` makes a private link for a supplier. Open it in another window. The supplier chooses "Use my fingerprint or face (no app needed)" or "I already have a Stellar wallet", and signs. `ben` confirms.
 4. `ana` releases or rejects held lines and sends the batch for approval. `carla` approves, because who linked a supplier cannot pay it alone. One approver alone can release 1000.00 in 24 hours, all approvers counted together; above that both must approve. The server then pays.
@@ -97,7 +97,7 @@ The server's own account pays every network fee, also for suppliers with a finge
 
 - The page that checks the list also comes from this server. The check stops a wrong list, a changed database or a manipulated answer. It does not stop someone who replaces the page itself; for that the page would have to come from another place, such as a browser extension.
 - The contract knows account numbers and addresses as codes, not supplier names. The browser remembers each name it signed for and refuses if the name of an account changes, but the first time it cannot know.
-- Approvers' keys are demo keys in the browser. A supplier's own wallet must be a contract wallet (C...), which signs outside and pastes the signed request. Wallet apps with a G address are not connected.
+- Approvers sign with Varial, which was called Freighter: `tests/wallet/run.py` runs the real one. Other wallets are not tried. Only the guided demo and practice mode keep keys in the browser. A supplier's own wallet must be a contract wallet (C...), which signs outside and pastes the signed request.
 - Fingerprint wallets need a site with a name and HTTPS, or `localhost`. The limit without a backup is a rule of this server, not of the contract. More limits: `../wallet/README.md`.
 - One company, one currency (EUR), one token. With only two approvers, a lost key cannot be replaced; have three. Give a new person a sign-in with `./start.sh person NAME approver`.
 - The 90 day check uses this server's records, so it is weaker after they are lost. The check for paid invoice numbers uses the ledger.

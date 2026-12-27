@@ -14,6 +14,10 @@ from . import signature_in
 def add_office(app, service, needs):
     store, ledger = service.store, service.ledger
 
+    def wallet_words():
+        """What a wallet shows and signs to prove whose address it is. The code belongs to this sign-in only."""
+        return f"BankFile: I approve payments with this wallet. Code: {g.session['csrf']}"
+
     @app.get("/")
     @needs()
     def home():
@@ -41,6 +45,7 @@ def add_office(app, service, needs):
             fees=fees,
             approvers=store.all("SELECT * FROM users WHERE role='approver' ORDER BY id"),
             ready=len(service.approvers()) >= 2,
+            wallet_words=wallet_words(),
         )
 
     @app.post("/account/open")
@@ -56,14 +61,19 @@ def add_office(app, service, needs):
         address, signature = str(body.get("address", "")), signature_in(body)
         if g.user["address"]:
             raise Problem("You already have an approval key.")
+        text = (
+            f"Stellar Signed Message:\n{wallet_words()}"  # as wallets sign a text (SEP-53)
+            if body.get("wallet")
+            else f"bankfile approval key {address} {g.session['csrf']}"
+        )
         try:
-            Keypair.from_public_key(address).verify(
-                hashlib.sha256(f"bankfile approval key {address} {g.session['csrf']}".encode()).digest(), signature
-            )
+            Keypair.from_public_key(address).verify(hashlib.sha256(text.encode()).digest(), signature)
         except (ValueError, BadSignatureError):
             raise Problem("The key check failed.") from None
+        if store.one("SELECT 1 FROM users WHERE address=?", address):
+            raise Problem("Another approver signs with this address. Each approver needs an own one.")
         store.run("UPDATE users SET address=? WHERE id=?", address, g.user["id"])
-        store.note(g.user["name"], f"made approval key {address}")
+        store.note(g.user["name"], f"signs with {address}")
         return {"ok": True}
 
     @app.post("/sign/begin")
