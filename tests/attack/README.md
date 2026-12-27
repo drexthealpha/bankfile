@@ -25,12 +25,10 @@ A case passes only if the ledger shows exactly the payments that the rules allow
 
 `self-check` runs every case against an honest model in memory, and then against 46 deliberately broken copies of it. Each broken copy must be caught.
 
-## Results, 22 December 2026
+## Results, 28 December 2026
 
 | | Passed |
 |---|---|
-| Practice ledger, all six scored groups | 77 of 77 |
-| Stellar testnet, groups P and C | 22 of 22 |
-| Questions (K), practice ledger | 10 of 13 |
-
-In the three open questions the server is stricter than it need be: two genuine invoices whose numbers become the same once signs and foreign letters are left out, or that share one bank account. The second one waits for a person. Nothing is paid wrongly.
+| Practice ledger, all seven scored groups | 82 of 82 |
+| Stellar testnet, groups P, T and C | 27 of 27 |
+| Questions (K), practice ledger | 13 of 13 |
