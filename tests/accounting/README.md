@@ -16,7 +16,7 @@ These are the only places in this repository that name accounting systems, becau
 Every line `PASS`, a link for each payment, and at the end the state of each invoice as the accounting system tells it:
 
 ```
-Our server: upload, two suppliers link their address, two people approve
+Our server: upload, who ordered sends two suppliers their link, two people approve
         Steel Ltd   paid  https://stellar.expert/explorer/testnet/tx/94341a18...
         Bolt SA     paid  https://stellar.expert/explorer/testnet/tx/94341a18...
         Unknown BV  held  
@@ -42,7 +42,7 @@ What Odoo says now
 ## What happens in it
 
 1. A person types three supplier bills. The accounting system writes its normal bank file.
-2. Our server reads that file. Two suppliers have linked an address and are paid after two approvals. The third has not, so it waits. The same file again is refused.
+2. Our server reads that file. Two suppliers get the link of who ordered, say where to be paid, and are paid after two approvals. The third has not, so it waits. The same file again is refused.
 3. The accounting system makes an invoice for a customer, with its own payment reference. The customer pays from an ordinary wallet, through the link on our payment page.
 4. Our server makes one bank statement. The accounting system imports it with its own importer and closes both bills and the customer's invoice. Nobody picks an invoice.
 

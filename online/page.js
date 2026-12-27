@@ -20,9 +20,9 @@
 
   worker.onmessage = ({ data }) => {
     if (data.say) doing = data.say;
-    else if (data.ready) { end(""); ready.yes(); }
+    else if (data.ready) { doing = "Making the company of the demo"; ready.yes(); }
     else if (data.failed) { const text = `This browser could not start it: ${data.failed}`; end(text); ready.no(new Error(text)); }
-    else { waiting.get(data.id)(data); waiting.delete(data.id); }
+    else { end(""); waiting.get(data.id)(data); waiting.delete(data.id); }
   };
   worker.onerror = (event) => { end(`This browser could not start it: ${event.message}`); ready.no(new Error(event.message)); };
 

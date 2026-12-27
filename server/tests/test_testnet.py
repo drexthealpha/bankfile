@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 from conftest import COMPANY
-from helpers import BOLT, OTHER, STEEL, People, pain, sign
+from helpers import BOLT, OTHER, STEEL, People, coded, pain
 from stellar_sdk import Address, Asset, Keypair, MuxedAccount, auth, scval
 from stellar_sdk import xdr as X
-from test_approver_check import browser
+from test_approver_check import PAGES, browser
 from test_payments import balanced
 
 from bankfile.ledger import LedgerDown, LedgerRefused
@@ -46,6 +46,7 @@ def check_as_the_browser_does(people, purpose, subject):
     """The approver's own check, with the real contract asked over the network."""
     if not shutil.which("node"):
         pytest.skip("needs Node.js")
+    PAGES.update(people.service.ledger.people())
     answer = browser(
         people.service.begin(people.user("ben"), purpose, str(subject)), purpose, people.keys["ben"].public_key
     )
@@ -74,7 +75,7 @@ def test_batch_repeat_statement_and_deposit(people):
     with pytest.raises(Problem, match="another approver"):
         people.signs("ben", "approve", batch)
     people.signs("carla", "approve", batch)
-    assert people.states(again) == [("batched", None)]  # carla linked this supplier, so she is not enough
+    assert people.states(again) == [("batched", None)]  # carla vouched for this supplier, so she is not enough
     people.signs("ben", "approve", batch)
     assert people.states(again) == [("paid", None)] and people.lines(again)[0]["seq"] == 2
     ledger = service.ledger
@@ -181,26 +182,15 @@ def test_cancel_pause_and_resume(people):
     assert people.states(file_id) == [("paid", None)]
 
 
-def test_address_change_by_the_supplier_and_by_two_approvers(people):
-    service, old = people.service, people.wallets[BOLT]
-    new = Keypair.random()
-    token = service.invite(people.user("ben"), BOLT)
-    for key in (new, old):  # the new wallet accepts the token, the old wallet asks for the change
-        request = service.supplier_next(token, new.public_key)
-        service.supplier_signed(token, request["id"], key.public_key, sign(key, request))
+def test_address_change_with_the_old_wallet_and_without_it(people):
+    service, old, new, third = people.service, people.wallets[BOLT], Keypair.random(), Keypair.random()
+    people.supplier_says(BOLT, people.sends_link(BOLT), new, old=old)
     assert linked(people, BOLT) == old.public_key
     time.sleep(12)
     service.recover()
     assert linked(people, BOLT) == new.public_key == service._supplier(BOLT)["address"]
 
-    third = Keypair.random()
-    token = service.invite(people.user("ben"), BOLT)
-    request = service.supplier_next(token, third.public_key)
-    service.supplier_signed(token, request["id"], third.public_key, sign(third, request))
-    service.supplier_next(token, third.public_key)
-    service.supplier_lost_wallet(token)
-    people.signs("ben", "request_change", BOLT)
-    people.signs("carla", "request_change", BOLT)
+    people.supplier_says(BOLT, people.sends_link(BOLT), third, lost=True)
     assert service.ledger.change(bytes.fromhex(service._supplier(BOLT)["payee_hash"])).new == third.public_key
     people.signs("carla", "cancel_change", BOLT)
     service.recover()
@@ -208,26 +198,32 @@ def test_address_change_by_the_supplier_and_by_two_approvers(people):
 
 
 def test_an_approver_is_replaced_and_old_approvals_stop_counting(people):
-    service, ben, dora = people.service, people.keys["ben"].public_key, people.add("dora")
+    service, ben, erin = people.service, people.keys["ben"].public_key, people.add("erin")
     file_id = service.upload("ana", "d.xml", pain([(STEEL, "Steel", "1700.00", "INV-30")], msg="D1"))
-    batch, change = service.make_batch("ana", file_id), f"{ben}>{dora}"
+    batch, change = service.make_batch("ana", file_id), f"{ben}>{erin}>{people.pages['erin'].public_key}"
     check_as_the_browser_does(people, "approve", batch)
     people.signs("ben", "approve", batch)
     facts = check_as_the_browser_does(people, "approver_request", change)
-    assert facts["Leaves"].startswith(ben) and facts["Joins"].startswith(dora)
-    assert check_as_the_browser_does(people, "approver_request", f">{dora}")["Leaves"] == "nobody"
+    assert facts["Leaves"].startswith(ben) and facts["Joins"].startswith(erin)
+    assert (
+        check_as_the_browser_does(people, "approver_request", f">{erin}>{people.pages['erin'].public_key}")["Leaves"]
+        == "nobody"
+    )
     for name in ("ben", "carla"):
         people.signs(name, "approver_request", change)
     time.sleep(12)
-    people.signs("dora", "approver_apply", change)
-    assert service.ledger.approvers() == [people.keys["carla"].public_key, dora]
+    people.signs("erin", "approver_apply", change)
+    assert set(service.ledger.approvers()) == {people.keys["carla"].public_key, erin}
     people.signs("carla", "approve", batch)
     assert people.states(file_id) == [("batched", None)]  # ben's approval no longer counts
-    people.signs("dora", "approve", batch)
+    people.signs("erin", "approve", batch)
     assert people.states(file_id) == [("paid", None)]
-    people.keys["ben"] = people.keys["dora"]  # the tests below let "ben" sign
-    service.store.run("UPDATE users SET address=NULL WHERE name='dora'")
-    service.store.run("UPDATE users SET address=? WHERE name='ben'", dora)
+    people.keys["ben"], people.pages["ben"] = (
+        people.keys["erin"],
+        people.pages["erin"],
+    )  # the tests below let "ben" sign
+    service.store.run("DELETE FROM users WHERE name='erin'")
+    service.store.run("UPDATE users SET address=?, page=? WHERE name='ben'", erin, people.pages["ben"].public_key)
 
 
 def test_a_contract_wallet_is_linked_and_paid(people):
@@ -246,8 +242,9 @@ def test_a_contract_wallet_is_linked_and_paid(people):
         )
     ).address
     service._supplier_of(OTHER, "New BV")
-    token = service.invite(people.user("carla"), OTHER)
-    request = service.supplier_next(token, wallet)
+    token = people.sends_link(OTHER)
+    code = coded(service, people.codes[token], OTHER, wallet)
+    request = service.supplier_next(token, wallet, code)
     assert request["purpose"] == "link" and request["entry"]
     entry = X.SorobanAuthorizationEntry.from_xdr(request["entry"])
     until = auth._get_address_credentials(entry.credentials).signature_expiration_ledger.uint32
@@ -255,19 +252,15 @@ def test_a_contract_wallet_is_linked_and_paid(people):
         entry, lambda image: scval.to_bytes(owner.sign(auth.authorization_payload_hash(image))), until, PASSPHRASE
     ).to_xdr()
 
-    other = service.ledger.draft(
-        "link",
-        [people.wallets[STEEL].public_key, people.keys["ben"].public_key],
-        payee=b"x" * 32,
-        address=people.wallets[STEEL].public_key,
-    )
-    for wrong in (b"rubbish", other["entries"][people.wallets[STEEL].public_key].encode()):
+    steel = people.wallets[STEEL].public_key
+    payee = bytes.fromhex(service._supplier(STEEL)["payee_hash"])
+    other = ledger.draft("request_change", [steel], payee=payee, new=people.wallets[BOLT].public_key)
+    for wrong in (b"rubbish", other["entries"][steel].encode()):
         with pytest.raises(LedgerRefused):
             ledger.add_signature(
                 {"signers": [wallet], "entries": {wallet: request["entry"]}, "signed": []}, wallet, wrong
             )
     service.supplier_signed(token, request["id"], wallet, signed.encode())
-    people.signs("carla", "link", OTHER)
     file_id = people.pay_file(pain([(OTHER, "New BV", "12.00", "N-1")], msg="M9"))
     assert people.states(file_id) == [("paid", None)] and Address(wallet).address == linked(people, OTHER)
     assert ledger.view(ledger.state["token"], "balance", scval.to_address(wallet)) == 1_200 * UNITS_PER_CENT

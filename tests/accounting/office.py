@@ -1,12 +1,10 @@
 """Our side of the proof: the real server on Stellar testnet, the people who use it, and a customer with an ordinary wallet."""
 
 import json
-import sqlite3
 import sys
 from pathlib import Path
 
 import requests
-from lxml import html
 from stellar_sdk import Asset, Keypair, Network, TransactionBuilder
 from stellar_sdk import Server as Horizon
 from stellar_sdk.sep.stellar_uri import PayStellarUri
@@ -20,50 +18,50 @@ PASSPHRASE = Network.TESTNET_NETWORK_PASSPHRASE
 
 
 class Office:
-    """Ana prepares, Ben and Carla approve. Ben links the suppliers."""
+    """Ana prepares, Ben and Carla approve, Dora orders and sends the suppliers their links."""
 
     def __init__(self, folder):
         folder.mkdir()
         self.data, self.server = folder / "data", Server(folder, "testnet")
         self.server.start()
         passwords = self.server.passwords()
-        self.ana, self.ben, self.carla = (
-            Browser(self.server, name, passwords[name]) for name in ("ana", "ben", "carla")
-        )
-        for approver in (self.ben, self.carla):
-            approver.make_key()
-        opened = self.ben.post("/account/open")
-        assert opened.ok, opened.text
+        self.ana, self.ben, self.carla, self.dora = people = [
+            Browser(self.server, name, passwords[name]) for name in ("ana", "ben", "carla", "dora")
+        ]
+        for person in people[1:]:
+            person.make_key()
+        self.ben.post("open")
 
     @property
     def pay_page(self):
-        return self.server.url + "/pay"
+        return self.server.pages + "/#/pay"
 
-    def link(self, account):
-        """A supplier we know signs with its own wallet, and Ben confirms."""
-        page = html.fromstring(self.ben.post("/suppliers/invite", supplier=account).text)
-        enrol(self.server, page.get_element_by_id("link").text, Keypair.random())
-        self.ben.sign("link", account)
+    def link(self, name, account):
+        """Dora ordered, Carla gives the same contact because the bill came first, and the supplier signs."""
+        token, code = self.dora.sends_link(account, supplier=name, second=self.carla)
+        enrol(self.server, token, code, Keypair.random())
 
     def upload(self, file):
-        """The text a person sees after uploading."""
-        return html.fromstring(self.ana.upload(file).text).text_content()
+        """What the server says about the file."""
+        return self.ana.get(f"files/{self.ana.upload(file)}")["file"]["reason"]
 
     def pay(self):
-        """Both approve the first file. Returns [(supplier, state, transaction)] when nothing is on its way any more."""
-        assert self.ana.post("/files/1/batch").ok
+        """Both approve what waits. Returns [(supplier, state, transaction)] when nothing is on its way any more."""
+
+        def waiting():
+            return [b["id"] for b in self.ana.get("files/1")["batches"] if b["state"] == "waiting"]
+
         for approver in (self.ben, self.carla):
-            approver.sign("approve", 1)
-        self.server.wait_for(lambda: "Being paid" not in (page := self.ana.get("/files/1")) and ">Paid<" in page, 300)
+            for batch in waiting():
+                approver.sign("approve", batch)
+        self.server.wait_for(lambda: not {"batched", "sending", "ready"} & {s for _, s, _ in self._lines()}, 300)
         return self._lines()
 
     def _lines(self):
-        with sqlite3.connect(self.data / "bankfile.db") as db:
-            return db.execute("SELECT name, state, COALESCE(tx, '') FROM lines ORDER BY number").fetchall()
+        return [(line["name"], line["state"], line["tx"] or "") for line in self.ana.get("files/1")["lines"]]
 
     def statement(self):
-        assert self.ana.post("/statements").ok
-        return self.ana.get("/statements/1.xml").encode()
+        return self.ana.get(f"statements/{self.ana.post('statements')['id']}.xml")
 
     def stop(self):
         self.server.kill()
@@ -72,10 +70,10 @@ class Office:
 
     def customer_pays(self, reference, amount):
         """An ordinary wallet pays from the link on our payment page, knowing only what the invoice says. Returns the transaction."""
-        page = html.fromstring(
-            requests.get(self.pay_page, params={"reference": reference, "amount": amount}, timeout=60).text
+        asked = {"reference": reference, "amount": amount}
+        link = PayStellarUri.from_uri(
+            requests.get(f"{self.server.url}/api/pay", params=asked, timeout=60).json()["link"]
         )
-        link = PayStellarUri.from_uri(page.xpath("//a[starts-with(@href, 'web+stellar:')]/@href")[0])
         token, wallet = Asset(link.asset_code, link.asset_issuer), Keypair.random()
         requests.get("https://friendbot.stellar.org", params={"addr": wallet.public_key}, timeout=90).raise_for_status()
         self._send(wallet, lambda tx: tx.append_change_trust_op(token))

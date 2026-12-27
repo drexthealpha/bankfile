@@ -169,7 +169,13 @@ class Company:
         ]
 
     def approve(self, root, total, count, expires, who):
-        return self.call(who, "approve", *self.approve_args(root, total, count, expires, who))
+        said = self.approve_args(root, total, count, expires, who)
+        try:
+            return self.call(who, "approve", *said)
+        except bf.Refused as e:  # the short window of this test ended between the simulation and the ledger
+            if "EXCEEDED_LIMIT" not in str(e):
+                raise
+            return self.call(who, "approve", *said)
 
     def approve_again(self, root, who):
         """One more approval, with the numbers of the first."""

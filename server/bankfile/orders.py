@@ -7,6 +7,7 @@ link_payee). So a false bill, a changed account and "we lost our old account" al
 
 import json
 import re
+from difflib import SequenceMatcher
 
 from . import rules
 from .core import Problem
@@ -42,6 +43,12 @@ def same_contact(one, other):
     return a == b or (host == b.rsplit("@", 1)[1] and host not in FREE_MAIL)
 
 
+def alike(one, other):
+    """Whether two names may be of one company, such as "Steel Ltd" and "Stee1 Limited"."""
+    a, b = ("".join(c for c in name.lower() if c.isalnum()) for name in (one, other))
+    return SequenceMatcher(None, a, b).ratio() > 0.6 or a[:4] == b[:4]
+
+
 class Orders:
     def note_order(self, user, supplier, amount, contact, signature=""):
         """`signature`: by the key of this person's page, so that nobody can change the contact here later."""
@@ -73,9 +80,13 @@ class Orders:
         )
 
     def written_later(self, order, account):
-        """An order that was written down after the bill came may be the thief's story, told by a colleague in a hurry."""
-        first = self.store.one("SELECT MIN(file_id) AS id FROM lines WHERE supplier_id=?", account)["id"]
-        return first is not None and first <= order["last_file"]
+        """An order that was written down after the bill came may be the thief's story, told by a colleague in a hurry. An
+        older bill of the same name counts too: the thief may send a second one from another account."""
+        before = self.store.all(
+            "SELECT DISTINCT s.id, s.state, l.name FROM lines l JOIN suppliers s ON s.id=l.supplier_id WHERE l.file_id<=?",
+            order["last_file"],
+        )
+        return any(b["id"] == account or b["state"] != "linked" and alike(b["name"], order["supplier"]) for b in before)
 
     def second_contact(self, user, order_id, contact):
         """Another colleague gives the contact too, without seeing the first one's. A thief's address does not come up

@@ -14,7 +14,7 @@ from stellar_sdk import Keypair, scval
 
 NO_SIGNATURE = "SCE_AUTH/SCEC_INVALID_ACTION"
 
-c = Company(approvers=4, suppliers=3, limit=2 * UNIT, wait=20, window=3600, funds=5)
+c = Company(approvers=4, suppliers=3, limit=2 * UNIT, wait=60, window=3600, funds=5)
 alice, bob, carol, dave = c.approvers
 stranger, erin = Keypair.random(), Keypair.random()
 c.net.fund(stranger)
@@ -70,7 +70,7 @@ for role, sender in CALLERS.items():
     own = c.link_args(Keypair.random(), new_id, sender.public_key)
     c.refuse(
         f"link_payee as {role}, without the code",
-        "SCE_CRYPTO/SCEC_INVALID_INPUT",
+        "SamePerson" if role == "approver" else "SCE_CRYPTO/SCEC_INVALID_INPUT",
         "link_payee",
         own,
         sender,

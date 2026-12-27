@@ -78,6 +78,16 @@ def test_a_colleague_who_gives_the_contact_of_the_thief(service, people):
     assert try_to_pay(service, people, file_id) == ("held", "supplier")
 
 
+def test_a_second_bill_from_another_account_does_not_make_the_order_older(service, people):
+    """The colleague copies the contact from the first false bill. The thief hears nothing and sends a second one."""
+    service.upload("ana", "first.xml", pain([("BE85735556927306", "Stee1 Limited", "900.00", "INV-8")], msg="INV-8"))
+    order = people.order("dora", contact=FALSE, first=False)
+    file_id = bill(service)
+    with pytest.raises(Problem, match="Another colleague must first"):
+        people.sends_link(OTHER, "dora", order)
+    assert try_to_pay(service, people, file_id) == ("held", "supplier")
+
+
 def test_a_supplier_who_lost_the_old_account(service, people):
     """ "We lost our old wallet, pay us here": nobody can say so but who gets a new link at the contact of the order."""
     steel, thief, payee = Keypair.random(), Keypair.random(), bytes.fromhex(service._supplier(STEEL)["payee_hash"])

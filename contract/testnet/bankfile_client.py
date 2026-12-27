@@ -247,7 +247,7 @@ def signed_apart(person: Keypair, contract, function, args, until):
     """Authorization by an account that does not send the transaction, made without a simulation. Returns the entry and
     the ledger entries that it touches."""
     call = signed_by_source(contract, function, args).root_invocation
-    entry = authorize_invocation(person, until, call, network_passphrase=PASSPHRASE)
+    entry = authorize_invocation(person, None, until, call, PASSPHRASE)
     credentials = entry.credentials.address or entry.credentials.address_v2
     nonce = xdr.SCVal(xdr.SCValType.SCV_LEDGER_KEY_NONCE, nonce_key=xdr.SCNonceKey(credentials.nonce))
     used = xdr.LedgerKeyContractData(credentials.address, nonce, xdr.ContractDataDurability.TEMPORARY)
