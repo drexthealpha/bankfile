@@ -29,6 +29,7 @@
     const scripts = [...page.querySelectorAll("script")];
     scripts.forEach((one) => one.remove());
     document.head.append(...page.querySelectorAll("head link"));
+    Object.assign(document.body.dataset, page.body.dataset); // the form token is there
     document.body.replaceChildren(...page.body.childNodes);
     for (const { attributes, textContent } of scripts) {
       const script = document.createElement("script");
