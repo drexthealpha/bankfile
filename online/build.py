@@ -21,21 +21,12 @@ CORE_FROM = "https://registry.npmjs.org/pyodide/-/pyodide-314.0.8.tgz"
 CORE = ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip")
 LOCK_SHA256 = "5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010"  # names each part's fingerprint
 CORE_SHA256 = "9a52704e0ae5b07aaacb8e4fed9f1658e8024694a078695ea45ac79dee4cefcb"
-NOT_ON_PYPI = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/"
-PACKAGES = ("lxml", "pynacl", "cffi")
+PACKAGES = ("lxml", "pynacl", "cffi")  # in parts/, because PyPI does not have them for browsers
 # With the versions of server/requirements.txt where it names one.
 FROM_PYPI = ("flask", "stellar-sdk", "segno", "requests", "pydantic==2.14.4", "pydantic-core==2.50.5")
 NEEDED = """annotated-types blinker certifi charset-normalizer click idna itsdangerous jinja2 mnemonic pycparser
 requests-sse typing-extensions typing-inspection urllib3 werkzeug xdrlib3""".split()
 FOR = [f"--platform={one}" for one in ("pyemscripten_2026_0_wasm32", "any")]
-
-
-def fetched(url):
-    """Some hosts refuse the name that Python gives itself."""
-    with urllib.request.urlopen(
-        urllib.request.Request(url, headers={"User-Agent": "bankfile-build"}), timeout=300
-    ) as answer:
-        return answer.read()
 
 
 def right(name, content, digest):
@@ -46,16 +37,15 @@ def right(name, content, digest):
 
 def python_for_browsers(folder):
     folder.mkdir(exist_ok=True)
-    core = tarfile.open(fileobj=io.BytesIO(right("Pyodide", fetched(CORE_FROM), CORE_SHA256)))
+    with urllib.request.urlopen(CORE_FROM, timeout=300) as answer:
+        core = tarfile.open(fileobj=io.BytesIO(right("Pyodide", answer.read(), CORE_SHA256)))
     for name in (*CORE, "pyodide-lock.json"):
         (folder / name).write_bytes(core.extractfile(f"package/{name}").read())
     lock = right("The lock", (folder / "pyodide-lock.json").read_bytes(), LOCK_SHA256)
     for name in PACKAGES:
         part = json.loads(lock)["packages"][name]
-        path = folder / part["file_name"]
-        if not path.exists():
-            path.write_bytes(fetched(NOT_ON_PYPI + path.name))
-        right(path.name, path.read_bytes(), part["sha256"])
+        content = (HERE / "parts" / part["file_name"]).read_bytes()
+        (folder / part["file_name"]).write_bytes(right(name, content, part["sha256"]))
 
 
 def main(folder):
