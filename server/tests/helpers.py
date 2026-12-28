@@ -92,7 +92,8 @@ class People:
 
     def sends_link(self, account, by="dora", order=None):
         """`by` says that the bill is for this order. Returns the token of the private page; `codes` has its code."""
-        order, code = order or self.order(by), Keypair.random()
+        order = order or self.order(by, contact=f"{account.lower()}@supplier.example")
+        code = Keypair.random()
         public = code.raw_public_key().hex()
         self.signs(by, "vouch", f"{order}|{account}|{public}")
         token = self.service.orders.make_link(self.user(by), order, account)
@@ -111,8 +112,7 @@ class People:
 
     def enrol(self, account, by="carla", key=None):
         key = key or Keypair.random()
-        order = self.order(by, contact=f"{account.lower()}@supplier.example")
-        self.supplier_says(account, self.sends_link(account, by, order), key)
+        self.supplier_says(account, self.sends_link(account, by), key)
         return key
 
     def pay_file(self, data, approvers=("ben",), name="run.xml"):
