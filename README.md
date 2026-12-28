@@ -66,7 +66,7 @@ Contract code: `ec54604aa9334224dc79c1164c21318362aa428240c3ec3fb77bcf3547f5b3d7
 - A new supplier needs an order written down before the bill came.
 - Amounts and addresses are public on the ledger, for salaries too.
 - The fingerprint wallet was tested without a real finger.
-- One company, one currency. It reads pain.001 versions 03 to 12.
+- One company, one currency per start. It reads pain.001 versions 03 to 12.
 
 ## More
 

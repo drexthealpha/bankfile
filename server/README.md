@@ -108,7 +108,7 @@ The server's own account pays every network fee, also for suppliers with a finge
 - The contract knows account numbers and addresses as codes, not supplier names. The browser remembers each name it signed for and refuses if the name of an account changes, but the first time it cannot know.
 - Approvers, and suppliers who want to, sign with Varial, which was called Freighter: `../tests/wallet/run.py` runs the real one. Other wallets are not tried. Only the guided demo and practice mode keep a person's own key in the browser.
 - Fingerprint wallets need a site with a name and HTTPS, or `localhost`. The limit without a backup is a rule of this server, not of the contract. More limits: `../web/WALLET.md`.
-- One company, one currency, one token: our own test euro, or Circle's test coins with `BANKFILE_ASSET=USDC` or `EURC`. With only two approvers, a lost wallet cannot be replaced; have three.
+- One company, one currency, one token for each start. For another one, start again with its own `BANKFILE_DATA` and `BANKFILE_PORT`; two run side by side. The token is our own test euro, or Circle's test coins with `BANKFILE_ASSET=USDC` or `EURC`. With only two approvers, a lost wallet cannot be replaced; have three.
 - The 90 day check uses this server's records, so it is weaker after they are lost. The check for paid invoice numbers uses the ledger.
 - Money received is read from the network's event list, which goes back about a week. A longer stop can make the statement refuse.
 - No HTTPS here; a proxy must add it. Passkeys belong to the name of the pages: the server refuses to start under another one while suppliers depend on it, unless `BANKFILE_ACCEPT_NEW_NAME=1`.
