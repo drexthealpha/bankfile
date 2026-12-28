@@ -113,7 +113,8 @@ class Testnet(Practice):
             ).raise_for_status()
         client = ContractClient(self.state()["contract"], RPC, Network.TESTNET_NETWORK_PASSPHRASE)
         try:
-            tx = client.invoke(function, list(args), source=self.stranger.public_key, signer=self.stranger)
+            how = {"signer": self.stranger, "base_fee": 10_000, "submit_timeout": 100}  # a busy test network is slow
+            tx = client.invoke(function, list(args), source=self.stranger.public_key, **how)
             for key in self.keys[who] if who else ():
                 tx.sign_auth_entries(key)
             tx.sign_and_submit()

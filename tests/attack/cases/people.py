@@ -51,7 +51,7 @@ def _(t):
 @case("P06", "7", "first approval has expired: the second does not complete it")
 def _(t):
     w, b = Watch(t), t.upload(one(over(t))).batch
-    t.approve(b, "A", seconds=15), clock.sleep(25), t.approve(b, "B"), t.pay(b)
+    t.approve(b, "A", seconds=120), clock.sleep(130), t.approve(b, "B"), t.pay(b)
     w.is_(), still_works(t)
 
 
