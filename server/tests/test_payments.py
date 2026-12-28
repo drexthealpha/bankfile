@@ -477,6 +477,7 @@ def test_only_an_approver_with_a_reason_releases_a_possible_repeat(service, peop
 @pytest.mark.parametrize(
     ("name", "amount", "number", "held"),
     [
+        ("Steel Ltd", "250.00", "7", True),  # only the end of the number
         ("Steel Ltd", "250.00", "INV-7", True),  # a thief changed the bank account
         ("STEEL LTD.", "990.00", "Invoice no. inv-7", True),  # and the amount, and how the number is written
         ("Thief", "250.00", "INV-7", True),
@@ -515,9 +516,10 @@ def test_an_invoice_paid_in_euros_waits_in_the_account_in_dollars(service, peopl
     assert "INV-7 was paid" in there.lines(file_id)[0]["reason"]
 
 
-def test_a_number_that_differs_in_zeros_only_is_held(service, people):
-    people.pay_file(pain([(STEEL, "Steel", "70.00", "INV-0779")]))
-    file_id = service.files.upload("ana", "b.xml", pain([(STEEL, "Steel", "70.50", "INV-779")], msg="M2"))
+@pytest.mark.parametrize("first, second", [("INV-0779", "INV-779"), ("INV-7003", "INV-70O3"), ("L-11", "l-1I")])
+def test_a_number_that_differs_in_zeros_or_in_signs_that_look_alike_is_held(service, people, first, second):
+    people.pay_file(pain([(STEEL, "Steel", "70.00", first)]))
+    file_id = service.files.upload("ana", "b.xml", pain([(STEEL, "Steel", "70.50", second)], msg="M2"))
     assert people.states(file_id) == [("held", "doubt")]
 
 

@@ -13,6 +13,11 @@ from .store import now, record_paid
 SAME_AMOUNT_DAYS = 90
 
 
+def plain(numbers):
+    """Invoice numbers without zeros in front, and with one sign for those that look alike: INV-7O3 is INV-703."""
+    return {re.sub(r"(?<!\d)0+(?=\d)", "", n.translate(str.maketrans("OIL", "011"))) for n in numbers}
+
+
 class Judging(Part):
     def __init__(self, shared, suppliers, wallets):
         super().__init__(shared)
@@ -118,7 +123,7 @@ class Judging(Part):
                     "AM05",
                     "busy",
                     (
-                        f"Invoice {name} is already waiting in file {rival['file_id']}, line "
+                        f"Invoice {name} is already waiting in {self._file(rival)}, line "
                         f"{rival['number']}. Finish or reject that line first."
                     ),
                 )
@@ -177,6 +182,9 @@ class Judging(Part):
                 "lets it through."
             )
         return f"This invoice was already paid {self._times(paid)}. Paying it again needs an approver."
+
+    def _file(self, line):
+        return self.store.one("SELECT filename FROM files WHERE id=?", line["file_id"])["filename"]
 
     def _on_the_way(self, line, supplier):
         """Cents that this supplier will get from lines before this one."""
@@ -238,10 +246,7 @@ class Judging(Part):
             when = f"paid {other['at'][:10]}" if other["at"] else "not paid yet"
             if theirs & own:
                 continue  # the same key; the ledger's record decides
-            zeros = {re.sub(r"(?<!\d)0+(?=\d)", "", n) for n in own} & {
-                re.sub(r"(?<!\d)0+(?=\d)", "", n) for n in theirs
-            }
-            if zeros or theirs & hidden or own & rules.references_in(other["original_text"]):
+            if plain(own) & plain(theirs) or theirs & hidden or own & rules.references_in(other["original_text"]):
                 for shared in theirs & hidden:
                     doubts.pop(f"ledger:{shared}", None)
                 doubts[f"line:{other['id']}"] = f"This text and the payment {name}, {when}, name the same number."
@@ -260,10 +265,10 @@ class Judging(Part):
                 doubts[f"line:{other['id']}"] = (
                     f"Possible repeat of {name}, {when}. The supplier and the amount are the same."
                 )
-        doubts |= self._paid_elsewhere(line, supplier, own | hidden)
+        doubts |= self._paid_elsewhere(line, supplier, own, own | hidden)
         return {k: v for k, v in doubts.items() if k not in json.loads(line["cleared"])}
 
-    def _paid_elsewhere(self, line, supplier, numbers):
+    def _paid_elsewhere(self, line, supplier, own, numbers):
         """The same invoice number under another bank account, for a name that is alike or nearly the same amount. For the
         ledger that is another supplier, so the contract cannot see it. Two companies that both have an invoice 1001 stay
         apart: other names and other amounts."""
@@ -278,7 +283,13 @@ class Judging(Part):
             found += [{**other, "id": f"beside:{other['id']}"} for other in store.all(ask, "", 0, 0, 1 << 62)]
         for other in found:
             near = abs(other["cents"] - line["cents"]) * 10 <= max(other["cents"], line["cents"])
-            if self._own_references(other) & numbers and (near or alike(other["name"], line["name"])):
+            same, named = alike(other["name"], line["name"]), rules.references_in(other["original_text"])
+            if (
+                plain(self._own_references(other)) & plain(numbers)
+                and (near or same)
+                or same
+                and plain(named) & plain(own)
+            ):
                 when = f"was paid {other['at'][:10]}" if other["at"] else "is waiting to be paid"
                 doubts[f"line:{other['id']}"] = (
                     f"{other['reference']} {when} to {other['name']} at another bank account or in another currency. "
