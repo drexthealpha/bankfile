@@ -23,13 +23,66 @@ function Batch({ batch, me, currency, done }: { batch: Json; me: Me; currency: s
   if (!file || (!given && !checked)) return <Waiting data={null} />
   const who = mine.approvals.map((a: Json) => a.who).join(" and ")
   const title = `${currency} ${money(batch.total)} for ${batch.count} ${batch.count === 1 ? "payment" : "payments"}`
-  const more = <Button asChild variant="ghost"><a href={`#/file/${batch.file_id}`}><FileTextIcon />The file</a></Button>
-  if (given) return <Task icon={CheckCheckIcon} title={title} text="You approved this. Another approver must approve it too." action={<>{more}
-    <Sign me={me} purpose="cancel" subject={batch.id} variant="outline" icon={XIcon} title="Cancel these payments?" label="Cancel it" done={async () => { await Promise.all([again(), done()]) }} /></>} />
-  if (!checked || "failed" in checked) return <Notice kind="bad" title={title}>{checked?.failed}</Notice>
+  const more = (
+    <Button asChild variant="ghost">
+      <a href={`#/file/${batch.file_id}`}>
+        <FileTextIcon />
+        The file
+      </a>
+    </Button>
+  )
+  if (given)
+    return (
+      <Task
+        icon={CheckCheckIcon}
+        title={title}
+        text="You approved this. Another approver must approve it too."
+        action={
+          <>
+            {more}
+            <Sign
+              me={me}
+              purpose="cancel"
+              subject={batch.id}
+              variant="outline"
+              icon={XIcon}
+              title="Cancel these payments?"
+              label="Cancel it"
+              done={async () => {
+                await Promise.all([again(), done()])
+              }}
+            />
+          </>
+        }
+      />
+    )
+  if (!checked || "failed" in checked)
+    return (
+      <Notice kind="bad" title={title}>
+        {checked?.failed}
+      </Notice>
+    )
   return (
-    <Task icon={CheckCheckIcon} title={title} text={`${who ? `${who} approved it already.` : mine.approvals_needed > 1 ? "Two approvers are needed." : ""} ${checked.notice}`}
-      action={<><Do icon={CheckCheckIcon} busy="Look at your wallet" act={async () => { await checked.send(); await Promise.all([again(), done()]) }}>Approve</Do>{more}</>}>
+    <Task
+      icon={CheckCheckIcon}
+      title={title}
+      text={`${who ? `${who} approved it already.` : mine.approvals_needed > 1 ? "Two approvers are needed." : ""} ${checked.notice}`}
+      action={
+        <>
+          <Do
+            icon={CheckCheckIcon}
+            busy="Look at your wallet"
+            act={async () => {
+              await checked.send()
+              await Promise.all([again(), done()])
+            }}
+          >
+            Approve
+          </Do>
+          {more}
+        </>
+      }
+    >
       <List lines={checked.lines} currency={currency} />
       <p className="text-sm text-muted-foreground">{checkedBy(checked)}</p>
     </Task>
@@ -42,9 +95,19 @@ export function Approve(props: Props) {
     <>
       <Title icon={CheckCheckIcon}>Approve</Title>
       <MyKeys {...props} />
-      {home.me.known && home.waiting.map((batch: Json) => <Batch key={batch.id} batch={batch} me={home.me} currency={about.currency} done={reload} />)}
-      {!home.waiting.length && <Empty><EmptyHeader><EmptyMedia variant="icon"><CoffeeIcon /></EmptyMedia><EmptyTitle>Nothing to approve</EmptyTitle>
-        <EmptyDescription>What needs you shows here by itself.</EmptyDescription></EmptyHeader></Empty>}
+      {home.me.known &&
+        home.waiting.map((batch: Json) => <Batch key={batch.id} batch={batch} me={home.me} currency={about.currency} done={reload} />)}
+      {!home.waiting.length && (
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <CoffeeIcon />
+            </EmptyMedia>
+            <EmptyTitle>Nothing to approve</EmptyTitle>
+            <EmptyDescription>What needs you shows here by itself.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
     </>
   )
 }

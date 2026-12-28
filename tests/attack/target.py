@@ -25,25 +25,27 @@ class Target:
 
 
 for _name in (
-    "start stop restart wipe "  # start: a new company; wipe: lose the server's own records, keep the ledger
-    "ledger "  # -> [Entry], from the ledger, never from the server
-    "submit "  # (xml) whole normal route, all approvals -> Reply
-    "upload "  # (xml) prepare only -> Reply with batch
-    "approve "  # (batch, who, seconds=None) -> Reply; seconds: how long the approval holds
-    "pay "  # (batch) -> Reply
-    "pay_altered "  # (batch, amount=None, iban=None): B approves, then a changed line is sent
-    "approve_repeat "  # (iban, ref, amount, who) -> Reply; pays when the batch is sent again
-    "cancel pause resume "  # (batch, who) / (who) / (who)
-    "new_supplier "  # () -> iban with no address linked
-    "link "  # (iban, signed=True, who="A") -> Reply; signed: with the code of the link that `who` sent
-    "request_change "  # (iban, by) by is "old" or "A" -> new address
-    "ordered "  # (iban, contact, first=True, who="D") a colleague says which order the bill is for -> Reply with the order
-    "opened "  # (iban) who reads the contact says where to pay -> address; its owner is the contact
-    "approve_elsewhere "  # (batch, who) the approver signs on the page of a thief -> Reply
-    "apply_change "  # (iban) -> Reply
-    "submit_and_kill "  # (xml, seconds): kill -9 that long after sending
-    "submit_expected "  # (xml) like submit; a person marks the held line as an expected equal payment
-    "statement "  # () -> camt.053 bytes, or None when nothing is new
-    "cut_network restore_network"  # the server cannot reach the ledger
-).split():
+    (
+        "start stop restart wipe "  # start: a new company; wipe: lose the server's own records, keep the ledger
+        "ledger "  # -> [Entry], from the ledger, never from the server
+        "submit "  # (xml) whole normal route, all approvals -> Reply
+        "upload "  # (xml) prepare only -> Reply with batch
+        "approve "  # (batch, who, seconds=None) -> Reply; seconds: how long the approval holds
+        "pay "  # (batch) -> Reply
+        "pay_altered "  # (batch, amount=None, iban=None): B approves, then a changed line is sent
+        "approve_repeat "  # (iban, ref, amount, who) -> Reply; pays when the batch is sent again
+        "cancel pause resume "  # (batch, who) / (who) / (who)
+        "new_supplier "  # () -> iban with no address linked
+        "link "  # (iban, signed=True, who="A") -> Reply; signed: with the code of the link that `who` sent
+        "request_change "  # (iban, by) by is "old" or "A" -> new address
+        "ordered "  # (iban, contact, first=True, who="D") a colleague says which order the bill is for -> Reply with the order
+        "opened "  # (iban) who reads the contact says where to pay -> address; its owner is the contact
+        "approve_elsewhere "  # (batch, who) the approver signs on the page of a thief -> Reply
+        "apply_change "  # (iban) -> Reply
+        "submit_and_kill "  # (xml, seconds): kill -9 that long after sending
+        "submit_expected "  # (xml) like submit; a person marks the held line as an expected equal payment
+        "statement "  # () -> camt.053 bytes, or None when nothing is new
+        "cut_network restore_network"  # the server cannot reach the ledger
+    ).split()
+):
     setattr(Target, _name, _missing(_name))

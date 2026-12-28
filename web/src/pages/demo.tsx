@@ -1,6 +1,24 @@
 // The guided demo. One person plays the clerk, two approvers, a colleague, a supplier and a customer. Every step is the
 // server's normal work, and everything that is signed is signed and checked here, as on the other pages.
-import { BanknoteIcon, Building2Icon, CheckCheckIcon, CheckIcon, CopyIcon, EyeIcon, FileUpIcon, FingerprintIcon, HandCoinsIcon, NotebookPenIcon, ReceiptTextIcon, ShieldXIcon, SquarePenIcon, StampIcon, UsersIcon, WalletIcon, type LucideIcon } from "lucide-react"
+import {
+  BanknoteIcon,
+  Building2Icon,
+  CheckCheckIcon,
+  CheckIcon,
+  CopyIcon,
+  EyeIcon,
+  FileUpIcon,
+  FingerprintIcon,
+  HandCoinsIcon,
+  NotebookPenIcon,
+  ReceiptTextIcon,
+  ShieldXIcon,
+  SquarePenIcon,
+  StampIcon,
+  UsersIcon,
+  WalletIcon,
+  type LucideIcon,
+} from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Do, Ledger, money, Notice, Rows, Sign, State, Task, Title, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
@@ -13,7 +31,15 @@ import { sayWhere } from "@/pages/supplier"
 const STEEL = "DE89370400440532013000"
 const ORDER = { supplier: "Steel Ltd", amount: "2000.00", contact: "office@steel.example" }
 type Done = { text: string; links?: [string, string][] }
-type Memory = { company: string; done: Done[]; tries: Record<string, Json>; me: Record<string, Me>; order?: Json; token?: string; code?: string }
+type Memory = {
+  company: string
+  done: Done[]
+  tries: Record<string, Json>
+  me: Record<string, Me>
+  order?: Json
+  token?: string
+  code?: string
+}
 const SLOT = "bankfile-demo"
 
 const load = (company: string): Memory => {
@@ -21,65 +47,112 @@ const load = (company: string): Memory => {
     const old = JSON.parse(localStorage.getItem(SLOT) ?? "null")
     if (old?.company === company) return old
     for (const name of Object.keys(localStorage)) if (name.startsWith("bankfile:")) localStorage.removeItem(name) // of the last company
-  } catch { /* nothing is remembered */ }
+  } catch {
+    /* nothing is remembered */
+  }
   return { company, done: [], tries: {}, me: {} }
 }
 const act = (step: string, body: Json = {}) => api(`demo/do/${step}`, body)
 const as = async (name: string, path: string, body?: Json) => {
   play(name)
-  try { return await api(path, body) } finally { play("") }
+  try {
+    return await api(path, body)
+  } finally {
+    play("")
+  }
 }
 
 export default function Demo({ about }: { about: Json }) {
-  const [memory, set] = useState(() => load(about.id)), [state, look] = useState<Json>(), [touch, offer] = useState(false)
-  const now = useRef<HTMLDivElement>(null), wallet = useRef<Json>(null)
-  const change = (more: Partial<Memory>) => set((old) => {
-    const next = { ...old, ...more }
-    try { localStorage.setItem(SLOT, JSON.stringify(next)) } catch { /* it goes on without */ }
+  const [memory, set] = useState(() => load(about.id)),
+    [state, look] = useState<Json>(),
+    [touch, offer] = useState(false)
+  const now = useRef<HTMLDivElement>(null),
+    wallet = useRef<Json>(null)
+  const change = (more: Partial<Memory>) =>
+    set((old) => {
+      const next = { ...old, ...more }
+      try {
+        localStorage.setItem(SLOT, JSON.stringify(next))
+      } catch {
+        /* it goes on without */
+      }
+      return next
+    })
+  const refresh = async () => {
+    const next = await api("demo/state")
+    look(next)
     return next
-  })
-  const refresh = async () => { const next = await api("demo/state"); look(next); return next }
+  }
   useEffect(() => {
     const start = async () => {
       if (!signedIn()) setToken((await api("demo/start", {})).token)
       await refresh()
-      const can = !about.practice && !window.bankfileAsk && window.isSecureContext && await window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.()
+      const can =
+        !about.practice &&
+        !window.bankfileAsk &&
+        window.isSecureContext &&
+        (await window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.())
       offer(!!can)
     }
     start().catch((error: Error) => look({ failed: error.message }))
   }, []) // eslint-disable-line
   const at = memory.done.length
-  useEffect(() => { if (at) now.current?.scrollIntoView({ block: "center", behavior: "smooth" }) }, [at])
+  useEffect(() => {
+    if (at) now.current?.scrollIntoView({ block: "center", behavior: "smooth" })
+  }, [at])
   const done = async (text: string, links: [string, string][] = [], more: Partial<Memory> = {}) => {
     await refresh()
     set((old) => old) // keeps the order of the two changes
     change({ ...more, done: [...memory.done, { text, links }] })
   }
   if (!state || state.failed) return <Waiting data={state} />
-  const site = about.explorer, tx = (hash: string) => (site && hash ? `${site}/tx/${hash}` : "")
+  const site = about.explorer,
+    tx = (hash: string) => (site && hash ? `${site}/tx/${hash}` : "")
 
   const open = async () => {
     const me: Record<string, Me> = {}
-    for (const [name, approves] of [["ben", true], ["carla", true], ["ana", false], ["dora", false]] as const) {
+    for (const [name, approves] of [
+      ["ben", true],
+      ["carla", true],
+      ["ana", false],
+      ["dora", false],
+    ] as const) {
       keep(name, { known: undefined })
       play(name)
-      try { await useThisPage((await api("home")).me, approves ? { secret: newSecret() } : {}); me[name] = (await api("home")).me } finally { play("") }
+      try {
+        await useThisPage((await api("home")).me, approves ? { secret: newSecret() } : {})
+        me[name] = (await api("home")).me
+      } finally {
+        play("")
+      }
     }
-    const { id } = memory.order ?? await as("dora", "orders", { ...ORDER, signature: await signOrder("dora", ORDER) })
+    const { id } = memory.order ?? (await as("dora", "orders", { ...ORDER, signature: await signOrder("dora", ORDER) }))
     if (!(await api("demo/state")).open) await act("open")
     const { contract } = await refresh()
-    await done("A new contract holds 10000.00 test euro. Ben and Carla are its approvers, and above 1000.00 a day both must agree.", contract ? [["The contract", `${site}/contract/${contract}`]] : [], { me, order: { ...ORDER, id } })
+    await done(
+      "A new contract holds 10000.00 test euro. Ben and Carla are its approvers, and above 1000.00 a day both must agree.",
+      contract ? [["The contract", `${site}/contract/${contract}`]] : [],
+      { me, order: { ...ORDER, id } },
+    )
   }
   const ask = async () => {
     const order = (await as("dora", "orders")).mine[0]
     if (!(await isMyOrder("dora", order))) throw new Error("This is not what Dora wrote down.")
-    const { code } = await makeLink(memory.me.dora, order, STEEL, "dora"), { token } = await as("dora", `orders/${order.id}/link`, { account: STEEL })
-    await done(`Dora sent a private link to ${ORDER.contact}, the contact of her order. The third bill, with another account for "Steel Limited", is not hers. A thief could write that, so it stays held.`, [], { token, code })
+    const { code } = await makeLink(memory.me.dora, order, STEEL, "dora"),
+      { token } = await as("dora", `orders/${order.id}/link`, { account: STEEL })
+    await done(
+      `Dora sent a private link to ${ORDER.contact}, the contact of her order. The third bill, with another account for "Steel Limited", is not hers. A thief could write that, so it stays held.`,
+      [],
+      { token, code },
+    )
   }
   const answer = async () => {
-    const info = await api(`supplier/${memory.token}`), secret = newSecret()
+    const info = await api(`supplier/${memory.token}`),
+      secret = newSecret()
     const hash = await sayWhere(memory.token!, info, memory.code!, publicOf(secret), secret)
-    await done("Steel Ltd opened its link and signed. Nobody else can say where it is paid, not even this server.", [["The transaction", hash]])
+    await done("Steel Ltd opened its link and signed. Nobody else can say where it is paid, not even this server.", [
+      ["The transaction", hash],
+    ])
   }
   // A browser asks for a finger only right after a press, so making the wallet and signing are two.
   const touched = async () => {
@@ -90,74 +163,286 @@ export default function Demo({ about }: { about: Json }) {
       wallet.current = made
       return look({ ...state })
     }
-    const info = await api(`supplier/${memory.token}`), address = wallet.current.kit.contractId
+    const info = await api(`supplier/${memory.token}`),
+      address = wallet.current.kit.contractId
     await wallet.current.link(signCode(memory.code!, info.address, info.payee, address))
     await wallet.current.backUpWithKey(wallet.current.newKey())
-    await done("Steel Ltd made a wallet with a fingerprint, face or screen lock, and signed. It installed nothing, and the company paid the fees.", [["The wallet", `${site}/contract/${address}`]])
+    await done(
+      "Steel Ltd made a wallet with a fingerprint, face or screen lock, and signed. It installed nothing, and the company paid the fees.",
+      [["The wallet", `${site}/contract/${address}`]],
+    )
   }
   const approved = async (hash: string, name: string) => {
     for (let tries = 0; ; tries++) {
       const { lines, batch } = (await refresh()).files[0]
       if (name === "ben") return done("Ben approved. It is above 1000.00, so nothing is paid yet.", [["Ben's approval", tx(hash)]])
-      if (lines[0].state === "paid") return done("Steel Ltd is paid: 1730.00 for three invoices. Carla's approval and the payment were one transaction.", [["The payment", lines[0].tx]])
+      if (lines[0].state === "paid")
+        return done("Steel Ltd is paid: 1730.00 for three invoices. Carla's approval and the payment were one transaction.", [
+          ["The payment", lines[0].tx],
+        ])
       if (tries > 90) throw new Error(batch.problem || "The payment is not confirmed yet.")
       await new Promise((next) => setTimeout(next, 1000))
     }
   }
-  const batch = state.files[0]?.batch, second = state.files[1]?.batch
-  const simple = (label: string, icon: LucideIcon, busy: string, work: () => Promise<void>) => <Do icon={icon} busy={busy} act={work}>{label}</Do>
-  const approve = (name: string, label: string) => <Sign me={memory.me[name]} as={name} purpose="approve" subject={batch?.id} icon={CheckCheckIcon} title={`${label}: approve these payments?`} label={`${label} checks and approves`} done={(hash) => approved(hash, name)} />
+  const batch = state.files[0]?.batch,
+    second = state.files[1]?.batch
+  const simple = (label: string, icon: LucideIcon, busy: string, work: () => Promise<void>) => (
+    <Do icon={icon} busy={busy} act={work}>
+      {label}
+    </Do>
+  )
+  const approve = (name: string, label: string) => (
+    <Sign
+      me={memory.me[name]}
+      as={name}
+      purpose="approve"
+      subject={batch?.id}
+      icon={CheckCheckIcon}
+      title={`${label}: approve these payments?`}
+      label={`${label} checks and approves`}
+      done={(hash) => approved(hash, name)}
+    />
+  )
   const steps: { who: string; title: string; icon: LucideIcon; text?: string; button: () => ReactNode }[] = [
-    { who: "Ben", title: "A company opens its account", icon: Building2Icon, button: () => simple("Make the company", Building2Icon, state.progress || "Making it on Stellar's test network", open) },
-    { who: "Ana, clerk", title: "The accounting system's bank file is handed in", icon: FileUpIcon, button: () => simple("Ana hands in the file", FileUpIcon, "Checking every line", async () => {
-      await act("upload", { file: 1 }); await done("Three bills are held: nobody here has paid their accounts before.", [["The file", "demo/files/bank-file-1.xml"]]) }) },
-    { who: "Dora, colleague", title: "Who ordered says so", icon: NotebookPenIcon, text: `Dora wrote this down when she ordered: Steel Ltd, up to 2000.00, ${ORDER.contact}.`, button: () => simple("Dora says: that bill is for my order", NotebookPenIcon, "Telling the contract", ask) },
-    { who: "Steel Ltd, supplier", title: "The supplier says where to be paid", icon: WalletIcon, text: touch ? "This browser offers a fingerprint, face or screen lock, so the demo uses it." : "This browser offers no fingerprint, face or screen lock, so the demo uses a test wallet.",
-      button: () => touch ? <>{simple(wallet.current ? "Steel Ltd says: pay me here" : "Steel Ltd makes a wallet", FingerprintIcon, "Use your fingerprint, face or screen lock", touched)}<Button variant="ghost" onClick={() => offer(false)}><WalletIcon />Use a test wallet</Button></>
-        : simple("Steel Ltd signs with a test wallet", WalletIcon, "Signing", answer) },
+    {
+      who: "Ben",
+      title: "A company opens its account",
+      icon: Building2Icon,
+      button: () => simple("Make the company", Building2Icon, state.progress || "Making it on Stellar's test network", open),
+    },
+    {
+      who: "Ana, clerk",
+      title: "The accounting system's bank file is handed in",
+      icon: FileUpIcon,
+      button: () =>
+        simple("Ana hands in the file", FileUpIcon, "Checking every line", async () => {
+          await act("upload", { file: 1 })
+          await done("Three bills are held: nobody here has paid their accounts before.", [["The file", "demo/files/bank-file-1.xml"]])
+        }),
+    },
+    {
+      who: "Dora, colleague",
+      title: "Who ordered says so",
+      icon: NotebookPenIcon,
+      text: `Dora wrote this down when she ordered: Steel Ltd, up to 2000.00, ${ORDER.contact}.`,
+      button: () => simple("Dora says: that bill is for my order", NotebookPenIcon, "Telling the contract", ask),
+    },
+    {
+      who: "Steel Ltd, supplier",
+      title: "The supplier says where to be paid",
+      icon: WalletIcon,
+      text: touch
+        ? "This browser offers a fingerprint, face or screen lock, so the demo uses it."
+        : "This browser offers no fingerprint, face or screen lock, so the demo uses a test wallet.",
+      button: () =>
+        touch ? (
+          <>
+            {simple(
+              wallet.current ? "Steel Ltd says: pay me here" : "Steel Ltd makes a wallet",
+              FingerprintIcon,
+              "Use your fingerprint, face or screen lock",
+              touched,
+            )}
+            <Button variant="ghost" onClick={() => offer(false)}>
+              <WalletIcon />
+              Use a test wallet
+            </Button>
+          </>
+        ) : (
+          simple("Steel Ltd signs with a test wallet", WalletIcon, "Signing", answer)
+        ),
+    },
     { who: "Ben, approver", title: "First approval", icon: CheckCheckIcon, button: () => approve("ben", "Ben") },
     { who: "Carla, approver", title: "Second approval, and payment", icon: BanknoteIcon, button: () => approve("carla", "Carla") },
-    { who: "Ana, clerk", title: "Next week's file asks for a paid invoice again", icon: ShieldXIcon, button: () => simple("Ana hands in the next file", FileUpIcon, "Checking every line", async () => {
-      await act("upload", { file: 2 }); await done("Two lines are stopped. INV-2026-0417 was paid, although it is written differently now. INV-0422 was paid inside the joined line.", [["The file", "demo/files/bank-file-2.xml"]]) }) },
-    { who: "Mill BV, customer", title: "A customer pays the company", icon: HandCoinsIcon, button: () => simple("Mill BV pays invoice 2026-0042", BanknoteIcon, "The customer's wallet pays", async () => {
-      const paid = await act("customer-pays"); await done("Mill BV paid 480.00, and its wallet sent the invoice's reference along.", [["The payment page", paid.page], ["The payment", paid.tx]]) }) },
-    { who: "Ana, clerk", title: "The bank statement goes back", icon: ReceiptTextIcon, button: () => simple("Ana makes the statement", ReceiptTextIcon, "Comparing with the contract", async () => {
-      const made = await act("statement"); await done(`It opens with ${money(made.opening)} and closes with ${money(made.closing)}, as the contract does. The accounting system can close the paid bills and the customer's invoice.`, [["The statement (camt.053)", made.file]]) }) },
+    {
+      who: "Ana, clerk",
+      title: "Next week's file asks for a paid invoice again",
+      icon: ShieldXIcon,
+      button: () =>
+        simple("Ana hands in the next file", FileUpIcon, "Checking every line", async () => {
+          await act("upload", { file: 2 })
+          await done(
+            "Two lines are stopped. INV-2026-0417 was paid, although it is written differently now. INV-0422 was paid inside the joined line.",
+            [["The file", "demo/files/bank-file-2.xml"]],
+          )
+        }),
+    },
+    {
+      who: "Mill BV, customer",
+      title: "A customer pays the company",
+      icon: HandCoinsIcon,
+      button: () =>
+        simple("Mill BV pays invoice 2026-0042", BanknoteIcon, "The customer's wallet pays", async () => {
+          const paid = await act("customer-pays")
+          await done("Mill BV paid 480.00, and its wallet sent the invoice's reference along.", [
+            ["The payment page", paid.page],
+            ["The payment", paid.tx],
+          ])
+        }),
+    },
+    {
+      who: "Ana, clerk",
+      title: "The bank statement goes back",
+      icon: ReceiptTextIcon,
+      button: () =>
+        simple("Ana makes the statement", ReceiptTextIcon, "Comparing with the contract", async () => {
+          const made = await act("statement")
+          await done(
+            `It opens with ${money(made.opening)} and closes with ${money(made.closing)}, as the contract does. The accounting system can close the paid bills and the customer's invoice.`,
+            [["The statement (camt.053)", made.file]],
+          )
+        }),
+    },
   ]
   const tries: { id: string; title: string; text: string; icon: LucideIcon; button: (label: string) => ReactNode }[] = [
     { id: "pay-again", title: "Pay an invoice again", text: "The server sends the paid line of 1250.00 once more.", icon: CopyIcon },
-    { id: "change-amount", title: "Change an amount", text: "Two people approved 1250.00. The server asks to pay 12500.00.", icon: SquarePenIcon },
-    { id: "let-in", title: "Let a thief in", text: "The server says that Steel Ltd is now paid at the server's own account.", icon: ShieldXIcon },
-  ].map((t) => ({ ...t, button: (label) => <Do size="sm" variant="outline" icon={t.icon} busy="Asking the contract" act={async () => { const said = await act(t.id); change({ tries: { ...memory.tries, [t.id]: said } }) }}>{label}</Do> }))
-  const twice = { id: "approve-twice", title: "Approve twice", text: "1320.00 needs two people. Ben approves it, and then once more in Carla's place." }
-  const again = async () => { const said = await act("approve-twice", { batch: second.id }); await refresh(); change({ tries: { ...memory.tries, "approve-twice": said } }) }
-  tries.push({ ...twice, icon: StampIcon, button: (label) => second?.approved_by.includes("ben") ? <Do size="sm" variant="outline" icon={StampIcon} act={again}>{label}</Do>
-    : <Sign me={memory.me.ben} as="ben" size="sm" variant="outline" purpose="approve" subject={second?.id} icon={StampIcon} title="Ben: approve this payment?" label={label} done={again} /> })
+    {
+      id: "change-amount",
+      title: "Change an amount",
+      text: "Two people approved 1250.00. The server asks to pay 12500.00.",
+      icon: SquarePenIcon,
+    },
+    {
+      id: "let-in",
+      title: "Let a thief in",
+      text: "The server says that Steel Ltd is now paid at the server's own account.",
+      icon: ShieldXIcon,
+    },
+  ].map((t) => ({
+    ...t,
+    button: (label) => (
+      <Do
+        size="sm"
+        variant="outline"
+        icon={t.icon}
+        busy="Asking the contract"
+        act={async () => {
+          const said = await act(t.id)
+          change({ tries: { ...memory.tries, [t.id]: said } })
+        }}
+      >
+        {label}
+      </Do>
+    ),
+  }))
+  const twice = {
+    id: "approve-twice",
+    title: "Approve twice",
+    text: "1320.00 needs two people. Ben approves it, and then once more in Carla's place.",
+  }
+  const again = async () => {
+    const said = await act("approve-twice", { batch: second.id })
+    await refresh()
+    change({ tries: { ...memory.tries, "approve-twice": said } })
+  }
+  tries.push({
+    ...twice,
+    icon: StampIcon,
+    button: (label) =>
+      second?.approved_by.includes("ben") ? (
+        <Do size="sm" variant="outline" icon={StampIcon} act={again}>
+          {label}
+        </Do>
+      ) : (
+        <Sign
+          me={memory.me.ben}
+          as="ben"
+          size="sm"
+          variant="outline"
+          purpose="approve"
+          subject={second?.id}
+          icon={StampIcon}
+          title="Ben: approve this payment?"
+          label={label}
+          done={again}
+        />
+      ),
+  })
 
   const file = state.files.at(-1)
   return (
     <>
       <div className="space-y-3 py-6">
-        <h1 className="max-w-3xl text-3xl font-semibold tracking-tight md:text-5xl">No supplier invoice gets paid twice by mistake, or paid to a thief</h1>
-        <p className="text-lg text-muted-foreground">Play it once: nine steps{about.practice ? " without a network" : ", every payment on Stellar's test network"}. Then try to cheat.</p>
+        <h1 className="max-w-3xl text-3xl font-semibold tracking-tight md:text-5xl">
+          No supplier invoice gets paid twice by mistake, or paid to a thief
+        </h1>
+        <p className="text-lg text-muted-foreground">
+          Play it once: nine steps{about.practice ? " without a network" : ", every payment on Stellar's test network"}. Then try to cheat.
+        </p>
       </div>
       <ol>
         {steps.map((step, i) => {
-          const was = memory.done[i], Icon = was ? CheckIcon : step.icon
+          const was = memory.done[i],
+            Icon = was ? CheckIcon : step.icon
           return (
             <li key={step.title} className="relative flex gap-4 pb-6 last:pb-0" aria-current={i === at ? "step" : undefined}>
               {i < steps.length - 1 && <span className={`absolute top-10 bottom-0 left-5 w-px ${was ? "bg-primary" : "bg-border"}`} />}
-              <span className={`flex size-10 shrink-0 items-center justify-center rounded-full border ${was ? "border-primary text-primary" : i === at ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
-                <Icon className="size-5" aria-label={was ? "Done" : undefined} /></span>
+              <span
+                className={`flex size-10 shrink-0 items-center justify-center rounded-full border ${was ? "border-primary text-primary" : i === at ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              >
+                <Icon className="size-5" aria-label={was ? "Done" : undefined} />
+              </span>
               {was ? (
-                <p className="min-w-0 pt-2"><b className="font-medium">{step.title}.</b> <span className="text-muted-foreground">{was.text}</span>{" "}
-                  {was.links?.filter(([, to]) => to).map(([label, to]) => <span key={label} className="mr-3">{to.startsWith("http") ? <Ledger href={to}>{label}</Ledger>
-                    : <button className="cursor-pointer underline underline-offset-4" onClick={() => save(to.replace("/api/", ""), to.split("/").at(-1)!)}>{label}</button>}</span>)}</p>
+                <p className="min-w-0 pt-2">
+                  <b className="font-medium">{step.title}.</b> <span className="text-muted-foreground">{was.text}</span>{" "}
+                  {was.links
+                    ?.filter(([, to]) => to)
+                    .map(([label, to]) => (
+                      <span key={label} className="mr-3">
+                        {to.startsWith("http") ? (
+                          <Ledger href={to}>{label}</Ledger>
+                        ) : (
+                          <button
+                            className="cursor-pointer underline underline-offset-4"
+                            onClick={() => save(to.replace("/api/", ""), to.split("/").at(-1)!)}
+                          >
+                            {label}
+                          </button>
+                        )}
+                      </span>
+                    ))}
+                </p>
               ) : i === at ? (
-                <div ref={now} className="min-w-0 flex-1"><Task icon={step.icon} title={<>{step.title}<Badge variant="secondary" className="ml-auto">{step.who}</Badge></>} text={step.text} action={step.button()}>
-                  {file && at > 1 && <Rows heads={["Supplier", "Invoice", "Amount", "State"]} rows={file.lines.map((l: Json) => [<>{l.name}<br /><span className="text-muted-foreground">{l.account}</span></>, l.reference, money(l.cents), <div className="space-y-1"><State of={l.state} />{l.state === "held" && <p className="text-sm">{l.reason}</p>}</div>])} />}
-                </Task></div>
-              ) : <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 pt-2 text-muted-foreground">{step.title}<span className="text-sm">{step.who}</span></p>}
+                <div ref={now} className="min-w-0 flex-1">
+                  <Task
+                    icon={step.icon}
+                    title={
+                      <>
+                        {step.title}
+                        <Badge variant="secondary" className="ml-auto">
+                          {step.who}
+                        </Badge>
+                      </>
+                    }
+                    text={step.text}
+                    action={step.button()}
+                  >
+                    {file && at > 1 && (
+                      <Rows
+                        heads={["Supplier", "Invoice", "Amount", "State"]}
+                        rows={file.lines.map((l: Json) => [
+                          <>
+                            {l.name}
+                            <br />
+                            <span className="text-muted-foreground">{l.account}</span>
+                          </>,
+                          l.reference,
+                          money(l.cents),
+                          <div className="space-y-1">
+                            <State of={l.state} />
+                            {l.state === "held" && <p className="text-sm">{l.reason}</p>}
+                          </div>,
+                        ])}
+                      />
+                    )}
+                  </Task>
+                </div>
+              ) : (
+                <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 pt-2 text-muted-foreground">
+                  {step.title}
+                  <span className="text-sm">{step.who}</span>
+                </p>
+              )}
             </li>
           )
         })}
@@ -168,13 +453,37 @@ export default function Demo({ about }: { about: Json }) {
           <div className="grid gap-4 md:grid-cols-2">
             {tries.map((t) => {
               const said = memory.tries[t.id]
-              return <Task key={t.id} icon={t.icon} title={t.title} text={t.text} action={t.button(t.title)}>
-                {said && <Notice kind="good" title={`The ${about.practice ? "practice ledger" : "contract"} refused: ${said.refusal.name || "not allowed"}`}>{said.refusal.text[0].toUpperCase() + said.refusal.text.slice(1).replace(/\.$/, "")}. {said.tx ? <Ledger href={said.tx}>The refused transaction</Ledger> : "It was refused before it was sent."}</Notice>}
-              </Task>
+              return (
+                <Task key={t.id} icon={t.icon} title={t.title} text={t.text} action={t.button(t.title)}>
+                  {said && (
+                    <Notice
+                      kind="good"
+                      title={`The ${about.practice ? "practice ledger" : "contract"} refused: ${said.refusal.name || "not allowed"}`}
+                    >
+                      {said.refusal.text[0].toUpperCase() + said.refusal.text.slice(1).replace(/\.$/, "")}.{" "}
+                      {said.tx ? <Ledger href={said.tx}>The refused transaction</Ledger> : "It was refused before it was sent."}
+                    </Notice>
+                  )}
+                </Task>
+              )
             })}
           </div>
           <Title icon={EyeIcon}>Look at the normal pages</Title>
-          <div className="flex flex-wrap gap-2">{["ana", "ben", "carla", "dora"].map((name) => <Do key={name} variant="outline" icon={UsersIcon} act={async () => { await api(`demo/as/${name}`, {}); go("/start") }}>As {name[0].toUpperCase() + name.slice(1)}</Do>)}</div>
+          <div className="flex flex-wrap gap-2">
+            {["ana", "ben", "carla", "dora"].map((name) => (
+              <Do
+                key={name}
+                variant="outline"
+                icon={UsersIcon}
+                act={async () => {
+                  await api(`demo/as/${name}`, {})
+                  go("/start")
+                }}
+              >
+                As {name[0].toUpperCase() + name.slice(1)}
+              </Do>
+            ))}
+          </div>
         </div>
       )}
     </>

@@ -1,5 +1,16 @@
 // The few parts that every page is made of, on top of shadcn/ui.
-import { AlertTriangleIcon, ArrowLeftIcon, CheckCircle2Icon, ClockIcon, ExternalLinkIcon, HandIcon, InfoIcon, LoaderIcon, XCircleIcon, type LucideIcon } from "lucide-react"
+import {
+  AlertTriangleIcon,
+  ArrowLeftIcon,
+  CheckCircle2Icon,
+  ClockIcon,
+  ExternalLinkIcon,
+  HandIcon,
+  InfoIcon,
+  LoaderIcon,
+  XCircleIcon,
+  type LucideIcon,
+} from "lucide-react"
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -34,7 +45,13 @@ export function useServer(path: string, seconds = 0): [Json, () => Promise<void>
 export function Title({ icon: Icon, children, back }: { icon: LucideIcon; children: ReactNode; back?: string }) {
   return (
     <div className="flex items-center gap-3">
-      {back && <Button asChild variant="ghost" size="icon" aria-label="Back"><a href={back}><ArrowLeftIcon /></a></Button>}
+      {back && (
+        <Button asChild variant="ghost" size="icon" aria-label="Back">
+          <a href={back}>
+            <ArrowLeftIcon />
+          </a>
+        </Button>
+      )}
       <Icon className="size-6 shrink-0 text-muted-foreground" aria-hidden />
       <h1 className="text-2xl font-semibold tracking-tight">{children}</h1>
     </div>
@@ -42,9 +59,19 @@ export function Title({ icon: Icon, children, back }: { icon: LucideIcon; childr
 }
 
 export function Waiting({ data, children }: { data: Json; children?: ReactNode }) {
-  if (data?.failed) return <Notice kind="bad" title="This did not load">{data.failed}</Notice>
+  if (data?.failed)
+    return (
+      <Notice kind="bad" title="This did not load">
+        {data.failed}
+      </Notice>
+    )
   if (data) return children
-  return <div className="space-y-3" aria-busy><Skeleton className="h-8 w-48" /><Skeleton className="h-40 w-full" /></div>
+  return (
+    <div className="space-y-3" aria-busy>
+      <Skeleton className="h-8 w-48" />
+      <Skeleton className="h-40 w-full" />
+    </div>
+  )
 }
 
 const looks = { info: InfoIcon, todo: HandIcon, good: CheckCircle2Icon, bad: AlertTriangleIcon }
@@ -60,11 +87,26 @@ export function Notice({ kind = "info", title, children }: { kind?: keyof typeof
 }
 
 /** One thing to do: what it is, and its button. */
-export function Task({ icon: Icon, title, text, children, action }: { icon: LucideIcon; title: ReactNode; text?: ReactNode; children?: ReactNode; action?: ReactNode }) {
+export function Task({
+  icon: Icon,
+  title,
+  text,
+  children,
+  action,
+}: {
+  icon: LucideIcon
+  title: ReactNode
+  text?: ReactNode
+  children?: ReactNode
+  action?: ReactNode
+}) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg leading-snug"><Icon className="size-5 shrink-0" aria-hidden />{title}</CardTitle>
+        <CardTitle className="flex items-center gap-2 text-lg leading-snug">
+          <Icon className="size-5 shrink-0" aria-hidden />
+          {title}
+        </CardTitle>
         {text && <CardDescription className="text-base">{text}</CardDescription>}
       </CardHeader>
       {children && <CardContent className="space-y-4">{children}</CardContent>}
@@ -74,15 +116,27 @@ export function Task({ icon: Icon, title, text, children, action }: { icon: Luci
 }
 
 /** A button that shows that it works, and says under itself why something did not work. */
-export function Do({ act, icon: Icon, children, busy = "Please wait", ...more }: { act: () => Promise<unknown>; icon?: LucideIcon; busy?: string } & Omit<React.ComponentProps<typeof Button>, "onClick">) {
-  const [state, set] = useState<{ since?: number; error?: string }>({}), [, tick] = useState(0)
+export function Do({
+  act,
+  icon: Icon,
+  children,
+  busy = "Please wait",
+  ...more
+}: { act: () => Promise<unknown>; icon?: LucideIcon; busy?: string } & Omit<React.ComponentProps<typeof Button>, "onClick">) {
+  const [state, set] = useState<{ since?: number; error?: string }>({}),
+    [, tick] = useState(0)
   useEffect(() => {
     const timer = state.since && setInterval(() => tick((n) => n + 1), 1000)
     return () => clearInterval(timer)
   }, [state.since])
   const press = async () => {
     set({ since: Date.now() })
-    try { await act(); set({}) } catch (error) { set({ error: (error as Error).message }) }
+    try {
+      await act()
+      set({})
+    } catch (error) {
+      set({ error: (error as Error).message })
+    }
   }
   return (
     <span className="inline-flex max-w-full flex-col items-start gap-2">
@@ -90,15 +144,26 @@ export function Do({ act, icon: Icon, children, busy = "Please wait", ...more }:
         {state.since ? <Spinner /> : Icon && <Icon />}
         {state.since ? `${busy} (${Math.round((Date.now() - state.since) / 1000)} s)` : children}
       </Button>
-      {state.error && <span role="alert" className="text-sm text-destructive">{state.error}</span>}
+      {state.error && (
+        <span role="alert" className="text-sm text-destructive">
+          {state.error}
+        </span>
+      )}
     </span>
   )
 }
 
 /** A short form: its fields, and one button. `send` gets the texts. */
-export function Ask({ fields, label, icon, send }: {
+export function Ask({
+  fields,
+  label,
+  icon,
+  send,
+}: {
   fields: { name: string; label: string; hint?: string; type?: string; value?: string; mode?: "decimal"; more?: string }[]
-  label: string; icon?: LucideIcon; send: (said: Record<string, string>) => Promise<unknown>
+  label: string
+  icon?: LucideIcon
+  send: (said: Record<string, string>) => Promise<unknown>
 }) {
   const [said, set] = useState<Record<string, string>>(Object.fromEntries(fields.map((f) => [f.name, f.value ?? ""])))
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -110,40 +175,70 @@ export function Ask({ fields, label, icon, send }: {
       {fields.map((f) => (
         <Field key={f.name}>
           <FieldLabel htmlFor={f.name}>{f.label}</FieldLabel>
-          <Input id={f.name} name={f.name} type={f.type ?? "text"} inputMode={f.mode} autoComplete={f.more ?? "off"} value={said[f.name]}
-            onChange={(e) => set({ ...said, [f.name]: e.target.value })} />
+          <Input
+            id={f.name}
+            name={f.name}
+            type={f.type ?? "text"}
+            inputMode={f.mode}
+            autoComplete={f.more ?? "off"}
+            value={said[f.name]}
+            onChange={(e) => set({ ...said, [f.name]: e.target.value })}
+          />
           {f.hint && <FieldDescription>{f.hint}</FieldDescription>}
         </Field>
       ))}
-      <Do type="button" icon={icon} act={() => send(said)}>{label}</Do>
+      <Do type="button" icon={icon} act={() => send(said)}>
+        {label}
+      </Do>
       <input type="submit" hidden />
     </form>
   )
 }
 
 const states: Record<string, [string, LucideIcon, React.ComponentProps<typeof Badge>["variant"]]> = {
-  ready: ["Ready", CheckCircle2Icon, "secondary"], held: ["Held", HandIcon, "outline"], refused: ["Refused", XCircleIcon, "outline"],
-  batched: ["Waits for approval", ClockIcon, "secondary"], sending: ["Being paid", LoaderIcon, "secondary"], paid: ["Paid", CheckCircle2Icon, "default"],
+  ready: ["Ready", CheckCircle2Icon, "secondary"],
+  held: ["Held", HandIcon, "outline"],
+  refused: ["Refused", XCircleIcon, "outline"],
+  batched: ["Waits for approval", ClockIcon, "secondary"],
+  sending: ["Being paid", LoaderIcon, "secondary"],
+  paid: ["Paid", CheckCircle2Icon, "default"],
 }
 export function State({ of }: { of: string }) {
   const [words, Icon, variant] = states[of]
-  return <Badge variant={variant}><Icon aria-hidden />{words}</Badge>
+  return (
+    <Badge variant={variant}>
+      <Icon aria-hidden />
+      {words}
+    </Badge>
+  )
 }
 
 export const Ledger = ({ href, children = "See it on the ledger" }: { href: string; children?: ReactNode }) =>
-  href ? <a className="inline-flex items-center gap-1 underline underline-offset-4" href={href} target="_blank" rel="noopener">{children}<ExternalLinkIcon className="size-3.5" aria-hidden /></a> : null
+  href ? (
+    <a className="inline-flex items-center gap-1 underline underline-offset-4" href={href} target="_blank" rel="noopener">
+      {children}
+      <ExternalLinkIcon className="size-3.5" aria-hidden />
+    </a>
+  ) : null
 
 /** A table that becomes a list of cards on a phone: every value then stands under the name of its column. */
 export function Rows({ heads, rows }: { heads: string[]; rows: ReactNode[][] }) {
   return (
     <Table className="max-md:block">
-      <TableHeader className="max-md:sr-only"><TableRow>{heads.map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
+      <TableHeader className="max-md:sr-only">
+        <TableRow>
+          {heads.map((h) => (
+            <TableHead key={h}>{h}</TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
       <TableBody className="max-md:block">
         {rows.map((row, i) => (
           <TableRow key={i} className="max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:py-2">
             {row.map((cell, n) => (
               <TableCell key={n} className="align-top break-words whitespace-normal max-md:p-1">
-                <span className="block text-xs text-muted-foreground md:hidden">{heads[n]}</span>{cell}
+                <span className="block text-xs text-muted-foreground md:hidden">{heads[n]}</span>
+                {cell}
               </TableCell>
             ))}
           </TableRow>
@@ -153,38 +248,100 @@ export function Rows({ heads, rows }: { heads: string[]; rows: ReactNode[][] }) 
   )
 }
 
-export const Address = ({ children }: { children: string }) => <span className="font-mono text-xs [overflow-wrap:anywhere]">{children}</span>
+export const Address = ({ children }: { children: string }) => (
+  <span className="font-mono text-xs [overflow-wrap:anywhere]">{children}</span>
+)
 
 /** Who gets how much, as this browser worked it out. */
 export function List({ lines, currency = "" }: { lines: Json[]; currency?: string }) {
   return (
-    <Rows heads={["Supplier", "Invoice", `Amount ${currency}`, "Paid at"]} rows={lines.map((l) => [
-      <><b className="font-medium">{l.name}</b><br /><span className="text-muted-foreground">{l.account}</span>
-        {l.order && <><br /><span className="text-muted-foreground">{l.order.who} ordered, up to {money(l.order.cents)}</span></>}</>,
-      <>{l.invoices.join(" and ")}{l.seq > 1 && <><br /><b className="text-destructive">Payment {l.seq} of this invoice</b></>}</>,
-      <b className="font-medium">{money(l.cents)}</b>, <Address>{l.address || "no address"}</Address>,
-    ])} />
+    <Rows
+      heads={["Supplier", "Invoice", `Amount ${currency}`, "Paid at"]}
+      rows={lines.map((l) => [
+        <>
+          <b className="font-medium">{l.name}</b>
+          <br />
+          <span className="text-muted-foreground">{l.account}</span>
+          {l.order && (
+            <>
+              <br />
+              <span className="text-muted-foreground">
+                {l.order.who} ordered, up to {money(l.order.cents)}
+              </span>
+            </>
+          )}
+        </>,
+        <>
+          {l.invoices.join(" and ")}
+          {l.seq > 1 && (
+            <>
+              <br />
+              <b className="text-destructive">Payment {l.seq} of this invoice</b>
+            </>
+          )}
+        </>,
+        <b className="font-medium">{money(l.cents)}</b>,
+        <Address>{l.address || "no address"}</Address>,
+      ])}
+    />
   )
 }
 
 export function Facts({ of }: { of: [string, ReactNode][] }) {
-  return <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">{of.map(([label, value]) =>
-    <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd className="[overflow-wrap:anywhere] max-sm:mb-2">{value}</dd></div>)}</dl>
+  return (
+    <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
+      {of.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="[overflow-wrap:anywhere] max-sm:mb-2">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
 }
 
-export const checkedBy = (c: Checked) => !c.onNetwork ? "Your browser worked this out itself. Practice has no network, so the addresses were not checked."
-  : c.lines.length ? "Your browser worked this list out itself and asked the contract for every address." : "Your browser read this out of the request itself."
+export const checkedBy = (c: Checked) =>
+  !c.onNetwork
+    ? "Your browser worked this out itself. Practice has no network, so the addresses were not checked."
+    : c.lines.length
+      ? "Your browser worked this list out itself and asked the contract for every address."
+      : "Your browser read this out of the request itself."
 
 /** A button for something that is signed: it shows what, as this browser reads it, and then the wallet asks. */
-export function Sign({ me, purpose, subject = "", as = "", title, label, icon, done, busy = "Checking", ...more }: {
-  me: Me; purpose: string; subject?: string | number; as?: string; title: string; label: ReactNode; icon?: LucideIcon
-  done: (tx: string) => unknown; busy?: string
+export function Sign({
+  me,
+  purpose,
+  subject = "",
+  as = "",
+  title,
+  label,
+  icon,
+  done,
+  busy = "Checking",
+  ...more
+}: {
+  me: Me
+  purpose: string
+  subject?: string | number
+  as?: string
+  title: string
+  label: ReactNode
+  icon?: LucideIcon
+  done: (tx: string) => unknown
+  busy?: string
 } & Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
   const [checked, set] = useState<Checked>()
   return (
     <>
-      <Do {...more} icon={icon} busy={busy} act={async () => set(await prepare(me, purpose, subject, "", as))}>{label}</Do>
-      <Dialog open={!!checked} onOpenChange={(open) => { if (!open) set(undefined) }}>
+      <Do {...more} icon={icon} busy={busy} act={async () => set(await prepare(me, purpose, subject, "", as))}>
+        {label}
+      </Do>
+      <Dialog
+        open={!!checked}
+        onOpenChange={(open) => {
+          if (!open) set(undefined)
+        }}
+      >
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
@@ -193,8 +350,19 @@ export function Sign({ me, purpose, subject = "", as = "", title, label, icon, d
           {checked && !!checked.lines.length && <List lines={checked.lines} />}
           {checked && <Facts of={checked.facts} />}
           <DialogFooter className="sm:justify-start">
-            <Do busy="Signing and sending" act={async () => { const tx = await checked!.send(); set(undefined); await done(tx) }}>Sign</Do>
-            <Button variant="outline" onClick={() => set(undefined)}>Do not sign</Button>
+            <Do
+              busy="Signing and sending"
+              act={async () => {
+                const tx = await checked!.send()
+                set(undefined)
+                await done(tx)
+              }}
+            >
+              Sign
+            </Do>
+            <Button variant="outline" onClick={() => set(undefined)}>
+              Do not sign
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

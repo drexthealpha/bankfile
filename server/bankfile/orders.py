@@ -12,6 +12,7 @@ from . import rules
 from .core import Problem
 from .store import now
 
+
 def contact_of(text):
     """(kind, plain form) of an e-mail address or a telephone number, or ("", "")."""
     text = " ".join((text or "").split())

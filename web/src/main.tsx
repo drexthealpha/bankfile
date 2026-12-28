@@ -1,4 +1,15 @@
-import { BanknoteArrowDownIcon, BuildingIcon, CheckCheckIcon, FileTextIcon, HistoryIcon, HomeIcon, LogOutIcon, NotebookPenIcon, TruckIcon, UsersIcon } from "lucide-react"
+import {
+  BanknoteArrowDownIcon,
+  BuildingIcon,
+  CheckCheckIcon,
+  FileTextIcon,
+  HistoryIcon,
+  HomeIcon,
+  LogOutIcon,
+  NotebookPenIcon,
+  TruckIcon,
+  UsersIcon,
+} from "lucide-react"
 import { lazy, StrictMode, Suspense, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { Waiting, useServer } from "@/components/parts"
@@ -18,9 +29,13 @@ const Demo = lazy(() => import("@/pages/demo"))
 const Supplier = lazy(() => import("@/pages/supplier"))
 
 const pages = {
-  home: [HomeIcon, "Payments", Home], approve: [CheckCheckIcon, "Approve", Approve], orders: [NotebookPenIcon, "Orders", Orders],
-  suppliers: [TruckIcon, "Suppliers", Suppliers], statements: [FileTextIcon, "Statements", Statements],
-  people: [UsersIcon, "People", People], log: [HistoryIcon, "Log", Log],
+  home: [HomeIcon, "Payments", Home],
+  approve: [CheckCheckIcon, "Approve", Approve],
+  orders: [NotebookPenIcon, "Orders", Orders],
+  suppliers: [TruckIcon, "Suppliers", Suppliers],
+  statements: [FileTextIcon, "Statements", Statements],
+  people: [UsersIcon, "People", People],
+  log: [HistoryIcon, "Log", Log],
 } as const
 const menu: Record<string, (keyof typeof pages)[]> = {
   approver: ["approve", "home", "orders", "suppliers", "people", "log"],
@@ -30,21 +45,50 @@ const menu: Record<string, (keyof typeof pages)[]> = {
 
 function Office({ about, at }: { about: Json; at: string[] }) {
   const [home, reload] = useServer("home", 20)
-  const me = home?.me, mine = me ? menu[me.role] : []
+  const me = home?.me,
+    mine = me ? menu[me.role] : []
   const name = (at[0] === "file" ? "file" : at[0] in pages && home?.open ? at[0] : mine[0]) as keyof typeof pages | "file"
-  const Page = name === "file" ? File : home?.open || me?.role === "approver" || me?.role === "preparer" ? pages[home?.open ? name : "home"]?.[2] : Home
+  const Page =
+    name === "file"
+      ? File
+      : home?.open || me?.role === "approver" || me?.role === "preparer"
+        ? pages[home?.open ? name : "home"]?.[2]
+        : Home
   return (
     <>
       <header className="flex flex-wrap items-center gap-x-1 gap-y-2 border-b pb-3">
-        <span className="mr-3 flex items-center gap-2 font-semibold"><BuildingIcon className="size-5" aria-hidden />{about.company}</span>
+        <span className="mr-3 flex items-center gap-2 font-semibold">
+          <BuildingIcon className="size-5" aria-hidden />
+          {about.company}
+        </span>
         <nav className="flex flex-wrap gap-1">
-          {home?.open && mine.map((key) => {
-            const [Icon, label] = pages[key]
-            return <Button key={key} asChild size="sm" variant={key === name ? "secondary" : "ghost"}><a href={`#/${key}`} aria-current={key === name ? "page" : undefined}><Icon />{label}</a></Button>
-          })}
+          {home?.open &&
+            mine.map((key) => {
+              const [Icon, label] = pages[key]
+              return (
+                <Button key={key} asChild size="sm" variant={key === name ? "secondary" : "ghost"}>
+                  <a href={`#/${key}`} aria-current={key === name ? "page" : undefined}>
+                    <Icon />
+                    {label}
+                  </a>
+                </Button>
+              )
+            })}
         </nav>
-        <Button className="ml-auto" size="sm" variant="ghost" onClick={async () => { await api("logout", {}).catch(() => {}); setToken(""); location.reload() }}>
-          <LogOutIcon />{me?.name ?? "Sign out"}<span className="sr-only">, sign out</span></Button>
+        <Button
+          className="ml-auto"
+          size="sm"
+          variant="ghost"
+          onClick={async () => {
+            await api("logout", {}).catch(() => {})
+            setToken("")
+            location.reload()
+          }}
+        >
+          <LogOutIcon />
+          {me?.name ?? "Sign out"}
+          <span className="sr-only">, sign out</span>
+        </Button>
       </header>
       <Waiting data={home}>{home && !home.failed && <Page home={home} about={about} reload={reload} at={at} />}</Waiting>
     </>
@@ -52,25 +96,39 @@ function Office({ about, at }: { about: Json; at: string[] }) {
 }
 
 function App() {
-  const [at, set] = useState(place), [about] = useServer("about")
+  const [at, set] = useState(place),
+    [about] = useServer("about")
   useEffect(() => {
     const moved = () => set(place())
     addEventListener("hashchange", moved)
     return () => removeEventListener("hashchange", moved)
   }, [])
-  useEffect(() => { if (about?.demo && !at.path.length) go("/demo") }, [about, at])
+  useEffect(() => {
+    if (about?.demo && !at.path.length) go("/demo")
+  }, [about, at])
   const [first] = at.path
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-4 sm:px-6">
       <p className="text-center text-xs text-muted-foreground">
         <BanknoteArrowDownIcon className="mr-1 inline size-4" aria-hidden />
-        {about?.practice ? "Practice. No ledger and no money: payments here are pretended." : "Stellar's test network. The money is test money."}
+        {about?.practice
+          ? "Practice. No ledger and no money: payments here are pretended."
+          : "Stellar's test network. The money is test money."}
       </p>
       <main className="space-y-6">
         <Waiting data={about}>
           <Suspense fallback={<Waiting data={null} />}>
-            {first === "demo" ? <Demo about={about} /> : first === "supplier" ? <Supplier link={at.path[1] ?? ""} about={about} />
-              : first === "pay" ? <Pay about={about} query={at.query} /> : signedIn() ? <Office about={about} at={at.path.length ? at.path : [""]} /> : <SignIn about={about} />}
+            {first === "demo" ? (
+              <Demo about={about} />
+            ) : first === "supplier" ? (
+              <Supplier link={at.path[1] ?? ""} about={about} />
+            ) : first === "pay" ? (
+              <Pay about={about} query={at.query} />
+            ) : signedIn() ? (
+              <Office about={about} at={at.path.length ? at.path : [""]} />
+            ) : (
+              <SignIn about={about} />
+            )}
           </Suspense>
         </Waiting>
       </main>
@@ -78,5 +136,11 @@ function App() {
   )
 }
 
-if (location.hostname === "127.0.0.1") location.hostname = "localhost" // passkeys need a name
-else createRoot(document.getElementById("app")!).render(<StrictMode><App /></StrictMode>)
+if (location.hostname === "127.0.0.1")
+  location.hostname = "localhost" // passkeys need a name
+else
+  createRoot(document.getElementById("app")!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )

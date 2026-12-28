@@ -12,7 +12,11 @@ export type Me = { name: string; role: string; address: string; page: string; kn
 
 const slot = (name: string) => `bankfile:${server}:${name}`
 export const kept = (name: string): Kept => {
-  try { return JSON.parse(localStorage.getItem(slot(name)) ?? "{}") } catch { return {} }
+  try {
+    return JSON.parse(localStorage.getItem(slot(name)) ?? "{}")
+  } catch {
+    return {}
+  }
 }
 export const keep = (name: string, more: Kept) => localStorage.setItem(slot(name), JSON.stringify({ ...kept(name), ...more }))
 
@@ -69,7 +73,7 @@ export async function useThisPage(me: Me, own: { address?: string; secret?: stri
   await api("key", {
     page: publicOf(page),
     page_signature: await signature(page, new TextEncoder().encode(me.page_words)),
-    address: own.secret ? publicOf(own.secret) : own.address ?? "",
+    address: own.secret ? publicOf(own.secret) : (own.address ?? ""),
   })
 }
 export const isThisPage = (me: Me) => {
@@ -84,9 +88,14 @@ export type Checked = { facts: [string, string][]; lines: Json[]; onNetwork: boo
 export async function prepare(me: Me, purpose: string, subject: string | number = "", code = "", as = ""): Promise<Checked> {
   const asPerson = async (path: string, body: Json) => {
     play(as)
-    try { return await api(path, body) } finally { play("") }
+    try {
+      return await api(path, body)
+    } finally {
+      play("")
+    }
   }
-  const { page, own, known } = kept(me.name), address = me.address || me.page
+  const { page, own, known } = kept(me.name),
+    address = me.address || me.page
   if (!page) throw new Error("This browser has no key for this page. Open the first page.")
   const request = await asPerson("sign/begin", { purpose, subject: String(subject) })
   const result = await BankfileCheck.check({ request, purpose, me: address, page: publicOf(page), code, known })
@@ -105,7 +114,10 @@ export async function prepare(me: Me, purpose: string, subject: string | number 
 /** A new code for a supplier: `secret` goes into the link, `open` to the contract. */
 export function newCode() {
   const pair = Keypair.random()
-  return { secret: pair.secret() as string, open: Array.from(pair.rawPublicKey() as Uint8Array, (b) => b.toString(16).padStart(2, "0")).join("") }
+  return {
+    secret: pair.secret() as string,
+    open: Array.from(pair.rawPublicKey() as Uint8Array, (b) => b.toString(16).padStart(2, "0")).join(""),
+  }
 }
 /** What the holder of the link signs with the code: pay this supplier of this company at this address. */
 export function signCode(secret: string, contract: string, payee: string, address: string) {
@@ -122,5 +134,7 @@ export async function isMyOrder(name: string, order: Json) {
   const { page } = kept(name)
   try {
     return !!page && Keypair.fromSecret(page).verify(await digest(new TextEncoder().encode(orderText(order))), bytes(order.signature))
-  } catch { return false }
+  } catch {
+    return false
+  }
 }

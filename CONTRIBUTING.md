@@ -5,7 +5,7 @@ Thank you. Small, clear changes are the easiest to accept.
 1. Run `./start.sh` once, so you know what the program does. Then read [docs/how-it-works.md](docs/how-it-works.md) and [docs/for-developers.md](docs/for-developers.md).
 2. For a bigger change, open an issue first and say which problem it solves.
 3. Write a test that fails without your change. For a payment rule, add two: one payment that is allowed and one that is refused.
-4. Run `./start.sh test` and `python3 docs/check_claims.py`. Format Python with `ruff format`. If you touched the contract, also `cargo test` and `./build.sh` in `contract/`.
+4. Run `./start.sh test` and `python3 docs/check_claims.py`. Format Python with `ruff format`, and the pages with `npx prettier@3.3.3 --write src` in `web/`. If you touched the contract, also `cargo test` and `./build.sh` in `contract/`.
 5. If you changed what the program does, change the text that describes it in the same pull request.
 
 ## Rules that do not bend
