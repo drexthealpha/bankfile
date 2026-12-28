@@ -1,6 +1,6 @@
 # BankFile
 
-**No supplier invoice gets paid twice by mistake, or paid to a thief.** BankFile pays the bank file of your accounting system on Stellar, and answers with the bank statement that it reads. A contract refuses a second payment and a false account, even when our server is hacked.
+**No supplier invoice gets paid twice by mistake, or paid to a thief.** BankFile pays the bank file of your accounting system on Stellar, and answers with the bank statement that it reads. A contract refuses a second payment and a false account, even when our server is hacked. The demo shows it.
 
 ## How to run
 
@@ -16,7 +16,7 @@ The guided demo opens on Stellar's test network. No network? `./start.sh practic
 
 Companies that pay suppliers from a list and want digital dollars or euros. The clerk uploads the usual file (pain.001, CSV, Excel). `BANKFILE_ASSET=USDC` or `EURC` uses Circle's coins.
 
-Approvers and suppliers install nothing: a fingerprint signs. They send USDC to their bank through Stellar's test service (10 at most).
+Approvers and suppliers install nothing: a fingerprint signs. Suppliers send USDC to their bank through Stellar's test service (10 at most).
 
 ## How it stops both
 
@@ -24,20 +24,17 @@ Approvers and suppliers install nothing: a fingerprint signs. They send USDC to 
 
 **Paid to a thief.** An account never paid before? Who ordered says which order the bill is for. It must be older than the bill (server and page check). Its contact gets a private link, and only the link says where to pay.
 
-**A hacked server.** Approvers sign with a fingerprint or Varial. The contract also wants the key of the company's page, which comes from another address than the server.
+**A hacked server.** Approvers sign with a fingerprint or Varial. A fingerprint works only on the company's own page, so a thief's page gets nothing. The contract also wants the key of that page, which is not on the server.
 
 ## What is new on Stellar
 
-Of 1008 projects in the [Stellar Ecosystem DB](https://github.com/lumenloop/stellar-ecosystem-db) (December 2026), 17 name invoices or suppliers. None names duplicates. Our contract remembers each paid invoice, and theirs can [ask it](contract/client/README.md): a lender [lent](https://stellar.expert/explorer/testnet/tx/cad6fde532c06c4e6d5dd0b0fc693719d33506ee2a9045d8d17039c244e7632f) on an unpaid code, and [could not](https://stellar.expert/explorer/testnet/tx/d8b1922e7cefb8269bd5a62efe6607f96c63d9557e57bbcd7c46e25a414d10d2) on a paid one.
-
-Stellar's own [open-source payout platform](https://github.com/stellar/stellar-disbursement-platform-backend) [starts with](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/getting-started) Docker, Go, jq and a wizard. BankFile: one command.
+Of 1008 projects in the [Stellar Ecosystem DB](https://github.com/lumenloop/stellar-ecosystem-db) (December 2026), 17 name invoices or suppliers. None names duplicates. Other contracts can [ask ours](contract/client/README.md): a lender [lent](https://stellar.expert/explorer/testnet/tx/cad6fde532c06c4e6d5dd0b0fc693719d33506ee2a9045d8d17039c244e7632f) on an unpaid code, and [could not](https://stellar.expert/explorer/testnet/tx/d8b1922e7cefb8269bd5a62efe6607f96c63d9557e57bbcd7c46e25a414d10d2) on a paid one.
 
 | | An invoice twice | A false account |
 |---|---|---|
 | [Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/overview) | says nothing about it | [asks for a code sent by phone and a birth date](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/making-your-wallet-sdp-ready) |
 | [Smart Treasury](https://smarttreasury.io/docs) on Stellar | keeps the invoice number as a private note | pays only addresses on the company's own list |
 | [Trustpair](https://trustpair.com/?p=2756) | detects duplicates | checks who owns the bank account |
-| [Wise](https://wise.com/gb/blog/duplicate-payments) | advises how to look | [compares the name](https://docs.wise.com/guides/product/send-money/recipients/recipient-verification) |
 
 Not new: two approvers, limits, [bank files on a ledger](https://github.com/radynamics/DalliPay).
 
@@ -52,8 +49,9 @@ Paid 3 to 5 seconds after signing. Three invoices: about 0.15 real lumens ([work
 | The contract refused each trick | [paid again](https://stellar.expert/explorer/testnet/tx/2a8279d88fe03e4deec4ed063f478d90bf1a40b67031e718663d1d133ef0eb86), [amount changed](https://stellar.expert/explorer/testnet/tx/10c24c0c00abdcb71415d288a76b9e2c1122d31278b858f592266c2de36dceb9), [a thief let in](https://stellar.expert/explorer/testnet/tx/09507a8e8c0f70444609276c3ed828e0a2c26df4bd549365730ff188977d1ed5) |
 | It pays Circle's test USDC | [a payment](https://stellar.expert/explorer/testnet/tx/00cc98e99e93d8386484417c566abc5f9d794abdc9c8c8a759ab5fbfce1e1b32) |
 | A paid invoice ends at the supplier's bank | `python tests/passkey/run.py CHROME DIR bank` ([more](docs/how-it-works.md#from-coins-to-cash-or-a-bank)) |
+| Two fingerprints approve, a thief's page gets none | `python tests/passkey/approvers.py` ([its payment](https://stellar.expert/explorer/testnet/tx/94ff7e38473b4bd3e1a6e4b4bd62e20510a4cf345e4d0277ca94c0e67111a5f6)) |
 | These links match this code | `python3 docs/check_claims.py --ledger` |
-| 333 server tests, 86 contract tests | `./start.sh test`, and `cd contract && cargo test` |
+| 334 server tests, 86 contract tests | `./start.sh test`, and `cd contract && cargo test` |
 | 82 attacks fail in practice mode, 27 of them also on the test network | [tests/attack](tests/attack/README.md) |
 | Two real accounting systems close their invoices | [tests/accounting](tests/accounting/README.md) |
 
