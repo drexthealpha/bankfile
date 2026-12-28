@@ -108,7 +108,8 @@ def play(people, clerk, dora, words, folder):
         lambda: steel.page.evaluate("void freighterApi.requestAccess().then((a) => { window.mine = a.address })")
     )
     time.sleep(3)
-    requests.get("https://friendbot.stellar.org", params={"addr": steel.page.evaluate("mine")}, timeout=60)
+    ask = {"url": "https://friendbot.stellar.org", "params": {"addr": steel.page.evaluate("mine")}, "timeout": 60}
+    assert any(requests.get(**ask).ok or time.sleep(10) for _ in range(6)), "no free test lumens now"
     time.sleep(15)
     steel.says_yes(lambda: press(steel.page, "Use my wallet"), times=2)  # the token, the address
     steel.page.wait_for_selector("text=You are paid at your own wallet", timeout=120_000)
