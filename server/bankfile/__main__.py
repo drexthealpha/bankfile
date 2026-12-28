@@ -7,7 +7,9 @@ Add a person: python -m bankfile person NAME preparer|approver|colleague"""
 import json
 import os
 import secrets
+import signal
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -42,7 +44,7 @@ def load_company(folder: Path) -> Company:
                 "BANKFILE_ACCOUNT must be an IBAN, and BANKFILE_LIMIT and BANKFILE_NO_BACKUP_LIMIT amounts such as 1000.00."
             )
         if not currency:
-            sys.exit("BANKFILE_ASSET must be USDC or EURC. Without it the account holds our own test euro.")
+            sys.exit("BANKFILE_ASSET must be USDC, EURC or both. Without it the account holds our own test euro.")
         values = {
             "id": secrets.token_hex(8),
             "name": os.environ.get("BANKFILE_COMPANY", "Demo Company"),
@@ -218,11 +220,36 @@ def start_demo(service, host, port):
     return port
 
 
+def start_both(folder):
+    """Dollars and euros of one company, started together. What one account paid, the other one does not pay again."""
+    if os.environ.get("BANKFILE_URL"):
+        sys.exit("Behind a site name, start dollars and euros one by one, each with its own BANKFILE_URL.")
+    host, port = os.environ.get("BANKFILE_HOST", "127.0.0.1"), int(os.environ.get("BANKFILE_PORT", "4310"))
+    places = {"USDC": folder / "USDC", "EURC": folder / "EURC"}
+    running = []
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit())
+    try:
+        for asset, other, at in (("USDC", "EURC", port), ("EURC", "USDC", port + 2)):
+            own = {"BANKFILE_ASSET": asset, "BANKFILE_DATA": str(places[asset]), "BANKFILE_BESIDE": str(places[other])}
+            own["BANKFILE_PORT"] = str(at)
+            print(f"\n{asset}:", flush=True)
+            running.append(subprocess.Popen([sys.executable, "-m", "bankfile"], env=os.environ | own))
+            while running[-1].poll() is None and socket.socket().connect_ex((host, at)):
+                time.sleep(0.1)  # one after the other, so that the passwords of the two do not mix
+        for account in running:
+            account.wait()
+    finally:
+        for account in running:
+            account.terminate()
+
+
 def main():
     demo = sys.argv[1:] in (["demo"], ["practice"])
     if sys.argv[1:] == ["practice"]:
         os.environ["BANKFILE_LEDGER"] = "practice"
     folder = Path(os.environ.get("BANKFILE_DATA", HERE / "data"))
+    if os.environ.get("BANKFILE_ASSET") == "both" and not sys.argv[1:]:
+        return start_both(folder)
     if demo:  # a fresh company every time, apart from any real data
         folder = folder / "demo" / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
