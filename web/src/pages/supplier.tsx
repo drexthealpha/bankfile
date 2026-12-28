@@ -14,11 +14,10 @@ import {
 import { useEffect, useRef, useState } from "react"
 import { Address, Ask, Do, Facts, Notice, Task, Title, Waiting } from "@/components/parts"
 import { Button } from "@/components/ui/button"
-import { NETWORK, newSecret, publicOf, signBytes, signCode, walletAddress, walletSigns, walletSignsTransaction } from "@/lib/keys"
+import { canTouch, NETWORK, newSecret, publicOf, signBytes, signCode, walletAddress, walletSigns, walletSignsTransaction } from "@/lib/keys"
 import { api, server, type Json } from "@/lib/server"
 
 declare const StellarSdk: Json
-const canTouch = () => window.isSecureContext && !!window.PublicKeyCredential && !window.bankfileAsk
 const library = async (info: Json, token = "") => new (await import("@/wallet/wallet.js")).SupplierWallet(server, info, token)
 
 /** Signs in a Stellar wallet that the supplier has, or with a test key: first the token, then where to be paid. */

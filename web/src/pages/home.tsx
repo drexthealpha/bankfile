@@ -4,6 +4,7 @@ import {
   CheckCheckIcon,
   FileUpIcon,
   FilesIcon,
+  FingerprintIcon,
   InboxIcon,
   KeyRoundIcon,
   LaptopIcon,
@@ -19,7 +20,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
-import { isThisPage, kept, newSecret, useThisPage, walletAddress, type Me } from "@/lib/keys"
+import { canTouch, isThisPage, kept, makeFinger, newSecret, useThisPage, walletAddress, type Me } from "@/lib/keys"
 import { api, go, type Json } from "@/lib/server"
 
 const VARIAL = "https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk"
@@ -48,31 +49,47 @@ export function MyKeys({ home, about, reload }: Omit<Props, "at">) {
     return (
       <Task
         icon={KeyRoundIcon}
-        title="Connect your wallet"
+        title="How do you approve?"
         text={
           about.practice ? (
             "Practice has no network, so it plays with a key that is made in this browser."
           ) : (
             <>
-              You approve with the Stellar wallet that you have, set to the test network. None yet?{" "}
+              With your fingerprint, face or screen lock there is nothing to install. It works in this browser only. Or use a Stellar
+              wallet, such as{" "}
               <a className="underline" href={VARIAL} target="_blank" rel="noopener">
                 Varial
-              </a>
-              , which was called Freighter, works.
+              </a>{" "}
+              (called Freighter before), set to the test network.
             </>
           )
         }
         action={
-          <Do
-            icon={KeyRoundIcon}
-            busy="Look at your wallet"
-            act={async () => {
-              await useThisPage(me, about.practice ? { secret: newSecret() } : { address: await walletAddress() })
-              await reload()
-            }}
-          >
-            {about.practice ? "Make a practice key" : "Connect my wallet"}
-          </Do>
+          <>
+            {!about.practice && canTouch() && (
+              <Do
+                icon={FingerprintIcon}
+                busy="Use your fingerprint, face or screen lock"
+                act={async () => {
+                  await useThisPage(me, { address: await makeFinger(me) })
+                  await reload()
+                }}
+              >
+                Approve with my fingerprint
+              </Do>
+            )}
+            <Do
+              icon={KeyRoundIcon}
+              variant={about.practice || !canTouch() ? "default" : "outline"}
+              busy="Look at your wallet"
+              act={async () => {
+                await useThisPage(me, about.practice ? { secret: newSecret() } : { address: await walletAddress() })
+                await reload()
+              }}
+            >
+              {about.practice ? "Make a practice key" : "Connect my wallet"}
+            </Do>
+          </>
         }
       />
     )

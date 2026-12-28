@@ -34,7 +34,9 @@ class Passkeys:
         return False
 
     def prepare_sponsored(self, func, entries):
-        """A supplier's own call, already signed by the supplier. This server only pays the fee."""
+        """A supplier's or an approver's own call. This server only pays the fee."""
+        if not self.is_open():
+            self._fund(self._key("sender").public_key)  # an approver makes the wallet before anything else is paid
         return self._sign(
             self._key("sender"),
             lambda b: b.append_operation(InvokeHostFunction(func, entries)),

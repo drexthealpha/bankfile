@@ -61,9 +61,11 @@ A customer opens the payment page, types the reference and the amount from the i
 
 What customers pay in can go straight out to suppliers: it is the same account. A company can also add money from its bank: [Circle](https://www.circle.com/circle-mint) changes it into USDC or EURC for companies it has checked.
 
-## Suppliers without a wallet
+## People without a wallet
 
 A supplier opens its private link and uses a fingerprint, face or screen lock. That makes a wallet that is itself a small contract. There is nothing to install, and the company pays the network fees. A backup opens it when the phone is lost; without a backup the server lets at most 100.00 be in it. See [web/WALLET.md](../web/WALLET.md). A supplier that has a Stellar wallet uses that instead.
+
+An approver can sign in the same way. The key stays in the device and signs only on the address of the company's own pages. Before the finger is asked for, the page compares what it is about to sign with the list on the screen. If the device is lost, two other approvers put a new one in its place.
 
 ## From coins to cash or a bank
 

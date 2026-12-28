@@ -26,6 +26,7 @@ python tests/browser/run.py              # the demo and every page in Chromium, 
 python tests/wallet/run.py FOLDER        # approvers and a supplier with the real Varial extension, then a thief's page
 python tests/passkey/run.py CHROME DIR   # suppliers with a fingerprint wallet, on testnet, about 7 minutes
 python tests/passkey/run.py CHROME DIR bank  # a paid invoice ends at the supplier's bank (a test service), about 2 minutes
+python tests/passkey/approvers.py        # approvers and a supplier with a fingerprint, on testnet, about 3 minutes
 python3 docs/check_claims.py             # does README.md still tell the truth?
 ```
 

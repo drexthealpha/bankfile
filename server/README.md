@@ -23,7 +23,7 @@ BANKFILE_LEDGER=practice ./start.sh     # the same screens without any ledger, k
 
 Open the address that it prints, http://localhost:4310 (practice: 4330). The pages come from there, and this server answers at the next port. The first start prints four names and passwords, once: `ana` prepares, `ben` and `carla` approve, `dora` orders. Lost one? `./start.sh password ben` prints a new one. A new person: `./start.sh person NAME preparer`, `approver` or `colleague`. Use the same settings as at the start, such as `BANKFILE_ASSET=both`.
 
-1. Everybody signs in, each in an own browser. `ben` and `carla` press "Connect my wallet". One of them opens the account (about half a minute).
+1. Everybody signs in, each in an own browser. `ben` and `carla` press "Approve with my fingerprint", or "Connect my wallet" if they have one. One of them opens the account (about half a minute).
 2. `dora` writes an order down: from whom, up to how much, and the contact that she ordered with.
 3. `ana` hands in a file. `tests/samples/own-number-and-supplier-number.xml` is one that an accounting system wrote. For CSV and Excel she first says which column is which. What is in order goes to the approvers by itself.
 4. A bill for an account that nobody here has paid waits on the page Orders. `dora` says which of her orders it is for, and sends the link that she gets to the contact of the order. The supplier opens it and signs.
@@ -46,7 +46,8 @@ Each person's page makes a key and keeps it. The contract wants that key next to
 | No invoice number, or text that is not exactly one number or a clean list | preparer types the number, or splits the line; the parts must add up exactly |
 | A list such as `G-1 - G-2` in which one invoice was already paid | preparer splits the line and rejects the paid part |
 | Invoice already paid | an approver signs for that amount; another approver must approve the batch first |
-| Same supplier and amount as another line of the file or a payment of the last 90 days, or a shared number | an approver, with a reason; equal payments such as rent can be marked as expected |
+| Same supplier and amount as another line of the file or a payment of the last 90 days | an approver, with a reason; equal payments such as rent can be marked as expected |
+| The number of another payment is in it, of the same supplier or of a similar one with another account or currency | two approvers, each with a reason |
 | The number lies inside a paid `INV-1 - INV-3`, which may have meant a range | an approver, with a reason |
 | Our records were lost less than 90 days ago, and the supplier is from before that | an approver, after checking that it was not paid |
 | Nobody here has paid the account before | who ordered sends the link, and the supplier signs. If nobody wrote the order down before the bill came, pay it at your bank |
@@ -106,7 +107,7 @@ The server's own account pays every network fee, also for suppliers with a finge
 ## Limits
 
 - The contract knows account numbers and addresses as codes, not supplier names. The browser remembers each name it signed for and refuses if the name of an account changes, but the first time it cannot know.
-- Approvers, and suppliers who want to, sign with Varial, which was called Freighter: `../tests/wallet/run.py` runs the real one. Other wallets are not tried. Only the guided demo and practice mode keep a person's own key in the browser.
+- Approvers and suppliers sign with a fingerprint, face or screen lock, which `../tests/passkey/` runs, or with Varial, which was called Freighter: `../tests/wallet/run.py` runs the real one. Other wallets are not tried. Only the guided demo and practice mode keep a person's own key in the browser.
 - Fingerprint wallets need a site with a name and HTTPS, or `localhost`. The limit without a backup is a rule of this server, not of the contract. More limits: `../web/WALLET.md`.
 - One company for each start. `BANKFILE_ASSET=both` starts its dollars and its euros together, each at its own address: an invoice that one of them paid waits in the other. People sign in to each, with the same password. For another company, start again with its own `BANKFILE_DATA` and `BANKFILE_PORT`. Behind a site name, start the two one by one; `BANKFILE_BESIDE` names the data folder of the other one. The token is our own test euro, or Circle's test coins with `BANKFILE_ASSET=USDC` or `EURC`: such an account starts empty, and the first page says how to fill it. With only two approvers, a lost wallet cannot be replaced; have three.
 - The 90 day check uses this server's records, so it is weaker after they are lost. The check for paid invoice numbers uses the ledger.

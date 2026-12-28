@@ -1,8 +1,9 @@
-"""Suppliers' passkey wallets: a fingerprint, face or screen lock on the supplier's own device, and nothing to install.
+"""Passkey wallets of suppliers and approvers: a fingerprint, face or screen lock on the own device, nothing to install.
 
 The company pays the network fees, for a short list of calls only. It never holds a supplier's key and can never open
 a supplier's wallet. A wallet without a backup may hold only so much, because a lost phone could lock it for good."""
 
+import secrets
 import time
 
 from stellar_sdk import scval
@@ -40,22 +41,42 @@ class Wallets(Part):
             "and add a backup. The line then becomes ready by itself."
         )
 
+    # ---- An approver's own wallet ----
+
+    NETWORK = {
+        "rpc": RPC,
+        "passphrase": PASSPHRASE,
+        "wallet_code": passkeys.WALLET_CODE,
+        "verifier": passkeys.PASSKEY_VERIFIER,
+        "key_verifier": passkeys.KEY_VERIFIER,
+    }
+
+    def for_approver(self, user):
+        """What the page of an approver without a wallet needs to make one with a finger. The pass pays for one."""
+        if not self.ledger.passkeys or user["address"]:
+            raise Problem("You have a wallet here already, or this is practice mode.")
+        self.store.put(f"wallet pass {(token := secrets.token_urlsafe(18))}", user["id"])
+        own = {"company": self.company.name, "supplier": user["name"], "relay": f"/api/wallet/approver/{token}/relay"}
+        return self.NETWORK | own
+
+    def make_for_approver(self, func, auth, token):
+        func, entries = self._read(func, auth)
+        if not self.store.get(f"wallet pass {token}") or not passkeys.new_wallet_passkey(func):
+            raise Problem("Only one new wallet of the known kind is paid for.")
+        self.store.put(f"wallet pass {token}", 0)
+        return self._send(func, entries, "wallet", "")
+
     # ---- What the supplier's page shows ----
 
     def settings(self):
         state = self.ledger.state
         coin = state["asset"].split(":")[0]
-        return {
+        return self.NETWORK | {
             "coin": coin,
             "bank": BANK_SERVICE.get(coin, "") if state["asset"] == CIRCLE.get(coin) else "",
             "company": self.company.name,
             "contract": state["contract"],
             "token": state["token"],
-            "rpc": RPC,
-            "passphrase": PASSPHRASE,
-            "wallet_code": passkeys.WALLET_CODE,
-            "verifier": passkeys.PASSKEY_VERIFIER,
-            "key_verifier": passkeys.KEY_VERIFIER,
             "limit": rules.money(self.company.no_backup_cents),
         }
 
@@ -143,15 +164,21 @@ class Wallets(Part):
 
     # ---- Paying the fee ----
 
-    def pay_fee(self, func, auth, token=None):
-        """Sends a call that the supplier signed, if it is on the short list. Returns the transaction."""
+    @staticmethod
+    def _read(func, auth, company=frozenset()):
+        """The call, unless it wants to use the signature of the one who pays the fee, or of `company`."""
         try:
             func, entries = passkeys.read_call(func, auth)
         except ValueError:
             raise Problem("This request is not readable.") from None
-        company = self.ledger.company_addresses()
         if any(passkeys.signer_of(entry) in company | {None} for entry in entries):
-            raise Problem("A supplier's request cannot use the company's keys.")
+            raise Problem("This request cannot use the company's keys.")
+        return func, entries
+
+    def pay_fee(self, func, auth, token=None):
+        """Sends a call that the supplier signed, if it is on the short list. Returns the transaction."""
+        company = self.ledger.company_addresses()
+        func, entries = self._read(func, auth, company)
         if token and self.suppliers.is_used(token):
             token = None  # the page goes on with the wallet that the link made
         if token and not self._settled(self.suppliers.invited(token)[0]["passkey"]):

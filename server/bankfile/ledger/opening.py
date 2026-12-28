@@ -132,7 +132,9 @@ class Opening:
     # ---- test lumens ----
 
     def _fund(self, address):
-        """Free test lumens for a new testnet account."""
+        """Free test lumens for a new testnet account. A fingerprint wallet is a contract and needs none."""
+        if address.startswith("C"):
+            return
         try:
             self._account(address)
         except AccountNotFoundException:

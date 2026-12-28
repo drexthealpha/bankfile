@@ -7,7 +7,7 @@ import { api, play, server, type Json } from "./server"
 declare const StellarSdk: Json, BankfileCheck: Json, freighterApi: Json
 const { Keypair } = StellarSdk
 export const NETWORK = "Test SDF Network ; September 2015"
-type Kept = { page?: string; own?: string; known?: Json; codes?: Record<string, string>; seen?: Record<string, number> }
+type Kept = { page?: string; own?: string; finger?: Json; known?: Json; codes?: Record<string, string>; seen?: Record<string, number> }
 export type Me = { name: string; role: string; address: string; page: string; known: boolean; page_words: string }
 
 const slot = (name: string) => `bankfile:${server}:${name}`
@@ -63,6 +63,33 @@ export async function walletSignsTransaction(xdr: string, address: string): Prom
   return (await heard(freighterApi.signTransaction(xdr, { networkPassphrase: NETWORK, address }))).signedTxXdr
 }
 
+// ---- a fingerprint, face or screen lock as an approver's wallet ----
+
+export const canTouch = () => window.isSecureContext && !!window.PublicKeyCredential && !window.bankfileAsk
+const fingerWallet = async (info: Json) => new (await import("@/wallet/wallet.js")).SupplierWallet(server, info)
+
+/** Makes the wallet, which is a small contract. The key never leaves the device, and works on this address only. */
+export async function makeFinger(me: Me): Promise<string> {
+  const info = await api("key/wallet", {}),
+    wallet = await fingerWallet(info),
+    address = await wallet.create()
+  keep(me.name, { finger: { info, address, id: wallet.kit.credentialId } })
+  return address
+}
+/** Signs the entry, after a look that it holds the same call as the request that was checked. */
+async function fingerSigns(name: string, { entry, payload, until }: Json, address: string) {
+  const { finger } = kept(name),
+    plain = (made: Json) => JSON.parse(JSON.stringify(made)),
+    wanted = Object.values<Json>(plain(StellarSdk.xdr.HashIdPreimage.fromXDR(payload, "base64")))[0].invocation
+  if (finger?.address !== address) throw new Error(`Your fingerprint wallet is in another browser. ${NOTHING}`)
+  if (JSON.stringify(plain(StellarSdk.xdr.SorobanAuthorizationEntry.fromXDR(entry, "base64")).root_invocation) !== JSON.stringify(wanted))
+    throw new Error(`The two requests to sign are not the same. ${NOTHING}`)
+  const { kit } = await fingerWallet(finger.info)
+  await kit.connectWallet({ contractId: address, credentialId: finger.id })
+  const signed: Json = await kit.signAuthEntry(entry, { contextRuleIds: [0], expiration: until })
+  return btoa(signed)
+}
+
 // ---- the keys of a person of the company ----
 
 /** Makes this page's key if there is none, and tells the server. `own`: a wallet's address or, in practice and in the
@@ -101,7 +128,13 @@ export async function prepare(me: Me, purpose: string, subject: string | number 
   const result = await BankfileCheck.check({ request, purpose, me: address, page: publicOf(page), code, known })
   const send = async () => {
     const page_signature = await signBytes(page, request.page_payload)
-    const mine = !me.address ? page_signature : own ? await signBytes(own, request.payload) : await walletSigns(request.payload, address)
+    const mine = !me.address
+      ? page_signature
+      : own
+        ? await signBytes(own, request.payload)
+        : address.startsWith("C")
+          ? await fingerSigns(me.name, request, address)
+          : await walletSigns(request.payload, address)
     const { tx } = await asPerson("sign/finish", { id: request.id, signature: mine, page_signature })
     keep(me.name, { known: result.known })
     return tx as string

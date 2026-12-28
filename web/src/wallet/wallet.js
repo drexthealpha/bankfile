@@ -1,4 +1,4 @@
-// The supplier's passkey wallet, without any page around it. Used by the wallet page (app.js) and by the guided demo.
+// A supplier's or an approver's passkey wallet, without any page around it.
 // Every method that needs the person's finger, face or screen lock asks for it exactly once.
 import { IndexedDBStorage, SmartAccountKit, createDefaultContext, createDelegatedSigner, createEd25519Signer } from "smart-account-kit"
 import { Account, Address, Keypair, MuxedAccount, Operation, StrKey, contract, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk"
@@ -28,7 +28,7 @@ export class SupplierWallet {
       networkPassphrase: info.passphrase,
       accountWasmHash: info.wallet_code,
       webauthnVerifierAddress: info.verifier,
-      relayerUrl: `${server}/api/wallet${token ? `/invite/${token}` : ""}/relay`,
+      relayerUrl: server + (info.relay ?? `/api/wallet${token ? `/invite/${token}` : ""}/relay`),
       indexerUrl: `${server}/api/wallet/index`,
       storage: new IndexedDBStorage(),
     })

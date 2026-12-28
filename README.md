@@ -16,7 +16,7 @@ The guided demo opens on Stellar's test network. No network? `./start.sh practic
 
 Companies that pay suppliers from a list and want digital dollars or euros. The clerk uploads the usual file (pain.001, CSV, Excel). `BANKFILE_ASSET=USDC` or `EURC` uses Circle's coins.
 
-Suppliers install nothing: a link and a fingerprint. They send USDC to their bank through Stellar's test service (10 at most).
+Approvers and suppliers install nothing: a fingerprint signs. They send USDC to their bank through Stellar's test service (10 at most).
 
 ## How it stops both
 
@@ -24,7 +24,7 @@ Suppliers install nothing: a link and a fingerprint. They send USDC to their ban
 
 **Paid to a thief.** An account never paid before? Who ordered says which order the bill is for. It must be older than the bill (server and page check). Its contact gets a private link, and only the link says where to pay.
 
-**A hacked server.** Approvers sign with their own wallet (Varial). The contract also wants the key of the company's page, which comes from another address than the server.
+**A hacked server.** Approvers sign with a fingerprint or Varial. The contract also wants the key of the company's page, which comes from another address than the server.
 
 ## What is new on Stellar
 
