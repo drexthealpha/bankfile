@@ -76,7 +76,7 @@ class Office:
         self.service = Service(
             Store(self.folder / "db"),
             SorobanLedger(self.folder, WASM, change_wait=CHANGE_WAIT, asset=self.asset),
-            Company("c1", "Test Buyer", OWN, "EUR", 10**7, b"s" * 32),
+            Company("c1", "Test Buyer", OWN, "USD" if self.asset == "USDC" else "EUR", 10**7, b"s" * 32),
             75,
         )
         self.ledger, self.wallets = self.service.ledger, self.service.wallets
@@ -100,7 +100,10 @@ class Office:
         file_id = self.service.files.upload(
             "ana",
             "f.xml",
-            pain([(supplier.id, supplier.name, f"{amount}.00", f"INV-{self.count}")], msg=f"M{self.count}"),
+            pain(
+                [(supplier.id, supplier.name, f"{amount}.00", f"INV-{self.count}", self.service.company.currency)],
+                msg=f"M{self.count}",
+            ),
         )
         if self.people.states(file_id) == [("ready", None)]:
             self.people.signs("ben", "approve", self.service.batches.make("ana", file_id))
@@ -538,6 +541,7 @@ def to_the_bank(folder):
         paid = office.pay(asha, 8)
         check("the company pays the invoice with 8.00 of Circle's test USDC", asha.balance() == 8 * UNIT, paid["tx"])
         asha.open_wallet()
+        check("the wallet says how much of what is in it", page.inner_text("h1") == "USD 8.00", page.inner_text("h1"))
         page.locator("#amount").first.fill("8")
         browser.sent.clear()
         with page.context.expect_page() as other:

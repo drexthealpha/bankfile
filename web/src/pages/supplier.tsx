@@ -192,11 +192,13 @@ function ToBank({ wallet, info, done }: { wallet: Json; info: Json; done: () => 
 }
 
 /** The wallet of a supplier who uses a fingerprint, face or screen lock. */
-function Wallet({ wallet, info, done }: { wallet: Json; info: Json; done: () => Promise<unknown> }) {
+function Wallet({ wallet, info, currency, done }: { wallet: Json; info: Json; currency: string; done: () => Promise<unknown> }) {
   const [sent, say] = useState("")
   return (
     <>
-      <Title icon={WalletIcon}>{info.balance}</Title>
+      <Title icon={WalletIcon}>
+        {currency} {info.balance}
+      </Title>
       <Facts
         of={[
           ["Your wallet", <Address>{info.wallet}</Address>],
@@ -263,7 +265,7 @@ export default function Supplier({ link, about }: { link: string; about: Json })
     ;(window as Json).supplierWallet = wallet.current
   }, [info]) // for the tests
   if (!info || info.failed) return <Waiting data={info} />
-  if (open) return <Wallet wallet={wallet.current} info={open} done={show} />
+  if (open) return <Wallet wallet={wallet.current} info={open} currency={about.currency} done={show} />
   if (!token)
     return (
       <Task
