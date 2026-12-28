@@ -28,7 +28,7 @@ Suppliers install nothing: a link and a fingerprint. They send USDC on to their 
 
 ## What exists already
 
-Stellar's own [open-source payout platform](https://github.com/stellar/stellar-disbursement-platform-backend) needs a database and accounts for texts and email. BankFile needs one command.
+Stellar's own [open-source payout platform](https://github.com/stellar/stellar-disbursement-platform-backend) [starts with](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/getting-started) Docker, Go, jq and a wizard. BankFile: Python, one command.
 
 | | An invoice twice | A false account |
 |---|---|---|
