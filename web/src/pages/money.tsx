@@ -23,7 +23,8 @@ export function Statements({ about }: Props) {
                   <Do
                     icon={FileTextIcon}
                     act={async () => {
-                      await api("statements", {})
+                      const { id } = await api("statements", {})
+                      await get(id)
                       await again()
                     }}
                   >
@@ -62,12 +63,7 @@ export function Statements({ about }: Props) {
                     `${s.id}, ${day(s.made_at)}`,
                     money(s.opening),
                     money(s.closing),
-                    <Do
-                      size="sm"
-                      variant="outline"
-                      icon={DownloadIcon}
-                      act={() => save(`statements/${s.id}.xml`, `statement-${s.id}.camt.053.xml`)}
-                    >
+                    <Do size="sm" variant="outline" icon={DownloadIcon} act={() => get(s.id)}>
                       camt.053
                     </Do>,
                   ])}
@@ -87,6 +83,8 @@ export function Statements({ about }: Props) {
     </>
   )
 }
+
+const get = (id: number) => save(`statements/${id}.xml`, `statement-${id}.camt.053.xml`)
 
 /** The squares of a payment code, dark on light in both colour schemes. */
 function Code({ rows }: { rows: string[] }) {

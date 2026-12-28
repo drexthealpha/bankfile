@@ -28,7 +28,7 @@ Open the address that it prints, http://localhost:4310 (practice: 4330). The pag
 3. `ana` hands in a file. `tests/samples/own-number-and-supplier-number.xml` is one that an accounting system wrote. For CSV and Excel she first says which column is which. What is in order goes to the approvers by itself.
 4. A bill for an account that nobody here has paid waits on the page Orders. `dora` says which of her orders it is for, and sends the link that she gets to the contact of the order. The supplier opens it and signs.
 5. `ben` and `carla` open Approve and press one button each. One approver alone can release 1000.00 in 24 hours, all approvers counted together; above that both must approve. The last approval pays, in the same transaction.
-6. `ana` makes a statement (camt.053) and downloads the status report (pain.002) or the same list with results.
+6. `ana` makes and saves a statement (camt.053), and downloads the status report (pain.002) or the same list with results.
 
 ## For a real company: the pages at another place
 
@@ -108,7 +108,7 @@ The server's own account pays every network fee, also for suppliers with a finge
 - The contract knows account numbers and addresses as codes, not supplier names. The browser remembers each name it signed for and refuses if the name of an account changes, but the first time it cannot know.
 - Approvers, and suppliers who want to, sign with Varial, which was called Freighter: `../tests/wallet/run.py` runs the real one. Other wallets are not tried. Only the guided demo and practice mode keep a person's own key in the browser.
 - Fingerprint wallets need a site with a name and HTTPS, or `localhost`. The limit without a backup is a rule of this server, not of the contract. More limits: `../web/WALLET.md`.
-- One company for each start. `BANKFILE_ASSET=both` starts its dollars and its euros together, each at its own address: an invoice that one of them paid waits in the other. People sign in to each, with the same password. For another company, start again with its own `BANKFILE_DATA` and `BANKFILE_PORT`. Behind a site name, start the two one by one; `BANKFILE_BESIDE` names the data folder of the other one. The token is our own test euro, or Circle's test coins with `BANKFILE_ASSET=USDC` or `EURC`. With only two approvers, a lost wallet cannot be replaced; have three.
+- One company for each start. `BANKFILE_ASSET=both` starts its dollars and its euros together, each at its own address: an invoice that one of them paid waits in the other. People sign in to each, with the same password. For another company, start again with its own `BANKFILE_DATA` and `BANKFILE_PORT`. Behind a site name, start the two one by one; `BANKFILE_BESIDE` names the data folder of the other one. The token is our own test euro, or Circle's test coins with `BANKFILE_ASSET=USDC` or `EURC`: such an account starts empty, and the first page says how to fill it. With only two approvers, a lost wallet cannot be replaced; have three.
 - The 90 day check uses this server's records, so it is weaker after they are lost. The check for paid invoice numbers uses the ledger.
 - Money received is read from the network's event list, which goes back about a week. A longer stop can make the statement refuse.
 - No HTTPS here; a proxy must add it. Passkeys belong to the name of the pages: the server refuses to start under another one while suppliers depend on it, unless `BANKFILE_ACCEPT_NEW_NAME=1`.

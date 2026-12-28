@@ -25,6 +25,13 @@ import { api, go, type Json } from "@/lib/server"
 const VARIAL = "https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk"
 export type Props = { home: Json; about: Json; reload: () => Promise<void>; at: string[] }
 
+/** A third approver costs a sign-in before the account is open, and three signatures after it. */
+export const ThirdApprover = () => (
+  <Notice kind="todo" title="Have three approvers, best before the account is open">
+    With two, nobody can replace one who loses the wallet or the browser. On the server: <code>./start.sh person NAME approver</code>
+  </Notice>
+)
+
 /** What a person's own browser still needs. Shown on every page until it is done; null when nothing is missing. */
 export function MyKeys({ home, about, reload }: Omit<Props, "at">) {
   const me: Me = home.me,
@@ -132,6 +139,7 @@ function OpenAccount({ home, about, reload }: Omit<Props, "at">) {
           ])}
         />
       </Task>
+      {home.people.filter((p: Json) => p.role === "approver").length < 3 && <ThirdApprover />}
     </>
   )
 }
@@ -149,12 +157,18 @@ function Upload() {
       title="Hand in a payment file"
       text="The file that your accounting system makes for the bank, or CSV or Excel. What is in order goes to the approvers by itself. A new supplier? Write the order down first, on the page Orders."
       action={
-        <Do icon={FileUpIcon} busy="Checking every line" act={send}>
+        <Do id="hand-in" icon={FileUpIcon} busy="Checking every line" act={send}>
           Hand it in
         </Do>
       }
     >
-      <Input ref={chosen} type="file" name="file" aria-label="Payment file" />
+      <Input
+        ref={chosen}
+        type="file"
+        name="file"
+        aria-label="Payment file"
+        onChange={(e) => e.target.value && document.getElementById("hand-in")?.click()}
+      />
     </Task>
   )
 }
@@ -173,6 +187,15 @@ export function Home(props: Props) {
       {home.paused && (
         <Notice kind="bad" title="Payments are stopped">
           Two approvers must agree to start again.
+        </Notice>
+      )}
+      {!home.balance && (
+        <Notice kind="todo" title="The account is empty">
+          Fill it from a Stellar wallet, as a customer pays:{" "}
+          <a className="underline" href="#/pay?reference=OPENING&amount=100.00">
+            the payment page
+          </a>
+          . Circle gives free test dollars and euros at faucet.circle.com.
         </Notice>
       )}
       {home.unknown > 0 && (

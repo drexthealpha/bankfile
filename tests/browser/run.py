@@ -92,7 +92,8 @@ def known_suppliers(page):
     page.locator("input[type=file]").set_input_files(
         {"name": "known.xml", "mimeType": "text/xml", "buffer": pain(bills, msg="KNOWN")}
     )
-    press("Hand it in")
+    page.wait_for_timeout(250)
+    settle(page)
     go("Dora", "orders")
     press("Make 2 links")
     page.locator("text=2 links to send").wait_for()
@@ -116,7 +117,8 @@ def known_suppliers(page):
     page.locator("input[type=file]").set_input_files(
         {"name": "late.xml", "mimeType": "text/xml", "buffer": pain(late, msg="LATE")}
     )
-    press("Hand it in")
+    page.wait_for_timeout(250)
+    settle(page)
     go("Dora", "orders")
     order("Quick BV")
 
@@ -163,7 +165,6 @@ def orders(page):
     clerk.locator("input[type=file]").set_input_files(
         {"name": "oak.xml", "mimeType": "text/xml", "buffer": pain(bills, msg="OAK")}
     )
-    clerk.get_by_role("button", name="Hand it in").click()
     clerk.locator("text=O-2").wait_for()
     clerk.close()
     card(real).wait_for(timeout=25_000)  # it shows by itself
@@ -191,16 +192,15 @@ def lists(page):
     page.locator("input[type=file]").set_input_files(
         {"name": "week.csv", "mimeType": "text/csv", "buffer": rows.encode("cp1252")}
     )
-    page.get_by_role("button", name="Hand it in").click()
     page.get_by_role("button", name="That is right").click(timeout=5_000)
     page.locator("text=1250.00").first.wait_for(timeout=5_000)
-    print("a CSV was read after one press")
+    print("a file was handed in with no press, a CSV read after one")
 
 
 def approvers(page):
     """What waits for an approver stands on the page Approve, with a warning when a bill is above its order."""
     known = "DE89370400440532013000"
-    bills = [(known, "Steel Ltd", "9000.00", "INV-9500"), (known, "Steel Ltd", "9.00", "inv 0417")]
+    bills = [(known, "Steel Ltd", "900.00", "INV-9500"), (known, "Steel Ltd", "9.00", "inv 0417")]
 
     def go(who, place):
         page.goto(f"{SITE}/#/demo")
@@ -214,7 +214,6 @@ def approvers(page):
     page.locator("input[type=file]").set_input_files(
         {"name": "big.xml", "mimeType": "text/xml", "buffer": pain(bills, msg="BIG")}
     )
-    page.get_by_role("button", name="Hand it in").click()
     page.locator("text=INV-9500").wait_for()
     go("Ben", "approve")
     page.locator("text=This is more").wait_for(timeout=5_000)
@@ -222,9 +221,26 @@ def approvers(page):
     page.get_by_role("button", name="Release it").first.wait_for()
     assert not page.locator("text=such as rent").count(), "this doubt is about a number, not about an amount"
     page.go_back()
-    page.locator("[data-slot=card]", has_text="9000.00").get_by_role("button", name="Approve", exact=True).click()
-    page.locator("text=You approved EUR 9000.00").wait_for(timeout=5_000)
+    page.locator("[data-slot=card]", has_text="900.00").get_by_role("button", name="Approve", exact=True).click()
+    page.locator("text=You approved EUR 900.00").wait_for(timeout=5_000)
     print("the page Approve named everything that waits for an approver")
+    go("Ana", "statements")
+    page.locator("text=INV-9500").wait_for(timeout=25_000)
+    with page.expect_download(timeout=5_000) as made:
+        page.get_by_role("button", name="Make the statement").click()
+    assert made.value.suggested_filename.endswith("camt.053.xml")
+    print("one press made the statement and saved it")
+
+    def empty(route):
+        answer = route.fetch()
+        route.fulfill(response=answer, json=answer.json() | {"balance": 0})
+
+    page.route("**/api/home", empty)
+    page.goto(f"{SITE}/#/home")
+    page.locator("text=The account is empty").wait_for(timeout=25_000)
+    page.get_by_role("link", name="the payment page").click()
+    page.locator("text=Scan this with your wallet").wait_for()
+    page.unroute("**/api/home")
 
 
 def main(folder=""):

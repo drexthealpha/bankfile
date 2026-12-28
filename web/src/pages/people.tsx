@@ -1,9 +1,9 @@
 import { ArrowRightLeftIcon, HistoryIcon, UserCheckIcon, UserMinusIcon, UserPlusIcon, UsersIcon, XIcon } from "lucide-react"
-import { Address, day, Notice, Rows, Sign, Task, Title, useServer, Waiting } from "@/components/parts"
+import { Address, day, Rows, Sign, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import type { Me } from "@/lib/keys"
 import type { Json } from "@/lib/server"
-import { MyKeys, type Props } from "@/pages/home"
+import { MyKeys, ThirdApprover, type Props } from "@/pages/home"
 
 /** Who may do what. The contract keeps the list, and two approvers together change it. */
 export function People(props: Props) {
@@ -152,12 +152,7 @@ export function People(props: Props) {
                     ]}
                   />
                 </Task>
-                {home.open && approvers < 3 && (
-                  <Notice kind="todo" title="Have three approvers">
-                    With two, nobody can replace one who loses the wallet or the browser. On the server:{" "}
-                    <code>./start.sh person NAME approver</code>
-                  </Notice>
-                )}
+                {approvers < 3 && <ThirdApprover />}
               </>
             )
           })()}
