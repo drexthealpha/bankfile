@@ -330,9 +330,11 @@ def sign_up_with_key(office, browser, asha, shop):
     check("the server paid the wallet 125, above the limit without a backup", asha.balance() == 125 * UNIT, paid["tx"])
     asha.open_wallet()
     browser.type("#to", shop)
-    browser.type("#amount", "25")
+    browser.type("#amount", "1.250")  # one, or a thousand? Nothing is sent
+    unclear = asha.press("Send", must_work=False)
+    browser.type("#amount", "25,00")
     text = asha.press("Send")
-    check("passkey spent 25, without the private link", asha.balance() == 100 * UNIT, text)
+    check("passkey spent 25, without the private link", "1250.00" in unclear and asha.balance() == 100 * UNIT, text)
     return Keypair.from_secret(secret)
 
 
