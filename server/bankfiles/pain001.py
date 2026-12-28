@@ -98,6 +98,8 @@ def _line(row, block_id, method, date, tx, salary):
     problem = None
     if method not in TRANSFERS:
         problem = "NARR", f"Payment method {method or 'missing'} is not a transfer."
+    elif salary:
+        problem = "AG01", "This is a salary. Everybody could read its amount on the ledger. Pay it at your bank."
     elif instructed is None:
         problem = "AM12", "There is no plain amount on this line."
     return Line(
@@ -109,7 +111,6 @@ def _line(row, block_id, method, date, tx, salary):
         many_invoices=many,
         structured=structured,
         date=date,
-        salary=salary,
         problem=problem,
         amount_text="" if instructed is None else (instructed.text or "").strip(),
         currency="" if instructed is None else instructed.get("Ccy", ""),

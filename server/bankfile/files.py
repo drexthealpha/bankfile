@@ -186,8 +186,8 @@ class Files(Part):
         code, reason = problem or ("", "")
         db.execute(
             "INSERT INTO lines(file_id, number, payment_info_id, instruction_id, end_to_end_id, name, account,"
-            " account_is_iban, amount_text, cents, currency, reference, original_text, remittance, shape, date, salary,"
-            " state, code, reason) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " account_is_iban, amount_text, cents, currency, reference, original_text, remittance, shape, date,"
+            " state, code, reason) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 file_id,
                 line.row,
@@ -205,7 +205,6 @@ class Files(Part):
                 json.dumps(line.remittance),
                 self._shape(line),
                 line.date,
-                line.salary,
                 "refused" if problem else "held",
                 code,
                 reason,
@@ -216,8 +215,6 @@ class Files(Part):
     def _shape(line):
         """Whether the line names exactly one invoice. Only then may it get a payment key without a person."""
         shape = rules.looks_like(line.reference)
-        if line.salary:  # the text says for what, such as "Gehalt September 2026", and nobody may be paid twice for it
-            return "none" if shape == "none" else "text"
         if rules.clean_list(line.reference):
             return "list"
         if line.many_invoices:

@@ -43,7 +43,6 @@ CREATE TABLE IF NOT EXISTS lines(id INTEGER PRIMARY KEY, file_id INTEGER NOT NUL
   account_is_iban INTEGER, amount_text TEXT, cents INTEGER, currency TEXT, reference TEXT,
   part INTEGER NOT NULL DEFAULT 0, original_text TEXT NOT NULL DEFAULT '',
   shape TEXT NOT NULL CHECK(shape IN ('none','one','list','many','unclear','text')), date TEXT, cleared TEXT NOT NULL DEFAULT '[]',
-  salary INTEGER NOT NULL DEFAULT 0,
   state TEXT NOT NULL CHECK(state IN ('ready','held','refused','batched','sending','paid')),
   code TEXT, hold TEXT, reason TEXT NOT NULL DEFAULT '',
   supplier_id TEXT, key TEXT, keys TEXT NOT NULL DEFAULT '[]', remittance TEXT NOT NULL DEFAULT '[]', seq INTEGER, repeat_by TEXT,

@@ -3,7 +3,7 @@
 import json
 import re
 import time
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from . import rules
 from .core import DAY, Part, ask_ledger
@@ -252,7 +252,6 @@ class Judging(Part):
                 own
                 and other["cents"] == line["cents"]
                 and not expected
-                and not self._another_month(line, other)
                 and (not other["at"] or other["at"].replace(" ", "T") >= since)
             ):
                 doubts[f"line:{other['id']}"] = (
@@ -266,8 +265,6 @@ class Judging(Part):
         ledger that is another supplier, so the contract cannot see it. Two companies that both have an invoice 1001 stay
         apart: other names and other amounts."""
         doubts = {}
-        if line["salary"]:
-            return doubts  # everybody's salary for September has the same text
         ask = (
             "SELECT l.*, m.at FROM lines l LEFT JOIN movements m ON m.line_id=l.id WHERE l.supplier_id<>?"
             " AND NOT (l.file_id=? AND l.number=?)"
@@ -285,16 +282,6 @@ class Judging(Part):
                     "Call the supplier, on a number that you had before."
                 )
         return doubts
-
-    @staticmethod
-    def _another_month(line, other):
-        """Two salaries for different months are equal by nature. Dates only days apart still count as one month."""
-        if (
-            not (line["salary"] and other["salary"] and line["date"] and other["date"])
-            or line["date"][:7] == other["date"][:7]
-        ):
-            return False
-        return abs((date.fromisoformat(line["date"]) - date.fromisoformat(other["date"])).days) >= 20
 
     def _recover_lost_record(self, line, supplier, paid):
         """The ledger shows one payment of exactly this line that our records do not know: our records were lost.

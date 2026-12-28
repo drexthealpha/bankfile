@@ -1,6 +1,6 @@
 # bankfile-client
 
-Use the payout contract from your own Soroban contract, or run the real one in your tests. The contract holds a company's tokens and pays an approved list; each invoice, salary or grant has a key, and **a key is paid once**. More than a set amount needs two people.
+Use the payout contract from your own Soroban contract, or run the real one in your tests. The contract holds a company's tokens and pays an approved list; each invoice or grant has a key, and **a key is paid once**. More than a set amount needs two people.
 
 Not on crates.io yet. Testnet only: no outside security expert has checked it.
 

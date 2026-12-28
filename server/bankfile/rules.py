@@ -101,9 +101,8 @@ def clean_list(text: str) -> list[str]:
 
 
 def invoices_of(reference: str, shape: str) -> list[str]:
-    """The invoice numbers that a line pays, one payment key for each. None while a person must still decide.
-    For a salary ("text") the whole text stands in the place of the number."""
-    return {"one": [the_number(reference)], "text": [reference], "list": clean_list(reference)}.get(shape, [])
+    """The invoice numbers that a line pays, one payment key for each. None while a person must still decide."""
+    return {"one": [the_number(reference)], "list": clean_list(reference)}.get(shape, [])
 
 
 def inside_range(text: str, number: str) -> bool:

@@ -39,7 +39,6 @@ def payment(file, line, tx: str, at: str) -> dict:
         "remittance": json.dumps(line.remittance),
         "original_text": line.reference,
         "reference": line.reference,
-        "salary": line.salary,
         "batch_id": tx,
         "file_id": file.msg_id,
     }
@@ -55,7 +54,6 @@ def deposit(cents: int, tx: str, at: str, payer: str = "", memo: str = "") -> di
         "event": tx,
         "payer": payer,
         "memo": one_line(memo),
-        "salary": False,
     }
 
 
@@ -125,29 +123,6 @@ def _booking(statement, event, cents, currency, direction, day, tx):
     _add(entry, "AcctSvcrRef", tx[:35])
     _add(entry, "BkTxCd/Prtry/Cd", "STELLAR")
     return entry
-
-
-def _salaries(statement, moves, currency, network):
-    """One booking with total and count, as banks do for salaries. Whoever reads the books does not see who earns what."""
-    total, transactions = sum(m["cents"] for m in moves), list(dict.fromkeys(m["tx"] for m in moves))
-    entry = _booking(
-        statement,
-        " ".join(m["event"] for m in moves),
-        total,
-        currency,
-        "DBIT",
-        max(m["at"] for m in moves)[:10],
-        transactions[0],
-    )
-    batch = _add(entry, "NtryDtls/Btch")
-    _add(batch, "MsgId", moves[0]["msg_id"][:35])
-    blocks = {m["payment_info_id"] or "" for m in moves}
-    _add(batch, "PmtInfId", blocks.pop()[:35] if len(blocks) == 1 else "")
-    _add(batch, "NbOfTxs", len(moves))
-    _add(batch, "TtlAmt", money(total), Ccy=currency)
-    _add(batch, "CdtDbtInd", "DBIT")
-    more = f" and {len(transactions) - 1} more" if len(transactions) > 1 else ""
-    _add(entry, "AddtlNtryInf", f"Salaries, {len(moves)} payments on {network}, transaction {transactions[0]}{more}")
 
 
 def _entry(statement, move, currency, network):
@@ -227,14 +202,8 @@ def bank_statement(number, account, currency, opening, closing, moves, made_at, 
     _add(own, "Ccy", currency)
     _balance(statement, "OPBD", opening, currency, moves[0]["at"][:10] if moves else made_at[:10])
     _balance(statement, "CLBD", closing, currency, made_at[:10])
-    bookings = {}  # salaries of one batch are booked together, everything else alone
     for move in moves:
-        bookings.setdefault((move["batch_id"], move["file_id"]) if move["salary"] else move["event"], []).append(move)
-    for booked in bookings.values():
-        if booked[0]["salary"]:
-            _salaries(statement, booked, currency, network)
-        else:
-            _entry(statement, booked[0], currency, network)
+        _entry(statement, move, currency, network)
     return _finish(root, CAMT)
 
 

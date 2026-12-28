@@ -67,16 +67,3 @@ def test_a_line_without_a_plain_amount_is_not_booked():
     file.lines[0].amount_text = "1,50"
     with pytest.raises(ValueError, match="whole cents"):
         statement.payment(file, file.lines[0], "tx", AT)
-
-
-def test_salaries_are_booked_as_one_total():
-    file = sample()
-    for line in file.lines:
-        line.salary = True
-    moves = [statement.payment(file, line, "tx", AT) for line in file.lines]
-    xml = statement.bank_statement(
-        1, "DE89370400440532013000", "EUR", 0, -sum(m["cents"] for m in moves), moves, AT, "test", "me"
-    )
-    root = xmlsafe.read(xml)
-    assert len(root.findall(".//{*}Ntry")) == 1
-    assert not any(line.name.encode() in xml for line in file.lines)

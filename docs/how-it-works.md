@@ -32,7 +32,7 @@ The contract enforces these, even against our own server:
 6. **Money goes only where the supplier said**, and only the holder of the link that a colleague sent can say it. A new address of a supplier who has one waits (5 minutes in this test version), and an approver or the old address can stop it. Who sent the link cannot pay that supplier alone, so nobody can let an own wallet in and pay it.
 7. **Everybody signs twice at once:** with the wallet, and with a key that the company's page keeps. So what is signed on any other page counts for nothing.
 8. **People can be stopped.** An approval ends after its date and can be cancelled. One approver can pause all payments, two must agree to resume. Two approvers together can replace a third.
-9. **Names, bank account numbers and invoice texts never go on the ledger**, only codes that need the company's secret to make. Amounts and Stellar addresses are public.
+9. **Names, bank account numbers and invoice texts never go on the ledger**, only codes that need the company's secret to make. Amounts and Stellar addresses are public. A supplier's fingerprint wallet is made from the link of one company, so its address names nobody. A supplier that uses its own known wallet shows who it is.
 
 ## What the server does before that
 
@@ -71,7 +71,7 @@ The service here is Stellar's own test service, [testanchor.stellar.org](https:/
 
 ## Salaries
 
-When the file marks payments as salaries, the text of the line, such as "Salary September 2026", stands in the place of the invoice number, so each person is paid once for each text. The statement books them as one sum without names, as banks do. The amounts and addresses themselves are public on the ledger.
+A salary is refused, because everybody could read its amount on the ledger. The company pays it at its bank. The file marks it with the ISO purpose `SALA`, on the payment or on its whole block. Invoices in the same file are paid.
 
 ## If something breaks
 

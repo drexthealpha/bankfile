@@ -39,7 +39,6 @@ class Line:
     many_invoices: bool = False  # the reader knows the line names more than one invoice, so it must not count as one
     structured: bool = False  # the reference comes from a field that holds one invoice number and nothing else
     # (False is always safe: whoever pays then checks the text)
-    salary: bool = False  # the file marks the payment as a salary, so its whole text is the reference
     problem: tuple[str, str] | None = None  # (ISO code, plain reason) when the reader already knows it cannot be paid
     # Only bank files have these. They go back in the statement so the accounting system can match the line.
     payment_info_id: str = ""

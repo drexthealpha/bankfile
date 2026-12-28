@@ -59,7 +59,7 @@ A clean list (one separator, every piece a full invoice number) is paid as one l
 
 ## Salaries
 
-When the file marks a payment as a salary (ISO purpose `SALA`, on the payment or on its whole block), the text of the line, such as `Gehalt September 2026`, takes the place of the invoice number. Nobody types anything, and the same person is paid once for each text. A second text for the same amount in the same month, or less than 20 days later, is held as a possible repeat. The approver sees every line. The statement books the salaries of one batch as one sum with their count and without names, as banks do. On the ledger every amount and address stays public.
+A salary is refused, because everybody could read its amount on the ledger. The company pays it at its bank. The file marks it with the ISO purpose `SALA`, on the payment or on its whole block. Invoices in the same file are paid.
 
 ## Customers pay you
 
@@ -79,7 +79,7 @@ When the file marks a payment as a salary (ISO purpose `SALA`, on the payment or
 | Lumens | arrive, but are not listed and not counted |
 | A payment to the contract itself | listed with the payer and without a reference |
 
-**Amounts, payers and references are public on the ledger, for salaries and invoices alike.**
+**Amounts, payers and references are public on the ledger.**
 
 ## Statements
 

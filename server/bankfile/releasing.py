@@ -32,7 +32,7 @@ class Releasing(Part):
             raise Problem(f"The parts must have plain amounts that add up to exactly {rules.money(line['cents'])}.")
         columns = (
             "file_id, payment_info_id, instruction_id, end_to_end_id, name, account, account_is_iban, currency,"
-            " original_text, remittance, date, salary, supplier_id"
+            " original_text, remittance, date, supplier_id"
         )
         with self.store.change() as db:
             for position, ((reference, _), cents) in enumerate(zip(parts, amounts)):

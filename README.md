@@ -24,13 +24,13 @@ Suppliers install nothing: a link and a fingerprint. They send USDC on to their 
 
 **Paid to a thief.** An account never paid before? The colleague who ordered says which order the bill is for. It must be older than the bill (server and page check). Its contact gets a private link, and only the link says where to pay.
 
-**A hacked server.** Approvers sign with their own wallet (Varial, formerly Freighter). The contract also wants the key of the company's page, which comes from another address than the server.
+**A hacked server.** Approvers sign with their own wallet (Varial). The contract also wants the key of the company's page, which comes from another address than the server.
 
 ## What is new on Stellar
 
 Of 1008 projects in the [Stellar Ecosystem DB](https://github.com/lumenloop/stellar-ecosystem-db) (December 2026), 17 name invoices or suppliers. None names duplicates. Our contract remembers each paid invoice, and theirs can [ask it](contract/client/README.md): a lender [lent](https://stellar.expert/explorer/testnet/tx/cad6fde532c06c4e6d5dd0b0fc693719d33506ee2a9045d8d17039c244e7632f) on an unpaid code, and [could not](https://stellar.expert/explorer/testnet/tx/d8b1922e7cefb8269bd5a62efe6607f96c63d9557e57bbcd7c46e25a414d10d2) on a paid one.
 
-Stellar's own [open-source payout platform](https://github.com/stellar/stellar-disbursement-platform-backend) [starts with](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/getting-started) Docker, Go, jq and a wizard. BankFile: Python, one command.
+Stellar's own [open-source payout platform](https://github.com/stellar/stellar-disbursement-platform-backend) [starts with](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/getting-started) Docker, Go, jq and a wizard. BankFile: one command.
 
 | | An invoice twice | A false account |
 |---|---|---|
@@ -41,7 +41,7 @@ Stellar's own [open-source payout platform](https://github.com/stellar/stellar-d
 
 Not new: two approvers, limits, [bank files on a ledger](https://github.com/radynamics/DalliPay).
 
-Paid 3 to 5 seconds after signing. On the real network, three invoices would cost about 0.15 lumens ([worked out](contract/INTERFACE.md)).
+Paid 3 to 5 seconds after signing. Three invoices would cost about 0.15 real lumens ([worked out](contract/INTERFACE.md)).
 
 ## Check it
 
@@ -53,7 +53,7 @@ Paid 3 to 5 seconds after signing. On the real network, three invoices would cos
 | It pays Circle's test USDC | [a payment](https://stellar.expert/explorer/testnet/tx/00cc98e99e93d8386484417c566abc5f9d794abdc9c8c8a759ab5fbfce1e1b32) |
 | A paid invoice ends at the supplier's bank | `python tests/passkey/run.py CHROME DIR bank` ([more](docs/how-it-works.md#from-coins-to-cash-or-a-bank)) |
 | These links match this code | `python3 docs/check_claims.py --ledger` |
-| 317 server tests, 86 contract tests | `./start.sh test`, and `cd contract && cargo test` |
+| 310 server tests, 86 contract tests | `./start.sh test`, and `cd contract && cargo test` |
 | 82 attacks fail in practice mode, 27 of them also on the test network | [tests/attack](tests/attack/README.md) |
 | Two real accounting systems close their invoices | [tests/accounting](tests/accounting/README.md) |
 
@@ -63,7 +63,7 @@ Contract code: `ec54604aa9334224dc79c1164c21318362aa428240c3ec3fb77bcf3547f5b3d7
 
 - **Test money only.** No outside expert has checked it.
 - One approver alone: up to 1000.00 in 24 hours.
-- Amounts and addresses are public, for salaries too. Names and invoices are not.
+- Amounts and addresses are public, names and invoices are not. A fingerprint wallet's address [names nobody](docs/how-it-works.md). Salaries are refused.
 - The fingerprint wallet was tested without a real finger.
 - One currency per start; [two share payments](server/README.md). Reads pain.001 versions 03 to 12.
 

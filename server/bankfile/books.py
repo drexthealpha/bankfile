@@ -19,7 +19,7 @@ class Books(Part):
         opening = last["closing"] if last else ask_ledger(self.ledger.opening_cents)
         moves = self.store.all(
             "SELECT m.*, l.payment_info_id, l.instruction_id, l.end_to_end_id, l.name, l.account, l.account_is_iban,"
-            " l.original_text, l.remittance, l.reference, l.salary, l.batch_id, l.file_id, f.msg_id"
+            " l.original_text, l.remittance, l.reference, l.batch_id, l.file_id, f.msg_id"
             " FROM movements m LEFT JOIN lines l ON l.id=m.line_id LEFT JOIN files f ON f.id=l.file_id"
             " WHERE m.statement_id IS NULL ORDER BY m.id"
         )
