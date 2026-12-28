@@ -1,6 +1,6 @@
 # BankFile
 
-**No supplier invoice gets paid twice by mistake, or paid to a thief.** BankFile pays the bank file of your accounting system on Stellar, and answers with the bank statement that it reads. A contract refuses a second payment and a false account, even when our server is hacked. The demo shows it.
+**No supplier invoice gets paid twice by mistake, or paid to a thief.** BankFile pays the bank file of your accounting system on Stellar, and answers with the bank statement that it reads. A contract refuses a second payment and a false account, even when our server is hacked.
 
 ## How to run
 
