@@ -243,7 +243,7 @@ Nearly all of a payment's cost is rent for the new paid record. The contract pay
 Each line went to a different supplier with a normal account. Use at most 25 lines per call, and fewer when lines carry many invoices: a call that must also restore archived suppliers writes more entries.
 
 * 25 lines: 0.080 lumens, 4.9 seconds. One line paid with the last approval: 0.009 lumens, 4.9 seconds.
-* **On mainnet a payment costs more, because a record lives 120 days there and 7 here.** The rent of these 25 lines times 120/7 makes 1.1 lumens. That is worked out, not measured.
+* **On mainnet a payment costs more, because a record lives 120 days there and 7 here.** The rent of these 25 lines times 120/7 makes 1.1 lumens. In the same way the example in the README costs 0.15 lumens for its payment and 0.11 for letting its supplier in (`vouch` and `link_payee`). That is worked out, not measured. On 28 December 2026 the settings of both networks gave mainnet the lower price per day, 1000 against 1194 for each KB, so this is on the high side.
 * **Rent changes.** Above a set amount of stored data the network raises it steeply. On 22 December 2026 testnet was above it, and the same 25 lines cost 31.5 to 69 lumens.
 
 ## Build and test

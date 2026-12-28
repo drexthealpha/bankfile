@@ -6,27 +6,31 @@ import time
 from datetime import date, datetime, timedelta, timezone
 
 from . import rules
-from .core import DAY
-from .store import now
+from .core import DAY, Part, ask_ledger
+from .store import now, record_paid
 
 SAME_AMOUNT_DAYS = 90
 
 
-class Judging:
+class Judging(Part):
+    def __init__(self, shared, suppliers, wallets):
+        super().__init__(shared)
+        self.suppliers, self.wallets = suppliers, wallets
+
     def check_lines(self, file_id=None):
         """Judge every open line again against our records and the ledger. Safe to call at any time."""
         where, args = ("AND file_id=?", (file_id,)) if file_id else ("", ())
         lines = self.store.all(f"SELECT * FROM lines WHERE state IN ('ready','held') {where} ORDER BY id", *args)
         prepared = []
         for line in lines:
-            supplier = self._supplier_of(line["account"], line["name"])
-            keys = {self._key(supplier, p): p for p in rules.invoices_of(line["reference"], line["shape"])}
-            hidden = {self._key(supplier, r): r for r in self._hidden_in(line)}
+            supplier = self.suppliers.of_account(line["account"], line["name"])
+            keys = {self.key(supplier, p): p for p in rules.invoices_of(line["reference"], line["shape"])}
+            hidden = {self.key(supplier, r): r for r in self.hidden_in(line)}
             prepared.append((line, supplier, keys, hidden))
         asked = {k for _, _, keys, hidden in prepared for k in (*keys, *hidden)}
-        paid = self._ledger(self.ledger.paid_many, asked)
-        linked = self._ledger(self.ledger.payee_many, {bytes.fromhex(s["payee_hash"]) for _, s, _, _ in prepared})
-        risky = self._ledger(self.wallets.without_backup, set(linked.values()))
+        paid = ask_ledger(self.ledger.paid_many, asked)
+        linked = ask_ledger(self.ledger.payee_many, {bytes.fromhex(s["payee_hash"]) for _, s, _, _ in prepared})
+        risky = ask_ledger(self.wallets.without_backup, set(linked.values()))
         today = now()[:10]
         with self.store.change():
             for line, supplier, keys, hidden in prepared:
@@ -40,13 +44,13 @@ class Judging:
                         lost,
                         supplier["id"],
                     )
-                    supplier = self._supplier(supplier["id"])
+                    supplier = self.suppliers.get(supplier["id"])
                 inside = [r for k, r in hidden.items() if k not in keys and paid[k].count]
                 self._judge(
                     line, supplier, keys, {k: paid[k] for k in keys}, address, today, inside, risky.get(address)
                 )
 
-    def _key(self, supplier, reference):
+    def key(self, supplier, reference):
         return rules.payment_key(self.company.salt, self.company.id, supplier["id"], reference)
 
     def _judge(self, line, supplier, keys, paid, address, today, inside, risky):
@@ -82,7 +86,7 @@ class Judging:
         """Why a line must wait, as (ISO code, kind, plain reason), or None when it is ready."""
         if line["shape"] == "none":
             return "NARR", "reference", "There is no invoice reference. Type it in to release this line."
-        doubts = self._doubts(line, supplier, inside)
+        doubts = self.doubts(line, supplier, inside)
         known = " " + next(iter(doubts.values())) if doubts else ""
         if line["shape"] == "many":
             return (
@@ -196,19 +200,19 @@ class Judging:
         return {rules.normal_reference(p) for p in rules.invoices_of(line["reference"], line["shape"])}
 
     @staticmethod
-    def _hidden_in(line):
+    def hidden_in(line):
         """References in the line's text. When a person typed the number, the file's own text still counts; when the line
         was split, each part answers only for its own number."""
         text = line["reference"] if line["part"] else f"{line['original_text']} | {line['reference']}"
         return rules.references_in(text)
 
-    def _doubts(self, line, supplier, hidden_paid):
+    def doubts(self, line, supplier, hidden_paid):
         """What makes this line look like an earlier payment to the supplier under another reference.
         {who or what it resembles: plain reason}. The same reference is not meant here: that is the same key."""
         doubts = {
             f"ledger:{r}": f"This text contains {r}, which was already paid to this supplier." for r in hidden_paid
         }
-        own, hidden = self._own_references(line), self._hidden_in(line)
+        own, hidden = self._own_references(line), self.hidden_in(line)
         if supplier["records_lost"] and self.store.get("records_lost_at") > time.time() - SAME_AMOUNT_DAYS * DAY:
             doubts["records"] = "Older records were lost, check this was not paid."
         since = (datetime.now(timezone.utc) - timedelta(days=SAME_AMOUNT_DAYS)).strftime("%Y-%m-%dT%H:%M:%S")
@@ -301,7 +305,7 @@ class Judging:
             if known or busy or (record.count, record.joined, record.total) != (1, len(paid), line["cents"]):
                 return False
         names, payee = [k.hex() for k in paid], bytes.fromhex(supplier["payee_hash"])
-        found = {self._ledger(self.ledger.find_payment, payee, k, 1) for k in paid}
+        found = {ask_ledger(self.ledger.find_payment, payee, k, 1) for k in paid}
         if len(found) > 1:
             return False
         self.store.run(
@@ -311,6 +315,6 @@ class Judging:
             json.dumps(names),
             line["id"],
         )
-        self._record_paid(line["id"], found.pop())
+        record_paid(self.store, line["id"], found.pop())
         self.store.note("server", f"found line {line['number']} of file {line['file_id']} already paid on the ledger")
         return True

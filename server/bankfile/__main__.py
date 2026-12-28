@@ -233,7 +233,7 @@ def main():
     service = Service(store, load_ledger(folder), load_company(folder), wait_seconds=75)
     first_users(store, quiet=demo)
     worker = Worker(service)
-    service.pay_soon, service.send_waiting = worker.wake, service.send_ready
+    service.signing.pay_soon, service.send_waiting = worker.wake, service.batches.send_ready
     worker.start()
     host, port = os.environ.get("BANKFILE_HOST", "127.0.0.1"), int(os.environ.get("BANKFILE_PORT", "4310"))
     site = "" if demo else os.environ.get("BANKFILE_URL", "").rstrip("/")

@@ -21,7 +21,9 @@ def add_money(app, service, needs, pages):
         answer = {"address": address, "asset": ledger.asset if address else ""}
         if not address or not (request.args.get("reference") or request.args.get("amount")):
             return answer
-        reference, cents = service.payment_request(request.args.get("reference", ""), request.args.get("amount", ""))
+        reference, cents = service.receiving.payment_request(
+            request.args.get("reference", ""), request.args.get("amount", "")
+        )
         link = PayStellarUri(
             address,
             amount=rules.money(cents),
@@ -46,8 +48,8 @@ def add_money(app, service, needs, pages):
     @needs()
     def statements():
         if request.method == "POST":
-            return {"id": service.make_statement(g.user["name"])}
-        moves = rows(service.book_balance()[1]) if ledger.is_open() else []
+            return {"id": service.books.make_statement(g.user["name"])}
+        moves = rows(service.books.book_balance()[1]) if ledger.is_open() else []
         received = rows(store.all("SELECT * FROM movements WHERE kind='deposit' ORDER BY id DESC LIMIT 100"))
         kept = ("id", "kind", "cents", "at", "name", "reference", "payer", "memo")
         return {

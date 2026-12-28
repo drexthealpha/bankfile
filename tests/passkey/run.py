@@ -66,9 +66,9 @@ class Office:
         self.folder = Path(folder)
         self.start("localhost")
         self.people = People(self.service)
-        self.service.open_account("ben")
+        self.service.people.open_account("ben")
         for account, name in NAMES.items():
-            self.service._supplier_of(account, name)
+            self.service.suppliers.of_account(account, name)
 
     def start(self, name, port=9771):
         self.service = Service(
@@ -95,17 +95,17 @@ class Office:
     def pay(self, supplier, amount):
         """One line through the whole server. Returns its state afterwards."""
         self.count = getattr(self, "count", 0) + 1
-        file_id = self.service.upload(
+        file_id = self.service.files.upload(
             "ana",
             "f.xml",
             pain([(supplier.id, supplier.name, f"{amount}.00", f"INV-{self.count}")], msg=f"M{self.count}"),
         )
         if self.people.states(file_id) == [("ready", None)]:
-            self.people.signs("ben", "approve", self.service.make_batch("ana", file_id))
+            self.people.signs("ben", "approve", self.service.batches.make("ana", file_id))
         return self.people.lines(file_id)[0]
 
     def linked(self, supplier):
-        return self.ledger.payee(bytes.fromhex(self.service._supplier(supplier.id)["payee_hash"]))
+        return self.ledger.payee(bytes.fromhex(self.service.suppliers.get(supplier.id)["payee_hash"]))
 
     # ---- calls made by hand, to test the chain and not our pages ----
 
@@ -406,7 +406,7 @@ def sign_up_without_backup(office, browser, cora):
     cora.open_wallet()
     browser.type("#end", cora.make_key()[-6:])
     cora.press("I kept it. Turn it on")
-    office.service.check_lines()
+    office.service.judging.check_lines()
     line = office.service.store.one("SELECT * FROM lines WHERE id=?", held["id"])
     check("the backup is added later, and the held line becomes ready by itself", line["state"] == "ready")
 
@@ -491,10 +491,10 @@ def address_change(office, cora):
     cora.open_link()
     cora.create()
     cora.press("Pay me here")
-    office.service.finish_changes()
+    office.service.supplier_page.finish_changes()
     waiting = office.linked(cora)
     time.sleep(CHANGE_WAIT + 8)
-    office.service.finish_changes()
+    office.service.supplier_page.finish_changes()
     check(
         "a supplier who is paid already: the new wallet counts only after the wait",
         waiting == old and office.linked(cora) == cora.wallet != old,
@@ -510,7 +510,7 @@ def main():
         print("browser", browser.version, flush=True)
         shop = Keypair.random()  # somewhere to send money
         people = office.people
-        people.service._send_and_wait(
+        people.service.sending.send_and_wait(
             people.service.ledger.add_signature(
                 op := office.ledger.draft("accept_token", [shop.public_key], address=shop.public_key),
                 shop.public_key,

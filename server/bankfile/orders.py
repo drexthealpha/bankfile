@@ -9,7 +9,7 @@ import re
 from difflib import SequenceMatcher
 
 from . import rules
-from .core import Problem
+from .core import Part, Problem
 from .store import now
 
 
@@ -30,8 +30,12 @@ def alike(one, other):
     return SequenceMatcher(None, a, b).ratio() > 0.6 or a[:4] == b[:4]
 
 
-class Orders:
-    def note_order(self, user, supplier, amount, contact, signature=""):
+class Orders(Part):
+    def __init__(self, shared, suppliers):
+        super().__init__(shared)
+        self.suppliers = suppliers
+
+    def note(self, user, supplier, amount, contact, signature=""):
         """`signature`: by the key of this person's page, so that nobody can change the contact here later."""
         supplier, contact, cents = rules.one_line(supplier, 100), rules.one_line(contact, 100), rules.to_cents(amount)
         if not supplier or not cents:
@@ -69,7 +73,7 @@ class Orders:
         )
         return any(b["id"] == account or b["state"] != "linked" and alike(b["name"], order["supplier"]) for b in before)
 
-    def _order_for(self, user, order_id, account):
+    def usable(self, user, order_id, account):
         """The order that this person may use for this account now."""
         order = self._order(order_id)
         if order["who"] != user["name"]:
@@ -82,9 +86,9 @@ class Orders:
 
     def make_link(self, user, order_id, account):
         """The contract knows now who ordered. Returns the code that opens the supplier's private page."""
-        order = self._order_for(user, order_id, account)
+        order = self.usable(user, order_id, account)
         self.store.run("UPDATE orders SET account=? WHERE id=?", account, order_id)
-        return self.invite(user, account, order)
+        return self.suppliers.invite(user, account, order)
 
-    def order_of(self, account):
+    def of_account(self, account):
         return self.store.one("SELECT * FROM orders WHERE account=? ORDER BY id DESC LIMIT 1", account)

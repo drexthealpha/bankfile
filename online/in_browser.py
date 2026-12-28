@@ -55,8 +55,8 @@ start.first_users(service.store, quiet=True)
 start.check_name(service.store, "http://localhost")
 page = create_app(service, demo=True).test_client()
 waiting = [lambda: start.get_ready(ledger)]
-service.pay_soon = lambda _batch=None: waiting.append(service.recover)
-service.send_waiting = service.send_ready
+service.signing.pay_soon = lambda _batch=None: waiting.append(service.recover)
+service.send_waiting = service.batches.send_ready
 
 
 def answer(method, path, headers, body):

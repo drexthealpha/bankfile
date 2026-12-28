@@ -24,8 +24,8 @@ def add_files(app, service, needs):
         file = request.files.get("file")
         if not file or not file.filename:
             raise Problem("Choose a file first.")
-        file_id = service.upload(g.user["name"], file.filename, file.read())
-        service.send_ready(file_id)
+        file_id = service.files.upload(g.user["name"], file.filename, file.read())
+        service.batches.send_ready(file_id)
         return {"id": file_id}
 
     @app.get("/api/files/<int:file_id>")
@@ -33,7 +33,7 @@ def add_files(app, service, needs):
     def file_page(file_id):
         file = dict(found(file_id))
         for batch in store.all("SELECT id FROM batches WHERE file_id=? AND state IN ('waiting','approved')", file_id):
-            service.read_batch(batch["id"])
+            service.batches.read(batch["id"])
         lines = rows(store.all("SELECT * FROM lines WHERE file_id=? ORDER BY number, part", file_id))
         for line in lines:
             line["numbers"] = numbers_in(line["original_text"])
@@ -62,8 +62,8 @@ def add_files(app, service, needs):
         if chosen:
             chosen = {field: int(at) for field, at in chosen.items() if field in table.FIELDS}
             try:
-                service.confirm_columns(g.user["name"], file_id, chosen, body.get("header_row"), answers)
-                service.send_ready(file_id)
+                service.files.confirm_columns(g.user["name"], file_id, chosen, body.get("header_row"), answers)
+                service.batches.send_ready(file_id)
                 return {}
             except table.NeedsMapping as e:
                 look, asked = e.look, True
@@ -80,14 +80,14 @@ def add_files(app, service, needs):
     @needs("preparer")
     def columns_again(file_id):
         for batch in store.all("SELECT id FROM batches WHERE file_id=? AND state='waiting'", file_id):
-            service.withdraw(g.user["name"], batch["id"])
-        service.choose_columns_again(g.user["name"], file_id)
+            service.batches.withdraw(g.user["name"], batch["id"])
+        service.files.choose_columns_again(g.user["name"], file_id)
         return {}
 
     @app.get("/api/files/<int:file_id>/results")
     @needs()
     def results(file_id):
-        name, data = service.table_with_results(file_id)
+        name, data = service.files.table_with_results(file_id)
         text = name.lower().endswith((".csv", ".tsv", ".txt"))
         kind = "text/csv" if text else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         return download(data, f"paid-{name}", kind)
@@ -95,17 +95,17 @@ def add_files(app, service, needs):
     @app.get("/api/files/<int:file_id>/status.xml")
     @needs()
     def status_file(file_id):
-        return download(service.status_report(file_id), f"status-file-{file_id}.pain.002.xml")
+        return download(service.books.status_report(file_id), f"status-file-{file_id}.pain.002.xml")
 
     @app.post("/api/files/<int:file_id>/batch")
     @needs("preparer")
     def make_batch(file_id):
-        return {"batch": service.make_batch(g.user["name"], file_id)}
+        return {"batch": service.batches.make(g.user["name"], file_id)}
 
     @app.post("/api/batches/<int:batch_id>/withdraw")
     @needs("preparer")
     def withdraw(batch_id):
-        service.withdraw(g.user["name"], batch_id)
+        service.batches.withdraw(g.user["name"], batch_id)
         return {}
 
     @app.post("/api/lines/<int:line_id>/<action>")
@@ -115,14 +115,14 @@ def add_files(app, service, needs):
         line = store.one("SELECT * FROM lines WHERE id=?", line_id) or abort(404)
         if action == "reference":
             parts = [(str(p.get("reference", "")), str(p.get("amount", ""))) for p in body["parts"]]
-            service.set_references(who, line_id, parts)
+            service.releasing.set_references(who, line_id, parts)
         elif action == "clear":
-            service.clear_doubt(g.user, line_id, str(body.get("reason", "")), bool(body.get("expected")))
+            service.releasing.clear_doubt(g.user, line_id, str(body.get("reason", "")), bool(body.get("expected")))
         elif action == "reject":
-            service.reject(who, line_id)
+            service.releasing.reject(who, line_id)
         elif action == "again":
-            service.try_again(who, line_id)
+            service.releasing.try_again(who, line_id)
         else:
             abort(404)
-        service.send_ready(line["file_id"])
+        service.batches.send_ready(line["file_id"])
         return {}

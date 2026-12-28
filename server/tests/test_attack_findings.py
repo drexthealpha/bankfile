@@ -21,7 +21,7 @@ def pay(people, *rows, msg):
 
 
 def upload(people, *rows, msg):
-    return people.service.upload("ana", "x.xml", pain(list(rows), msg=msg))
+    return people.service.files.upload("ana", "x.xml", pain(list(rows), msg=msg))
 
 
 # ---- the same supplier and amount twice in one file ----
@@ -39,13 +39,13 @@ def test_two_equal_lines_in_one_file_with_other_references(service, people):
     assert people.states(file_id) == [("ready", None), ("held", "doubt"), ("ready", None), ("ready", None)]
     second = people.lines(file_id)[1]
     assert "Possible repeat of A-1" in second["reason"]
-    service.clear_doubt(people.user("ben"), second["id"], "two deliveries")
+    service.releasing.clear_doubt(people.user("ben"), second["id"], "two deliveries")
     assert people.states(file_id)[1] == ("ready", None)
 
 
 def test_equal_lines_that_are_expected_or_parts_of_one_line_are_not_held(service, people):
     first = upload(people, (BOLT, "Bolt", "10.00", "A-1 A-2"), msg="M1")
-    service.set_references("ana", people.lines(first)[0]["id"], [("A-1", "5"), ("A-2", "5")])
+    service.releasing.set_references("ana", people.lines(first)[0]["id"], [("A-1", "5"), ("A-2", "5")])
     assert people.states(first) == [("ready", None)] * 2
     rent = upload(
         people,
@@ -54,7 +54,7 @@ def test_equal_lines_that_are_expected_or_parts_of_one_line_are_not_held(service
         (STEEL, "Steel", "9.00", "R-3"),
         msg="M2",
     )
-    service.clear_doubt(people.user("ben"), people.lines(rent)[1]["id"], "rent", expected=True)
+    service.releasing.clear_doubt(people.user("ben"), people.lines(rent)[1]["id"], "rent", expected=True)
     assert people.states(rent) == [("ready", None)] * 3
 
 
@@ -75,11 +75,11 @@ def test_after_lost_records_every_line_to_an_earlier_supplier_waits_for_a_look(s
     assert people.states(file_id) == [("held", "doubt"), ("held", "doubt"), ("paid", None)]
     reason = people.lines(file_id)[1]["reason"]
     assert "Older records were lost" in reason and "check this was not paid" in reason
-    fresh.clear_doubt(people.user("ben"), people.lines(file_id)[1]["id"], "new invoice, looked it up")
+    fresh.releasing.clear_doubt(people.user("ben"), people.lines(file_id)[1]["id"], "new invoice, looked it up")
     assert people.states(file_id)[1] == ("ready", None)
 
     # A supplier who joins afterwards is not concerned, and after 90 days nobody is.
-    fresh._supplier_of(OTHER, "New BV")
+    fresh.suppliers.of_account(OTHER, "New BV")
     people.enrol(OTHER)
     assert people.states(upload(people, (OTHER, "New BV", "8.00", "N-1"), msg="M3")) == [("ready", None)]
     fresh.store.put("records_lost_at", int(time.time()) - 91 * DAY)
@@ -182,4 +182,4 @@ def test_words_before_a_number_do_not_open_a_second_payment(service, people, fir
     file_id = upload(people, (BOLT, "Bolt", "12.00", second), msg="M2")
     assert people.states(file_id)[0][0] == "held"
     with pytest.raises(Problem, match="No line"):
-        service.make_batch("ana", file_id)
+        service.batches.make("ana", file_id)

@@ -8,16 +8,17 @@ import time
 from stellar_sdk import scval
 
 from . import rules
-from .core import DAY, Problem
+from .core import DAY, Part, Problem, ask_ledger
 from .ledger import LedgerRefused, Prepared, passkeys
 from .ledger.testnet import PASSPHRASE, RPC
 
 MAX_CALLS = 20  # sponsored calls for one wallet in 24 hours
 
 
-class Wallets:
-    def __init__(self, service):
-        self.service, self.store, self.ledger = service, service.store, service.ledger
+class Wallets(Part):
+    def __init__(self, shared, suppliers, sending):
+        super().__init__(shared)
+        self.suppliers, self.sending = suppliers, sending
 
     # ---- The payment rule ----
 
@@ -30,7 +31,7 @@ class Wallets:
     def held_reason(self, inside, more):
         """Why a payment to a wallet without a backup must wait, or "". `inside`: cents in it now. `more`: cents to add,
         with everything else that is on its way to it."""
-        limit = self.service.company.no_backup_cents
+        limit = self.company.no_backup_cents
         if inside + more <= limit:
             return ""
         return (
@@ -44,7 +45,7 @@ class Wallets:
     def settings(self):
         state = self.ledger.state
         return {
-            "company": self.service.company.name,
+            "company": self.company.name,
             "contract": state["contract"],
             "token": state["token"],
             "rpc": RPC,
@@ -52,12 +53,12 @@ class Wallets:
             "wallet_code": passkeys.WALLET_CODE,
             "verifier": passkeys.PASSKEY_VERIFIER,
             "key_verifier": passkeys.KEY_VERIFIER,
-            "limit": rules.money(self.service.company.no_backup_cents),
+            "limit": rules.money(self.company.no_backup_cents),
         }
 
     def for_invite(self, token):
         """What a private link has reached: create, making or link."""
-        invite, supplier = self.service.invited(token)
+        invite, supplier = self.suppliers.invited(token)
         wallet = self._settled(invite["passkey"])
         if not wallet:
             step = "create"
@@ -73,7 +74,7 @@ class Wallets:
         wallet = self._row(passkey)
         if not wallet or not wallet["address"]:
             raise Problem("This passkey does not open a wallet here.")
-        supplier = self.service._supplier(wallet["supplier_id"])
+        supplier = self.suppliers.get(wallet["supplier_id"])
         linked = self.ledger.payee(bytes.fromhex(supplier["payee_hash"])) == wallet["address"]
         return self._shown(wallet, "ready" if linked else "wait")
 
@@ -129,7 +130,7 @@ class Wallets:
                 made = self.ledger.receipt(wallet["tx"])
                 address = scval.from_address(made.value).address
                 self.store.run("UPDATE wallets SET address=?, ledger=? WHERE passkey=?", address, made.ledger, passkey)
-                self.service.note_fee("wallet", wallet["tx"], address)
+                self.sending.note_fee("wallet", wallet["tx"], address)
             elif outcome != "unknown":  # the network never made it, so the link may try again
                 with self.store.change() as db:
                     db.execute("UPDATE invites SET passkey=NULL WHERE passkey=?", (passkey,))
@@ -148,9 +149,9 @@ class Wallets:
         company = self.ledger.company_addresses()
         if any(passkeys.signer_of(entry) in company | {None} for entry in entries):
             raise Problem("A supplier's request cannot use the company's keys.")
-        if token and self.service.is_used(token):
+        if token and self.suppliers.is_used(token):
             token = None  # the page goes on with the wallet that the link made
-        if token and not self._settled(self.service.invited(token)[0]["passkey"]):
+        if token and not self._settled(self.suppliers.invited(token)[0]["passkey"]):
             return self._create(token, func, entries)
         wallet, what = self._allowed(func, company)
         used = self.store.one("SELECT COUNT(*) AS n FROM fees WHERE wallet=? AND at>?", wallet, time.time() - DAY)["n"]
@@ -172,7 +173,7 @@ class Wallets:
 
     def _create(self, token, func, entries):
         """The one wallet a private link may make. Written down before it is sent, so a crash cannot lose it."""
-        invite, _ = self.service.invited(token)
+        invite, _ = self.suppliers.invited(token)
         passkey = passkeys.new_wallet_passkey(func)
         if not passkey:
             raise Problem(
@@ -192,14 +193,14 @@ class Wallets:
                 )
 
         tx = self._send(func, entries, "", "", write_down)
-        self.service._ledger(self._settled, passkey)
+        ask_ledger(self._settled, passkey)
         return tx
 
     def _send(self, func, entries, what, wallet, before=lambda prepared: None):
         try:
-            with self.service.sending:
+            with self.shared.one_at_a_time:
                 prepared = self.ledger.prepare_sponsored(func, entries)
                 before(prepared)
-                return self.service._send_and_wait(prepared=prepared, what=what, wallet=wallet)
+                return self.sending.send_and_wait(prepared=prepared, what=what, wallet=wallet)
         except LedgerRefused as refusal:
             raise Problem(f"Not done: {refusal}.") from refusal

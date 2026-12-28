@@ -49,9 +49,9 @@ class Network(PracticeLedger):
 def office(tmp_path):
     service = Service(Store(tmp_path / "db"), Network(tmp_path / "ledger", change_wait=1), COMPANY, wait_seconds=0)
     people = People(service)
-    service.open_account("ben")
+    service.people.open_account("ben")
     for account, name in ((STEEL, "Steel Ltd"), (BOLT, "Bolt SA")):
-        service._supplier_of(account, name)
+        service.suppliers.of_account(account, name)
     return people
 
 
@@ -92,16 +92,16 @@ def linked_wallet(people, account=STEEL):
     service.wallets.pay_fee(new_wallet(account.encode()), [], token)
     service.ledger.db.execute(
         "INSERT INTO payee(hash, address, linked_by) VALUES(?,?,?)",
-        (service._supplier(account)["payee_hash"], service.ledger.made, people.pages["dora"].public_key),
+        (service.suppliers.get(account)["payee_hash"], service.ledger.made, people.pages["dora"].public_key),
     )
     service.ledger._set("token:" + service.ledger.made, True)
-    service.check_lines()
+    service.judging.check_lines()
 
 
 def test_without_a_backup_a_supplier_is_paid_only_up_to_the_limit(office):
     service = office.service
     linked_wallet(office)
-    first = service.upload(
+    first = service.files.upload(
         "ana",
         "a.xml",
         pain(
@@ -118,7 +118,7 @@ def test_without_a_backup_a_supplier_is_paid_only_up_to_the_limit(office):
         ("ready", None),
         ("held", "backup"),
     ]  # 100.00 together, not one cent more
-    office.signs("ben", "approve", service.make_batch("ana", first))
+    office.signs("ben", "approve", service.batches.make("ana", first))
     assert office.states(first) == [("paid", None), ("paid", None), ("held", "backup")]
     reason = office.lines(first)[2]["reason"]
     assert (
@@ -128,7 +128,7 @@ def test_without_a_backup_a_supplier_is_paid_only_up_to_the_limit(office):
         and "add a backup" in reason
     )
     with pytest.raises(Problem, match="No line of this file is ready"):
-        service.make_batch("ana", first)
+        service.batches.make("ana", first)
     service.ledger._set("backup:" + WALLET, True)  # the supplier adds a backup: the line is released by itself
     service.recover()
     assert office.states(first)[2] == ("ready", None)
@@ -177,7 +177,7 @@ def test_a_new_link_ends_the_old_one_and_a_used_link_says_so(office):
     with pytest.raises(Problem, match="no longer valid"):
         service.wallets.for_invite(old)
     service.wallets.pay_fee(new_wallet(), [], new)
-    service._use_invite(new, service._supplier(STEEL), "signed")
+    service.suppliers.use_invite(new, service.suppliers.get(STEEL), "signed")
     with pytest.raises(Problem, match="has been used"):
         service.wallets.for_invite(new)
 

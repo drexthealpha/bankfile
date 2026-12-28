@@ -8,7 +8,7 @@ from stellar_sdk import Keypair
 from bankfile.ledger import LedgerDown, Prepared
 from bankfile.ledger.soroban import SorobanLedger
 from bankfile.ledger.testnet import LUMEN
-from bankfile.service import ENOUGH_FOR, LOW
+from bankfile.sending import ENOUGH_FOR, LOW
 
 
 @pytest.fixture
@@ -66,9 +66,9 @@ def test_the_fee_account_is_refilled_before_it_is_empty(service, people, capsys)
     service.recover()
     assert refills == [1]
     ledger.charged = lambda tx: LOW // ENOUGH_FOR * 3  # prices jumped: the same money no longer lasts for ten payments
-    service.note_fee("payment", "tx")
+    service.sending.note_fee("payment", "tx")
     service.recover()
-    assert refills == [1, 1] and service.fee_report()["low"]
+    assert refills == [1, 1] and service.sending.fee_report()["low"]
 
     def closed():
         raise LedgerDown("friendbot is closed.")

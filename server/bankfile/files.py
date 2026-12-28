@@ -9,14 +9,18 @@ import bankfiles
 from bankfiles import table, table_writer
 
 from . import rules
-from .core import Problem
+from .core import Part, Problem, ask_ledger
 from .store import now
 
 
-class Files:
+class Files(Part):
+    def __init__(self, shared, judging):
+        super().__init__(shared)
+        self.judging = judging
+
     def upload(self, who, filename, data):
         """Store a file and judge every line. Nothing is paid here."""
-        if not self._ledger(self.ledger.is_open):
+        if not ask_ledger(self.ledger.is_open):
             raise Problem("Open the company account first.")
         filename = os.path.basename(filename.replace("\\", "/"))[:100] or "file"
         digest = hashlib.sha256(data).hexdigest()
@@ -95,7 +99,7 @@ class Files:
             for line in parsed.lines:
                 self._insert_line(db, file_id, line)
             self.store.note(who, f"uploaded file {file_id} with {len(parsed.lines)} lines")
-        self.check_lines(file_id)
+        self.judging.check_lines(file_id)
 
     def confirm_columns(self, who, file_id, columns, header_row, answers):
         """The clerk says what the columns mean. Kept for later files with the same header row.

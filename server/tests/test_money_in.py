@@ -15,7 +15,7 @@ PAYER = "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7"
 
 def credits(service):
     """[(amount, free text, creditor reference, payer)] of the next statement."""
-    number = service.make_statement("ana")
+    number = service.books.make_statement("ana")
     root = etree.fromstring(service.store.one("SELECT xml FROM statements WHERE id=?", number)["xml"])
     return [
         (
@@ -71,11 +71,11 @@ def test_anything_else_is_listed_but_never_as_a_reference(people, memo, text):
 def test_paid_twice_is_listed_twice_and_only_once_each(people):
     for _ in range(2):
         people.service.ledger.deposit(10_000, PAYER, RF)
-    people.service.receive()
-    people.service.receive()
+    people.service.receiving.receive()
+    people.service.receiving.receive()
     assert credits(people.service) == [("100.00", RF, RF, PAYER)] * 2
     with pytest.raises(Problem, match="Nothing has moved"):
-        people.service.make_statement("ana")
+        people.service.books.make_statement("ana")
 
 
 def test_parts_of_a_cent_cannot_stop_the_statement(people):

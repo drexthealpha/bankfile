@@ -18,26 +18,26 @@ def sheet(*rows):
 
 
 def upload_list(service, *rows, name="list.csv"):
-    file_id = service.upload("ana", name, sheet(*rows))
+    file_id = service.files.upload("ana", name, sheet(*rows))
     if service.store.one("SELECT state FROM files WHERE id=?", file_id)["state"] == "columns":
-        service.confirm_columns("ana", file_id, *ANSWERS)
+        service.files.confirm_columns("ana", file_id, *ANSWERS)
     return file_id
 
 
 def approve(service, people, file_id):
-    people.signs("ben", "approve", service.make_batch("ana", file_id))
+    people.signs("ben", "approve", service.batches.make("ana", file_id))
 
 
 def test_a_list_waits_for_its_columns_once_per_header_row(service, people):
     data = sheet((BOLT, "Bolt", "7.30", "B-1"))
-    first = service.upload("ana", "a.csv", data)
+    first = service.files.upload("ana", "a.csv", data)
     assert service.store.one("SELECT state FROM files")["state"] == "columns" and people.lines(first) == []
-    assert service.upload("ana", "a.csv", data) == first  # the same file is not blocked
+    assert service.files.upload("ana", "a.csv", data) == first  # the same file is not blocked
     with pytest.raises(table.NeedsMapping):
-        service.confirm_columns("ana", first, *ANSWERS[:2], {})
-    service.confirm_columns("ana", first, *ANSWERS)
+        service.files.confirm_columns("ana", first, *ANSWERS[:2], {})
+    service.files.confirm_columns("ana", first, *ANSWERS)
     assert people.states(first) == [("ready", None)] and people.lines(first)[0]["cents"] == 730
-    second = service.upload("ana", "b.csv", sheet((BOLT, "Bolt", "1.10", "B-2")))
+    second = service.files.upload("ana", "b.csv", sheet((BOLT, "Bolt", "1.10", "B-2")))
     assert people.states(second) == [("ready", None)]
 
 
@@ -46,8 +46,8 @@ def test_a_file_may_come_again_until_something_was_paid(service, people):
     first = upload_list(service, row)
     again = upload_list(service, row)
     assert again != first and people.states(first) == [("refused", None)] and people.states(again) == [("ready", None)]
-    refused = service.upload("ana", "x.xml", pain([row], total="1"))
-    assert service.upload("ana", "x.xml", pain([row], total="1")) != refused
+    refused = service.files.upload("ana", "x.xml", pain([row], total="1"))
+    assert service.files.upload("ana", "x.xml", pain([row], total="1")) != refused
     approve(service, people, again)
     with pytest.raises(Problem, match="already uploaded"):
         upload_list(service, row)
@@ -56,7 +56,7 @@ def test_a_file_may_come_again_until_something_was_paid(service, people):
 def test_a_list_line_without_an_invoice_number_is_held_until_typed(service, people):
     file_id = upload_list(service, (BOLT, "Bolt", "7.30", ""))
     assert people.states(file_id) == [("held", "reference")]
-    service.set_references("ana", people.lines(file_id)[0]["id"], [("B-9", "")])
+    service.releasing.set_references("ana", people.lines(file_id)[0]["id"], [("B-9", "")])
     assert people.states(file_id) == [("ready", None)]
 
 
@@ -64,7 +64,7 @@ def test_the_list_comes_back_with_results(service, people):
     rows = [(BOLT, "Bolt", "7.30", "B-1"), (STEEL, "Steel", "9.00", "")]
     file_id = upload_list(service, *rows)
     approve(service, people, file_id)
-    name, back = service.table_with_results(file_id)
+    name, back = service.files.table_with_results(file_id)
     original, lines = sheet(*rows).decode().split("\r\n"), back.decode().split("\r\n")
     assert name == "list.csv" and all(new.startswith(old) for old, new in zip(original, lines))
     assert lines[0].endswith("Status;Date;Receipt")
@@ -81,10 +81,10 @@ def test_the_same_invoice_in_a_bank_file_and_a_list_is_paid_once(
     service, people, bank_text, list_text, bank_first, typed
 ):
     def bank():
-        file_id = service.upload("ana", "a.xml", pain([(BOLT, "Bolt", "730.50", bank_text)]))
+        file_id = service.files.upload("ana", "a.xml", pain([(BOLT, "Bolt", "730.50", bank_text)]))
         line = people.lines(file_id)[0]
         if line["hold"] == "many":  # the clerk must choose one of the two numbers
-            service.set_references("ana", line["id"], [(typed, "")])
+            service.releasing.set_references("ana", line["id"], [(typed, "")])
         return file_id
 
     def listed():
@@ -95,7 +95,7 @@ def test_the_same_invoice_in_a_bank_file_and_a_list_is_paid_once(
     held = second()
     assert people.states(held)[0][0] == "held"
     with pytest.raises(Problem, match="No line"):
-        service.make_batch("ana", held)
+        service.batches.make("ana", held)
     service.recover()
     assert service.ledger.balance() == 1_000_000 - 73_050
     line = people.lines(held)[0]
@@ -108,7 +108,7 @@ def test_the_column_screen(service, people):
     web = create_app(service).test_client()
     token = web.post("/api/login", json={"name": "ana", "password": "pw"}).json["token"]
     asks = {"headers": {"Authorization": f"Bearer {token}"}}
-    service.upload("ana", "a.csv", sheet((BOLT, "Bolt", "1250.50", "B-1")))
+    service.files.upload("ana", "a.csv", sheet((BOLT, "Bolt", "1250.50", "B-1")))
     page = web.get("/api/files/1/columns", **asks).json
     assert (
         page["chosen"] == {"name": 0, "supplier": 1, "amount": 3, "reference": 2, "currency": 4} and not page["asked"]

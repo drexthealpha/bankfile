@@ -11,18 +11,18 @@ from bankfile.service import Problem
 
 
 def file_of(service, amount, number):
-    return service.upload(
+    return service.files.upload(
         "ana", f"{number}.xml", pain([(STEEL, "Steel Ltd", amount, f"INV-{number}")], msg=f"M{number}")
     )
 
 
 def needed(service, batch):
-    return service.read_batch(batch)["approvals_needed"]
+    return service.batches.read(batch)["approvals_needed"]
 
 
 def test_small_batches_add_up_to_the_limit_for_one_person(service, people):
     batches = [
-        service.make_batch("ana", file_of(service, amount, n))
+        service.batches.make("ana", file_of(service, amount, n))
         for n, amount in enumerate(("600.00", "400.00", "0.01"), 1)
     ]
     assert [needed(service, b) for b in batches] == [1, 1, 1]
@@ -39,13 +39,13 @@ def test_small_batches_add_up_to_the_limit_for_one_person(service, people):
 
 def test_two_approvers_replace_a_third_person(service, people):
     ben, erin, page = people.keys["ben"].public_key, people.add("erin"), people.pages["erin"].public_key
-    waiting = service.make_batch("ana", file_of(service, "2000.00", 1))
+    waiting = service.batches.make("ana", file_of(service, "2000.00", 1))
     people.signs("ben", "approve", waiting)
     change = f"{ben}>{erin}>{page}"
     with pytest.raises(Problem, match="may not do this"):
         people.signs("erin", "approve", waiting)
     people.signs("carla", "approver_request", change)
-    assert [c.ready_at for *_, c in service.approver_changes()] == [None]
+    assert [c.ready_at for *_, c in service.people.changes()] == [None]
     with pytest.raises(Problem, match="different approver"):
         people.signs("carla", "approver_request", change)
     people.signs("ben", "approver_request", change)
@@ -55,7 +55,7 @@ def test_two_approvers_replace_a_third_person(service, people):
     with pytest.raises(Problem, match="new person must sign"):
         people.signs("carla", "approver_apply", change)
     people.signs("erin", "approver_apply", change)
-    assert set(service.ledger.approvers()) == {people.keys["carla"].public_key, erin} and not service.approver_changes()
+    assert set(service.ledger.approvers()) == {people.keys["carla"].public_key, erin} and not service.people.changes()
 
     # Ben's approval counts no more: Carla and Erin must both sign, and Ben can do nothing.
     assert not service.store.all("SELECT * FROM approvals")
@@ -71,16 +71,16 @@ def test_two_approvers_replace_a_third_person(service, people):
 
 def test_an_approved_batch_waits_again_when_its_approver_leaves(service, people):
     ben, erin, page = people.keys["ben"].public_key, people.add("erin"), people.pages["erin"].public_key
-    batch = service.make_batch("ana", file_of(service, "100.00", 1))
+    batch = service.batches.make("ana", file_of(service, "100.00", 1))
     with approval_alone(service):
         people.signs("ben", "approve", batch)
-    assert service._batch(batch)["state"] == "approved"
+    assert service.batches.get(batch)["state"] == "approved"
     for name in ("ben", "carla"):
         people.signs(name, "approver_request", f"{ben}>{erin}>{page}")
     time.sleep(1.1)
     people.signs("erin", "approver_apply", f"{ben}>{erin}>{page}")
-    assert service._batch(batch)["state"] == "waiting"
-    service.pay(batch)
+    assert service.batches.get(batch)["state"] == "waiting"
+    service.paying.pay(batch)
     assert people.states(1) == [("batched", None)]
 
 
@@ -96,7 +96,7 @@ def test_removing_needs_three_and_a_change_can_be_stopped(service, people):
     with pytest.raises(Problem, match="different approver"):
         people.signs("ben", "approver_cancel", f"{ben}>>")
     people.signs("erin", "approver_cancel", f"{ben}>>")
-    assert not service.approver_changes()
+    assert not service.people.changes()
     for name in ("carla", "erin"):
         people.signs(name, "approver_request", f"{ben}>>")
     time.sleep(1.1)
@@ -107,17 +107,17 @@ def test_removing_needs_three_and_a_change_can_be_stopped(service, people):
 def test_who_linked_a_supplier_cannot_pay_it_alone(service, people):
     """Otherwise one person could link an own wallet and pay it. The person is told before signing."""
     first, second = (
-        service.make_batch("ana", file_of(service, amount, n)) for n, amount in enumerate(("20.00", "30.00"), 1)
+        service.batches.make("ana", file_of(service, amount, n)) for n, amount in enumerate(("20.00", "30.00"), 1)
     )
-    assert "another approver must sign" in service.begin(people.user("carla"), "approve", first)["notice"]
-    assert service.begin(people.user("ben"), "approve", first)["notice"] == ""
+    assert "another approver must sign" in service.signing.begin(people.user("carla"), "approve", first)["notice"]
+    assert service.signing.begin(people.user("ben"), "approve", first)["notice"] == ""
     people.signs("ben", "approve", first)
     assert people.states(1) == [("paid", None)]
     people.signs("carla", "approve", second)
     assert people.states(2) == [("batched", None)] and needed(service, second) == 2
-    lines = list(service._batch_lines(second).values())
+    lines = list(service.batches.lines(second).values())
     with pytest.raises(LedgerRefused, match="cannot pay it alone"):  # a server that asks all the same is refused
-        service.ledger.prepare_pay(bytes.fromhex(service._batch(second)["root"]), lines, lines)
+        service.ledger.prepare_pay(bytes.fromhex(service.batches.get(second)["root"]), lines, lines)
     people.signs("ben", "approve", second)
     assert people.states(2) == [("paid", None)]
 

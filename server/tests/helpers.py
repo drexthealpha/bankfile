@@ -43,17 +43,17 @@ def sign(key: Keypair, request: dict) -> bytes:
 
 def coded(service, code: Keypair, account, address) -> bytes:
     """What the supplier's page signs with the code in its link."""
-    payee = bytes.fromhex(service._supplier(account)["payee_hash"])
+    payee = bytes.fromhex(service.suppliers.get(account)["payee_hash"])
     return code.sign(code_message(service.ledger.address, payee, address))
 
 
 @contextmanager
 def approval_alone(service):
     """The approval is sent without the payment, and the payment has to wait, as when the server stops between them."""
-    pay, service.pay_soon, service._next_lines = service.pay_soon, lambda _: None, lambda _: []
+    pay, service.signing.pay_soon, service.paying.next_lines = service.signing.pay_soon, lambda _: None, lambda _: []
     yield
-    service.pay_soon = pay
-    del service._next_lines
+    service.signing.pay_soon = pay
+    del service.paying.next_lines
 
 
 class People:
@@ -77,15 +77,15 @@ class People:
         return self.service.store.one("SELECT * FROM users WHERE name=?", name)
 
     def signs(self, name, purpose, subject=""):
-        request = self.service.begin(self.user(name), purpose, str(subject))
+        request = self.service.signing.begin(self.user(name), purpose, str(subject))
         page = {"payload": request["page_payload"]}
         by_page = sign(self.pages[name], page)
         signature = sign(self.keys[name], request) if self.keys[name] else by_page
-        return self.service.finish(self.user(name), request["id"], signature, by_page)
+        return self.service.signing.finish(self.user(name), request["id"], signature, by_page)
 
     def order(self, name="dora", supplier="Steel Ltd", amount="5000.00", contact="office@steel.example", first=True):
         """An order that `name` wrote down, before any bill came if it was the `first`."""
-        order = self.service.note_order(self.user(name), supplier, amount, contact)
+        order = self.service.orders.note(self.user(name), supplier, amount, contact)
         if first:
             self.service.store.run("UPDATE orders SET last_file=0 WHERE id=?", order)
         return order
@@ -95,7 +95,7 @@ class People:
         order, code = order or self.order(by), Keypair.random()
         public = code.raw_public_key().hex()
         self.signs(by, "vouch", f"{order}|{account}|{public}")
-        token = self.service.make_link(self.user(by), order, account)
+        token = self.service.orders.make_link(self.user(by), order, account)
         self.codes[token] = code
         return token
 
@@ -103,9 +103,9 @@ class People:
         """The supplier signs where to be paid, with `key`, and with the `old` wallet when there is one."""
         service, code = self.service, coded(self.service, self.codes[token], account, key.public_key)
         while True:
-            request = service.supplier_next(token, key.public_key, code, lost)
+            request = service.supplier_page.next(token, key.public_key, code, lost)
             signer = key if request["address"] == key.public_key else old
-            answer = service.supplier_signed(token, request["id"], signer.public_key, sign(signer, request))
+            answer = service.supplier_page.signed(token, request["id"], signer.public_key, sign(signer, request))
             if answer[0] == "done":
                 return answer[1]
 
@@ -115,8 +115,8 @@ class People:
         return key
 
     def pay_file(self, data, approvers=("ben",), name="run.xml"):
-        file_id = self.service.upload("ana", name, data)
-        batch_id = self.service.make_batch("ana", file_id)
+        file_id = self.service.files.upload("ana", name, data)
+        batch_id = self.service.batches.make("ana", file_id)
         for approver in approvers:
             self.signs(approver, "approve", batch_id)
         return file_id

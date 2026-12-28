@@ -41,8 +41,8 @@ def browser(request, purpose, me, known=None, chain=None, **more):
 @pytest.fixture
 def office(service, people):
     """A batch that waits for approval, and what the contract would tell the approver's browser."""
-    file_id = service.upload("ana", "run.xml", pain(ROWS))
-    batch_id = service.make_batch("ana", file_id)
+    file_id = service.files.upload("ana", "run.xml", pain(ROWS))
+    batch_id = service.batches.make("ana", file_id)
     suppliers = service.store.all("SELECT * FROM suppliers")
     PAGES.update(service.ledger.people())
     chain = {
@@ -54,7 +54,7 @@ def office(service, people):
 
 
 def asked(people, purpose="approve", subject=""):
-    return people.service.begin(people.user("ben"), purpose, str(subject))
+    return people.service.signing.begin(people.user("ben"), purpose, str(subject))
 
 
 def test_an_honest_list_is_accepted(office):
@@ -107,8 +107,8 @@ def test_a_server_that_asks_to_sign_another_list_gets_no_signature(office):
     """The list on the screen is the true one, the request belongs to a batch with a larger payment."""
     people, batch, chain, me = office
     service, honest = people.service, asked(people, subject=batch)
-    other = service.make_batch(
-        "ana", service.upload("ana", "x.xml", pain([(BOLT, "Bolt SA", "9000.00", "B-9")], msg="M2"))
+    other = service.batches.make(
+        "ana", service.files.upload("ana", "x.xml", pain([(BOLT, "Bolt SA", "9000.00", "B-9")], msg="M2"))
     )
     bad = asked(people, subject=other)
     assert "not the same" in browser(honest | {"payload": bad["payload"]}, "approve", me, chain=chain)["refused"]
@@ -128,7 +128,7 @@ def test_an_address_the_contract_does_not_know_is_refused(office):
     )
     service.store.run(
         "UPDATE batches SET root=? WHERE id=?",
-        service.ledger.batch_root(list(service._batch_lines(batch).values())).hex(),
+        service.ledger.batch_root(list(service.batches.lines(batch).values())).hex(),
         batch,
     )
     refused = browser(asked(people, subject=batch), "approve", me, chain=chain)["refused"]
@@ -171,10 +171,10 @@ def test_repeats_and_supplier_links_are_checked_too(office):
     people, _, chain, me = office
     service = people.service
     people.pay_file(pain([(BOLT, "Bolt SA", "20.00", "B-1")], msg="M3"))
-    again = service.upload("ana", "r.xml", pain([(BOLT, "Bolt SA", "20.00", "B 1/")], msg="M4"))
+    again = service.files.upload("ana", "r.xml", pain([(BOLT, "Bolt SA", "20.00", "B 1/")], msg="M4"))
     line = people.lines(again)[0]["id"]
     if people.states(again) != [("held", "repeat")]:  # "B 1/" is not clean: the clerk types the number
-        service.set_references("ana", line, [("B-1", "")])
+        service.releasing.set_references("ana", line, [("B-1", "")])
     request = asked(people, "repeat", line)
     answer = browser(request, "repeat", me, chain=chain)["ok"]
     assert answer["lines"][0]["seq"] == 2 and ["Total", "20.00"] not in answer["facts"]
@@ -183,7 +183,7 @@ def test_repeats_and_supplier_links_are_checked_too(office):
         lied["check"]["lines"][0][field] = value
         assert "not the one you would allow" in browser(lied, "repeat", me, chain=chain)["refused"]
 
-    service._supplier_of(OTHER, "New BV")
+    service.suppliers.of_account(OTHER, "New BV")
     code, order = "ab" * 32, people.order("ben", "New BV")
     request = asked(people, "vouch", f"{order}|{OTHER}|{code}")
     facts = dict(browser(request, "vouch", me, chain=chain, code=code)["ok"]["facts"])
@@ -211,10 +211,10 @@ def test_a_change_of_approvers_shows_both_addresses(office):
 
 
 def test_the_company_secret_never_goes_to_suppliers(service, people):
-    service._supplier_of(OTHER, "New BV")
+    service.suppliers.of_account(OTHER, "New BV")
     token = people.sends_link(OTHER)
     key = Keypair.random()
-    said = service.supplier_next(token, key.public_key, coded(service, people.codes[token], OTHER, key.public_key))
+    said = service.supplier_page.next(token, key.public_key, coded(service, people.codes[token], OTHER, key.public_key))
     assert "check" not in said and service.company.salt.hex() not in json.dumps(said)
     with pytest.raises(ValueError, match="Only an approver"):
-        service.begin(people.user("ana"), "pause")
+        service.signing.begin(people.user("ana"), "pause")

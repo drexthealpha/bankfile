@@ -4,13 +4,17 @@ import json
 import time
 
 from . import rules
-from .core import DAY, Problem
+from .core import DAY, Part, Problem, ask_ledger
 from .ledger import PayLine
 
 APPROVAL_DAYS = 7
 
 
-class Batches:
+class Batches(Part):
+    def __init__(self, shared, judging):
+        super().__init__(shared)
+        self.judging = judging
+
     def _pay_line(self, line):
         supplier = self.store.one("SELECT * FROM suppliers WHERE id=?", line["supplier_id"])
         return PayLine(
@@ -21,9 +25,9 @@ class Batches:
             supplier["address"],
         )
 
-    def make_batch(self, who, file_id):
+    def make(self, who, file_id):
         """Freeze the ready lines of a file and ask for approval."""
-        self.check_lines(file_id)
+        self.judging.check_lines(file_id)
         with self.store.change():
             lines = self.store.all(
                 "SELECT * FROM lines WHERE file_id=? AND state='ready' ORDER BY number, part", file_id
@@ -33,8 +37,8 @@ class Batches:
             pay_lines = [self._pay_line(line) for line in lines]
             root = self.ledger.batch_root(pay_lines)
             total = sum(p.cents for p in pay_lines)
-            needed = 2 if total > self._ledger(self.ledger.left_for_one) else 1
-            seen = self._ledger(self.ledger.batch, root)  # the same lines may still be approved from an earlier try
+            needed = 2 if total > ask_ledger(self.ledger.left_for_one) else 1
+            seen = ask_ledger(self.ledger.batch, root)  # the same lines may still be approved from an earlier try
             expires = seen.expires if seen and seen.live else int(time.time()) + APPROVAL_DAYS * DAY
             batch_id = self.store.run(
                 "INSERT INTO batches(file_id, root, total, count, expires, approvals_needed, created_by, state)"
@@ -67,13 +71,13 @@ class Batches:
                     ),
                 )
             self.store.note(who, f"sent batch {batch_id} for approval: {len(lines)} lines, {rules.money(total)}")
-        self.read_batch(batch_id)
+        self.read(batch_id)
         return batch_id
 
     def send_ready(self, file_id=None):
         """Send what is ready for approval, unless the clerk still has to do something in the same file. Nobody has to
         press a button for that, and what waits for others goes later in a batch of its own."""
-        with self.sending:  # one at a time, or two would send the same lines
+        with self.shared.one_at_a_time:  # one at a time, or two would send the same lines
             files = self.store.all(
                 "SELECT f.id, f.uploaded_by FROM files f WHERE (? IS NULL OR f.id=?)"
                 " AND EXISTS (SELECT 1 FROM lines WHERE file_id=f.id AND state='ready')"
@@ -81,9 +85,9 @@ class Batches:
                 *(file_id, file_id),
             )
             for file in files:
-                self.make_batch(file["uploaded_by"], file["id"])
+                self.make(file["uploaded_by"], file["id"])
 
-    def _batch_lines(self, batch_id):
+    def lines(self, batch_id):
         """{line id: PayLine} exactly as frozen when the batch was made."""
         result = {}
         for row in self.store.all("SELECT * FROM batch_lines WHERE batch_id=? ORDER BY position", batch_id):
@@ -93,34 +97,34 @@ class Batches:
             )
         return result
 
-    def _batch(self, batch_id):
+    def get(self, batch_id):
         batch = self.store.one("SELECT * FROM batches WHERE id=?", batch_id)
         if not batch:
             raise Problem("There is no such batch.")
         return batch
 
-    def read_batch(self, batch_id):
+    def read(self, batch_id):
         """Copy the approvals of a batch from the ledger and move the batch on. Returns the batch."""
-        batch = self._batch(batch_id)
+        batch = self.get(batch_id)
         if batch["state"] not in ("waiting", "approved"):
             return batch
-        view = self._ledger(self.ledger.batch, bytes.fromhex(batch["root"]))
+        view = ask_ledger(self.ledger.batch, bytes.fromhex(batch["root"]))
         live = view.approvers if view and view.live else ()
         # How many must approve is fixed by the first approval. Until then it depends on what one person approved lately.
-        needed = view.needs_two if live else batch["total"] > self._ledger(self.ledger.left_for_one)
-        linkers = self._ledger(
-            self.ledger.for_each, self.ledger.linked_by, {p.payee for p in self._batch_lines(batch_id).values()}
+        needed = view.needs_two if live else batch["total"] > ask_ledger(self.ledger.left_for_one)
+        linkers = ask_ledger(
+            self.ledger.for_each, self.ledger.linked_by, {p.payee for p in self.lines(batch_id).values()}
         )
         linkers = sorted({who for who in linkers.values() if who})
         needed = needed or (len(live) == 1 and live[0] in linkers)  # who ordered cannot pay it alone
         known = {a["address"] for a in self.store.all("SELECT address FROM approvals WHERE batch_id=?", batch_id)}
-        gone = known - set(self._ledger(self.ledger.approvers)) if known - set(live) else ()
+        gone = known - set(ask_ledger(self.ledger.approvers)) if known - set(live) else ()
         with self.store.change() as db:
             db.execute(
                 "UPDATE batches SET approvals_needed=?, linkers=? WHERE id=?",
                 (1 + needed, json.dumps(linkers), batch_id),
             )
-            batch = self._batch(batch_id)
+            batch = self.get(batch_id)
             db.executemany("DELETE FROM approvals WHERE batch_id=? AND address=?", [(batch_id, a) for a in gone])
             for address in live:
                 user = self.store.one("SELECT name FROM users WHERE address=?", address)
@@ -136,7 +140,7 @@ class Batches:
                 db.execute("UPDATE batches SET state='approved' WHERE id=? AND state='waiting'", (batch_id,))
             elif gone:  # someone who approved it is no longer an approver, so another person must
                 db.execute("UPDATE batches SET state='waiting', problem=NULL WHERE id=?", (batch_id,))
-        return self._batch(batch_id)
+        return self.get(batch_id)
 
     def _close(self, batch_id, state):
         """End a batch. Lines that were not sent go back to be judged again."""
@@ -150,10 +154,10 @@ class Batches:
 
     def withdraw(self, who, batch_id):
         """Take back a batch that nobody has approved yet. After an approval, an approver must cancel it on the ledger."""
-        batch = self.read_batch(batch_id)
+        batch = self.read(batch_id)
         if batch["state"] != "waiting" or self.store.one("SELECT 1 FROM approvals WHERE batch_id=?", batch_id):
             raise Problem("This batch already has an approval. An approver can cancel it.")
         with self.store.change():
             self._close(batch_id, "cancelled")
             self.store.note(who, f"took back batch {batch_id}")
-        self.check_lines(batch["file_id"])
+        self.judging.check_lines(batch["file_id"])

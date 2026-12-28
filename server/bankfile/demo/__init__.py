@@ -10,7 +10,7 @@ from pathlib import Path
 from flask import abort, g, request
 
 from ..api import download
-from ..core import Problem
+from ..core import Problem, ask_ledger
 
 HERE = Path(__file__).resolve().parent
 WITHOUT_NETWORK = f"To see the same screens without the network: sh {HERE.parents[1] / 'start.sh'} practice"
@@ -83,26 +83,26 @@ def add_demo(app, service, start_session, pages):
 
     def open_account():
         try:
-            service.open_account("ben")
+            service.people.open_account("ben")
         except Problem as problem:
             raise Problem(f"{problem} {WITHOUT_NETWORK}") from problem
         return {}
 
     def upload():
         name = FILES[int(request.get_json()["file"]) - 1]
-        file_id = service.upload("ana", name, (HERE / name).read_bytes())
-        service.send_ready(file_id)
+        file_id = service.files.upload("ana", name, (HERE / name).read_bytes())
+        service.batches.send_ready(file_id)
         return {"file": file_id}
 
     def customer_pays():
         """The customer is played here. Everything after the payment is the server's normal work."""
-        reference, cents = service.payment_request(CUSTOMER_REFERENCE, CUSTOMER_AMOUNT)
-        with service.sending:
-            tx = service._ledger(ledger.play_customer, cents, reference)
+        reference, cents = service.receiving.payment_request(CUSTOMER_REFERENCE, CUSTOMER_AMOUNT)
+        with service.shared.one_at_a_time:
+            tx = ask_ledger(ledger.play_customer, cents, reference)
         return {"tx": ledger.explorer(tx), "page": f"{pages}/#/pay?reference={reference}&amount={CUSTOMER_AMOUNT}"}
 
     def statement():
-        number = service.make_statement("ana")
+        number = service.books.make_statement("ana")
         row = store.one("SELECT * FROM statements WHERE id=?", number)
         return {"opening": row["opening"], "closing": row["closing"], "file": f"/api/statements/{number}.xml"}
 
@@ -110,7 +110,7 @@ def add_demo(app, service, start_session, pages):
 
     def _first_payment():
         sent = store.one("SELECT * FROM sends WHERE state='done' ORDER BY id LIMIT 1") or abort(400)
-        frozen = service._batch_lines(sent["batch_id"])
+        frozen = service.batches.lines(sent["batch_id"])
         root = bytes.fromhex(store.one("SELECT root FROM batches WHERE id=?", sent["batch_id"])["root"])
         return root, frozen[json.loads(sent["line_ids"])[0]], list(frozen.values()), sent["body"]
 
@@ -118,8 +118,8 @@ def add_demo(app, service, start_session, pages):
         return {"code": refusal.code, "name": refusal.name, "text": str(refusal)}
 
     def _refused(call, *args):
-        with service.sending:
-            refusal, tx = service._ledger(call, *args)
+        with service.shared.one_at_a_time:
+            refusal, tx = ask_ledger(call, *args)
         return {"refusal": _in_words(refusal), "tx": ledger.explorer(tx)}
 
     def pay_again():
@@ -130,11 +130,11 @@ def add_demo(app, service, start_session, pages):
         return _refused(ledger.try_pay, root, line, batch_lines, sent, line.cents * 10)
 
     def let_in():
-        return _refused(ledger.try_let_in, bytes.fromhex(service._supplier(SUPPLIER)["payee_hash"]))
+        return _refused(ledger.try_let_in, bytes.fromhex(service.suppliers.get(SUPPLIER)["payee_hash"]))
 
     def approve_twice():
         try:
-            service.begin(person("ben"), "approve", str(int(request.get_json()["batch"])))
+            service.signing.begin(person("ben"), "approve", str(int(request.get_json()["batch"])))
         except Problem as problem:
             return {"refusal": _in_words(problem.__cause__), "tx": ""}
         raise Problem("The contract did not refuse.")

@@ -16,16 +16,18 @@ REAL, FALSE = (
 
 def bill(service, name="Steel Ltd", amount="900.00", number="INV-9", who="ana"):
     """A file with a bill that asks for money to an account that nobody here has paid. `who` may have changed it by hand."""
-    return service.upload(who, f"{number}.xml", pain([(OTHER, name, amount, number)], msg=number))
+    return service.files.upload(who, f"{number}.xml", pain([(OTHER, name, amount, number)], msg=number))
 
 
 def try_to_pay(service, people, file_id):
     """Whatever anybody can do about the file without the check: release, batch, approve. Returns the line's state."""
     line = people.lines(file_id)[0]
     if line["hold"] == "doubt":
-        service.clear_doubt(people.user("ben"), line["id"], "I called the number on the bill, he says it is right")
+        service.releasing.clear_doubt(
+            people.user("ben"), line["id"], "I called the number on the bill, he says it is right"
+        )
     with pytest.raises(Problem, match="No line"):
-        service.make_batch("ana", file_id)
+        service.batches.make("ana", file_id)
     return people.states(file_id)[0]
 
 
@@ -42,7 +44,7 @@ def test_nobody_asks_and_the_approver_believes_the_number_on_the_bill(service, p
         with pytest.raises(Problem, match="who ordered"):
             people.signs(name, "vouch", f"{people.order('dora')}|{OTHER}|{'ab' * 32}")
     thief, code = Keypair.random(), Keypair.random()
-    payee = bytes.fromhex(service._supplier(OTHER)["payee_hash"])
+    payee = bytes.fromhex(service.suppliers.get(OTHER)["payee_hash"])
     with pytest.raises(Exception, match="ordered from this supplier"):
         said = coded(service, code, OTHER, thief.public_key)
         service.ledger.draft("link", [thief.public_key], payee=payee, address=thief.public_key, code=said)
@@ -56,7 +58,7 @@ def test_a_changed_account_under_the_same_or_a_changed_name(service, people, nam
     assert try_to_pay(service, people, file_id) == ("held", "supplier")
     supplier, thief = Keypair.random(), Keypair.random()
     answers(people, REAL, people.sends_link(OTHER, "dora", order), thief, supplier)
-    people.signs("ben", "approve", service.make_batch("ana", file_id))
+    people.signs("ben", "approve", service.batches.make("ana", file_id))
     assert service.ledger.holds(supplier.public_key) == 90_000 and not service.ledger.holds(thief.public_key)
 
 
@@ -71,7 +73,9 @@ def test_colleagues_who_take_the_contact_from_the_bill(service, people):
 
 def test_a_second_bill_from_another_account_does_not_make_the_order_older(service, people):
     """The colleague copies the contact from the first false bill. The thief hears nothing and sends a second one."""
-    service.upload("ana", "first.xml", pain([("BE85735556927306", "Stee1 Limited", "900.00", "INV-8")], msg="INV-8"))
+    service.files.upload(
+        "ana", "first.xml", pain([("BE85735556927306", "Stee1 Limited", "900.00", "INV-8")], msg="INV-8")
+    )
     order = people.order("dora", contact=FALSE, first=False)
     file_id = bill(service)
     with pytest.raises(Problem, match="after the bill came"):
@@ -81,13 +85,13 @@ def test_a_second_bill_from_another_account_does_not_make_the_order_older(servic
 
 def test_a_supplier_who_lost_the_old_account(service, people):
     """ "We lost our old wallet, pay us here": nobody can say so but who gets a new link at the contact of the order."""
-    steel, thief, payee = Keypair.random(), Keypair.random(), bytes.fromhex(service._supplier(STEEL)["payee_hash"])
+    steel, thief, payee = Keypair.random(), Keypair.random(), bytes.fromhex(service.suppliers.get(STEEL)["payee_hash"])
     token = people.sends_link(STEEL, "dora", people.order("dora", contact=REAL))
     wrong = coded(service, thief, STEEL, thief.public_key)
-    request = service.supplier_next(token, thief.public_key, wrong, True)  # a wallet must first take the token
-    service.supplier_signed(token, request["id"], thief.public_key, sign(thief, request))
+    request = service.supplier_page.next(token, thief.public_key, wrong, True)  # a wallet must first take the token
+    service.supplier_page.signed(token, request["id"], thief.public_key, sign(thief, request))
     with pytest.raises(Problem, match="link that the company sent"):
-        service.supplier_next(token, thief.public_key, wrong, True)
+        service.supplier_page.next(token, thief.public_key, wrong, True)
     people.supplier_says(STEEL, token, steel, lost=True)
     time.sleep(1.1)
     service.recover()
@@ -100,7 +104,7 @@ def test_an_honest_new_supplier_without_a_public_contact(service, people):
     """A craftsman with only a mobile telephone. Dora wrote the order down when she ordered, so she asks nobody."""
     order, file_id = people.order("dora", "J. Smit", contact="06 1234 5678"), bill(service, "J. Smit")
     people.supplier_says(OTHER, people.sends_link(OTHER, "dora", order), Keypair.random())
-    people.signs("ben", "approve", service.make_batch("ana", file_id))
+    people.signs("ben", "approve", service.batches.make("ana", file_id))
     assert people.states(file_id) == [("paid", None)]
 
 
@@ -111,13 +115,13 @@ def test_an_honest_new_supplier_without_a_public_contact(service, people):
 def test_two_honest_invoices_whose_numbers_look_alike(service, people, first, second):
     """For the contract both have one code. The second is held, says so, and an approver lets it through."""
     people.pay_file(pain([(STEEL, "Steel Ltd", "250.00", first)]))
-    file_id = service.upload("ana", "b.xml", pain([(STEEL, "Steel Ltd", "75.00", second)], msg="M2"))
+    file_id = service.files.upload("ana", "b.xml", pain([(STEEL, "Steel Ltd", "75.00", second)], msg="M2"))
     if people.states(file_id) == [("held", "unclear")]:  # looks like a date: the clerk types the number
-        service.set_references("ana", people.lines(file_id)[0]["id"], [(second, "")])
+        service.releasing.set_references("ana", people.lines(file_id)[0]["id"], [(second, "")])
     line = people.lines(file_id)[0]
     assert line["hold"] == "repeat" and first in line["reason"]
     people.signs("carla", "repeat", line["id"])
-    people.signs("ben", "approve", service.make_batch("ana", file_id))
+    people.signs("ben", "approve", service.batches.make("ana", file_id))
     assert people.states(file_id) == [("paid", None)]
 
 
@@ -131,4 +135,4 @@ def test_an_order_is_used_for_one_account_and_only_by_who_wrote_it(service, peop
         people.sends_link(OTHER, "carla", order)
     for amount, contact in (("x", REAL), ("5.00", "steel"), ("5.00", "ask Bob"), ("5.00", "")):
         with pytest.raises(Problem):
-            service.note_order(people.user("dora"), "Steel Ltd", amount, contact)
+            service.orders.note(people.user("dora"), "Steel Ltd", amount, contact)

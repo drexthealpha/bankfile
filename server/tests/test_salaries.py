@@ -21,16 +21,18 @@ def salaries(rows, msg, date="2026-09-28", mark=b"<CtgyPurp><Cd>SALA</Cd></CtgyP
 
 
 def upload(people, *rows, msg, **options):
-    return people.service.upload("ana", "s.xml", salaries(list(rows), msg, **options))
+    return people.service.files.upload("ana", "s.xml", salaries(list(rows), msg, **options))
 
 
 def pay(people, file_id):
-    people.signs("ben", "approve", people.service.make_batch("ana", file_id))
+    people.signs("ben", "approve", people.service.batches.make("ana", file_id))
 
 
 def entries(people):
     root = etree.fromstring(
-        people.service.store.one("SELECT xml FROM statements WHERE id=?", people.service.make_statement("ana"))["xml"]
+        people.service.store.one("SELECT xml FROM statements WHERE id=?", people.service.books.make_statement("ana"))[
+            "xml"
+        ]
     )
     assert xmlsafe.schema_errors(root, "camt.053.001.02") == []
     return root, list(root.iter("{*}Ntry"))
@@ -93,7 +95,7 @@ def test_a_text_without_the_mark_is_judged_as_before_and_an_empty_salary_text_is
     ]
     empty = upload(people, (ANNA, "Anna", "325.00", ""), msg="S2")
     assert people.states(empty) == [("held", "reference")]
-    people.service.set_references("ana", people.lines(empty)[0]["id"], [(SEPTEMBER, "")])
+    people.service.releasing.set_references("ana", people.lines(empty)[0]["id"], [(SEPTEMBER, "")])
     assert people.states(empty) == [("ready", None)]
 
 
@@ -126,8 +128,8 @@ def test_salaries_of_two_batches_are_two_bookings_and_the_approver_sees_every_li
         for who, name, msg in ((ANNA, "Anna", "S1"), (BORIS, "Boris", "S2"))
     ]
     for file_id in ids:
-        batch = people.service.make_batch("ana", file_id)
-        shown = people.service.begin(people.user("ben"), "approve", str(batch))["check"]["lines"]
+        batch = people.service.batches.make("ana", file_id)
+        shown = people.service.signing.begin(people.user("ben"), "approve", str(batch))["check"]["lines"]
         assert len(shown) == 1 and shown[0]["name"] in ("Bolt SA", "Steel Ltd") and shown[0]["invoices"] == [SEPTEMBER]
         people.signs("ben", "approve", batch)
     assert [e.findtext("{*}Amt") for e in entries(people)[1]] == ["300.00", "300.00"]
@@ -135,7 +137,7 @@ def test_salaries_of_two_batches_are_two_bookings_and_the_approver_sees_every_li
 
 @pytest.mark.parametrize("text", ["Lön september 2026 anst 710996", "INV-1, INV-2", "Lohn 28.09.2026", "Gehalt"])
 def test_any_text_counts_as_a_whole(people, text):
-    people.service._supplier_of(OTHER, "New")
+    people.service.suppliers.of_account(OTHER, "New")
     people.enrol(OTHER)
     file_id = upload(people, (OTHER, "New", "5.00", text), msg="S1")
     assert people.states(file_id) == [("ready", None)] and len(people.lines(file_id)) == 1

@@ -3,26 +3,26 @@
 import re
 
 from . import rules
-from .core import Problem
+from .core import Part, Problem, ask_ledger
 from .ledger.merkle import UNITS_PER_CENT
 from .store import now
 
 MEMO_BYTES = 28  # the longest text a Stellar payment can carry
 
 
-class Receiving:
+class Receiving(Part):
     def receive(self):
         """Note customers' payments, then move the money from the receiving account to the contract."""
-        with self.sending:
+        with self.shared.one_at_a_time:
             if not self.ledger.receiver():
-                self._ledger(self.ledger.open_receiver)
+                ask_ledger(self.ledger.open_receiver)
             self.read_deposits()
-            if tx := self._ledger(self.ledger.sweep):
+            if tx := ask_ledger(self.ledger.sweep):
                 self.store.note("server", f"moved received money to the contract ({tx[:12]})")
 
     def read_deposits(self):
         """Write down the money that came in since we last looked."""
-        found, cursor = self._ledger(self.ledger.deposits, self.store.get("deposit_cursor"))
+        found, cursor = ask_ledger(self.ledger.deposits, self.store.get("deposit_cursor"))
         with self.store.change():
             parts = self.store.get("parts_of_a_cent", 0)
             for r in found:

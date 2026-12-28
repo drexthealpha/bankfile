@@ -6,7 +6,7 @@ from flask import g, request
 from stellar_sdk import Keypair, StrKey
 from stellar_sdk.exceptions import BadSignatureError
 
-from ..core import Problem
+from ..core import Problem, ask_ledger
 from . import rows, signature_in
 
 
@@ -19,7 +19,7 @@ def add_office(app, service, needs):
     def me():
         user = {name: g.user[name] or "" for name in ("name", "role", "address", "page")}
         mine = user["address"] or user["page"]
-        known = ledger.is_open() and mine and service._ledger(ledger.people).get(mine) == user["page"]
+        known = ledger.is_open() and mine and ask_ledger(ledger.people).get(mine) == user["page"]
         return user | {"known": bool(known), "page_words": page_words()}
 
     @app.get("/api/home")
@@ -28,15 +28,15 @@ def add_office(app, service, needs):
         answer = {"me": me(), "open": ledger.is_open()}
         people = rows(store.all("SELECT name, role, address, page FROM users ORDER BY id"))
         if not answer["open"]:
-            return answer | {"people": people, "ready": len(service.approvers()) >= 2}
-        ask = service._ledger
+            return answer | {"people": people, "ready": len(service.people.approvers()) >= 2}
+        ask = ask_ledger
         return answer | {
             "balance": ask(ledger.balance),
             "paused": ask(ledger.paused),
             "left": ask(ledger.left_for_one),
-            "fees": ask(service.fee_report),
+            "fees": ask(service.sending.fee_report),
             "waiting": rows(store.all("SELECT * FROM batches WHERE state='waiting' ORDER BY id")),
-            "unknown": len(service.unknown_accounts()),
+            "unknown": len(service.orders.unknown_accounts()),
             "files": rows(
                 store.all(
                     "SELECT f.id, f.filename, f.msg_id, f.state, f.uploaded_at, f.uploaded_by, COUNT(l.id) AS lines,"
@@ -51,7 +51,7 @@ def add_office(app, service, needs):
     @app.post("/api/open")
     @needs("approver")
     def open_account():
-        service.open_account(g.user["name"])
+        service.people.open_account(g.user["name"])
         return {}
 
     @app.post("/api/key")
@@ -83,28 +83,28 @@ def add_office(app, service, needs):
     @needs()
     def sign_begin():
         body = request.get_json()
-        return service.begin(g.user, str(body["purpose"]), str(body.get("subject", "")))
+        return service.signing.begin(g.user, str(body["purpose"]), str(body.get("subject", "")))
 
     @app.post("/api/sign/finish")
     @needs()
     def sign_finish():
         body = request.get_json()
         signatures = signature_in(body), signature_in(body, "page_signature")
-        return {"tx": service.finish(g.user, str(body["id"]), *signatures)}
+        return {"tx": service.signing.finish(g.user, str(body["id"]), *signatures)}
 
     @app.get("/api/people")
     @needs()
     def people():
         """Who may do what. The contract keeps the list, and two approvers together can change it."""
         users = rows(store.all("SELECT name, role, address, page FROM users ORDER BY id"))
-        counted = service._ledger(ledger.people) if ledger.is_open() else {}
+        counted = ask_ledger(ledger.people) if ledger.is_open() else {}
         return {
             "me": me(),
             "users": users,
             "counted": [{"address": address, "page": page} for address, page in counted.items()],
             "changes": [
                 {"remove": remove, "add": add, "page": page, "by": c.by, "ready_at": c.ready_at}
-                for remove, add, page, c in (service.approver_changes() if counted else [])
+                for remove, add, page, c in (service.people.changes() if counted else [])
             ],
             "wait": ledger.change_wait,
         }

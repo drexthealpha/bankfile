@@ -96,7 +96,7 @@ def judge(name, data, folder):
     store.put("opened", True)  # or the server would think that it had lost its records
     service = Service(store, LinkedLedger(), Company("t", "Test", account, currency, 10**12, b"s" * 32))
     try:
-        file_id = service.upload("test", name, data)
+        file_id = service.files.upload("test", name, data)
     except Exception as e:  # a crash is a result here
         return "FAILED", f"crash {type(e).__name__}: {e}", []
     row = store.one("SELECT * FROM files WHERE id=?", file_id)

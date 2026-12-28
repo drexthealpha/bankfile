@@ -23,8 +23,8 @@ def service(tmp_path):
 def people(service):
     """An open account with 10000.00 and two linked suppliers."""
     people = People(service)
-    service.open_account("ben")
+    service.people.open_account("ben")
     for account, name in ((STEEL, "Steel Ltd"), (BOLT, "Bolt SA")):
-        service._supplier_of(account, name)
+        service.suppliers.of_account(account, name)
         people.enrol(account)
     return people

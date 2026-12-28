@@ -18,9 +18,9 @@ Companies that pay suppliers from a list and want digital dollars or euros. The 
 
 ## How it stops both
 
-**Paid twice.** The contract remembers every invoice, not the file. A remade file or two invoices in one payment cannot get one paid again, unless a second person agrees.
+**Paid twice.** The contract remembers every invoice, not the file. Remade files and joined invoices cannot get one paid again, unless a second person agrees.
 
-**Paid to a thief.** An account that was never paid before? The colleague who ordered says which order the bill is for. That order must be older than the bill. A private link then goes to the contact of that order. Only who has the link can say where to pay. An approver who believes a false bill can pay nobody.
+**Paid to a thief.** An account that was never paid before? The colleague who ordered says which order the bill is for. That order must be older than the bill. A private link then goes to its contact. Only who has the link can say where to pay.
 
 **A hacked server.** Approvers sign with their own wallet (Varial, formerly Freighter). The contract also wants the key of the company's page, which comes from another address than the server. A signature from any other page is worth nothing.
 
@@ -35,7 +35,7 @@ Companies that pay suppliers from a list and want digital dollars or euros. The 
 
 Known parts: two approvers, limits, warnings, bank files on a ledger. New here: a contract keeps both promises for each invoice, not a server.
 
-Measured on 27 December 2026: paid 3 to 5 seconds after the last signature. That transaction paid three invoices for 0.011 lumens. Getting and changing digital euros is not counted.
+Measured on 27 December 2026: paid 3 to 5 seconds after signing. That transaction paid three invoices for 0.011 lumens; letting a supplier in cost 0.008. On the real network records live longer: about 0.15 and 0.11, [worked out](contract/INTERFACE.md). Buying digital euros is not counted.
 
 ## Check it yourself
 
