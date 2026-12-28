@@ -137,6 +137,51 @@ def known_suppliers(page):
     print("the page refused an order that was written after the bill, although the server hid it")
 
 
+def orders(page):
+    """The page Orders beside a clerk who hands in a file: what it shows, and what it leaves out."""
+
+    def go(who, place, page):
+        page.goto(f"{SITE}/#/demo")
+        page.get_by_role("button", name=f"As {who}").click()
+        page.wait_for_selector("nav")
+        page.goto(f"{SITE}/#/{place}")
+        page.wait_for_timeout(250)
+        settle(page)
+
+    def card(account):
+        return page.locator("[data-slot=card]").filter(has_text=f"at account {account}")
+
+    go("Dora", "orders", page)
+    for field, text in (("supplier", "Oak BV"), ("amount", "500.00"), ("contact", "oak@oak.example")):
+        page.locator(f"[name={field}]").fill(text)
+    page.get_by_role("button", name="Write it down").click()
+    page.locator("td", has_text="oak@oak.example").first.wait_for()
+    real, false, other = "DE77100100100123456789", "LT576010100123456789", "NL39RABO0300065264"
+    bills = [(real, "Oak BV", "50.00", "O-1"), (false, "Oak BV", "60.00", "O-2"), (other, "Steel Ltd", "70.00", "S-70")]
+    clerk = page.context.new_page()
+    go("Ana", "home", clerk)
+    clerk.locator("input[type=file]").set_input_files(
+        {"name": "oak.xml", "mimeType": "text/xml", "buffer": pain(bills, msg="OAK")}
+    )
+    clerk.get_by_role("button", name="Hand it in").click()
+    clerk.locator("text=O-2").wait_for()
+    clerk.close()
+    card(real).wait_for(timeout=25_000)  # it shows by itself
+    assert not page.locator("text=/Make \\d links/").count(), "one order cannot be for two bills"
+    assert not page.locator("text=does not count").count()
+    card(other).get_by_role("button", name="You pay them already").wait_for()  # its order was used before
+    card(real).locator("tr").filter(has_text="Oak BV").get_by_role("button", name="This one").click()
+    link = page.locator("#link").filter(has_text="#/supplier/").first
+    page.locator("text=Send this to oak@oak.example").wait_for()
+    first = link.inner_text()
+    assert not card(real).count(), "a supplier who has a link is not asked about again"
+    assert not page.locator("text=Send this to office@steel.example").count(), "that link was used"
+    page.get_by_role("button", name="Make a new link").first.click()
+    settle(page)
+    assert link.inner_text() != first
+    print("the page Orders showed each bill once, with only what Dora can say about it")
+
+
 def lists(page):
     """A CSV as an office program saves it: no currency column, decimal commas, letters that are not UTF-8."""
     page.goto(f"{SITE}/#/demo")
@@ -179,6 +224,7 @@ def main(folder=""):
                     print("the demo ended after", demo(page), "presses, and refused every cheat")
                     look("demo")
                     known_suppliers(page)
+                    orders(page)
                     lists(page)
                     kept = page.evaluate("[JSON.stringify(localStorage), sessionStorage.getItem('bankfile-token')]")
                 else:  # the same company in another size, with the keys that the demo made

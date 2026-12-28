@@ -3,6 +3,7 @@
 from flask import abort, g, request
 
 from ..core import Problem, ask_ledger
+from ..orders import alike
 from . import rows, signature_in
 
 
@@ -15,14 +16,18 @@ def add_suppliers(app, service, needs, pages):
         """What this person wrote down, and the bills that wait. A bill is shown only to who said before what was
         ordered."""
         mine = rows(store.all("SELECT * FROM orders WHERE who=? ORDER BY id DESC", g.user["name"]))
-        free = any(not order["account"] for order in mine)
         unknown = service.orders.unknown_accounts()
         for order in mine:
             order["late"] = [s["id"] for s in unknown if service.orders.written_later(order, s["id"])]
             order["known"] = [s["id"] for s in unknown if service.orders.known(order, s["id"])]
+            if order["account"]:  # used already: it still tells whose other account this is, when no newer order does
+                newer = {account for one in mine[: mine.index(order)] for account in one["known"]}
+                names = {s["id"]: s["name"] for s in unknown if alike(s["name"], order["supplier"])}
+                order["known"] = [account for account in order["known"] if account in names.keys() - newer]
+            order["asked"] = service.suppliers.is_asked(order["account"])
         return {
             "mine": mine,
-            "bills": rows(unknown) if free else [],
+            "bills": rows(unknown) if mine else [],
             "waiting": len(unknown),
         }
 
@@ -40,7 +45,9 @@ def add_suppliers(app, service, needs, pages):
         vouch = ask_ledger(ledger.vouched, bytes.fromhex(service.suppliers.get(account)["payee_hash"]))
         if not vouch or vouch.by != (g.user["address"] or g.user["page"]):
             raise Problem("Sign first that you ordered from this supplier.")
-        return {"token": service.orders.make_link(g.user, order_id, account)}
+        token = service.orders.make_link(g.user, order_id, account)
+        service.judging.check_lines()
+        return {"token": token}
 
     @app.post("/api/orders/<int:order_id>/same")
     @needs()
@@ -48,7 +55,7 @@ def add_suppliers(app, service, needs, pages):
         """This account is one more of a supplier whom the company pays already. The money goes where that supplier said, so
         it does not matter when the order was written down."""
         account = str(request.get_json().get("account", ""))
-        known = service.orders.known(service.orders.own(g.user, order_id, account), account)
+        known = service.orders.known(service.orders.own(g.user, order_id), account)
         if not known:
             raise Problem("Nobody here pays the contact of this order yet.")
         service.supplier_page.attach_account(g.user["name"], account, known)

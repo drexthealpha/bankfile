@@ -49,7 +49,7 @@ Each person's page makes a key and keeps it. The contract wants that key next to
 | Same supplier and amount as another line of the file or a payment of the last 90 days, or a shared number | an approver, with a reason; equal payments such as rent can be marked as expected |
 | The number lies inside a paid `INV-1 - INV-3`, which may have meant a range | an approver, with a reason |
 | Our records were lost less than 90 days ago, and the supplier is from before that | an approver, after checking that it was not paid |
-| Nobody here has paid the account before | who ordered sends the link, and the supplier signs |
+| Nobody here has paid the account before | who ordered sends the link, and the supplier signs. If nobody wrote the order down before the bill came, pay it at your bank |
 | Supplier's fingerprint wallet has no backup, and more than 100.00 would be in it | releases itself when the supplier adds a backup |
 | Payment date in the future | releases itself on that day |
 

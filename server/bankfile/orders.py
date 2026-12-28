@@ -58,11 +58,12 @@ class Orders(Part):
 
     def unknown_accounts(self):
         """Suppliers whose lines wait because nobody has said yet who ordered from them, with their first line."""
-        return self.store.all(
+        found = self.store.all(
             "SELECT s.id, s.name, s.state, SUM(l.cents) AS cents, l.reference, l.file_id"
             " FROM lines l JOIN suppliers s ON s.id=l.supplier_id"
             " WHERE l.state='held' AND l.hold='supplier' GROUP BY s.id ORDER BY l.id"
         )
+        return [s for s in found if not self.suppliers.is_asked(s["id"])]
 
     def written_later(self, order, account):
         """An order that was written down after the bill came may be the thief's story, told by a colleague in a hurry, so it
@@ -73,18 +74,17 @@ class Orders(Part):
         )
         return any(b["id"] == account or b["state"] != "linked" and alike(b["name"], order["supplier"]) for b in before)
 
-    def own(self, user, order_id, account):
-        """The order, when this person wrote it and it stands for no other account."""
+    def own(self, user, order_id):
         order = self._order(order_id)
         if order["who"] != user["name"]:
             raise Problem("Only the colleague who ordered can say this.")
-        if order["account"] and order["account"] != account:
-            raise Problem("This order belongs to another account already.")
         return order
 
     def usable(self, user, order_id, account):
         """The order that may let this account in now."""
-        order = self.own(user, order_id, account)
+        order = self.own(user, order_id)
+        if order["account"] and order["account"] != account:
+            raise Problem("This order belongs to another account already.")
         if self.written_later(order, account):
             raise Problem("You wrote this order down after the bill came, so BankFile does not pay this bill.")
         return order

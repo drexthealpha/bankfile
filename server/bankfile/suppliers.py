@@ -47,6 +47,11 @@ class Suppliers(Part):
             self.store.note(user["name"], f"ordered from {order['supplier']} and made a link for {order['contact']}")
         return token
 
+    def is_asked(self, supplier_id):
+        """Whether this supplier has a link that still works and was not used yet."""
+        ask = "SELECT 1 FROM invites WHERE supplier_id=? AND used=0 AND expires>?"
+        return bool(self.store.one(ask, supplier_id, int(time.time())))
+
     def is_used(self, token):
         return bool(self.store.one("SELECT 1 FROM invites WHERE token=? AND used=1", _hash(token)))
 

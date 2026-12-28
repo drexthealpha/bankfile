@@ -138,6 +138,18 @@ def test_an_order_is_used_for_one_account_and_only_by_who_wrote_it(service, peop
             service.orders.note(people.user("dora"), "Steel Ltd", amount, contact)
 
 
+def test_a_bill_whose_supplier_has_a_link_waits_for_the_supplier(service, people):
+    """Nobody is asked again who ordered, until the link is too old. Then the same order gives a new one."""
+    file_id, order = bill(service), people.order("dora")
+    assert [s["id"] for s in service.orders.unknown_accounts()] == [OTHER]
+    people.sends_link(OTHER, "dora", order)
+    service.judging.check_lines()
+    assert not service.orders.unknown_accounts() and "private link" in people.lines(file_id)[0]["reason"]
+    service.store.run("UPDATE invites SET expires=1")
+    assert service.orders.unknown_accounts()
+    people.supplier_says(OTHER, people.sends_link(OTHER, "dora", order), Keypair.random())
+
+
 def test_a_second_account_of_a_supplier_keeps_one_identity(service, people):
     """The contact of the order is paid already. So the new account joins that supplier, the contract knows its invoices,
     and the money goes where the supplier said before, whatever account a bill names."""
@@ -149,7 +161,7 @@ def test_a_second_account_of_a_supplier_keeps_one_identity(service, people):
     )
     with pytest.raises(Problem, match="pays this supplier already"):
         people.sends_link(OTHER, "dora", order)
-    assert service.orders.known(service.orders.own(people.user("dora"), order, OTHER), OTHER) == STEEL
+    assert service.orders.known(service.orders.own(people.user("dora"), order), OTHER) == STEEL
     service.supplier_page.attach_account("dora", OTHER, STEEL)
     line = people.lines(file_id)[0]
     assert (line["state"], line["hold"]) == ("held", "repeat")

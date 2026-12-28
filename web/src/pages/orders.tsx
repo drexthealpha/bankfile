@@ -73,7 +73,7 @@ function Several({ write, done }: { write: (order: Json) => Promise<unknown>; do
   )
 }
 
-function Send({ order, link }: { order: Json; link: string }) {
+function Send({ order, link = "", again }: { order: Json; link?: string; again: () => Promise<unknown> }) {
   const [copied, copy] = useState(false),
     mail = order.contact.includes("@")
   const text = `You sent us a bill. Open this link to say where we pay you: ${link}`
@@ -84,33 +84,40 @@ function Send({ order, link }: { order: Json; link: string }) {
       text="That is the contact of your order. Send it nowhere else, also when the bill or a new mail names another one."
       action={
         <>
-          <Button asChild>
-            <a
-              href={
-                mail
-                  ? `mailto:${order.contact}?subject=${encodeURIComponent("Where do we pay you?")}&body=${encodeURIComponent(text)}`
-                  : `sms:${order.contact.replace(/[^+\d]/g, "")}?body=${encodeURIComponent(text)}`
-              }
-            >
-              <MailIcon />
-              {mail ? "Write the mail" : "Write the message"}
-            </a>
-          </Button>
-          <Button
-            variant="outline"
-            onClick={async () => {
-              await navigator.clipboard.writeText(link)
-              copy(true)
-            }}
-          >
-            <CopyIcon />
-            {copied ? "Copied" : "Copy the link"}
-          </Button>
+          {link && (
+            <>
+              <Button asChild>
+                <a
+                  href={
+                    mail
+                      ? `mailto:${order.contact}?subject=${encodeURIComponent("Where do we pay you?")}&body=${encodeURIComponent(text)}`
+                      : `sms:${order.contact.replace(/[^+\d]/g, "")}?body=${encodeURIComponent(text)}`
+                  }
+                >
+                  <MailIcon />
+                  {mail ? "Write the mail" : "Write the message"}
+                </a>
+              </Button>
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(link)
+                  copy(true)
+                }}
+              >
+                <CopyIcon />
+                {copied ? "Copied" : "Copy the link"}
+              </Button>
+            </>
+          )}
+          <Do variant="ghost" icon={LinkIcon} busy="Telling the contract" act={again}>
+            Make a new link
+          </Do>
         </>
       }
     >
       <p id="link" className="font-mono text-xs [overflow-wrap:anywhere]">
-        {link}
+        {link || "The link is in the browser that made it."}
       </p>
     </Task>
   )
@@ -119,7 +126,7 @@ function Send({ order, link }: { order: Json; link: string }) {
 export function Orders(props: Props) {
   const { home, about, reload } = props,
     me: Me = home.me
-  const [data, again] = useServer("orders"),
+  const [data, again] = useServer("orders", 20),
     [links, set] = useState(kept(me.name).codes ?? {})
   useEffect(() => data?.bills?.forEach((bill: Json) => firstSeen(me.name, bill.id)), [data, me.name])
   const done = async () => {
@@ -148,13 +155,14 @@ export function Orders(props: Props) {
         {data?.mine &&
           (() => {
             const free = data.mine.filter((o: Json) => !o.account),
-              open = data.mine.filter((o: Json) => o.account && links[o.id])
-            const sure = data.bills.flatMap((bill: Json) => {
+              open = data.mine.filter((o: Json) => o.asked)
+            const named = data.bills.flatMap((bill: Json) => {
               const fits = free.filter(
                 (o: Json) => words(o.supplier) === words(bill.name) && !o.late.includes(bill.id) && !o.known.includes(bill.id),
               )
               return fits.length === 1 ? [[fits[0], bill.id]] : []
             })
+            const sure = named.filter(([one]: Json[]) => named.filter(([other]: Json[]) => one === other).length === 1)
             return (
               <>
                 {sure.length > 1 && (
@@ -167,8 +175,11 @@ export function Orders(props: Props) {
                         icon={LinkIcon}
                         busy="Telling the contract"
                         act={async () => {
-                          for (const [order, account] of sure) await send(order, account)
-                          await done()
+                          try {
+                            for (const [order, account] of sure) await send(order, account)
+                          } finally {
+                            await done()
+                          }
                         }}
                       >
                         Make {sure.length} links
@@ -176,63 +187,69 @@ export function Orders(props: Props) {
                     }
                   />
                 )}
-                {data.bills.map((bill: Json) => (
-                  <Task
-                    key={bill.id}
-                    icon={CircleHelpIcon}
-                    title={`Which of your orders is this bill for?`}
-                    text={
-                      <>
-                        {bill.name || "Somebody"} asks for {about.currency} {money(bill.cents)} at account {bill.id}, invoice{" "}
-                        {bill.reference || "without a number"}. Nobody here has paid that account before.
-                      </>
-                    }
-                  >
-                    <Rows
-                      heads={["You ordered from", "Up to", "Contact", ""]}
-                      rows={free.map((o: Json) => [
-                        o.supplier,
-                        money(o.cents),
-                        o.contact,
-                        o.known.includes(bill.id) ? (
-                          <Do
-                            size="sm"
-                            icon={LinkIcon}
-                            act={async () => {
-                              await api(`orders/${o.id}/same`, { account: bill.id })
-                              await done()
-                            }}
-                          >
-                            You pay them already. Pay it there
-                          </Do>
-                        ) : o.late.includes(bill.id) ? (
-                          <span className="text-sm">Written down after the bill came, so it does not count.</span>
-                        ) : (
-                          <Do
-                            size="sm"
-                            icon={SendIcon}
-                            busy="Telling the contract"
-                            act={async () => {
-                              await send(o, bill.id)
-                              await done()
-                            }}
-                          >
-                            This one
-                          </Do>
-                        ),
-                      ])}
-                    />
-                    <p className="text-sm text-muted-foreground">
-                      None of them? Then leave it. BankFile pays no new account when nobody wrote the order down before the bill came.
-                    </p>
-                  </Task>
-                ))}
-                {data.waiting > 0 && !data.bills.length && !free.length && (
+                {data.bills.map((bill: Json) => {
+                  const fits = data.mine.filter(
+                    (o: Json) => o.known.includes(bill.id) || ((!o.account || o.account === bill.id) && !o.late.includes(bill.id)),
+                  )
+                  return (
+                    <Task
+                      key={bill.id}
+                      icon={CircleHelpIcon}
+                      title={`Which of your orders is this bill for?`}
+                      text={
+                        <>
+                          {bill.name || "Somebody"} asks for {about.currency} {money(bill.cents)} at account {bill.id}, invoice{" "}
+                          {bill.reference || "without a number"}. Nobody here has paid that account before.
+                        </>
+                      }
+                    >
+                      {fits.length > 0 && (
+                        <Rows
+                          heads={["You ordered from", "Up to", "Contact", ""]}
+                          rows={fits.map((o: Json) => [
+                            o.supplier,
+                            money(o.cents),
+                            o.contact,
+                            o.known.includes(bill.id) ? (
+                              <Do
+                                size="sm"
+                                icon={LinkIcon}
+                                act={async () => {
+                                  await api(`orders/${o.id}/same`, { account: bill.id })
+                                  await done()
+                                }}
+                              >
+                                You pay them already. Pay it there
+                              </Do>
+                            ) : (
+                              <Do
+                                size="sm"
+                                icon={SendIcon}
+                                busy="Telling the contract"
+                                act={async () => {
+                                  await send(o, bill.id)
+                                  await done()
+                                }}
+                              >
+                                This one
+                              </Do>
+                            ),
+                          ])}
+                        />
+                      )}
+                      <p className="text-sm text-muted-foreground">
+                        {fits.length ? "None of them?" : "You wrote none down before this bill came."} Then BankFile does not pay it. Call
+                        the supplier, on a number that you had before, and pay it at your bank.
+                      </p>
+                    </Task>
+                  )
+                })}
+                {data.waiting > 0 && !data.bills.length && (
                   <Notice kind="todo" title={`${data.waiting} ${data.waiting === 1 ? "bill waits" : "bills wait"} for who ordered`}>
                     Who wrote the order down before the bill came sees the bill here. If nobody did, BankFile does not pay it.
                   </Notice>
                 )}
-                {open.length > 1 && (
+                {open.filter((o: Json) => links[o.id]).length > 1 && (
                   <Task
                     icon={MailIcon}
                     title={`${open.length} links to send`}
@@ -242,7 +259,9 @@ export function Orders(props: Props) {
                         icon={CopyIcon}
                         variant="outline"
                         act={() =>
-                          navigator.clipboard.writeText(open.map((o: Json) => [o.supplier, o.contact, links[o.id]].join("\t")).join("\n"))
+                          navigator.clipboard.writeText(
+                            open.map((o: Json) => [o.supplier, o.contact, links[o.id] ?? ""].join("\t")).join("\n"),
+                          )
                         }
                       >
                         Copy the table
@@ -251,7 +270,15 @@ export function Orders(props: Props) {
                   />
                 )}
                 {open.map((o: Json) => (
-                  <Send key={o.id} order={o} link={links[o.id]} />
+                  <Send
+                    key={o.id}
+                    order={o}
+                    link={links[o.id]}
+                    again={async () => {
+                      await send(o, o.account)
+                      await done()
+                    }}
+                  />
                 ))}
                 <Task
                   icon={NotebookPenIcon}
