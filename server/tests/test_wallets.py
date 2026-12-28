@@ -12,7 +12,7 @@ from bankfile.__main__ import check_name
 from bankfile.ledger import Prepared, Receipt
 from bankfile.ledger.passkeys import KEY_VERIFIER, PASSKEY_VERIFIER, WALLET_CODE
 from bankfile.ledger.practice import PracticeLedger
-from bankfile.ledger.testnet import LUMEN
+from bankfile.ledger.testnet import CIRCLE, LUMEN
 from bankfile.service import Problem, Service
 from bankfile.store import Store
 
@@ -22,7 +22,7 @@ WALLET, OTHER_WALLET, TOKEN, CONTRACT = (StrKey.encode_contract(bytes([n]) * 32)
 class Network(PracticeLedger):
     """The practice ledger with a stand-in for the calls that suppliers sign and the company pays."""
 
-    passkeys, state = True, {"token": TOKEN, "contract": CONTRACT}
+    passkeys, state = True, {"token": TOKEN, "contract": CONTRACT, "asset": CIRCLE["USDC"]}
     answer, made, numbers = "done", WALLET, itertools.count()
 
     def company_addresses(self):
@@ -139,6 +139,17 @@ def test_the_limit_does_not_touch_other_suppliers(office):
     office.enrol(BOLT)
     paid = office.pay_file(pain([(BOLT, "Bolt SA", "900.00", "B-1")]))
     assert office.states(paid) == [("paid", None)]
+
+
+def test_the_bank_step_is_offered_only_for_circles_own_coin(office):
+    wallets = office.service.wallets
+    assert wallets.settings()["bank"] == "testanchor.stellar.org"
+    for asset in (
+        f"USDC:{'G' * 56}",
+        CIRCLE["EURC"],
+    ):  # a coin that only has the same name, and one the service does not take
+        wallets.ledger.state = Network.state | {"asset": asset}
+        assert wallets.settings()["bank"] == ""
 
 
 def test_a_link_makes_one_wallet_and_a_crash_does_not_lose_it(office):

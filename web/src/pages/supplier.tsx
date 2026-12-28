@@ -4,6 +4,7 @@ import {
   CheckCircle2Icon,
   DownloadIcon,
   FingerprintIcon,
+  LandmarkIcon,
   KeyRoundIcon,
   LifeBuoyIcon,
   PrinterIcon,
@@ -112,6 +113,84 @@ function Backup({ wallet, info, done }: { wallet: Json; info: Json; done: () => 
   )
 }
 
+/** Coins become money at the supplier's own bank: a login, the service's page for the bank details, then a last look and a yes. */
+function ToBank({ wallet, info, done }: { wallet: Json; info: Json; done: () => Promise<unknown> }) {
+  const [step, go] = useState<Json>({})
+  const begin = async ({ amount }: Json) => {
+    const tab = window.open("about:blank") // now, because a browser opens a page only right after a press
+    try {
+      await wallet.open(info.wallet)
+      const { BankPayout } = await import("@/wallet/wallet.js")
+      const payout = new BankPayout(wallet, info.bank),
+        page = await payout.begin(amount, info.coin)
+      if (tab) (tab.opener = null), (tab.location.href = page)
+      go({ page, payout })
+      payout.details().then(
+        (offer: Json) => go({ payout, offer }),
+        (error: Error) => go({ failed: error.message }),
+      )
+    } catch (error) {
+      tab?.close()
+      throw error
+    }
+  }
+  const confirm = async () => {
+    await step.payout.confirm(step.offer)
+    const end = await step.payout.arrived()
+    go({ end })
+    await done()
+  }
+  if (step.end)
+    return (
+      <Notice kind="good" title={`${Number(step.end.amount_out).toFixed(2)} is paid out to your bank account`}>
+        {info.bank} says so. Its number for it: <Address>{step.end.id}</Address>
+      </Notice>
+    )
+  if (step.offer)
+    return (
+      <Task
+        icon={LandmarkIcon}
+        title={`${Number(step.offer.amount_out).toFixed(2)} arrives at your bank`}
+        action={
+          <Do icon={FingerprintIcon} act={confirm} busy="Sending">
+            Yes, send it
+          </Do>
+        }
+      >
+        <Facts
+          of={[
+            ["Leaves this wallet", Number(step.offer.amount_in).toFixed(2)],
+            ["The service keeps", Number(step.offer.fee_details?.total ?? step.offer.amount_fee ?? 0).toFixed(2)],
+            ["Service", info.bank],
+          ]}
+        />
+      </Task>
+    )
+  if (step.page)
+    return (
+      <Task
+        icon={LandmarkIcon}
+        title="Say where your bank account is"
+        text="Type it on the page of the service. This page goes on by itself."
+      >
+        <a className="underline" href={step.page} target="_blank" rel="noreferrer">
+          Open that page
+        </a>
+      </Task>
+    )
+  return (
+    <Task icon={LandmarkIcon} title="Send it to my bank" text={`${info.bank} takes the coins and pays money to your bank account.`}>
+      {step.failed && <Notice kind="bad" title={step.failed} />}
+      <Ask
+        icon={LandmarkIcon}
+        label="Send to my bank"
+        fields={[{ name: "amount", label: "How much", mode: "decimal", hint: "This is a test service: 1 to 10, and no real money moves." }]}
+        send={begin}
+      />
+    </Task>
+  )
+}
+
 /** The wallet of a supplier who uses a fingerprint, face or screen lock. */
 function Wallet({ wallet, info, done }: { wallet: Json; info: Json; done: () => Promise<unknown> }) {
   const [sent, say] = useState("")
@@ -130,11 +209,8 @@ function Wallet({ wallet, info, done }: { wallet: Json; info: Json; done: () => 
           <Address>{sent}</Address>
         </Notice>
       )}
-      <Task
-        icon={SendIcon}
-        title="Send money"
-        text="For cash or bank money, send it to your own address at a service that takes this coin on Stellar and needs no memo."
-      >
+      {info.bank && <ToBank wallet={wallet} info={info} done={done} />}
+      <Task icon={SendIcon} title="Send it to an address on Stellar">
         <Ask
           icon={SendIcon}
           label="Send"

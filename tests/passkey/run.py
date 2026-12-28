@@ -1,6 +1,7 @@
 """End to end on Stellar testnet: the real server, the real contract, the real pages.
 
     python tests/passkey/run.py PATH-OF-CHROME WORK-FOLDER        about 7 minutes
+    python tests/passkey/run.py PATH-OF-CHROME WORK-FOLDER bank   about 2 minutes: from a paid invoice to the supplier's bank
 
 The passkey device is Chromium's virtual authenticator. It stands in for a phone."""
 
@@ -13,7 +14,8 @@ import time
 import traceback
 from pathlib import Path
 
-from stellar_sdk import InvokeHostFunction, Keypair, TransactionBuilder, TransactionEnvelope, scval
+import requests
+from stellar_sdk import Asset, InvokeHostFunction, Keypair, Server, TransactionBuilder, TransactionEnvelope, scval
 from stellar_sdk import xdr as X
 from stellar_sdk.auth import authorization_payload_hash, build_authorization_preimage
 from stellar_sdk.exceptions import PrepareTransactionException
@@ -28,7 +30,7 @@ from helpers import OWN, People, pain
 from bankfile.__main__ import check_name
 from bankfile.ledger import passkeys
 from bankfile.ledger.soroban import SorobanLedger
-from bankfile.ledger.testnet import BASE_FEE, PASSPHRASE, lumens
+from bankfile.ledger.testnet import BASE_FEE, FRIENDBOT, PASSPHRASE, lumens
 from bankfile.service import Company, Problem, Service
 from bankfile.store import Store
 from bankfile.web import create_app, create_pages
@@ -62,8 +64,8 @@ def refusal(work, *args):
 class Office:
     """The company: its people, the contract, and the web server at one name. Starting again rereads everything from disk."""
 
-    def __init__(self, folder):
-        self.folder = Path(folder)
+    def __init__(self, folder, asset=""):
+        self.folder, self.asset = Path(folder), asset
         self.start("localhost")
         self.people = People(self.service)
         self.service.people.open_account("ben")
@@ -73,7 +75,7 @@ class Office:
     def start(self, name, port=9771):
         self.service = Service(
             Store(self.folder / "db"),
-            SorobanLedger(self.folder, WASM, change_wait=CHANGE_WAIT),
+            SorobanLedger(self.folder, WASM, change_wait=CHANGE_WAIT, asset=self.asset),
             Company("c1", "Test Buyer", OWN, "EUR", 10**7, b"s" * 32),
             75,
         )
@@ -502,7 +504,78 @@ def address_change(office, cora):
     )
 
 
+def buy_coins(office, cents):
+    """The company buys its coins on Stellar's own exchange, with test lumens."""
+    buyer, horizon, ledger = Keypair.random(), Server("https://horizon-testnet.stellar.org"), office.ledger
+    requests.get(FRIENDBOT, params={"addr": buyer.public_key}, timeout=90).raise_for_status()
+    coin = Asset(*ledger.state["asset"].split(":"))
+    tx = TransactionBuilder(horizon.load_account(buyer.public_key), PASSPHRASE, BASE_FEE).set_timeout(60)
+    tx.append_change_trust_op(coin)
+    tx.append_path_payment_strict_receive_op(buyer.public_key, Asset.native(), "2000", coin, f"{cents / 100:.2f}", [])
+    tx = tx.build()
+    tx.sign(buyer)
+    horizon.submit_transaction(tx)
+    source = ledger.rpc.load_account(buyer.public_key)
+    tx = TransactionBuilder(source, PASSPHRASE, BASE_FEE).set_timeout(60)
+    tx.append_operation(InvokeHostFunction(transfer(office, buyer.public_key, ledger.state["contract"], cents)))
+    tx = ledger.rpc.prepare_transaction(tx.build())
+    tx.sign(buyer)
+    ledger.rpc.poll_transaction(ledger.rpc.send_transaction(tx).hash, max_attempts=40)
+
+
+def to_the_bank(folder):
+    """The company pays an invoice, and the supplier has the money at its bank. The bank service is Stellar's test service."""
+    office, browser = Office(folder, "USDC"), Browser(sys.argv[1])
+    page = browser.page
+    try:
+        buy_coins(office, 9 * UNIT)
+        asha = Supplier(office, browser, next(iter(NAMES)))
+        asha.open_link()
+        asha.create()
+        asha.link()
+        paid = office.pay(asha, 8)
+        check("the company pays the invoice with 8.00 of Circle's test USDC", asha.balance() == 8 * UNIT, paid["tx"])
+        asha.open_wallet()
+        page.locator("#amount").first.fill("8")
+        browser.sent.clear()
+        with page.context.expect_page() as other:
+            page.get_by_role("button", name="Send to my bank", exact=True).click()
+        service, account = other.value, "DE89370400440532013000"
+        service.wait_for_selector("#account")
+        check("the service's own page asks for the bank details", "stellar.org" in service.url.split("?")[0])
+        details = {
+            "amount": "8",
+            "name": "Asha",
+            "surname": "Metals",
+            "email": "office@asha.example",
+            "bank": "370400440",
+        }
+        for field, value in (details | {"account": account}).items():
+            service.fill(f"#{field}", value)
+        service.get_by_role("button", name="Submit").click()
+        yes = page.get_by_role("button", name="Yes, send it")
+        yes.wait_for()
+        check("before the yes the supplier sees what arrives", "arrives at your bank" in page.inner_text("main"))
+        check("and nothing has left the wallet", asha.balance() == 8 * UNIT)
+        start = time.time()
+        yes.click()
+        page.get_by_text("is paid out to your bank account").wait_for()
+        says = page.get_by_text("is paid out to your bank account").inner_text()
+        check(
+            "the service says that it paid",
+            asha.balance() == 0,
+            f"{says}, {time.time() - start:.0f} seconds after the yes",
+        )
+        check("our page and server never got the bank account", not any(account in one for one in browser.sent))
+    finally:
+        browser.close()
+
+
 def main():
+    if sys.argv[3:] == ["bank"]:
+        with tempfile.TemporaryDirectory(dir=sys.argv[2]) as folder:
+            to_the_bank(folder)
+        return not all(ok for ok, _ in rows)
     with tempfile.TemporaryDirectory(dir=sys.argv[2]) as folder:
         office = Office(folder)
         print("contract", office.ledger.state["contract"], flush=True)

@@ -6,7 +6,7 @@ The company's server (`../server`) keeps the private links, pays the network fee
 
 | File | What it does |
 |---|---|
-| `src/wallet/wallet.js` | The wallet itself: make, back up, link, spend |
+| `src/wallet/wallet.js` | The wallet itself: make, back up, link, spend, and send to the bank |
 | `src/pages/supplier.tsx` | The supplier's page |
 | `src/wallet/recover.html`, `recover.js` | Recovery, as one file that works when saved and opened without any server |
 | `../server/bankfile/wallets.py` | Limit without a backup, and the short list of calls the company pays for |
@@ -39,4 +39,4 @@ The backup sits on its own rule in the wallet, so it can act alone. The server r
 
 ## Test
 
-`python tests/passkey/run.py CHROME FOLDER` plays suppliers against the real server and contract on testnet, about 7 minutes. Links, limits and refusals are also tested without a network in `../server/tests/test_wallets.py`.
+`python tests/passkey/run.py CHROME FOLDER` plays suppliers against the real server and contract on testnet, about 7 minutes. With `bank` after it, it pays one invoice in USDC and sends the money to the bank. Links, limits and refusals are also tested without a network in `../server/tests/test_wallets.py`.

@@ -10,7 +10,7 @@ from stellar_sdk import scval
 from . import rules
 from .core import DAY, Part, Problem, ask_ledger
 from .ledger import LedgerRefused, Prepared, passkeys
-from .ledger.testnet import PASSPHRASE, RPC
+from .ledger.testnet import BANK_SERVICE, CIRCLE, PASSPHRASE, RPC
 
 MAX_CALLS = 20  # sponsored calls for one wallet in 24 hours
 
@@ -44,7 +44,10 @@ class Wallets(Part):
 
     def settings(self):
         state = self.ledger.state
+        coin = state["asset"].split(":")[0]
         return {
+            "coin": coin,
+            "bank": BANK_SERVICE.get(coin, "") if state["asset"] == CIRCLE.get(coin) else "",
             "company": self.company.name,
             "contract": state["contract"],
             "token": state["token"],

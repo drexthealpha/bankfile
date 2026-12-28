@@ -65,7 +65,9 @@ A supplier opens its private link and uses a fingerprint, face or screen lock. T
 
 ## From coins to cash or a bank
 
-BankFile pays coins, not bank money. On the real network a supplier who was paid in USDC can take [cash at MoneyGram](https://stellar.org/usdc), or send it to an own account at a service that sells USDC for bank money and gives an address on Stellar. If that service also asks for a memo, use a normal Stellar wallet: the fingerprint wallet sends none. A company buys the coins in the same places. None of this is built in or tested here, because the test network has no real money.
+A supplier with a fingerprint wallet that was paid in USDC presses **Send to my bank**. It types its bank account on the page of a service that takes the coins and pays bank money, sees what arrives and what the service keeps, and says yes with its finger. The company never sees the bank details. The money can also go to any address on Stellar.
+
+The service here is Stellar's own test service, [testanchor.stellar.org](https://testanchor.stellar.org/.well-known/stellar.toml). It moves no real money and takes 1 to 10 at a time. The page speaks Stellar's standards for this (SEP-1, SEP-45, SEP-24), so a real service that speaks them can take its place in `server/bankfile/ledger/testnet.py`; none was tried. A supplier with an own Stellar wallet uses the services of that wallet, such as [cash at MoneyGram](https://stellar.org/usdc). `python tests/passkey/run.py CHROME DIR bank` plays it all: a paid invoice ends at the bank.
 
 ## Salaries
 
