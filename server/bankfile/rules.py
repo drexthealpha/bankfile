@@ -33,6 +33,34 @@ def normal_reference(text: str) -> str:
     return "" if ref in EMPTY_REFERENCES else ref
 
 
+# Words at the start of a number that some people write and others leave out. The same list stands in
+# pages/check.js, contract/testnet/bankfile_client.py and contract/INTERFACE.md.
+IN_FRONT = (
+    "INVOICE|INV|BILL|RECHNUNG|RG|FACTURE|FACTURA|FATTURA|FATURA|FACTUUR|FAKTUUR|FAKTURA|NUMBER|NUMMER|NUM|NO|NR|REF"
+)
+
+
+def same_number(text: str) -> str:
+    """What stays the same however an invoice number is written: "INV-2026/0417", "inv 2026/0417" and "2026/0417" are one
+    invoice, and so are "INV-7O3" and "703". Two different invoices that end up alike need a second person, no more."""
+    ref = re.sub(rf"^(?:{IN_FRONT})+(?=[0-9])", "", normal_reference(text)).translate(str.maketrans("OIL", "011"))
+    return re.sub(r"^0+(?=.)", "", ref)
+
+
+def nearly(one: str, other: str) -> bool:
+    """Whether two invoice numbers may be one, written by hand twice: "INV-2026/0417" and "417", "INV-26/417", "0417/2026"
+    or "SINV-2026/417". A year may be missing or short, zeros and order do not count, and letters may be left out."""
+    letters = [re.sub(r"[^A-Z]", "", text.upper()) for text in (one, other)]
+    numbers = [sorted(map(int, re.findall(r"[0-9]+", text))) for text in (one, other)]
+    years = [{n for n in found if 2000 <= n < 2100} for found in numbers]
+    rest = [
+        [n for n in found if n not in mine and n + 2000 not in others]
+        for found, mine, others in zip(numbers, years, years[::-1])
+    ]
+    same = rest[0] == rest[1] != [] and (years[0] == years[1] or not years[0] or not years[1])
+    return same and (letters[0] in letters[1] or letters[1] in letters[0])
+
+
 def _words(text: str) -> list[str]:
     return re.findall(r"[^\s,;+&|]+", (text or "").upper())
 
@@ -86,7 +114,7 @@ def clean_list(text: str) -> list[str]:
     if len(used) != 1:
         return []
     pieces = [p.strip() for p in re.split(used[0], text)]
-    if not 2 <= len(pieces) <= MAX_INVOICES or len({normal_reference(p) for p in pieces}) < len(pieces):
+    if not 2 <= len(pieces) <= MAX_INVOICES or len({same_number(p) for p in pieces}) < len(pieces):
         return []
     if not all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/#-]*", p) and looks_like(p) == "one" for p in pieces):
         return []
@@ -148,7 +176,7 @@ def _keyed_hash(salt: bytes, label: str, *fields: str) -> bytes:
 
 def payment_key(salt: bytes, company: str, supplier: str, reference: str) -> bytes:
     """One invoice of one supplier. File number, line order, payment id and amount are left out on purpose."""
-    ref = normal_reference(reference)
+    ref = same_number(reference)
     if not ref:
         raise ValueError("a payment key needs an invoice reference")
     return _keyed_hash(salt, "key", company, supplier, ref)

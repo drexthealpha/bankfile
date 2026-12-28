@@ -5,6 +5,9 @@ the browser, and the contract judges every payment. Only the sign-in is differen
 why this mode is off unless it is asked for, runs only on this computer, and never touches the data of a real company."""
 
 import json
+import os
+import sys
+import threading
 from pathlib import Path
 
 from flask import abort, g, request
@@ -40,6 +43,14 @@ def add_demo(app, service, start_session, pages):
     def start():
         return {"token": start_session(person("ana")["id"])}
 
+    @app.post("/api/demo/again")
+    def again():
+        """A new demo company, for a browser that does not hold the keys of this one. The program starts itself again."""
+        if not g.session:
+            abort(401)
+        threading.Timer(0.3, os.execve, [sys.executable, sys.orig_argv, os.environ | {"BANKFILE_OPEN": "0"}]).start()
+        return {}
+
     @app.post("/api/demo/as/<name>")
     def play_as(name):
         """Look at the normal pages as one of the people."""
@@ -58,6 +69,7 @@ def add_demo(app, service, start_session, pages):
             abort(401)
         return {
             "open": ledger.is_open(),
+            "begun": store.one("SELECT 1 FROM users WHERE address IS NOT NULL") is not None,
             "progress": ledger.progress,
             "contract": getattr(ledger, "state", {}).get("contract", ""),
             "files": [_file(f) for f in store.all("SELECT * FROM files ORDER BY id")],

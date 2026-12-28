@@ -4,6 +4,7 @@ import json
 
 from . import rules
 from .core import Part, Problem, ask_ledger
+from .judging import SAME_NUMBER
 
 
 class Releasing(Part):
@@ -22,7 +23,7 @@ class Releasing(Part):
         with more parts the line is split, and the amounts must add up to the original exactly."""
         line = self.held(line_id, "reference", "many", "unclear")
         parts = [(" ".join(r.split()), a.strip()) for r, a in parts if r.strip() or a.strip()]
-        names = [rules.normal_reference(r) for r, _ in parts]
+        names = [rules.same_number(r) for r, _ in parts]
         if not parts or not all(names) or any(len(r) > 140 or set(r) & set(",;+&|") for r, _ in parts):
             raise Problem("Type exactly one invoice number for each part.")
         if len(set(names)) < len(names):
@@ -56,7 +57,8 @@ class Releasing(Part):
 
     def clear_doubt(self, user, line_id, reason, expected=False):
         """An approver says why a line that looks like an earlier payment is another one. With `expected`, equal amounts
-        to this supplier (rent, for example) no longer raise the doubt. The same invoice is still never paid again."""
+        to this supplier (rent, for example) no longer raise the doubt. When the number itself looks like a paid one, two
+        approvers must say so."""
         line, reason = self.held(line_id, "doubt"), " ".join(reason.split())[:200]
         if user["role"] != "approver":
             raise Problem("Only an approver can release this line.")
@@ -68,10 +70,14 @@ class Releasing(Part):
         doubts = self.judging.doubts(
             line, supplier, [r for k, r in keys.items() if paid[k].count and k.hex() not in json.loads(line["keys"])]
         )
+        first = {k: self.judging.first_yes(line, k) for k in doubts if k.startswith(SAME_NUMBER)}
+        if user["name"] in first.values():
+            raise Problem("You gave your reason already. A second approver must give one too.")
+        cleared = [k if first.get(k, True) else f"yes:{user['name']}:{k}" for k in doubts]
         with self.store.change() as db:
             db.execute(
                 "UPDATE lines SET cleared=? WHERE id=?",
-                (json.dumps(json.loads(line["cleared"]) + list(doubts)), line_id),
+                (json.dumps(json.loads(line["cleared"]) + cleared), line_id),
             )
             if expected:
                 db.execute(

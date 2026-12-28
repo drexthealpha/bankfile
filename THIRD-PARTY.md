@@ -6,9 +6,9 @@ Our own code is under [Apache-2.0](LICENSE). What is listed here keeps its own l
 
 | What | Where | Licence |
 |---|---|---|
-| Stellar JavaScript library 17.5.0, unchanged. It contains smaller libraries under MIT | `web/public/stellar-sdk-17.5.0.min.js`, and again in `pages/` | Apache-2.0, [text](web/public/stellar-sdk.LICENSE) |
+| Stellar JavaScript library 17.5.0, unchanged. It contains smaller libraries under MIT | `pages/stellar-sdk-17.5.0.min.js` | Apache-2.0, [text](pages/stellar-sdk.LICENSE) |
 | shadcn/ui, components from its own registry, less the parts that nothing here uses | `web/src/components/ui/` | MIT, [text](web/src/components/ui/LICENSE.txt) |
-| Varial's page library `@stellar/freighter-api` 6.0.1, the same bytes as `build/index.min.js` in the package on npm | `web/public/freighter-api-6.0.1.min.js`, and again in `pages/` | Apache-2.0, [text](LICENSE) |
+| Varial's page library `@stellar/freighter-api` 6.0.1, the same bytes as `build/index.min.js` in the package on npm | `pages/freighter-api-6.0.1.min.js` | Apache-2.0, [text](LICENSE) |
 | React, Radix, lucide icons, the wallet library smart-account-kit and what they need, joined into a few files | `pages/*.js`, `pages/recover.html` | Apache-2.0, MIT and others, [every text](pages/LICENSES.txt) |
 | ISO 20022 message definitions, unofficial copies | [server/bankfiles/schemas](server/bankfiles/schemas/README.md) | The rights stay with the organisations that wrote them. ISO 20022 gives a [free licence to use what it publishes](https://www.iso20022.org/intellectual-property-rights). **Not Apache-2.0** |
 | lxml 6.1.3, PyNaCl 1.6.2 and cffi 2.0.0, compiled for browsers by the Pyodide project, unchanged | `online/parts/` | BSD-3-Clause, Apache-2.0 and MIT, texts in each file (a zip) under `licenses/` |

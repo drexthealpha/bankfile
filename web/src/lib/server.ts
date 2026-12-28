@@ -1,5 +1,5 @@
 // Asks the company's server. These pages come from another address than that server, so it cannot change them.
-export type Json = any // eslint-disable-line -- what the server says is checked where it matters: public/check.js
+export type Json = any // eslint-disable-line -- what the server says is checked where it matters: pages/check.js
 
 type Answer = { ok: boolean; status: number; json: () => Promise<Json>; blob: () => Promise<Blob> }
 declare global {

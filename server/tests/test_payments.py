@@ -414,7 +414,8 @@ def test_a_shared_number_needs_an_approver_in_both_directions(service, people):
     assert people.states(long) == [("held", "doubt")]
     with pytest.raises(Problem):
         service.releasing.clear_doubt(people.user("ana"), people.lines(long)[0]["id"], "asked the supplier")
-    service.releasing.clear_doubt(people.user("carla"), people.lines(long)[0]["id"], "asked the supplier")
+    for name in ("carla", "ben"):  # the number was paid, so one person alone cannot say that this is another invoice
+        service.releasing.clear_doubt(people.user(name), people.lines(long)[0]["id"], "asked the supplier")
     people.signs("ben", "approve", service.batches.make("ana", long))
     # A line that named two numbers was paid under one of them. The other number alone must not pass unseen.
     double = service.files.upload("ana", "c.xml", pain([(STEEL, "Steel", "12.00", "SI-5 for RE77")], msg="M3"))
@@ -516,11 +517,43 @@ def test_an_invoice_paid_in_euros_waits_in_the_account_in_dollars(service, peopl
     assert "INV-7 was paid" in there.lines(file_id)[0]["reason"]
 
 
-@pytest.mark.parametrize("first, second", [("INV-0779", "INV-779"), ("INV-7003", "INV-70O3"), ("L-11", "l-1I")])
-def test_a_number_that_differs_in_zeros_or_in_signs_that_look_alike_is_held(service, people, first, second):
+SPELLINGS = [
+    ("INV-2026/0417", "inv 2026/0417"),
+    ("INV-2026/0417", "2026/0417"),
+    ("2026/0417", "Rechnung Nr. 2026-0417"),
+    ("INV-0779", "INV-779"),
+    ("INV-7003", "INV-70O3"),
+    ("L-11", "l-1I"),
+]
+
+
+@pytest.mark.parametrize("first, second", SPELLINGS)
+def test_another_spelling_of_a_paid_number_is_the_same_invoice(service, people, first, second):
     people.pay_file(pain([(STEEL, "Steel", "70.00", first)]))
     file_id = service.files.upload("ana", "b.xml", pain([(STEEL, "Steel", "70.50", second)], msg="M2"))
-    assert people.states(file_id) == [("held", "doubt")]
+    assert people.states(file_id) == [("held", "repeat")]  # one code, so the contract asks for a second person
+
+
+LOOKS_PAID = [("88", "BOLT/88")] + [
+    ("INV-2026/0417", other)
+    for other in (
+        *("2026-417", "417", "INV-26/0417", "IN-2026/0417", "0417/2026", "SINV-2026/0417", "Facture n\u00b02026/0417"),
+        *("INV-2026/0417-2", "INV-2026-0417-A", "1NV-2026/0417", "\u0406NV-2026/0417"),
+    )
+]
+
+
+@pytest.mark.parametrize("first, second", LOOKS_PAID)
+def test_a_number_that_only_looks_like_a_paid_one_needs_two_reasons(service, people, first, second):
+    people.pay_file(pain([(STEEL, "Steel", "70.00", first)]))
+    line = service.files.upload("ana", "b.xml", pain([(STEEL, "Steel", "70.50", second)], msg="M2"))
+    held = people.lines(line)[0]["id"]
+    service.releasing.clear_doubt(people.user("ben"), held, "asked them")
+    assert people.states(line) == [("held", "doubt")] and "A second approver" in people.lines(line)[0]["reason"]
+    with pytest.raises(Problem):
+        service.releasing.clear_doubt(people.user("ben"), held, "asked them again")
+    service.releasing.clear_doubt(people.user("carla"), held, "saw both bills")
+    assert people.states(line) == [("ready", None)]
 
 
 def test_expected_equal_payments_such_as_rent_pass_for_that_supplier_and_amount(service, people):

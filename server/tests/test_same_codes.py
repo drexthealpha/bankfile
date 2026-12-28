@@ -102,7 +102,7 @@ def test_the_client_makes_the_same_codes_as_the_server(cases):
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
 def test_the_browser_makes_the_same_codes_as_the_server(cases):
-    run = ["node", "-e", BROWSER, str(ROOT / "web/public/check.js")]
+    run = ["node", "-e", BROWSER, str(ROOT / "pages/check.js")]
     done = subprocess.run(run, input=json.dumps(cases), text=True, capture_output=True, timeout=120)
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout) == [by_the_server(case) for case in cases]

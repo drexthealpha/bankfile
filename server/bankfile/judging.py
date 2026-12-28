@@ -11,6 +11,7 @@ from .orders import alike
 from .store import now, record_paid
 
 SAME_AMOUNT_DAYS = 90
+SAME_NUMBER = ("ledger:", "same:")  # doubts about the invoice number itself: one person alone cannot end them
 
 
 def plain(numbers):
@@ -144,7 +145,13 @@ class Judging(Part):
                 self._already_paid(line, *paid.items()),
             )
         if doubts:
-            return "AM05", "doubt", next(iter(doubts.values())) + " An approver can release it with a reason."
+            key, reason = next(iter(doubts.items()))
+            who = "An approver can release it with a reason."
+            if key.startswith(SAME_NUMBER):
+                first = self.first_yes(line, key)
+                who = "Two approvers must each give a reason."
+                who = f"{first} gave a reason. A second approver must give one too." if first else who
+            return "AM05", "doubt", f"{reason} {who}"
         if not address:
             if self.suppliers.is_asked(supplier["id"]):
                 return "AC01", "supplier", "This supplier has a private link. It is paid once it says there where."
@@ -164,15 +171,21 @@ class Judging(Part):
             return "NARR", "backup", reason
         return None
 
+    @staticmethod
+    def first_yes(line, key):
+        """The approver who has already said that this doubt is about another invoice, or ""."""
+        said = [c.split(":", 2) for c in json.loads(line["cleared"]) if c.startswith("yes:")]
+        return next((name for _, name, about in said if about == key), "")
+
     def _already_paid(self, line, item):
         key, paid = item
         first = self.store.one(
             "SELECT l.* FROM lines l JOIN line_keys k ON k.line_id=l.id WHERE k.key=? AND l.state='paid' ORDER BY l.id",
             key.hex(),
         )
-        number = rules.normal_reference(rules.the_number(line["reference"]))
+        number = rules.same_number(rules.the_number(line["reference"]))
         named = rules.invoices_of(first["reference"], first["shape"]) if first else []
-        before = next((n for n in named if rules.normal_reference(n) == number), line["reference"])
+        before = next((n for n in named if rules.same_number(n) == number), line["reference"])
         pieces = [re.findall(r"[^\W\d_]+|\d+", rules.the_number(text).upper()) for text in (before, line["reference"])]
         other_name = first and rules.normal_reference(first["name"]) != rules.normal_reference(line["name"])
         if pieces[0] != pieces[1] or other_name:  # 1/12 and 11/2, or two suppliers with one account
@@ -217,7 +230,7 @@ class Judging(Part):
         """References in the line's text. When a person typed the number, the file's own text still counts; when the line
         was split, each part answers only for its own number."""
         text = line["reference"] if line["part"] else f"{line['original_text']} | {line['reference']}"
-        return rules.references_in(text)
+        return sorted(rules.references_in(text), key=len)  # of two with one code, the longer one is shown
 
     def doubts(self, line, supplier, hidden_paid):
         """What makes this line look like an earlier payment to the supplier under another reference.
@@ -225,7 +238,7 @@ class Judging(Part):
         doubts = {
             f"ledger:{r}": f"This text contains {r}, which was already paid to this supplier." for r in hidden_paid
         }
-        own, hidden = self._own_references(line), self.hidden_in(line)
+        own, hidden = self._own_references(line), set(self.hidden_in(line))
         if supplier["records_lost"] and self.store.get("records_lost_at") > time.time() - SAME_AMOUNT_DAYS * DAY:
             doubts["records"] = "Older records were lost, check this was not paid."
         since = (datetime.now(timezone.utc) - timedelta(days=SAME_AMOUNT_DAYS)).strftime("%Y-%m-%dT%H:%M:%S")
@@ -241,15 +254,21 @@ class Judging(Part):
             line["number"],
             line["id"],
         )
+        numbers = rules.invoices_of(line["reference"], line["shape"])
         for other in others:
             name, theirs = other["reference"], self._own_references(other)
             when = f"paid {other['at'][:10]}" if other["at"] else "not paid yet"
-            if theirs & own:
+            if {rules.same_number(n) for n in theirs} & {rules.same_number(n) for n in own}:
                 continue  # the same key; the ledger's record decides
-            if plain(own) & plain(theirs) or theirs & hidden or own & rules.references_in(other["original_text"]):
+            if (
+                any(rules.nearly(a, b) for a in numbers for b in rules.invoices_of(name, other["shape"]))
+                or plain(own) & plain(theirs)
+                or theirs & hidden
+                or own & rules.references_in(other["original_text"])
+            ):
                 for shared in theirs & hidden:
                     doubts.pop(f"ledger:{shared}", None)
-                doubts[f"line:{other['id']}"] = f"This text and the payment {name}, {when}, name the same number."
+                doubts[f"same:{other['id']}"] = f"This text and the payment {name}, {when}, name the same number."
             elif any(rules.inside_range(name, n) for n in own):
                 doubts[f"line:{other['id']}"] = (
                     f"This invoice may be part of {name}, {when}, if that text means a range."
@@ -291,7 +310,7 @@ class Judging(Part):
                 and plain(named) & plain(own)
             ):
                 when = f"was paid {other['at'][:10]}" if other["at"] else "is waiting to be paid"
-                doubts[f"line:{other['id']}"] = (
+                doubts[f"same:{other['id']}"] = (
                     f"{other['reference']} {when} to {other['name']} at another bank account or in another currency. "
                     "Call the supplier, on a number that you had before."
                 )

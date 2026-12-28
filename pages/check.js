@@ -16,6 +16,9 @@
   const UNITS_PER_CENT = 100000n;
   const EMPTY = ["", "NOTPROVIDED", "NOTSPECIFIED", "NONE", "NA", "NULL", "UNKNOWN"];
 
+  // Words that some people write before the number and others leave out.
+  const IN_FRONT = /^(?:INVOICE|INV|BILL|RECHNUNG|RG|FACTURE|FACTURA|FATTURA|FATURA|FACTUUR|FAKTUUR|FAKTURA|NUMBER|NUMMER|NUM|NO|NR|REF)+(?=[0-9])/;
+
   // ---- bytes ----
   const text = (s) => new TextEncoder().encode(s);
   const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -39,10 +42,12 @@
     return new Uint8Array(await crypto.subtle.sign("HMAC", key, join(...body)));
   };
   const payeeHash = (company, account) => keyedHash(company.salt, "payee", company.id, account);
+  /** What stays the same however an invoice number is written: INV-2026/0417 and 2026/0417 are one invoice. */
+  const sameNumber = (plain) => plain.replace(IN_FRONT, "").replace(/O/g, "0").replace(/[IL]/g, "1").replace(/^0+(?=.)/, "");
   const invoiceKey = (company, account, invoice) => {
     const plain = invoice.toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (EMPTY.includes(plain)) stop("A line has no invoice number.");
-    return keyedHash(company.salt, "key", company.id, account, plain);
+    return keyedHash(company.salt, "key", company.id, account, sameNumber(plain));
   };
   const addressBytes = (address) => new Uint8Array(new Address(address).toScVal().toXDR());
   const leaf = async (company, line, token) => {

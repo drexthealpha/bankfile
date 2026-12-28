@@ -21,7 +21,7 @@ def leaf(keys, seq, payee, amount, payee_address_xdr, token_xdr):
 
 
 def line_leaf(line, token):
-    """The leaf of one payment line. The browser works out the same value in web/public/check.js."""
+    """The leaf of one payment line. The browser works out the same value in pages/check.js."""
     return leaf(
         line.keys,
         line.seq,

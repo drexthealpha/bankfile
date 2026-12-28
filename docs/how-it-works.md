@@ -24,7 +24,7 @@ flowchart LR
 
 The contract enforces these, even against our own server:
 
-1. **An invoice is paid once.** Each invoice gets a code made from the company, the supplier and the invoice number. Capital letters, spaces and signs do not matter: `INV-2026/0417` and `inv 2026 0417` give the same code. The file's name, the order of lines and the amount are not in the code, so a remade file changes nothing. A supplier has one code for all its bank accounts. The server keeps that list of accounts, see below.
+1. **An invoice is paid once.** Each invoice gets a code made from the company, the supplier and the invoice number. Capital letters, spaces, signs and words such as "invoice" before it do not matter: `INV-2026/0417`, `inv 2026/0417` and `2026/0417` give the same code. The file's name, the order of lines and the amount are not in the code, so a remade file changes nothing. A supplier has one code for all its bank accounts. The server keeps that list of accounts, see below.
 2. **Paying an invoice again needs a second person**, who signs for that invoice and that amount.
 3. **No invoice number, no payment.** One payment for several invoices marks each of them as paid.
 4. **Approvals are for an exact list.** If an amount, supplier, address or invoice changes afterwards, that line is refused.

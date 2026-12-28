@@ -21,9 +21,10 @@ import {
 } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Do, Ledger, money, Notice, Rows, Sign, State, Task, Title, Waiting } from "@/components/parts"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { isMyOrder, keep, newSecret, publicOf, signCode, signOrder, useThisPage, type Me } from "@/lib/keys"
+import { isMyOrder, keep, kept, newSecret, publicOf, signCode, signOrder, useThisPage, type Me } from "@/lib/keys"
 import { api, go, play, save, server, setToken, signedIn, type Json } from "@/lib/server"
 import { makeLink } from "@/pages/orders"
 import { sayWhere } from "@/pages/supplier"
@@ -96,6 +97,19 @@ export default function Demo({ about }: { about: Json }) {
     }
     start().catch((error: Error) => look({ failed: error.message }))
   }, []) // eslint-disable-line
+  const startAgain = async () => {
+    await api("demo/again", {})
+    for (;;) {
+      await new Promise((next) => setTimeout(next, 500))
+      if (
+        await api("about").then(
+          (now) => now.id !== about.id,
+          () => false,
+        )
+      )
+        return location.reload()
+    }
+  }
   const at = memory.done.length
   useEffect(() => {
     if (at) now.current?.scrollIntoView({ block: "center", behavior: "smooth" })
@@ -106,6 +120,20 @@ export default function Demo({ about }: { about: Json }) {
     change({ ...more, done: [...memory.done, { text, links }] })
   }
   if (!state || state.failed) return <Waiting data={state} />
+  // This company was made in another browser, and its keys are there.
+  if (state.begun && !kept("ben").own)
+    return (
+      <Alert className="mx-auto mt-24 max-w-md">
+        <Building2Icon />
+        <AlertTitle>This demo company was made in another browser</AlertTitle>
+        <AlertDescription className="grid justify-items-start gap-4">
+          Its keys are there. Here you can play with a new company.
+          <Do icon={Building2Icon} busy="Starting a new company" act={startAgain}>
+            Start a new company
+          </Do>
+        </AlertDescription>
+      </Alert>
+    )
   const site = about.explorer,
     tx = (hash: string) => (site && hash ? `${site}/tx/${hash}` : "")
 
@@ -340,7 +368,7 @@ export default function Demo({ about }: { about: Json }) {
     icon: StampIcon,
     button: (label) =>
       second?.approved_by.includes("ben") ? (
-        <Do size="sm" variant="outline" icon={StampIcon} act={again}>
+        <Do size="sm" variant="outline" icon={StampIcon} act={startAgain}>
           {label}
         </Do>
       ) : (

@@ -50,9 +50,16 @@ def payee_hash(salt, company, supplier):
     return _keyed_hash(salt, "payee", company, supplier)
 
 
+IN_FRONT = (  # words that some people write before the number and others leave out
+    "INVOICE|INV|BILL|RECHNUNG|RG|FACTURE|FACTURA|FATTURA|FATURA|FACTUUR|FAKTUUR|FAKTURA|NUMBER|NUMMER|NUM|NO|NR|REF"
+)
+
+
 def payment_key(salt, company, supplier, invoice):
     """The key of an invoice, or NO_REFERENCE when the reference has no letters or digits."""
     reference = re.sub(r"[^A-Z0-9]", "", invoice.upper())
+    reference = re.sub(rf"^(?:{IN_FRONT})+(?=[0-9])", "", reference).translate(str.maketrans("OIL", "011"))
+    reference = re.sub(r"^0+(?=.)", "", reference)
     return _keyed_hash(salt, "key", company, supplier, reference) if reference else NO_REFERENCE
 
 

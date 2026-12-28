@@ -83,7 +83,7 @@ export const isThisPage = (me: Me) => {
 
 export type Checked = { facts: [string, string][]; lines: Json[]; onNetwork: boolean; notice: string; send: () => Promise<string> }
 
-/** Prepares something to sign and checks it without believing the server (public/check.js). Nothing is signed yet:
+/** Prepares something to sign and checks it without believing the server (pages/check.js). Nothing is signed yet:
  *  `send` does that, and gives the transaction. In the demo `as` is the person that is played. */
 export async function prepare(me: Me, purpose: string, subject: string | number = "", code = "", as = ""): Promise<Checked> {
   const asPerson = async (path: string, body: Json) => {
