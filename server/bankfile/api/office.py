@@ -107,7 +107,6 @@ def add_office(app, service, needs):
                 {"remove": remove, "add": add, "page": page, "by": c.by, "ready_at": c.ready_at}
                 for remove, add, page, c in (service.people.changes() if counted else [])
             ],
-            "wait": ledger.change_wait,
         }
 
     @app.get("/api/log")

@@ -58,7 +58,7 @@ def add_files(app, service, needs):
             return {}
         body = request.get_json() if request.method == "POST" else {}
         answers = {k: str(v) for k, v in body.get("answers", {}).items() if v}
-        chosen, look, asked = body.get("chosen", {}), None, False
+        chosen, look = body.get("chosen", {}), None
         if chosen:
             chosen = {field: int(at) for field, at in chosen.items() if field in table.FIELDS}
             try:
@@ -66,14 +66,12 @@ def add_files(app, service, needs):
                 service.batches.send_ready(file_id)
                 return {}
             except table.NeedsMapping as e:
-                look, asked = e.look, True
+                look = e.look
         look = look or table.layout(file["raw"], *(answers.get(k, "") for k in ("sheet", "encoding", "delimiter")))
         return {
-            "filename": file["filename"],
             "look": asdict(look),
             "chosen": chosen or look.suggested,
             "answers": answers,
-            "asked": asked,
         }
 
     @app.post("/api/files/<int:file_id>/columns/again")

@@ -85,13 +85,6 @@ def add_suppliers(app, service, needs, pages):
         service.releasing.stop_expecting(g.user, str(body["supplier"]), int(body["cents"]))
         return {}
 
-    @app.post("/api/suppliers/attach")
-    @needs("approver")
-    def attach():
-        body = request.get_json()
-        service.supplier_page.attach_account(g.user["name"], str(body["account"]), str(body["supplier"]))
-        return {}
-
     # The supplier's own page. The private link is the permission; there is no sign-in.
     @app.get("/api/supplier/<token>")
     def supplier_page(token):

@@ -110,12 +110,12 @@ def test_the_column_screen(service, people):
     asks = {"headers": {"Authorization": f"Bearer {token}"}}
     service.files.upload("ana", "a.csv", sheet((BOLT, "Bolt", "1250.50", "B-1")))
     page = web.get("/api/files/1/columns", **asks).json
-    assert (
-        page["chosen"] == {"name": 0, "supplier": 1, "amount": 3, "reference": 2, "currency": 4} and not page["asked"]
-    )
+    assert page["chosen"] == {"name": 0, "supplier": 1, "amount": 3, "reference": 2, "currency": 4}
     said = {"chosen": page["chosen"], "header_row": 1, "answers": {}}
     asked = web.post("/api/files/1/columns", json=said, **asks).json
-    assert asked["asked"] and "point or a comma" in str(asked["look"]["questions"])
+    assert ("decimal", (",",)) in [
+        (q["about"], tuple(q["choices"])) for q in asked["look"]["questions"]
+    ]  # as in file.tsx
     assert web.post("/api/files/1/columns", json=said | {"answers": {"decimal": ","}}, **asks).json == {}
     assert people.lines(1)[0]["cents"] == 125_050
     assert web.get("/api/files/1/results", **asks).data.startswith(HEAD.encode())

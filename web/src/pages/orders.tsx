@@ -163,6 +163,10 @@ export function Orders(props: Props) {
               return fits.length === 1 ? [[fits[0], bill.id]] : []
             })
             const sure = named.filter(([one]: Json[]) => named.filter(([other]: Json[]) => one === other).length === 1)
+            const fitting = (bill: Json) =>
+              data.mine.filter(
+                (o: Json) => o.known.includes(bill.id) || ((!o.account || o.account === bill.id) && !o.late.includes(bill.id)),
+              )
             return (
               <>
                 {sure.length > 1 && (
@@ -187,63 +191,58 @@ export function Orders(props: Props) {
                     }
                   />
                 )}
-                {data.bills.map((bill: Json) => {
-                  const fits = data.mine.filter(
-                    (o: Json) => o.known.includes(bill.id) || ((!o.account || o.account === bill.id) && !o.late.includes(bill.id)),
-                  )
-                  return (
-                    <Task
-                      key={bill.id}
-                      icon={CircleHelpIcon}
-                      title={`Which of your orders is this bill for?`}
-                      text={
-                        <>
-                          {bill.name || "Somebody"} asks for {about.currency} {money(bill.cents)} at account {bill.id}, invoice{" "}
-                          {bill.reference || "without a number"}. Nobody here has paid that account before.
-                        </>
-                      }
-                    >
-                      {fits.length > 0 && (
-                        <Rows
-                          heads={["You ordered from", "Up to", "Contact", ""]}
-                          rows={fits.map((o: Json) => [
-                            o.supplier,
-                            money(o.cents),
-                            o.contact,
-                            o.known.includes(bill.id) ? (
-                              <Do
-                                size="sm"
-                                icon={LinkIcon}
-                                act={async () => {
-                                  await api(`orders/${o.id}/same`, { account: bill.id })
-                                  await done()
-                                }}
-                              >
-                                You pay them already. Pay it there
-                              </Do>
-                            ) : (
-                              <Do
-                                size="sm"
-                                icon={SendIcon}
-                                busy="Telling the contract"
-                                act={async () => {
-                                  await send(o, bill.id)
-                                  await done()
-                                }}
-                              >
-                                This one
-                              </Do>
-                            ),
-                          ])}
-                        />
-                      )}
-                      <p className="text-sm text-muted-foreground">
-                        {fits.length ? "None of them?" : "You wrote none down before this bill came."} Then BankFile does not pay it. Call
-                        the supplier, on a number that you had before, and pay it at your bank.
-                      </p>
-                    </Task>
-                  )
-                })}
+                {data.bills.map((bill: Json) => (
+                  <Task
+                    key={bill.id}
+                    icon={CircleHelpIcon}
+                    title={`Which of your orders is this bill for?`}
+                    text={
+                      <>
+                        {bill.name || "Somebody"} asks for {about.currency} {money(bill.cents)} at account {bill.id}, invoice{" "}
+                        {bill.reference || "without a number"}. Nobody here has paid that account before.
+                      </>
+                    }
+                  >
+                    {fitting(bill).length > 0 && (
+                      <Rows
+                        heads={["You ordered from", "Up to", "Contact", ""]}
+                        rows={fitting(bill).map((o: Json) => [
+                          o.supplier,
+                          money(o.cents),
+                          o.contact,
+                          o.known.includes(bill.id) ? (
+                            <Do
+                              size="sm"
+                              icon={LinkIcon}
+                              act={async () => {
+                                await api(`orders/${o.id}/same`, { account: bill.id })
+                                await done()
+                              }}
+                            >
+                              You pay them already. Pay it there
+                            </Do>
+                          ) : (
+                            <Do
+                              size="sm"
+                              icon={SendIcon}
+                              busy="Telling the contract"
+                              act={async () => {
+                                await send(o, bill.id)
+                                await done()
+                              }}
+                            >
+                              This one
+                            </Do>
+                          ),
+                        ])}
+                      />
+                    )}
+                    <p className="text-sm text-muted-foreground">
+                      {fitting(bill).length ? "None of them?" : "You wrote none down before this bill came."} Then BankFile does not pay it.
+                      Call the supplier, on a number that you had before, and pay it at your bank.
+                    </p>
+                  </Task>
+                ))}
                 {data.waiting > 0 && !data.bills.length && (
                   <Notice kind="todo" title={`${data.waiting} ${data.waiting === 1 ? "bill waits" : "bills wait"} for who ordered`}>
                     Who wrote the order down before the bill came sees the bill here. If nobody did, BankFile does not pay it.

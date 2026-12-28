@@ -50,15 +50,9 @@ def add_money(app, service, needs, pages):
         if request.method == "POST":
             return {"id": service.books.make_statement(g.user["name"])}
         moves = rows(service.books.book_balance()[1]) if ledger.is_open() else []
-        received = rows(store.all("SELECT * FROM movements WHERE kind='deposit' ORDER BY id DESC LIMIT 100"))
         kept = ("id", "kind", "cents", "at", "name", "reference", "payer", "memo")
         return {
             "moves": [{k: m[k] for k in kept} | {"link": ledger.explorer(m["tx"])} for m in moves],
-            "received": [
-                {k: m[k] for k in ("id", "cents", "at", "payer", "memo")}
-                | {"link": ledger.explorer(m["tx"]), "sure": bool(rules.creditor_reference(m["memo"]))}
-                for m in received
-            ],
             "rows": rows(store.all("SELECT id, opening, closing, made_at FROM statements ORDER BY id DESC")),
             "pay": f"{pages}/#/pay",
         }

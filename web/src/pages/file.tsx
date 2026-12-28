@@ -3,7 +3,6 @@ import {
   Columns3Icon,
   DownloadIcon,
   FileTextIcon,
-  NotebookPenIcon,
   RotateCcwIcon,
   SaveIcon,
   SendIcon,
@@ -123,14 +122,6 @@ function Held({ line, me, done }: { line: Json; me: Me; done: () => Promise<void
           label="Let it through"
           done={done}
         />
-      )}
-      {line.hold === "supplier" && (
-        <Button asChild size="sm" variant="outline">
-          <a href="#/orders">
-            <NotebookPenIcon />
-            Orders
-          </a>
-        </Button>
       )}
       {clerk && line.hold === "ledger" && (
         <Do size="sm" variant="outline" icon={RotateCcwIcon} act={tell("again")}>

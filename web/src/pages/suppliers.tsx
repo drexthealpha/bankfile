@@ -1,51 +1,15 @@
-import { LinkIcon, ShieldAlertIcon, TruckIcon, XIcon } from "lucide-react"
-import { useState } from "react"
+import { ShieldAlertIcon, TruckIcon, XIcon } from "lucide-react"
 import { Address, day, Do, Facts, money, Notice, Sign, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { api, type Json } from "@/lib/server"
 import type { Props } from "@/pages/home"
-
-/** A supplier we know has one more bank account. The money goes where that supplier said before, so nothing can go astray. */
-function Attach({ supplier, others, done }: { supplier: Json; others: Json[]; done: () => Promise<void> }) {
-  const [to, choose] = useState("")
-  return (
-    <div className="flex flex-wrap gap-2">
-      <Select value={to} onValueChange={choose}>
-        <SelectTrigger size="sm" aria-label="The same supplier as">
-          <SelectValue placeholder="The same supplier as" />
-        </SelectTrigger>
-        <SelectContent>
-          {others.map((o) => (
-            <SelectItem key={o.id} value={o.id}>
-              {o.name} {o.id.slice(-4)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Do
-        size="sm"
-        variant="outline"
-        icon={LinkIcon}
-        disabled={!to}
-        act={async () => {
-          await api("suppliers/attach", { account: supplier.id, supplier: to })
-          await done()
-        }}
-      >
-        Pay it there
-      </Do>
-    </div>
-  )
-}
 
 export function Suppliers({ home, reload }: Props) {
   const [data, again] = useServer("suppliers"),
     done = async () => {
       await Promise.all([again(), reload()])
     }
-  const approver = home.me.role === "approver",
-    linked = data?.rows?.filter((s: Json) => s.state === "linked") ?? []
+  const approver = home.me.role === "approver"
   return (
     <>
       <Title icon={TruckIcon}>Suppliers</Title>
@@ -90,7 +54,6 @@ export function Suppliers({ home, reload }: Props) {
                   )}
                 </Notice>
               )}
-              {approver && s.state !== "linked" && linked.length > 0 && <Attach supplier={s} others={linked} done={done} />}
               {s.expected.map((e: Json) => (
                 <div key={e.cents} className="flex flex-wrap items-center gap-2 text-sm">
                   Equal payments of {money(e.cents)} are normal: {e.reason} ({e.who})
