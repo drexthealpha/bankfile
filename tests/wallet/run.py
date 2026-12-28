@@ -19,7 +19,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "server"), str(ROOT / "server/tests")]
-import requests
 from helpers import OTHER, STEEL, pain
 from playwright.sync_api import sync_playwright
 from stellar_sdk import Keypair, auth, scval
@@ -103,15 +102,12 @@ def play(people, clerk, dora, words, folder):
     link = dora.locator("#link").inner_text(timeout=120_000)
     check("Dora said which order the bill is for", "#/supplier/" in link)
 
-    steel.page.goto(link)  # the supplier's wallet was in use before: it holds some free test lumens
-    steel.says_yes(
-        lambda: steel.page.evaluate("void freighterApi.requestAccess().then((a) => { window.mine = a.address })")
-    )
-    time.sleep(3)
-    ask = {"url": "https://friendbot.stellar.org", "params": {"addr": steel.page.evaluate("mine")}, "timeout": 60}
-    assert any(requests.get(**ask).ok or time.sleep(10) for _ in range(6)), "no free test lumens now"
-    time.sleep(15)
-    steel.says_yes(lambda: press(steel.page, "Use my wallet"), times=2)  # the token, the address
+    steel.page.goto(link)  # this wallet was never used, as that of most suppliers
+    steel.page.wait_for_selector("text=Use my wallet")
+    shown = steel.page.inner_text("main")
+    steel.says_yes(lambda: press(steel.page, "Use my wallet"), times=3)  # it may know this site, the token, the address
+    told = "A new wallet may first say that its funds are insufficient"
+    check("the page prepares Steel Ltd for its wallet's warning", not steel.warned or told in shown, steel.warned)
     steel.page.wait_for_selector("text=You are paid at your own wallet", timeout=120_000)
     check("Steel Ltd said with Varial where it is paid", "link_payee" in steel.shown[-1], steel.shown[-1][:200])
 

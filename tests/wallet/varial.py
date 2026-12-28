@@ -52,6 +52,7 @@ class Person:
         self.context.set_default_timeout(60_000)
         worker = self.context.service_workers or [self.context.wait_for_event("serviceworker")]
         self.home = worker[0].url.rsplit("/", 1)[0] + "/index.html#"
+        self.warned = False  # a wallet that was never used says that its funds are insufficient
         self.shown = []  # what the wallet asked this person, word for word
         self._make_wallet()
         self.page = self.context.new_page()
@@ -78,8 +79,13 @@ class Person:
                 if not turn:
                     press()
             window = opened.value
-            button = window.locator(YES).first
+            button, warned = window.locator(YES).first, window.get_by_text("Got it", exact=True)
             try:
+                button.or_(warned).first.wait_for()
+                window.wait_for_timeout(2000)  # the warning about funds comes a moment later
+                if warned.count():
+                    self.warned = True
+                    warned.click()
                 button.wait_for()
             except Exception as error:
                 raise AssertionError(window.inner_text("body")) from error
