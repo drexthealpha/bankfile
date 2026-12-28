@@ -15,6 +15,9 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "server"), str(ROOT / "server/tests")]
+from helpers import pain  # noqa: E402
+
 PORT = 4387
 SITE = f"http://localhost:{PORT}"
 CHEATS = ("Pay an invoice again", "Change an amount", "Let a thief in", "Approve twice")
@@ -58,6 +61,49 @@ def demo(page):
     return presses
 
 
+def known_suppliers(page):
+    """A company brings its own list in once. Then come the bills: two new suppliers get their links with one press, and
+    another account of a supplier who is paid already needs no link."""
+
+    def go(who, place):
+        page.goto(f"{SITE}/#/demo")
+        page.get_by_role("button", name=f"As {who}").click()
+        page.wait_for_selector("nav")
+        page.goto(f"{SITE}/#/{place}")
+        page.wait_for_timeout(250)
+        settle(page)
+
+    def press(name):
+        page.get_by_role("button", name=name).first.click()
+        page.wait_for_timeout(150)
+        settle(page)
+
+    go("Dora", "orders")
+    page.locator("#several").fill(
+        "Van Dam BV\tpay@vandam.example\t900.00\n0612345678;J. Smit;250,00\nSteel Limited\toffice@steel.example\t500.00"
+    )
+    press("Write them all down")
+    go("Ana", "home")
+    bills = [
+        ("GB82WEST12345698765432", "Van Dam BV", "120.00", "VD-1"),
+        ("BE85735556927306", "J. Smit", "80.00", "S-1"),
+        ("FR1420041010050500013M02606", "Steel Limited", "60.50", "INV-9001"),
+    ]
+    page.locator("input[type=file]").set_input_files(
+        {"name": "known.xml", "mimeType": "text/xml", "buffer": pain(bills, msg="KNOWN")}
+    )
+    press("Hand it in")
+    go("Dora", "orders")
+    press("Make 2 links")
+    page.locator("text=2 links to send").wait_for()
+    bill = page.locator("[data-slot=card]").filter(has_text="FR1420041010050500013M02606")
+    bill.get_by_role("button", name="You pay them already").click()
+    page.wait_for_timeout(150)
+    settle(page)
+    go("Ana", "suppliers")
+    page.locator("text=DE89370400440532013000, FR1420041010050500013M02606").wait_for(timeout=5_000)  # one supplier
+
+
 def main(folder=""):
     faults, seen = [], 0
     with tempfile.TemporaryDirectory() as data, sync_playwright() as playwright:
@@ -84,6 +130,7 @@ def main(folder=""):
                 if not seen:
                     print("the demo ended after", demo(page), "presses, and refused every cheat")
                     look("demo")
+                    known_suppliers(page)
                     kept = page.evaluate("[JSON.stringify(localStorage), sessionStorage.getItem('bankfile-token')]")
                 else:  # the same company in another size, with the keys that the demo made
                     page.goto(SITE)

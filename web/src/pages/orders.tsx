@@ -1,6 +1,6 @@
 // The one check for an account that nobody here has paid before. Who ordered says so first, from what he wrote down when
 // he ordered, and the supplier's private link goes to the contact of that order.
-import { CircleHelpIcon, CopyIcon, MailIcon, NotebookPenIcon, SendIcon, TruckIcon } from "lucide-react"
+import { CircleHelpIcon, CopyIcon, LinkIcon, ListPlusIcon, MailIcon, NotebookPenIcon, SendIcon, TruckIcon } from "lucide-react"
 import { useState } from "react"
 import { Ask, day, Do, money, Notice, Rows, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
@@ -20,6 +20,59 @@ export async function makeLink(me: Me, order: Json, account: string, as = "") {
 }
 export const linkFor = (token: string, code: string) =>
   `${location.href.split("#")[0]}#/supplier/${token}.${code}${window.bankfileAsk ? "" : `?server=${server}`}`
+
+const words = (name = "") => plain(name).toLowerCase()
+/** Rows of a spreadsheet, each with a name, a contact and an amount, in any order of the columns. */
+const readRows = (text: string) =>
+  text
+    .split("\n")
+    .filter((row) => row.trim())
+    .map((row) => {
+      const cells = row.split(/\t|;/).map(plain).filter(Boolean),
+        contact = cells.find((c) => c.includes("@")) ?? cells.find((c) => /^[+0-9 ()/-]{7,}$/.test(c)),
+        sum = cells.find((c) => c !== contact && /^[\d.,' ]+$/.test(c)) ?? "",
+        amount = (/,\d\d?$/.test(sum) ? sum.replace(/[.' ]/g, "").replace(",", ".") : sum.replace(/[,' ]/g, "")).replace(/\.$/, ""),
+        supplier = cells.find((c) => c !== contact && c !== sum)
+      if (!supplier || !contact || !/^\d+(\.\d\d?)?$/.test(amount))
+        throw new Error(`This row needs a name, a contact and an amount: ${plain(row)}`)
+      return { supplier, contact, amount }
+    })
+
+/** The suppliers that a company has already, brought in once from its own list. */
+function Several({ write, done }: { write: (order: Json) => Promise<unknown>; done: () => Promise<unknown> }) {
+  const [text, set] = useState("")
+  return (
+    <Task
+      icon={ListPlusIcon}
+      title="Bring in the suppliers you have"
+      text="Copy three columns from your own list: the name, the e-mail address or telephone number that you use, and the most you order there."
+      action={
+        <Do
+          icon={ListPlusIcon}
+          busy="Writing them down"
+          disabled={!text.trim()}
+          act={async () => {
+            for (const order of readRows(text)) await write(order)
+            await done()
+            set("")
+          }}
+        >
+          Write them all down
+        </Do>
+      }
+    >
+      <textarea
+        id="several"
+        aria-label="One supplier on each row"
+        rows={4}
+        value={text}
+        onChange={(e) => set(e.target.value)}
+        placeholder={"Steel Ltd\toffice@steel.example\t5000.00"}
+        className="w-full rounded-md border bg-transparent px-3 py-2 font-mono text-sm focus-visible:outline-2"
+      />
+    </Task>
+  )
+}
 
 function Send({ order, link }: { order: Json; link: string }) {
   const [copied, copy] = useState(false),
@@ -77,10 +130,13 @@ export function Orders(props: Props) {
       throw new Error(`This is not what you wrote down in this browser. Do not use ${order.contact}. Write the order down again.`)
     const { code } = await makeLink(me, order, account)
     const { token } = await api(`orders/${order.id}/link`, { account }),
-      codes = { ...links, [order.id]: linkFor(token, code) }
+      codes = { ...kept(me.name).codes, [order.id]: linkFor(token, code) }
     keep(me.name, { codes })
     set(codes)
-    await done()
+  }
+  const write = async (said: Json) => {
+    const order = { ...said, supplier: plain(said.supplier), contact: plain(said.contact) }
+    await api("orders", { ...order, signature: await signOrder(me.name, order) })
   }
   return (
     <>
@@ -91,8 +147,33 @@ export function Orders(props: Props) {
           (() => {
             const free = data.mine.filter((o: Json) => !o.account),
               open = data.mine.filter((o: Json) => o.account && links[o.id])
+            const sure = data.bills.flatMap((bill: Json) => {
+              const fits = free.filter(
+                (o: Json) => words(o.supplier) === words(bill.name) && !o.late.includes(bill.id) && !o.known.includes(bill.id),
+              )
+              return fits.length === 1 ? [[fits[0], bill.id]] : []
+            })
             return (
               <>
+                {sure.length > 1 && (
+                  <Task
+                    icon={LinkIcon}
+                    title={`${sure.length} of these bills carry the name of one of your orders`}
+                    text="Make their private links in one go. Each link goes to the contact of your order."
+                    action={
+                      <Do
+                        icon={LinkIcon}
+                        busy="Telling the contract"
+                        act={async () => {
+                          for (const [order, account] of sure) await send(order, account)
+                          await done()
+                        }}
+                      >
+                        Make {sure.length} links
+                      </Do>
+                    }
+                  />
+                )}
                 {data.bills.map((bill: Json) => (
                   <Task
                     key={bill.id}
@@ -111,10 +192,29 @@ export function Orders(props: Props) {
                         o.supplier,
                         money(o.cents),
                         o.contact,
-                        o.late.includes(bill.id) ? (
+                        o.known.includes(bill.id) ? (
+                          <Do
+                            size="sm"
+                            icon={LinkIcon}
+                            act={async () => {
+                              await api(`orders/${o.id}/same`, { account: bill.id })
+                              await done()
+                            }}
+                          >
+                            You pay them already. Pay it there
+                          </Do>
+                        ) : o.late.includes(bill.id) ? (
                           <span className="text-sm">Written down after the bill came, so it does not count.</span>
                         ) : (
-                          <Do size="sm" icon={SendIcon} busy="Telling the contract" act={() => send(o, bill.id)}>
+                          <Do
+                            size="sm"
+                            icon={SendIcon}
+                            busy="Telling the contract"
+                            act={async () => {
+                              await send(o, bill.id)
+                              await done()
+                            }}
+                          >
                             This one
                           </Do>
                         ),
@@ -129,6 +229,24 @@ export function Orders(props: Props) {
                   <Notice kind="todo" title={`${data.waiting} ${data.waiting === 1 ? "bill waits" : "bills wait"} for who ordered`}>
                     Who wrote the order down before the bill came sees the bill here. If nobody did, BankFile does not pay it.
                   </Notice>
+                )}
+                {open.length > 1 && (
+                  <Task
+                    icon={MailIcon}
+                    title={`${open.length} links to send`}
+                    text="Copy them as a table for the mail merge of your mail program: name, contact, link."
+                    action={
+                      <Do
+                        icon={CopyIcon}
+                        variant="outline"
+                        act={() =>
+                          navigator.clipboard.writeText(open.map((o: Json) => [o.supplier, o.contact, links[o.id]].join("\t")).join("\n"))
+                        }
+                      >
+                        Copy the table
+                      </Do>
+                    }
+                  />
                 )}
                 {open.map((o: Json) => (
                   <Send key={o.id} order={o} link={links[o.id]} />
@@ -147,12 +265,12 @@ export function Orders(props: Props) {
                       { name: "contact", label: "Their e-mail address or telephone number", hint: "The one that you ordered with." },
                     ]}
                     send={async (said) => {
-                      const order = { ...said, supplier: plain(said.supplier), contact: plain(said.contact) }
-                      await api("orders", { ...order, signature: await signOrder(me.name, order) })
+                      await write(said)
                       await done()
                     }}
                   />
                 </Task>
+                <Several write={write} done={done} />
                 {data.mine.length > 0 && (
                   <Task icon={TruckIcon} title="Your orders">
                     <Rows
@@ -162,7 +280,7 @@ export function Orders(props: Props) {
                         money(o.cents),
                         o.contact,
                         <>
-                          {day(o.at)} {o.account && <Badge variant="secondary">Link made</Badge>}
+                          {day(o.at)} {o.account && <Badge variant="secondary">Used</Badge>}
                         </>,
                       ])}
                     />

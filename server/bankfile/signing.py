@@ -144,7 +144,7 @@ class Signing(Part):
         signers = list(dict.fromkeys((user["page"], address)))
         if purpose == "vouch":
             order_id, account, code = self._vouch_for(subject)
-            self.orders.usable(user, order_id, account)
+            self.orders.new_supplier(user, order_id, account)
             payee = bytes.fromhex(self.suppliers.get(account)["payee_hash"])
             return self.ledger.draft("vouch", signers, payee=payee, code=code)
         if purpose == "approver_apply":

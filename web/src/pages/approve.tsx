@@ -1,7 +1,7 @@
 // The approver's page: who gets how much, and one button. The list is what this browser worked out, not what it was told.
 import { CheckCheckIcon, CoffeeIcon, FileTextIcon, XIcon } from "lucide-react"
 import { useEffect, useState } from "react"
-import { checkedBy, Do, List, money, Notice, Sign, Task, Title, useServer, Waiting } from "@/components/parts"
+import { checkedBy, Do, List, money, Notice, Rows, Sign, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { prepare, type Checked, type Me } from "@/lib/keys"
@@ -54,7 +54,12 @@ function Batch({ batch, me, currency, done }: { batch: Json; me: Me; currency: s
             />
           </>
         }
-      />
+      >
+        <Rows
+          heads={["Supplier", "Invoice", "Amount"]}
+          rows={file.lines.filter((l: Json) => l.batch_id === batch.id).map((l: Json) => [l.name, l.reference, money(l.cents)])}
+        />
+      </Task>
     )
   if (!checked || "failed" in checked)
     return (

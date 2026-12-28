@@ -478,6 +478,8 @@ def test_only_an_approver_with_a_reason_releases_a_possible_repeat(service, peop
         ("Steel Ltd", "250.00", "INV-7", True),  # a thief changed the bank account
         ("STEEL LTD.", "990.00", "Invoice no. inv-7", True),  # and the amount, and how the number is written
         ("Thief", "250.00", "INV-7", True),
+        ("Steel Limited", "251.00", "INV-7", True),  # the name and the amount both differ a little
+        ("Thief", "260.00", "INV-7", True),
         ("Bolt SA", "90.00", "INV-7", False),  # two suppliers may count their invoices in the same way
         ("Steel Ltd", "250.00", "INV-8", False),
     ],
@@ -492,6 +494,12 @@ def test_a_paid_invoice_is_held_when_it_comes_with_another_bank_account(service,
     if held:
         assert "at another bank account" in line["reason"] and "INV-7 was paid" in line["reason"]
         assert service.ledger.paid(bytes.fromhex(line["key"])).count == 0
+
+
+def test_a_number_that_differs_in_zeros_only_is_held(service, people):
+    people.pay_file(pain([(STEEL, "Steel", "70.00", "INV-0779")]))
+    file_id = service.files.upload("ana", "b.xml", pain([(STEEL, "Steel", "70.50", "INV-779")], msg="M2"))
+    assert people.states(file_id) == [("held", "doubt")]
 
 
 def test_expected_equal_payments_such_as_rent_pass_for_that_supplier_and_amount(service, people):

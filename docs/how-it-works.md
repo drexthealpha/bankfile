@@ -24,7 +24,7 @@ flowchart LR
 
 The contract enforces these, even against our own server:
 
-1. **An invoice is paid once.** Each invoice gets a code made from the company, the supplier and the invoice number. Capital letters, spaces and signs do not matter: `INV-2026/0417` and `inv 2026 0417` give the same code. The file's name, the order of lines and the amount are not in the code, so a remade file changes nothing.
+1. **An invoice is paid once.** Each invoice gets a code made from the company, the supplier and the invoice number. Capital letters, spaces and signs do not matter: `INV-2026/0417` and `inv 2026 0417` give the same code. The file's name, the order of lines and the amount are not in the code, so a remade file changes nothing. A supplier has one code for all its bank accounts. The server keeps that list of accounts, see below.
 2. **Paying an invoice again needs a second person**, who signs for that invoice and that amount.
 3. **No invoice number, no payment.** One payment for several invoices marks each of them as paid.
 4. **Approvals are for an exact list.** If an amount, supplier, address or invoice changes afterwards, that line is refused.
@@ -49,7 +49,11 @@ It may be a new supplier, a changed account, a lost one, or a thief. All go the 
 3. The page makes a link with a secret code, for the contact of the order. The contract learns the other half of the code.
 4. The supplier opens the link, chooses a wallet and signs. The contract accepts only an address that is signed with the code.
 
-An order that was written down after the bill came, or after another unpaid bill with nearly the same name, may be the thief's own story, also when several colleagues repeat it. It opens no account. The bill stays on hold, and an honest one is paid at the bank as before. So write down your new suppliers before you hand in the first file.
+An order that was written down after the bill came, or after another unpaid bill with nearly the same name, may be the thief's own story, also when several colleagues repeat it. It opens no account. The server checks this rule, because only the server knows when a bill came. The contract demands the rest: a colleague signs, and only the holder of the link says where to pay. The bill stays on hold, and an honest one is paid at the bank as before.
+
+**Suppliers you have already** come in with one press: on the page Orders, paste three columns of your own list before the first file. When their bills come, one press makes all links, as a table for the mail merge of your mail program.
+
+**One supplier with two accounts.** When the contact of the order is paid already under a name that is alike, no link is made. The new account joins that supplier, so its paid invoices stay paid, and the money goes where the supplier said before. When the contact differs, the same invoice number is held if the name is alike or the amounts differ by a tenth or less. The reason names the earlier payment, and an approver decides.
 
 ## Money that comes in
 

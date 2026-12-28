@@ -195,18 +195,19 @@ export function Ask({
   )
 }
 
-const states: Record<string, [string, LucideIcon, React.ComponentProps<typeof Badge>["variant"]]> = {
+const amber = "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+const states: Record<string, [string, LucideIcon, React.ComponentProps<typeof Badge>["variant"], string?]> = {
   ready: ["Ready", CheckCircle2Icon, "secondary"],
-  held: ["Held", HandIcon, "outline"],
-  refused: ["Refused", XCircleIcon, "outline"],
+  held: ["Held", HandIcon, "outline", amber],
+  refused: ["Refused", XCircleIcon, "outline", "text-destructive"],
   batched: ["Waits for approval", ClockIcon, "secondary"],
   sending: ["Being paid", LoaderIcon, "secondary"],
   paid: ["Paid", CheckCircle2Icon, "default"],
 }
 export function State({ of }: { of: string }) {
-  const [words, Icon, variant] = states[of]
+  const [words, Icon, variant, color] = states[of]
   return (
-    <Badge variant={variant}>
+    <Badge variant={variant} className={color}>
       <Icon aria-hidden />
       {words}
     </Badge>
@@ -236,7 +237,10 @@ export function Rows({ heads, rows }: { heads: string[]; rows: ReactNode[][] }) 
         {rows.map((row, i) => (
           <TableRow key={i} className="max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:py-2">
             {row.map((cell, n) => (
-              <TableCell key={n} className="align-top break-words whitespace-normal max-md:p-1">
+              <TableCell
+                key={n}
+                className={`align-top break-words whitespace-normal max-md:p-1 ${typeof cell === "string" && cell.length > 18 ? "max-md:col-span-2" : ""}`}
+              >
                 <span className="block text-xs text-muted-foreground md:hidden">{heads[n]}</span>
                 {cell}
               </TableCell>

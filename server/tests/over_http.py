@@ -113,12 +113,10 @@ class Browser:
     def orders(self, supplier="Steel Ltd", amount="5000.00", contact="office@steel.example"):
         return self.post("orders", supplier=supplier, amount=amount, contact=contact)["id"]
 
-    def sends_link(
-        self, account, supplier="Steel Ltd", amount="5000.00", contact="office@steel.example", order=None, wrote=None
-    ):
+    def sends_link(self, account, supplier="Steel Ltd", amount="5000.00", contact="", order=None, wrote=None):
         """Says who ordered. `order`: written down earlier. `wrote`: what a test does with a new one, such as making it
         older."""
-        order = order or self.orders(supplier, amount, contact)
+        order = order or self.orders(supplier, amount, contact or f"{account.lower()}@supplier.example")
         code = Keypair.random()
         if wrote:
             wrote(order)

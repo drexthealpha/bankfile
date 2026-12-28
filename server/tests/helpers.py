@@ -111,7 +111,8 @@ class People:
 
     def enrol(self, account, by="carla", key=None):
         key = key or Keypair.random()
-        self.supplier_says(account, self.sends_link(account, by), key)
+        order = self.order(by, contact=f"{account.lower()}@supplier.example")
+        self.supplier_says(account, self.sends_link(account, by, order), key)
         return key
 
     def pay_file(self, data, approvers=("ben",), name="run.xml"):

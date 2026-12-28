@@ -19,6 +19,7 @@ def add_suppliers(app, service, needs, pages):
         unknown = service.orders.unknown_accounts()
         for order in mine:
             order["late"] = [s["id"] for s in unknown if service.orders.written_later(order, s["id"])]
+            order["known"] = [s["id"] for s in unknown if service.orders.known(order, s["id"])]
         return {
             "mine": mine,
             "bills": rows(unknown) if free else [],
@@ -40,6 +41,19 @@ def add_suppliers(app, service, needs, pages):
         if not vouch or vouch.by != (g.user["address"] or g.user["page"]):
             raise Problem("Sign first that you ordered from this supplier.")
         return {"token": service.orders.make_link(g.user, order_id, account)}
+
+    @app.post("/api/orders/<int:order_id>/same")
+    @needs()
+    def same(order_id):
+        """This account is one more of a supplier whom the company pays already. The money goes where that supplier said, so
+        it does not matter when the order was written down."""
+        account = str(request.get_json().get("account", ""))
+        known = service.orders.known(service.orders.own(g.user, order_id, account), account)
+        if not known:
+            raise Problem("Nobody here pays the contact of this order yet.")
+        service.supplier_page.attach_account(g.user["name"], account, known)
+        store.run("UPDATE orders SET account=? WHERE id=?", known, order_id)
+        return {}
 
     @app.get("/api/suppliers")
     @needs()

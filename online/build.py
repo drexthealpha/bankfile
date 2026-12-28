@@ -30,6 +30,14 @@ requests-sse typing-extensions typing-inspection urllib3 werkzeug xdrlib3""".spl
 FOR = [f"--platform={one}" for one in ("pyemscripten_2026_0_wasm32", "any")]
 
 
+def fetched(url):
+    """Some hosts refuse the name that Python gives itself."""
+    with urllib.request.urlopen(
+        urllib.request.Request(url, headers={"User-Agent": "bankfile-build"}), timeout=300
+    ) as answer:
+        return answer.read()
+
+
 def right(name, content, digest):
     if hashlib.sha256(content).hexdigest() != digest:
         sys.exit(f"{name} is not the file that it should be.")
@@ -38,8 +46,7 @@ def right(name, content, digest):
 
 def python_for_browsers(folder):
     folder.mkdir(exist_ok=True)
-    with urllib.request.urlopen(CORE_FROM, timeout=300) as answer:
-        core = tarfile.open(fileobj=io.BytesIO(right("Pyodide", answer.read(), CORE_SHA256)))
+    core = tarfile.open(fileobj=io.BytesIO(right("Pyodide", fetched(CORE_FROM), CORE_SHA256)))
     for name in (*CORE, "pyodide-lock.json"):
         (folder / name).write_bytes(core.extractfile(f"package/{name}").read())
     lock = right("The lock", (folder / "pyodide-lock.json").read_bytes(), LOCK_SHA256)
@@ -47,8 +54,7 @@ def python_for_browsers(folder):
         part = json.loads(lock)["packages"][name]
         path = folder / part["file_name"]
         if not path.exists():
-            with urllib.request.urlopen(NOT_ON_PYPI + path.name, timeout=300) as answer:
-                path.write_bytes(answer.read())
+            path.write_bytes(fetched(NOT_ON_PYPI + path.name))
         right(path.name, path.read_bytes(), part["sha256"])
 
 

@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from . import rules
 from .core import DAY, Part, ask_ledger
+from .orders import alike
 from .store import now, record_paid
 
 SAME_AMOUNT_DAYS = 90
@@ -233,7 +234,10 @@ class Judging(Part):
             when = f"paid {other['at'][:10]}" if other["at"] else "not paid yet"
             if theirs & own:
                 continue  # the same key; the ledger's record decides
-            if theirs & hidden or own & rules.references_in(other["original_text"]):
+            zeros = {re.sub(r"(?<!\d)0+(?=\d)", "", n) for n in own} & {
+                re.sub(r"(?<!\d)0+(?=\d)", "", n) for n in theirs
+            }
+            if zeros or theirs & hidden or own & rules.references_in(other["original_text"]):
                 for shared in theirs & hidden:
                     doubts.pop(f"ledger:{shared}", None)
                 doubts[f"line:{other['id']}"] = f"This text and the payment {name}, {when}, name the same number."
@@ -257,9 +261,10 @@ class Judging(Part):
         return {k: v for k, v in doubts.items() if k not in json.loads(line["cleared"])}
 
     def _paid_elsewhere(self, line, supplier, numbers):
-        """The same invoice number under another bank account, for the same name or the same amount. For the ledger that is
-        another supplier, so the contract cannot see it: a thief who changes the bank account would be paid a second time."""
-        doubts, name = {}, rules.normal_reference(line["name"])
+        """The same invoice number under another bank account, for a name that is alike or nearly the same amount. For the
+        ledger that is another supplier, so the contract cannot see it. Two companies that both have an invoice 1001 stay
+        apart: other names and other amounts."""
+        doubts = {}
         if line["salary"]:
             return doubts  # everybody's salary for September has the same text
         for other in self.store.all(
@@ -271,8 +276,8 @@ class Judging(Part):
             line["number"],
             line["id"],
         ):
-            same_name = name and rules.normal_reference(other["name"]) == name
-            if self._own_references(other) & numbers and (same_name or other["cents"] == line["cents"]):
+            near = abs(other["cents"] - line["cents"]) * 10 <= max(other["cents"], line["cents"])
+            if self._own_references(other) & numbers and (near or alike(other["name"], line["name"])):
                 when = f"was paid {other['at'][:10]}" if other["at"] else "is waiting to be paid"
                 doubts[f"line:{other['id']}"] = (
                     f"{other['reference']} {when} to {other['name']} at another bank account. "

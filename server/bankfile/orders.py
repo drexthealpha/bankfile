@@ -73,20 +73,49 @@ class Orders(Part):
         )
         return any(b["id"] == account or b["state"] != "linked" and alike(b["name"], order["supplier"]) for b in before)
 
-    def usable(self, user, order_id, account):
-        """The order that this person may use for this account now."""
+    def own(self, user, order_id, account):
+        """The order, when this person wrote it and it stands for no other account."""
         order = self._order(order_id)
         if order["who"] != user["name"]:
             raise Problem("Only the colleague who ordered can say this.")
         if order["account"] and order["account"] != account:
             raise Problem("This order belongs to another account already.")
+        return order
+
+    def usable(self, user, order_id, account):
+        """The order that may let this account in now."""
+        order = self.own(user, order_id, account)
         if self.written_later(order, account):
             raise Problem("You wrote this order down after the bill came, so BankFile does not pay this bill.")
         return order
 
+    def new_supplier(self, user, order_id, account):
+        """A usable order from somebody whom the company does not pay yet. A supplier it pays already keeps one identity, so
+        the contract knows the invoices of all accounts of that supplier."""
+        order = self.usable(user, order_id, account)
+        if self.known(order, account):
+            raise Problem(
+                "The company pays this supplier already. Say that the account is theirs, and no link is needed."
+            )
+        return order
+
+    def known(self, order, account):
+        """The supplier whom the company pays already at the contact of this order, under a name that is alike, or None.
+        This bill then only names another bank account of the same supplier."""
+        for other in self.store.all(
+            "SELECT s.id, o.supplier, o.contact FROM orders o JOIN suppliers s ON s.id=o.account"
+            " WHERE s.state='linked' AND s.id<>? ORDER BY s.id",
+            account,
+        ):
+            if contact_of(other["contact"]) == contact_of(order["contact"]) and alike(
+                other["supplier"], order["supplier"]
+            ):
+                return other["id"]
+        return None
+
     def make_link(self, user, order_id, account):
         """The contract knows now who ordered. Returns the code that opens the supplier's private page."""
-        order = self.usable(user, order_id, account)
+        order = self.new_supplier(user, order_id, account)
         self.store.run("UPDATE orders SET account=? WHERE id=?", account, order_id)
         return self.suppliers.invite(user, account, order)
 

@@ -68,6 +68,7 @@ key        = HMAC-SHA256(salt, LP("key") || LP(company) || LP(supplier id) || LP
 * `invoice` is uppercased, then reduced to A-Z and 0-9. **If nothing is left, hold the line.** As a second guard send 32 zero bytes as the key: the contract refuses it (`NoReference`). The contract cannot see whether a real key came from an empty reference.
 * **The salt must never change and must be backed up.** With another salt an old invoice looks new and can be paid again.
 * The contract treats both values as opaque.
+* **So "paid once" counts for each `supplier id`, not for each company in the world.** A server that gives one supplier two ids can pay the same invoice under both, and the contract cannot see it. Give a supplier one id for life. BankFile uses the first bank account as the id, joins later accounts of the same supplier to it (`known` in `server/bankfile/orders.py`), and holds a line whose invoice number is known under another id when the name or the amount is close (`_paid_elsewhere` in `server/bankfile/judging.py`).
 
 ## Batch root
 
