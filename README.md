@@ -51,7 +51,7 @@ Paid 3 to 5 seconds after signing. Three invoices: about 0.15 real lumens ([work
 | A paid invoice ends at the supplier's bank | `python tests/passkey/run.py CHROME DIR bank` ([more](docs/how-it-works.md#from-coins-to-cash-or-a-bank)) |
 | Two fingerprints approve, a thief's page gets none | `python tests/passkey/approvers.py` ([its payment](https://stellar.expert/explorer/testnet/tx/94ff7e38473b4bd3e1a6e4b4bd62e20510a4cf345e4d0277ca94c0e67111a5f6)) |
 | These links match this code | `python3 docs/check_claims.py --ledger` |
-| 334 server tests, 86 contract tests | `./start.sh test`, and `cd contract && cargo test` |
+| 339 server tests, 86 contract tests | `./start.sh test`, and `cd contract && cargo test` |
 | 82 attacks fail in practice mode, 27 of them also on the test network | [tests/attack](tests/attack/README.md) |
 | Two real accounting systems close their invoices | [tests/accounting](tests/accounting/README.md) |
 

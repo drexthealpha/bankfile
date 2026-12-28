@@ -49,9 +49,10 @@ def same_number(text: str) -> str:
 
 def nearly(one: str, other: str) -> bool:
     """Whether two invoice numbers may be one, written by hand twice: "INV-2026/0417" and "417", "INV-26/417", "0417/2026"
-    or "SINV-2026/417". A year may be missing or short, zeros and order do not count, and letters may be left out."""
-    letters = [re.sub(r"[^A-Z]", "", text.upper()) for text in (one, other)]
-    numbers = [sorted(map(int, re.findall(r"[0-9]+", text))) for text in (one, other)]
+    or "SINV-2026/417". A year may be missing or short, zeros and order do not count, letters may be left out, and
+    words such as INV, RG and BILL are one."""
+    letters = [re.sub(rf"^(?:{IN_FRONT})+", "", re.sub(r"[^A-Z]", "", t.upper())) for t in (one, other)]
+    numbers = [sorted(map(int, re.findall(r"(?<![0-9])20[0-9]{2}(?=[0-9]{2})|[0-9]+", t))) for t in (one, other)]
     years = [{n for n in found if 2000 <= n < 2100} for found in numbers]
     rest = [
         [n for n in found if n not in mine and n + 2000 not in others]
