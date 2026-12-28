@@ -125,15 +125,188 @@ function Send({ order, link = "", again }: { order: Json; link?: string; again: 
   )
 }
 
+type Work = { data: Json; currency: string; send: (order: Json, account: string) => Promise<void>; done: () => Promise<unknown> }
+
+/** Orders that may be the one of this bill. */
+const fitting = (data: Json, bill: Json): Json[] =>
+  data.mine.filter((o: Json) => o.known.includes(bill.id) || ((!o.account || o.account === bill.id) && !o.late.includes(bill.id)))
+/** [order, account] for each bill that carries the name of exactly one free order. */
+function sure(data: Json): [Json, string][] {
+  const free = data.mine.filter((o: Json) => !o.account)
+  const named = data.bills.flatMap((bill: Json) => {
+    const fits = free.filter((o: Json) => words(o.supplier) === words(bill.name) && !o.late.includes(bill.id) && !o.known.includes(bill.id))
+    return fits.length === 1 ? [[fits[0], bill.id]] : []
+  })
+  return named.filter(([one]: Json[]) => named.filter(([other]: Json[]) => one === other).length === 1)
+}
+
+function ManyLinks({ data, send, done }: Work) {
+  const pairs = sure(data)
+  if (pairs.length < 2) return null
+  return (
+    <Task
+      icon={LinkIcon}
+      title={`${pairs.length} of these bills carry the name of one of your orders`}
+      text="Make their private links in one go. Each link goes to the contact of your order."
+      action={
+        <Do
+          icon={LinkIcon}
+          busy="Telling the contract"
+          act={async () => {
+            try {
+              for (const [order, account] of pairs) await send(order, account)
+            } finally {
+              await done()
+            }
+          }}
+        >
+          Make {pairs.length} links
+        </Do>
+      }
+    />
+  )
+}
+
+function Bill({ bill, data, currency, send, done }: Work & { bill: Json }) {
+  const orders = fitting(data, bill)
+  const choose = (order: Json) =>
+    order.known.includes(bill.id) ? (
+      <Do
+        size="sm"
+        icon={LinkIcon}
+        act={async () => {
+          await api(`orders/${order.id}/same`, { account: bill.id })
+          await done()
+        }}
+      >
+        You pay them already. Pay it there
+      </Do>
+    ) : (
+      <Do
+        size="sm"
+        icon={SendIcon}
+        busy="Telling the contract"
+        act={async () => {
+          await send(order, bill.id)
+          await done()
+        }}
+      >
+        This one
+      </Do>
+    )
+  return (
+    <Task
+      icon={CircleHelpIcon}
+      title="Which of your orders is this bill for?"
+      text={
+        <>
+          {bill.name || "Somebody"} asks for {currency} {money(bill.cents)} at account {bill.id}, invoice{" "}
+          {bill.reference || "without a number"}. Nobody here has paid that account before.
+        </>
+      }
+    >
+      {orders.length > 0 && (
+        <Rows
+          heads={["You ordered from", "Up to", "Contact", ""]}
+          rows={orders.map((o) => [o.supplier, money(o.cents), o.contact, choose(o)])}
+        />
+      )}
+      <p className="text-sm text-muted-foreground">
+        {orders.length ? "None of them? Then" : "You wrote none down before this bill came, so"} BankFile does not pay it. Call the
+        supplier, on a number that you had before, and pay it at your bank.
+      </p>
+    </Task>
+  )
+}
+
+function LinksToSend({ links, data, send, done }: Work & { links: Record<string, string> }) {
+  const open = data.mine.filter((o: Json) => o.asked)
+  const table = () => open.map((o: Json) => [o.supplier, o.contact, links[o.id] ?? ""].join("\t")).join("\n")
+  return (
+    <>
+      {open.filter((o: Json) => links[o.id]).length > 1 && (
+        <Task
+          icon={MailIcon}
+          title={`${open.length} links to send`}
+          text="Copy them as a table for the mail merge of your mail program: name, contact, link."
+          action={
+            <Do icon={CopyIcon} variant="outline" act={() => navigator.clipboard.writeText(table())}>
+              Copy the table
+            </Do>
+          }
+        />
+      )}
+      {open.map((o: Json) => (
+        <Send
+          key={o.id}
+          order={o}
+          link={links[o.id]}
+          again={async () => {
+            await send(o, o.account)
+            await done()
+          }}
+        />
+      ))}
+    </>
+  )
+}
+
+function WriteDown({
+  currency,
+  write,
+  done,
+}: {
+  currency: string
+  write: (order: Json) => Promise<unknown>
+  done: () => Promise<unknown>
+}) {
+  return (
+    <Task
+      icon={NotebookPenIcon}
+      title="Write an order down"
+      text="When you order somewhere for the first time, and before the bill comes. It takes a moment, and later nobody can pass off a bill or a new account as your supplier's."
+    >
+      <Ask
+        icon={NotebookPenIcon}
+        label="Write it down"
+        fields={[
+          { name: "supplier", label: "From whom" },
+          { name: "amount", label: `For how much at most, in ${currency}`, mode: "decimal" },
+          { name: "contact", label: "Their e-mail address or telephone number", hint: "The one that you ordered with." },
+        ]}
+        send={async (said) => {
+          await write(said)
+          await done()
+        }}
+      />
+    </Task>
+  )
+}
+
+const Written = ({ orders }: { orders: Json[] }) => (
+  <Task icon={TruckIcon} title="Your orders">
+    <Rows
+      heads={["From", "Up to", "Contact", "Written down"]}
+      rows={orders.map((o) => [
+        o.supplier,
+        money(o.cents),
+        o.contact,
+        <>
+          {day(o.at)} {o.account && <Badge variant="secondary">Used</Badge>}
+        </>,
+      ])}
+    />
+  </Task>
+)
+
 export function Orders(props: Props) {
   const { home, about, reload } = props,
-    me: Me = home.me
+    me: Me = home.me,
+    currency = about.currency
   const [data, again] = useServer("orders", 20),
     [links, set] = useState(kept(me.name).codes ?? {})
   useEffect(() => data?.bills?.forEach((bill: Json) => firstSeen(me.name, bill.id)), [data, me.name])
-  const done = async () => {
-    await Promise.all([again(), reload()])
-  }
+  const done = () => Promise.all([again(), reload()])
   const send = async (order: Json, account: string) => {
     if (!(await isMyOrder(me.name, order)))
       throw new Error(`This is not what you wrote down in this browser. Do not use ${order.contact}. Write the order down again.`)
@@ -149,176 +322,29 @@ export function Orders(props: Props) {
     const order = { ...said, supplier: plain(said.supplier), contact: plain(said.contact) }
     await api("orders", { ...order, signature: await signOrder(me.name, order) })
   }
+  const work = { data, currency, send, done }
   return (
     <>
       <Title icon={NotebookPenIcon}>Orders</Title>
       <MyKeys {...props} />
       <Waiting data={data}>
-        {data?.mine &&
-          (() => {
-            const free = data.mine.filter((o: Json) => !o.account),
-              open = data.mine.filter((o: Json) => o.asked)
-            const named = data.bills.flatMap((bill: Json) => {
-              const fits = free.filter(
-                (o: Json) => words(o.supplier) === words(bill.name) && !o.late.includes(bill.id) && !o.known.includes(bill.id),
-              )
-              return fits.length === 1 ? [[fits[0], bill.id]] : []
-            })
-            const sure = named.filter(([one]: Json[]) => named.filter(([other]: Json[]) => one === other).length === 1)
-            const fitting = (bill: Json) =>
-              data.mine.filter(
-                (o: Json) => o.known.includes(bill.id) || ((!o.account || o.account === bill.id) && !o.late.includes(bill.id)),
-              )
-            return (
-              <>
-                {sure.length > 1 && (
-                  <Task
-                    icon={LinkIcon}
-                    title={`${sure.length} of these bills carry the name of one of your orders`}
-                    text="Make their private links in one go. Each link goes to the contact of your order."
-                    action={
-                      <Do
-                        icon={LinkIcon}
-                        busy="Telling the contract"
-                        act={async () => {
-                          try {
-                            for (const [order, account] of sure) await send(order, account)
-                          } finally {
-                            await done()
-                          }
-                        }}
-                      >
-                        Make {sure.length} links
-                      </Do>
-                    }
-                  />
-                )}
-                {data.bills.map((bill: Json) => (
-                  <Task
-                    key={bill.id}
-                    icon={CircleHelpIcon}
-                    title={`Which of your orders is this bill for?`}
-                    text={
-                      <>
-                        {bill.name || "Somebody"} asks for {about.currency} {money(bill.cents)} at account {bill.id}, invoice{" "}
-                        {bill.reference || "without a number"}. Nobody here has paid that account before.
-                      </>
-                    }
-                  >
-                    {fitting(bill).length > 0 && (
-                      <Rows
-                        heads={["You ordered from", "Up to", "Contact", ""]}
-                        rows={fitting(bill).map((o: Json) => [
-                          o.supplier,
-                          money(o.cents),
-                          o.contact,
-                          o.known.includes(bill.id) ? (
-                            <Do
-                              size="sm"
-                              icon={LinkIcon}
-                              act={async () => {
-                                await api(`orders/${o.id}/same`, { account: bill.id })
-                                await done()
-                              }}
-                            >
-                              You pay them already. Pay it there
-                            </Do>
-                          ) : (
-                            <Do
-                              size="sm"
-                              icon={SendIcon}
-                              busy="Telling the contract"
-                              act={async () => {
-                                await send(o, bill.id)
-                                await done()
-                              }}
-                            >
-                              This one
-                            </Do>
-                          ),
-                        ])}
-                      />
-                    )}
-                    <p className="text-sm text-muted-foreground">
-                      {fitting(bill).length ? "None of them? Then" : "You wrote none down before this bill came, so"} BankFile does not pay
-                      it. Call the supplier, on a number that you had before, and pay it at your bank.
-                    </p>
-                  </Task>
-                ))}
-                {data.waiting > 0 && !data.bills.length && (
-                  <Notice kind="todo" title={`${data.waiting} ${data.waiting === 1 ? "bill waits" : "bills wait"} for who ordered`}>
-                    Who wrote the order down before the bill came sees the bill here. If nobody did, BankFile does not pay it.
-                  </Notice>
-                )}
-                {open.filter((o: Json) => links[o.id]).length > 1 && (
-                  <Task
-                    icon={MailIcon}
-                    title={`${open.length} links to send`}
-                    text="Copy them as a table for the mail merge of your mail program: name, contact, link."
-                    action={
-                      <Do
-                        icon={CopyIcon}
-                        variant="outline"
-                        act={() =>
-                          navigator.clipboard.writeText(
-                            open.map((o: Json) => [o.supplier, o.contact, links[o.id] ?? ""].join("\t")).join("\n"),
-                          )
-                        }
-                      >
-                        Copy the table
-                      </Do>
-                    }
-                  />
-                )}
-                {open.map((o: Json) => (
-                  <Send
-                    key={o.id}
-                    order={o}
-                    link={links[o.id]}
-                    again={async () => {
-                      await send(o, o.account)
-                      await done()
-                    }}
-                  />
-                ))}
-                <Task
-                  icon={NotebookPenIcon}
-                  title="Write an order down"
-                  text="When you order somewhere for the first time, and before the bill comes. It takes a moment, and later nobody can pass off a bill or a new account as your supplier's."
-                >
-                  <Ask
-                    icon={NotebookPenIcon}
-                    label="Write it down"
-                    fields={[
-                      { name: "supplier", label: "From whom" },
-                      { name: "amount", label: `For how much at most, in ${about.currency}`, mode: "decimal" },
-                      { name: "contact", label: "Their e-mail address or telephone number", hint: "The one that you ordered with." },
-                    ]}
-                    send={async (said) => {
-                      await write(said)
-                      await done()
-                    }}
-                  />
-                </Task>
-                <Several mine={data.mine} write={write} done={done} />
-                {data.mine.length > 0 && (
-                  <Task icon={TruckIcon} title="Your orders">
-                    <Rows
-                      heads={["From", "Up to", "Contact", "Written down"]}
-                      rows={data.mine.map((o: Json) => [
-                        o.supplier,
-                        money(o.cents),
-                        o.contact,
-                        <>
-                          {day(o.at)} {o.account && <Badge variant="secondary">Used</Badge>}
-                        </>,
-                      ])}
-                    />
-                  </Task>
-                )}
-              </>
-            )
-          })()}
+        {data?.mine && (
+          <>
+            <ManyLinks {...work} />
+            {data.bills.map((bill: Json) => (
+              <Bill key={bill.id} bill={bill} {...work} />
+            ))}
+            {data.waiting > 0 && !data.bills.length && (
+              <Notice kind="todo" title={`${data.waiting} ${data.waiting === 1 ? "bill waits" : "bills wait"} for who ordered`}>
+                Who wrote the order down before the bill came sees the bill here. If nobody did, BankFile does not pay it.
+              </Notice>
+            )}
+            <LinksToSend links={links} {...work} />
+            <WriteDown currency={currency} write={write} done={done} />
+            <Several mine={data.mine} write={write} done={done} />
+            {data.mine.length > 0 && <Written orders={data.mine} />}
+          </>
+        )}
       </Waiting>
     </>
   )

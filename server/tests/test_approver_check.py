@@ -103,6 +103,19 @@ def test_a_server_that_shows_another_list_gets_no_signature(office, lie, words):
     assert words in browser(request, "approve", me, chain=chain)["refused"]
 
 
+def test_the_browser_remembers_what_it_signed_when_the_server_keeps_silent(office):
+    people, batch, chain, me = office
+    first = browser(asked(people, subject=batch), "approve", me, chain=chain)["ok"]
+    assert [line["looks"] for line in first["lines"]] == ["", "", ""]
+    known = first["known"] | {"signed": {STEEL: ["RG-2026/417"], BOLT: ["88"]}}
+    again = browser(asked(people, subject=batch), "approve", me, known=known, chain=chain)["ok"]
+    assert [line["looks"] for line in again["lines"]] == ["RG-2026/417", "88", ""]
+    assert again["known"]["signed"][STEEL] == ["RG-2026/417", "INV-2026/0417", "INV-8"]
+    people.signs("ben", "approve", batch)
+    taken = browser(asked(people, "cancel", batch), "cancel", me, known=again["known"], chain=chain)["ok"]
+    assert taken["known"]["signed"][STEEL] == ["RG-2026/417"]  # nothing was paid, so its numbers are free again
+
+
 def test_a_server_that_asks_to_sign_another_list_gets_no_signature(office):
     """The list on the screen is the true one, the request belongs to a batch with a larger payment."""
     people, batch, chain, me = office

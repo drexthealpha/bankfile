@@ -17,7 +17,8 @@
   const EMPTY = ["", "NOTPROVIDED", "NOTSPECIFIED", "NONE", "NA", "NULL", "UNKNOWN"];
 
   // Words that some people write before the number and others leave out.
-  const IN_FRONT = /^(?:INVOICE|INV|BILL|RECHNUNG|RG|FACTURE|FACTURA|FATTURA|FATURA|FACTUUR|FAKTUUR|FAKTURA|NUMBER|NUMMER|NUM|NO|NR|REF)+(?=[0-9])/;
+  const IN_FRONT = "^(?:INVOICE|INV|BILL|RECHNUNG|RG|FACTURE|FACTURA|FATTURA|FATURA|FACTUUR|FAKTUUR|FAKTURA|NUMBER|NUMMER|NUM|NO|NR|REF)+";
+  const BEFORE_NUMBER = new RegExp(IN_FRONT + "(?=[0-9])"), BEFORE_LETTERS = new RegExp(IN_FRONT);
 
   // ---- bytes ----
   const text = (s) => new TextEncoder().encode(s);
@@ -43,7 +44,17 @@
   };
   const payeeHash = (company, account) => keyedHash(company.salt, "payee", company.id, account);
   /** What stays the same however an invoice number is written: INV-2026/0417 and 2026/0417 are one invoice. */
-  const sameNumber = (plain) => plain.replace(IN_FRONT, "").replace(/O/g, "0").replace(/[IL]/g, "1").replace(/^0+(?=.)/, "");
+  const sameNumber = (plain) => plain.replace(BEFORE_NUMBER, "").replace(/O/g, "0").replace(/[IL]/g, "1").replace(/^0+(?=.)/, "");
+  /** Whether two invoice numbers may be one, written twice by hand: INV-2026/0417 and RG-2026/417. As in server/bankfile/rules.py. */
+  const nearly = (one, other) => {
+    const letters = [one, other].map((t) => t.toUpperCase().replace(/[^A-Z]/g, "").replace(BEFORE_LETTERS, ""));
+    const numbers = [one, other].map((t) => (t.match(/(?<![0-9])20[0-9]{2}(?=[0-9]{2})|[0-9]+/g) || []).map((n) => n.replace(/^0+(?=.)/, "")));
+    const years = numbers.map((found) => found.filter((n) => /^20[0-9]{2}$/.test(n)));
+    const rest = numbers.map((found, i) =>
+      found.filter((n) => !years[i].includes(n) && !(n.length < 3 && years[1 - i].includes(String(+n + 2000)))).sort().join());
+    const alike = [...new Set(years[0])].sort().join() === [...new Set(years[1])].sort().join() || !years[0].length || !years[1].length;
+    return !!rest[0] && rest[0] === rest[1] && alike && (letters[1].includes(letters[0]) || letters[0].includes(letters[1]));
+  };
   const invoiceKey = (company, account, invoice) => {
     const plain = invoice.toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (EMPTY.includes(plain)) stop("A line has no invoice number.");
@@ -196,9 +207,17 @@
     if (call.expires) facts.push(["Ends", new Date(Number(call.expires) * 1000).toLocaleString()]);
     if (call.root) facts.push(["Batch code", call.root]);
     facts.push(["Contract", call.contract]);
-    const names = { ...known.names };
+    // What this browser signed before is remembered here, so a server that keeps silent about it does not help a thief.
+    const names = { ...known.names }, signed = { ...known.signed }, seen = (l) => known.signed?.[l.account] || [];
+    const alike = (a, b) => nearly(a, b) || sameNumber(a.toUpperCase().replace(/[^A-Z0-9]/g, "")) === sameNumber(b.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+    const shown = lines.map((l) => ({ ...l, looks: purpose === "approve" && l.seq === 1 ? seen(l).find((n) => l.invoices.some((i) => alike(n, i))) || "" : "" }));
+    for (const l of lines) {
+      const others = (signed[l.account] || []).filter((n) => !l.invoices.includes(n));
+      if (purpose === "approve") signed[l.account] = [...others, ...l.invoices].slice(-1000);
+      if (purpose === "cancel") signed[l.account] = others;
+    }
     for (const s of [...lines, ...(supplier ? [supplier] : [])]) names[s.account] = s.name;
-    return { facts, lines, onNetwork: !!ask, known: { contract: call.contract, company: company.id, secret, names } };
+    return { facts, lines: shown, onNetwork: !!ask, known: { contract: call.contract, company: company.id, secret, names, signed } };
   };
-  return { check, batchCode, invoiceKey, payeeHash, hex, NETWORK_ID };
+  return { check, batchCode, nearly, invoiceKey, payeeHash, hex, NETWORK_ID };
 });

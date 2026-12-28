@@ -299,6 +299,12 @@ export function List({ lines, currency = "" }: { lines: Json[]; currency?: strin
               <b className="text-destructive">Payment {l.seq} of this invoice</b>
             </>
           )}
+          {l.looks && (
+            <>
+              <br />
+              <b className="text-destructive">You approved {l.looks} before. Is this the same invoice?</b>
+            </>
+          )}
         </>,
         <b className="font-medium">{money(l.cents)}</b>,
         <Address>{l.address || "no address"}</Address>,
