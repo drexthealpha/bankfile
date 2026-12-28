@@ -238,8 +238,8 @@ export function Orders(props: Props) {
                       />
                     )}
                     <p className="text-sm text-muted-foreground">
-                      {fitting(bill).length ? "None of them?" : "You wrote none down before this bill came."} Then BankFile does not pay it.
-                      Call the supplier, on a number that you had before, and pay it at your bank.
+                      {fitting(bill).length ? "None of them? Then" : "You wrote none down before this bill came, so"} BankFile does not pay
+                      it. Call the supplier, on a number that you had before, and pay it at your bank.
                     </p>
                   </Task>
                 ))}
