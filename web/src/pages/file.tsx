@@ -80,10 +80,12 @@ function Doubt({ line, done }: { line: Json; done: () => Promise<void> }) {
         value={reason}
         onChange={(e) => say(e.target.value)}
       />
-      <label className="flex items-center gap-2 text-sm">
-        <Checkbox checked={expected} onCheckedChange={(on) => expect(on === true)} />
-        Equal amounts are normal here, such as rent
-      </label>
+      {line.reason.startsWith("Possible repeat") && (
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox checked={expected} onCheckedChange={(on) => expect(on === true)} />
+          Equal amounts are normal here, such as rent
+        </label>
+      )}
       <Do
         size="sm"
         icon={UnlockIcon}

@@ -8,7 +8,8 @@ import { prepare, type Checked, type Me } from "@/lib/keys"
 import type { Json } from "@/lib/server"
 import { MyKeys, type Props } from "@/pages/home"
 
-function Batch({ batch, me, currency, done }: { batch: Json; me: Me; currency: string; done: () => Promise<void> }) {
+type Work = { batch: Json; me: Me; currency: string; done: () => Promise<void>; say: (title: string) => void }
+function Batch({ batch, me, currency, done, say }: Work) {
   const [file, again] = useServer(`files/${batch.file_id}`)
   const [checked, set] = useState<Checked | { failed: string }>()
   const mine = file?.batches.find((b: Json) => b.id === batch.id)
@@ -79,6 +80,7 @@ function Batch({ batch, me, currency, done }: { batch: Json; me: Me; currency: s
             busy="Look at your wallet"
             act={async () => {
               await checked.send()
+              say(title)
               await Promise.all([again(), done()])
             }}
           >
@@ -95,14 +97,27 @@ function Batch({ batch, me, currency, done }: { batch: Json; me: Me; currency: s
 }
 
 export function Approve(props: Props) {
-  const { home, about, reload } = props
+  const { home, about, reload } = props,
+    [last, say] = useState(""),
+    doubts = home.files.filter((f: Json) => f.doubts)
   return (
     <>
       <Title icon={CheckCheckIcon}>Approve</Title>
       <MyKeys {...props} />
+      {last && <Notice kind="good" title={`You approved ${last}`} />}
       {home.me.known &&
-        home.waiting.map((batch: Json) => <Batch key={batch.id} batch={batch} me={home.me} currency={about.currency} done={reload} />)}
-      {!home.waiting.length && (
+        home.waiting.map((batch: Json) => (
+          <Batch key={batch.id} batch={batch} me={home.me} currency={about.currency} done={reload} say={say} />
+        ))}
+      {doubts.map((f: Json) => (
+        <Notice key={f.id} kind="todo" title={`${f.doubts} held in ${f.filename}`}>
+          Perhaps paid before. Only an approver can release {f.doubts === 1 ? "it" : "them"}.{" "}
+          <a className="underline" href={`#/file/${f.id}`}>
+            Look
+          </a>
+        </Notice>
+      ))}
+      {!home.waiting.length && !doubts.length && (
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">

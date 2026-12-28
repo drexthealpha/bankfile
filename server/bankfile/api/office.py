@@ -42,6 +42,7 @@ def add_office(app, service, needs):
                     "SELECT f.id, f.filename, f.msg_id, f.state, f.uploaded_at, f.uploaded_by, COUNT(l.id) AS lines,"
                     " COALESCE(SUM(l.state='paid'),0) AS paid, COALESCE(SUM(l.state='held'),0) AS held,"
                     " COALESCE(SUM(l.state='refused'),0) AS refused,"
+                    " COALESCE(SUM(l.state='held' AND l.hold IN ('doubt','repeat')),0) AS doubts,"
                     " COALESCE(SUM(l.state IN ('ready','batched','sending')),0) AS open, COALESCE(SUM(l.cents),0) AS cents"
                     " FROM files f LEFT JOIN lines l ON l.file_id=f.id GROUP BY f.id ORDER BY f.id DESC LIMIT 100"
                 )

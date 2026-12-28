@@ -284,8 +284,9 @@ export function List({ lines, currency = "" }: { lines: Json[]; currency?: strin
           {l.order && (
             <>
               <br />
-              <span className="text-muted-foreground">
+              <span className={l.cents > l.order.cents ? "font-medium text-destructive" : "text-muted-foreground"}>
                 {l.order.who} ordered, up to {money(l.order.cents)}
+                {l.cents > l.order.cents && ". This is more"}
               </span>
             </>
           )}

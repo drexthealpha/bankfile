@@ -197,6 +197,36 @@ def lists(page):
     print("a CSV was read after one press")
 
 
+def approvers(page):
+    """What waits for an approver stands on the page Approve, with a warning when a bill is above its order."""
+    known = "DE89370400440532013000"
+    bills = [(known, "Steel Ltd", "9000.00", "INV-9500"), (known, "Steel Ltd", "9.00", "inv 0417")]
+
+    def go(who, place):
+        page.goto(f"{SITE}/#/demo")
+        page.get_by_role("button", name=f"As {who}").click()
+        page.wait_for_selector("nav")
+        page.goto(f"{SITE}/#/{place}")
+        page.wait_for_timeout(250)
+        settle(page)
+
+    go("Ana", "home")
+    page.locator("input[type=file]").set_input_files(
+        {"name": "big.xml", "mimeType": "text/xml", "buffer": pain(bills, msg="BIG")}
+    )
+    page.get_by_role("button", name="Hand it in").click()
+    page.locator("text=INV-9500").wait_for()
+    go("Ben", "approve")
+    page.locator("text=This is more").wait_for(timeout=5_000)
+    page.locator("[role=alert]", has_text="1 held in big.xml").get_by_role("link").click()
+    page.get_by_role("button", name="Release it").first.wait_for()
+    assert not page.locator("text=such as rent").count(), "this doubt is about a number, not about an amount"
+    page.go_back()
+    page.locator("[data-slot=card]", has_text="9000.00").get_by_role("button", name="Approve", exact=True).click()
+    page.locator("text=You approved EUR 9000.00").wait_for(timeout=5_000)
+    print("the page Approve named everything that waits for an approver")
+
+
 def main(folder=""):
     faults, seen = [], 0
     with tempfile.TemporaryDirectory() as data, sync_playwright() as playwright:
@@ -226,6 +256,7 @@ def main(folder=""):
                     known_suppliers(page)
                     orders(page)
                     lists(page)
+                    approvers(page)
                     kept = page.evaluate("[JSON.stringify(localStorage), sessionStorage.getItem('bankfile-token')]")
                 else:  # the same company in another size, with the keys that the demo made
                     page.goto(SITE)
