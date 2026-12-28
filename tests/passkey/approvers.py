@@ -5,21 +5,19 @@ Stellar's test network. Then the same bill comes again, and a page at another ad
 
 The fingerprint is Chromium's virtual authenticator, a test device. It stands in for a laptop or a phone."""
 
+import json
 import os
-import re
-import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "server"), str(ROOT / "server/tests")]
+sys.path[:0] = [str(ROOT / "tests/wallet"), str(ROOT / "server"), str(ROOT / "server/tests")]
 from helpers import STEEL, pain
 from playwright.sync_api import sync_playwright
+from run import PORT, SITE, check, press, rows, sign_in, start
 
-PORT = 4397  # the pages; the server is at the next one
-SITE = f"http://localhost:{PORT}"
+os.environ["BANKFILE_NO_BACKUP_LIMIT"] = "2000"  # so that a bill for both approvers needs no backup first
 DEVICE = {
     "protocol": "ctap2",
     "transport": "internal",
@@ -37,28 +35,6 @@ SIGN = """async (id) => {
   } catch (why) { return why.name; }
 }"""
 FINGER = "Object.values(localStorage).map((v) => { try { return JSON.parse(v) } catch { return 0 } }).find((v) => v?.finger).finger"
-rows = []
-
-
-def check(name, ok, detail=""):
-    rows.append(bool(ok))
-    print(f"{'PASS' if ok else 'FAIL'}  {name}  {detail}", flush=True)
-
-
-def start(folder):
-    """The server as a company starts it. Returns it and the first passwords."""
-    settings = os.environ | {"BANKFILE_DATA": folder, "BANKFILE_PORT": str(PORT)}
-    settings["BANKFILE_NO_BACKUP_LIMIT"] = "2000"  # so that a bill for both approvers needs no backup first
-    server = subprocess.Popen(
-        [sys.executable, "-u", "-m", "bankfile"], cwd=ROOT / "server", env=settings, stdout=subprocess.PIPE, text=True
-    )
-    words = {}
-    for line in server.stdout:
-        if found := re.match(r"  (\w+) +\w+ +(\S+)$", line):
-            words[found[1]] = found[2]
-        if "Bank file payments on" in line:
-            time.sleep(1)
-            return server, words
 
 
 def person(chrome):
@@ -69,18 +45,6 @@ def person(chrome):
     device.send("WebAuthn.enable")
     device.send("WebAuthn.addVirtualAuthenticator", {"options": DEVICE})
     return page
-
-
-def press(page, name):
-    page.get_by_role("button", name=name, exact=True).first.click()
-
-
-def sign_in(page, name, word):
-    page.goto(SITE)
-    page.fill("#name", name)
-    page.fill("#password", word)
-    press(page, "Sign in")
-    page.wait_for_selector("text=Who takes part")
 
 
 def send_bill(page, folder, message):
@@ -135,6 +99,13 @@ def play(chrome, words, folder):
     send_bill(ana, folder, "WEEK-2")
     ana.wait_for_selector("text=This invoice was already paid once")
     check("the same bill a second time is held, and nothing is paid", not ana.locator("a[href*='/tx/']").count())
+
+    # The server hides it and only respells the number: any approver's browser still finds it, by asking the contract.
+    company = json.loads((Path(folder) / "company.json").read_text())
+    contract = json.loads((Path(folder) / "stellar.json").read_text())["contract"]
+    lines = [{"account": STEEL, "invoices": [number]} for number in ("RG-2026/417", "0417/26", "INV-2026/0500")]
+    found = dora.evaluate("(given) => BankfileCheck.paidSpellings(...given)", [contract, company, lines])
+    check("a new browser finds the paid bill under another spelling on the ledger", set(found) == {"0", "1"}, found)
 
     finger = ben.evaluate(FINGER)["id"]
     said = ben.evaluate(SIGN, finger)

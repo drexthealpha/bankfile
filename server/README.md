@@ -10,7 +10,7 @@ Reads the payment file your accounting system already makes, pays it through the
 
 This makes a new test company and opens one page in your browser. You press one button after another and play the clerk, two approvers, a colleague, a supplier and a customer: from a bank file to a paid supplier, a paid invoice and one statement. Then you try to cheat, and the contract refuses. It needs Python 3.11 or newer and internet, no account and no money. It has no sign-in, so it runs only on your own computer and keeps apart from real data.
 
-Where the browser offers a fingerprint, face or screen lock, the supplier's wallet uses it. Otherwise the demo uses a test wallet kept in the page, and says so. `./start.sh practice` is the same demo without a network.
+"Only watch" plays its nine steps by itself. Where the browser offers a fingerprint, face or screen lock, the supplier's wallet uses it. Otherwise the demo uses a test wallet kept in the page, and says so. `./start.sh practice` is the same demo without a network.
 
 The start looks at the test network first and says what it does. If the contract's code is there, it is used. If the network put it to sleep because nobody used it, it is woken. If it is missing, it is uploaded. It tells the price before it pays. Waking costs about as much as uploading: on 22 December 2026 the price of our code rose from 879 to 3800 test lumens within half a day. A new test account holds 10000. When that is not enough, the server collects from up to ten accounts. If a step needs more than that, or the network does not answer, it stops, says so and names the command for the demo without a network.
 

@@ -45,18 +45,26 @@
   const payeeHash = (company, account) => keyedHash(company.salt, "payee", company.id, account);
   /** What stays the same however an invoice number is written: INV-2026/0417 and 2026/0417 are one invoice. */
   const sameNumber = (plain) => plain.replace(BEFORE_NUMBER, "").replace(/O/g, "0").replace(/[IL]/g, "1").replace(/^0+(?=.)/, "");
-  /** Whether two invoice numbers may be one, written twice by hand: INV-2026/0417 and RG-2026/417. As in server/bankfile/rules.py. */
-  const nearly = (one, other) => {
-    const letters = [one, other].map((t) => t.toUpperCase().replace(/[^A-Z]/g, "").replace(BEFORE_LETTERS, ""));
-    const numbers = [one, other].map((t) => (t.match(/(?<![0-9])20[0-9]{2}(?=[0-9]{2})|[0-9]+/g) || []).map((n) => n.replace(/^0+(?=.)/, "")));
-    const years = numbers.map((found) => found.filter((n) => /^20[0-9]{2}$/.test(n)));
-    const rest = numbers.map((found, i) =>
-      found.filter((n) => !years[i].includes(n) && !(n.length < 3 && years[1 - i].includes(String(+n + 2000)))).sort().join());
-    const alike = [...new Set(years[0])].sort().join() === [...new Set(years[1])].sort().join() || !years[0].length || !years[1].length;
-    return !!rest[0] && rest[0] === rest[1] && alike && (letters[1].includes(letters[0]) || letters[0].includes(letters[1]));
+  const bare = (invoice) => invoice.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  /** How somebody else may have written this number: with or without the year, its century, zeros, or the letters. */
+  const spellings = (invoice) => {
+    const found = (invoice.match(/(?<![0-9])20[0-9]{2}(?=[0-9]{2})|[0-9]+/g) || []).map((n) => n.replace(/^0+(?=.)/, ""));
+    const letters = invoice.toUpperCase().replace(/[^A-Z]/g, "").replace(BEFORE_LETTERS, ""), now = new Date().getFullYear();
+    let years = found.filter((n) => /^20[0-9]{2}$/.test(n)), rest = found.filter((n) => !years.includes(n));
+    if (rest.length === 2 && !years.length) { // 26/417 or 417/26
+      const short = rest.find((n) => [now, now - 1].includes(+n + 2000));
+      if (short) [years, rest] = [[String(+short + 2000)], rest.filter((n) => n !== short)];
+    }
+    if (rest.length !== 1) return [];
+    const [n] = rest, all = new Set();
+    for (let size = n.length; size <= Math.max(6, n.length); size++) for (const year of years.length ? years : [String(now), String(now - 1)])
+      for (const front of new Set(["", letters, "SINV"])) for (const [a, b] of [["", ""], [year, ""], ["", year], [year.slice(2), ""], ["", year.slice(2)]])
+        all.add(sameNumber(front + a + n.padStart(size, "0") + b));
+    all.delete(sameNumber(bare(invoice)));
+    return [...all];
   };
   const invoiceKey = (company, account, invoice) => {
-    const plain = invoice.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const plain = bare(invoice);
     if (EMPTY.includes(plain)) stop("A line has no invoice number.");
     return keyedHash(company.salt, "key", company.id, account, sameNumber(plain));
   };
@@ -115,22 +123,33 @@
   };
 
   // ---- asking the contract over the network ----
+  const patient = async (ask, times = 3) => {
+    try { return await ask(); } catch (error) {
+      if (times === 1) stop("This browser cannot reach the network, so it cannot check the list.");
+      await new Promise((next) => setTimeout(next, 1000 * (4 - times)));
+      return patient(ask, times - 1);
+    }
+  };
   const network = (contract) => {
     const server = new rpc.Server(RPC), source = StrKey.encodeEd25519PublicKey(new Uint8Array(32));
-    return async (name, ...args) => {
+    const record = (key) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+      contract: new Address(contract).toScAddress(), durability: xdr.ContractDataDurability.persistent,
+      key: xdr.ScVal.scvVec([nativeToScVal("Paid", { type: "symbol" }), nativeToScVal(key, { type: "bytes" })]),
+    }));
+    const ask = async (name, ...args) => {
       const transaction = new TransactionBuilder(new Account(source, "0"), { fee: "100", networkPassphrase: PASSPHRASE })
         .addOperation(new Contract(contract).call(name, ...args)).setTimeout(60).build();
-      for (let attempt = 0; ; attempt++) {
-        let answer;
-        try { answer = await server.simulateTransaction(transaction); } catch (error) {
-          if (attempt === 2) stop("This browser cannot reach the network, so it cannot check the list.");
-          await new Promise((next) => setTimeout(next, 1000 * (attempt + 1)));
-          continue;
-        }
-        if (answer.error) stop("The contract did not answer this check.");
-        return scValToNative(answer.result.retval);
-      }
+      const answer = await patient(() => server.simulateTransaction(transaction));
+      if (answer.error) stop("The contract did not answer this check.");
+      return scValToNative(answer.result.retval);
     };
+    /** Which of these keys (at most 200) the contract has a payment for. */
+    ask.paid = async (keys) => {
+      const { entries } = await patient(() => server.getLedgerEntries(...keys.map(record)));
+      const there = JSON.stringify(entries.map((e) => e.key));
+      return keys.filter((key) => there.includes(hex(key)));
+    };
+    return ask;
   };
   const forEach = async (items, action) => { // six at a time
     const queue = [...items];
@@ -143,6 +162,20 @@
     const before = known.names?.[supplier.account];
     if (before !== undefined && before !== supplier.name)
       stop(`Account ${supplier.account} was called ${before} when you signed before, and is now called ${supplier.name}.`);
+  };
+  /** {account and number of a line: another spelling of it that the contract has paid}. Needs no word of the server. */
+  const paidBefore = async (company, lines, ask) => {
+    const asked = new Map(), found = {}; // a key goes out once: the network refuses a question that names one twice
+    for (const line of lines) for (const invoice of line.invoices) for (const other of spellings(invoice)) {
+      const key = await invoiceKey(company, line.account, other);
+      asked.set(hex(key), { key, other, of: [...(asked.get(hex(key))?.of || []), lines.indexOf(line)] });
+    }
+    const keys = [...asked.values()].map((a) => a.key), parts = [];
+    while (keys.length) parts.push(keys.splice(0, 200));
+    await forEach(parts, async (part) => {
+      for (const key of await ask.paid(part)) for (const i of asked.get(hex(key)).of) found[i] = asked.get(hex(key)).other;
+    });
+    return found;
   };
   /**
    * request: the server's answer to "I want to sign". purpose: the button the person pressed. me: the person's address.
@@ -207,17 +240,10 @@
     if (call.expires) facts.push(["Ends", new Date(Number(call.expires) * 1000).toLocaleString()]);
     if (call.root) facts.push(["Batch code", call.root]);
     facts.push(["Contract", call.contract]);
-    // What this browser signed before is remembered here, so a server that keeps silent about it does not help a thief.
-    const names = { ...known.names }, signed = { ...known.signed }, seen = (l) => known.signed?.[l.account] || [];
-    const alike = (a, b) => nearly(a, b) || sameNumber(a.toUpperCase().replace(/[^A-Z0-9]/g, "")) === sameNumber(b.toUpperCase().replace(/[^A-Z0-9]/g, ""));
-    const shown = lines.map((l) => ({ ...l, looks: purpose === "approve" && l.seq === 1 ? seen(l).find((n) => l.invoices.some((i) => alike(n, i))) || "" : "" }));
-    for (const l of lines) {
-      const others = (signed[l.account] || []).filter((n) => !l.invoices.includes(n));
-      if (purpose === "approve") signed[l.account] = [...others, ...l.invoices].slice(-1000);
-      if (purpose === "cancel") signed[l.account] = others;
-    }
+    const names = { ...known.names }, paid = purpose === "approve" && ask?.paid ? await paidBefore(company, lines, ask) : {};
     for (const s of [...lines, ...(supplier ? [supplier] : [])]) names[s.account] = s.name;
-    return { facts, lines: shown, onNetwork: !!ask, known: { contract: call.contract, company: company.id, secret, names, signed } };
+    return { facts, lines: lines.map((l, i) => ({ ...l, looks: paid[i] })), onNetwork: !!ask, known: { contract: call.contract, company: company.id, secret, names } };
   };
-  return { check, batchCode, nearly, invoiceKey, payeeHash, hex, NETWORK_ID };
+  const paidSpellings = (contract, company, lines) => paidBefore(company, lines, network(contract));
+  return { check, batchCode, paidSpellings, invoiceKey, payeeHash, hex, NETWORK_ID };
 });

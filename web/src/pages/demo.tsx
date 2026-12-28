@@ -11,8 +11,10 @@ import {
   FingerprintIcon,
   HandCoinsIcon,
   NotebookPenIcon,
+  PlayIcon,
   ReceiptTextIcon,
   ShieldXIcon,
+  SquareIcon,
   SquarePenIcon,
   StampIcon,
   UsersIcon,
@@ -21,7 +23,6 @@ import {
 } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Do, Ledger, money, Notice, Rows, Sign, State, Task, Title, Waiting } from "@/components/parts"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { isMyOrder, keep, kept, newSecret, publicOf, signCode, signOrder, useThisPage, type Me } from "@/lib/keys"
@@ -66,7 +67,8 @@ const as = async (name: string, path: string, body?: Json) => {
 export default function Demo({ about }: { about: Json }) {
   const [memory, set] = useState(() => load(about.id)),
     [state, look] = useState<Json>(),
-    [touch, offer] = useState(false)
+    [touch, offer] = useState(false),
+    [alone, playAlone] = useState(false)
   const now = useRef<HTMLDivElement>(null),
     wallet = useRef<Json>(null)
   const change = (more: Partial<Memory>) =>
@@ -114,6 +116,18 @@ export default function Demo({ about }: { about: Json }) {
   useEffect(() => {
     if (at) now.current?.scrollIntoView({ block: "center", behavior: "smooth" })
   }, [at])
+  // Presses the button of the step for who only wants to watch, and stops at the cheats or when something did not work.
+  useEffect(() => {
+    if (!alone) return
+    offer(false)
+    const timer = setInterval(() => {
+      const place = document.querySelector("[role=dialog]") ?? now.current,
+        button = place?.querySelector<HTMLButtonElement>("[data-slot=button]")
+      if (at > 8 || place?.querySelector("[role=alert]")) playAlone(false)
+      else if (!button?.disabled) button?.click()
+    }, 2500)
+    return () => clearInterval(timer)
+  }, [alone, at])
   const done = async (text: string, links: [string, string][] = [], more: Partial<Memory> = {}) => {
     await refresh()
     set((old) => old) // keeps the order of the two changes
@@ -123,16 +137,16 @@ export default function Demo({ about }: { about: Json }) {
   // This company was made in another browser, and its keys are there.
   if (state.begun && !kept("ben").own)
     return (
-      <Alert className="mx-auto mt-24 max-w-md">
-        <Building2Icon />
-        <AlertTitle>This demo company was made in another browser</AlertTitle>
-        <AlertDescription className="grid justify-items-start gap-4">
-          Its keys are there. Here you can play with a new company.
+      <Task
+        icon={Building2Icon}
+        title="This demo company was made in another browser"
+        text="Its keys are there. Here you can play with a new company."
+        action={
           <Do icon={Building2Icon} busy="Starting a new company" act={startAgain}>
             Start a new company
           </Do>
-        </AlertDescription>
-      </Alert>
+        }
+      />
     )
   const site = about.explorer,
     tx = (hash: string) => (site && hash ? `${site}/tx/${hash}` : "")
@@ -353,18 +367,15 @@ export default function Demo({ about }: { about: Json }) {
       </Do>
     ),
   }))
-  const twice = {
-    id: "approve-twice",
-    title: "Approve twice",
-    text: "1320.00 needs two people. Ben approves it, and then once more in Carla's place.",
-  }
   const again = async () => {
     const said = await act("approve-twice", { batch: second.id })
     await refresh()
     change({ tries: { ...memory.tries, "approve-twice": said } })
   }
   tries.push({
-    ...twice,
+    id: "approve-twice",
+    title: "Approve twice",
+    text: "1320.00 needs two people. Ben approves it, and then once more in Carla's place.",
     icon: StampIcon,
     button: (label) =>
       second?.approved_by.includes("ben") ? (
@@ -400,6 +411,12 @@ export default function Demo({ about }: { about: Json }) {
           {about.practice ? " without a network" : ", every payment on Stellar's test network"}, and see which ones get money. Then try to
           cheat.
         </p>
+        {at < steps.length && (
+          <Button variant="outline" onClick={() => playAlone(!alone)}>
+            {alone ? <SquareIcon /> : <PlayIcon />}
+            {alone ? "Stop" : "Only watch: it plays by itself"}
+          </Button>
+        )}
       </div>
       <ol>
         {steps.map((step, i) => {

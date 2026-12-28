@@ -11,6 +11,7 @@ import pytest
 from helpers import BOLT, OTHER, STEEL, coded, pain
 from stellar_sdk import Keypair
 
+from bankfile import rules
 from bankfile.ledger.practice import TOKEN
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
@@ -103,17 +104,13 @@ def test_a_server_that_shows_another_list_gets_no_signature(office, lie, words):
     assert words in browser(request, "approve", me, chain=chain)["refused"]
 
 
-def test_the_browser_remembers_what_it_signed_when_the_server_keeps_silent(office):
+@pytest.mark.parametrize("paid", ["RG-2026/417", "417", "26-0417", "0417/2026", "SINV-2026/00417", "bill 2026417"])
+def test_a_new_browser_finds_the_paid_spelling_on_the_ledger_when_the_server_keeps_silent(office, paid):
     people, batch, chain, me = office
-    first = browser(asked(people, subject=batch), "approve", me, chain=chain)["ok"]
-    assert [line["looks"] for line in first["lines"]] == ["", "", ""]
-    known = first["known"] | {"signed": {STEEL: ["RG-2026/417"], BOLT: ["88"]}}
-    again = browser(asked(people, subject=batch), "approve", me, known=known, chain=chain)["ok"]
-    assert [line["looks"] for line in again["lines"]] == ["RG-2026/417", "88", ""]
-    assert again["known"]["signed"][STEEL] == ["RG-2026/417", "INV-2026/0417", "INV-8"]
-    people.signs("ben", "approve", batch)
-    taken = browser(asked(people, "cancel", batch), "cancel", me, known=again["known"], chain=chain)["ok"]
-    assert taken["known"]["signed"][STEEL] == ["RG-2026/417"]  # nothing was paid, so its numbers are free again
+    company = people.service.company
+    chain |= {"paid": [rules.payment_key(company.salt, company.id, STEEL, paid).hex()]}
+    lines = browser(asked(people, subject=batch), "approve", me, chain=chain)["ok"]["lines"]
+    assert [bool(line.get("looks")) for line in lines] == [True, False, False]
 
 
 def test_a_server_that_asks_to_sign_another_list_gets_no_signature(office):

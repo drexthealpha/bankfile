@@ -32,45 +32,6 @@ const c = require(process.argv[1]), cases = JSON.parse(require("fs").readFileSyn
 """
 
 
-def test_server_and_browser_agree_which_numbers_may_be_one():
-    dice = random.Random(7)
-    parts = [
-        "INV",
-        "RG",
-        "BILL",
-        "SINV",
-        "FV",
-        "A",
-        "-",
-        "/",
-        " ",
-        "2026",
-        "26",
-        "2025",
-        "0417",
-        "417",
-        "1",
-        "01",
-        "20260417",
-    ]
-    pairs = [["".join(dice.choices(parts, k=dice.randint(1, 5))) for _ in "ab"] for _ in range(20_000)]
-    pairs += [["INV-2026/0417", "RG-2026/417"], ["INV-2026/0417", "INV 417/26"], ["INV-2025/417", "INV-2026/417"]]
-    asks = 'const c = require(process.argv[1]); console.log(JSON.stringify(JSON.parse(require("fs").readFileSync(0)).map((p) => c.nearly(...p))))'
-    done = subprocess.run(
-        ["node", "-e", asks, str(ROOT / "pages/check.js")],
-        input=json.dumps(pairs),
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    said, ours = json.loads(done.stdout), [rules.nearly(*pair) for pair in pairs]
-    assert (
-        [p for p, a, b in zip(pairs, said, ours) if a != b] == []
-        and ours[-3:] == [True, True, False]
-        and sum(ours) > 50
-    )
-
-
 def address(dice):
     raw = dice.randbytes(32)
     return StrKey.encode_contract(raw) if dice.random() < 0.3 else Keypair.from_raw_ed25519_seed(raw).public_key

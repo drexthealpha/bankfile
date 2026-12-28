@@ -302,7 +302,7 @@ export function List({ lines, currency = "" }: { lines: Json[]; currency?: strin
           {l.looks && (
             <>
               <br />
-              <b className="text-destructive">You approved {l.looks} before. Is this the same invoice?</b>
+              <b className="text-destructive">Number {l.looks} of this supplier was paid already. Is it the same invoice?</b>
             </>
           )}
         </>,

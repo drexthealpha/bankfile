@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       what:
-        description: "The company's own pages, or the demo that runs without a server"
+        description: "What to host"
         type: choice
         options: [company pages, demo]
 permissions:
