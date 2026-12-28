@@ -8,7 +8,7 @@
 2. **Environment variables:** none needed. Optional: `BANKFILE_PORT` (4310), `BANKFILE_OPEN=0` (no browser), `BANKFILE_DATA`.
 3. **Start:** `./start.sh`
 
-Your browser opens the guided demo on Stellar's test network. No network? `./start.sh practice`. Nothing to install: [online/](online/README.md) makes one page that runs the demo.
+The guided demo opens on Stellar's test network. No network? `./start.sh practice`. Nothing to install: [online/](online/README.md) makes one page that runs the demo.
 
 ![The end of the demo: Steel Ltd is paid once, and the contract refused four ways to cheat](docs/demo.png)
 
@@ -22,18 +22,18 @@ Companies that pay suppliers from a list and want digital dollars or euros. The 
 
 **Paid to a thief.** An account that was never paid before? The colleague who ordered says which order the bill is for. That order must be older than the bill. A private link then goes to the contact of that order. Only who has the link can say where to pay. So an approver who believes a false bill can pay nobody.
 
-**A hacked server.** Approvers sign with their own wallet (Varial, once Freighter). The contract also wants the key of the company's page, which comes from another address than the server. A signature from any other page is worth nothing.
+**A hacked server.** Approvers sign with their own wallet (Varial, formerly Freighter). The contract also wants the key of the company's page, which comes from another address than the server. A signature from any other page is worth nothing.
 
 ## What exists already
 
 | | An invoice twice | A false account |
 |---|---|---|
-| [Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/user-interface/payments) | says nothing about it | says nothing about it |
+| [Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/overview) | says nothing about it | [asks for a code sent by phone and a birth date](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/making-your-wallet-sdp-ready) |
 | [Trustpair](https://trustpair.com/?p=2756) | detects duplicates | checks who owns the bank account |
 | [Wise](https://wise.com/gb/blog/duplicate-payments) | advises how to look for them | [compares the name](https://docs.wise.com/guides/product/send-money/recipients/recipient-verification); the payer may go on |
-| [DalliPay](https://github.com/radynamics/DalliPay), bank files on another ledger | says nothing about it | says nothing about it |
+| [DalliPay](https://github.com/radynamics/DalliPay), bank files on other ledgers | says nothing about it | says nothing about it |
 
-Known parts: two approvers, limits, warnings, bank files paid on a ledger. New here: a contract keeps both promises for each invoice, not a server.
+Known parts: two approvers, limits, warnings, bank files on a ledger. New here: a contract keeps both promises for each invoice, not a server.
 
 Measured on 27 December 2026: paid 3 to 5 seconds after the last signature. That transaction paid three invoices for 0.011 lumens. Getting and changing digital euros is not counted.
 
