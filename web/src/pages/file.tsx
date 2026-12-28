@@ -152,15 +152,20 @@ const FIELDS: Record<string, string> = {
   currency: "Currency",
   date: "Payment date",
 }
+const WORDS: Record<string, string> = { ",": "Comma", ".": "Point", ";": "Semicolon", "\t": "Tab", dmy: "The day", mdy: "The month" }
 
-function Columns({ file, done }: { file: Json; done: () => Promise<void> }) {
+function Columns({ file, currency, done }: { file: Json; currency: string; done: () => Promise<void> }) {
   const [page, set] = useState<Json>(),
     [chosen, choose] = useState<Record<string, number>>({}),
     [answers, answer] = useState<Record<string, string>>({})
   const show = (next: Json) => {
+    // Only what a person must decide stays empty.
+    const sure = next.look.questions.filter((q: Json) => q.choices.length === 1 || q.about === "encoding")
     set(next)
-    if (next.chosen) choose(next.chosen)
+    choose(next.chosen)
+    answer({ ...Object.fromEntries(sure.map((q: Json) => [q.about, q.choices[0]])), ...next.answers })
   }
+  const tell = (chosen: object, answers: object) => api(`files/${file.id}/columns`, { chosen, answers, header_row: page?.look.header_row })
   useEffect(() => {
     api(`files/${file.id}/columns`).then(show, (e: Error) => set({ failed: e.message }))
   }, [file.id])
@@ -176,7 +181,7 @@ function Columns({ file, done }: { file: Json; done: () => Promise<void> }) {
         <Do
           icon={SaveIcon}
           act={async () => {
-            const next = await api(`files/${file.id}/columns`, { chosen, answers, header_row: look.header_row })
+            const next = await tell(chosen, { ...answers, currency: "currency" in chosen ? "" : currency })
             if (next.look) show(next)
             else await done()
           }}
@@ -203,7 +208,7 @@ function Columns({ file, done }: { file: Json; done: () => Promise<void> }) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">Not in this file</SelectItem>
+                <SelectItem value="none">{field === "currency" ? `${currency} on every line` : "Not in this file"}</SelectItem>
                 {options.map(([at, letter, text, below]) => (
                   <SelectItem key={at} value={String(at)}>
                     {letter}: {text || below[0]}
@@ -211,34 +216,33 @@ function Columns({ file, done }: { file: Json; done: () => Promise<void> }) {
                 ))}
               </SelectContent>
             </Select>
+            {["supplier", "amount"].includes(field) && !(field in chosen) && <FieldDescription>Choose this one.</FieldDescription>}
           </Field>
         ))}
-        {page.look.questions
-          .filter((q: Json) => q.options?.length || q.field === "currency")
+        {look.questions
+          .filter((q: Json) => !(q.about in FIELDS))
           .map((q: Json) => (
-            <Field key={q.field}>
-              <FieldLabel htmlFor={`q-${q.field}`}>{q.text}</FieldLabel>
-              {q.options?.length ? (
-                <Select value={answers[q.field] ?? ""} onValueChange={(said) => answer({ ...answers, [q.field]: said })}>
-                  <SelectTrigger id={`q-${q.field}`} className="w-full">
-                    <SelectValue placeholder="Choose" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {q.options.map((o: string) => (
-                      <SelectItem key={o} value={o}>
-                        {o}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <Input
-                  id={`q-${q.field}`}
-                  value={answers[q.field] ?? ""}
-                  onChange={(e) => answer({ ...answers, [q.field]: e.target.value })}
-                />
-              )}
-              <FieldDescription>{q.field}</FieldDescription>
+            <Field key={q.about}>
+              <FieldLabel htmlFor={`q-${q.about}`}>{q.text}</FieldLabel>
+              <Select
+                value={answers[q.about] ?? ""}
+                onValueChange={async (said) => {
+                  const next = { ...answers, [q.about]: said }
+                  answer(next)
+                  if (["sheet", "encoding", "delimiter"].includes(q.about)) show(await tell({}, next)) // other columns
+                }}
+              >
+                <SelectTrigger id={`q-${q.about}`} className="w-full">
+                  <SelectValue placeholder="Choose" />
+                </SelectTrigger>
+                <SelectContent>
+                  {q.choices.map((o: string) => (
+                    <SelectItem key={o} value={o}>
+                      {WORDS[o] ?? o}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
           ))}
       </div>
@@ -285,7 +289,7 @@ export function File({ home, about, at, reload }: Props) {
                 ))}
               {file.state === "columns" ? (
                 clerk ? (
-                  <Columns file={file} done={done} />
+                  <Columns file={file} currency={about.currency} done={done} />
                 ) : (
                   <Notice title="The clerk must first say which column is which" />
                 )

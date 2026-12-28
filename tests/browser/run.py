@@ -137,6 +137,21 @@ def known_suppliers(page):
     print("the page refused an order that was written after the bill, although the server hid it")
 
 
+def lists(page):
+    """A CSV as an office program saves it: no currency column, decimal commas, letters that are not UTF-8."""
+    page.goto(f"{SITE}/#/demo")
+    page.get_by_role("button", name="As Ana").click()
+    page.wait_for_selector("nav")
+    rows = "Lieferant;IBAN;Rechnungsnummer;Betrag\nSteel Ltd;DE89370400440532013000;L-1;1.250,00\nMüller;DE00;L-2;5,00"
+    page.locator("input[type=file]").set_input_files(
+        {"name": "week.csv", "mimeType": "text/csv", "buffer": rows.encode("cp1252")}
+    )
+    page.get_by_role("button", name="Hand it in").click()
+    page.get_by_role("button", name="That is right").click(timeout=5_000)
+    page.locator("text=1250.00").first.wait_for(timeout=5_000)
+    print("a CSV was read after one press")
+
+
 def main(folder=""):
     faults, seen = [], 0
     with tempfile.TemporaryDirectory() as data, sync_playwright() as playwright:
@@ -164,6 +179,7 @@ def main(folder=""):
                     print("the demo ended after", demo(page), "presses, and refused every cheat")
                     look("demo")
                     known_suppliers(page)
+                    lists(page)
                     kept = page.evaluate("[JSON.stringify(localStorage), sessionStorage.getItem('bankfile-token')]")
                 else:  # the same company in another size, with the keys that the demo made
                     page.goto(SITE)
