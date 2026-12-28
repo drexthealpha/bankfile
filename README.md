@@ -37,7 +37,7 @@ Suppliers install nothing: a link and a fingerprint. They send USDC on to their 
 
 Known: two approvers, limits, warnings, [bank files on a ledger](https://github.com/radynamics/DalliPay). New: a contract keeps a paid-once record of each invoice, and any other contract can [ask it](contract/client/README.md).
 
-Paid 3 to 5 seconds after signing (27 December 2026). On the real network, three invoices would cost about 0.15 lumens, [worked out](contract/INTERFACE.md). Buying coins is extra.
+Paid 3 to 5 seconds after signing (27 December 2026). On the real network, three invoices would cost about 0.15 lumens, [worked out](contract/INTERFACE.md). Coins are extra.
 
 ## Check it yourself
 
