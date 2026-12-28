@@ -100,6 +100,18 @@ def test_doors_are_closed(tmp_path, server_for):
     assert ana.ask("POST", "open").status_code == 403  # a preparer may not
     assert ben.ask("POST", "files").status_code == 403
     assert requests.get(server.url + "/api/supplier/wrong", timeout=9).status_code == 400
+    dora = Browser(server, "dora", passwords["dora"])
+    dora.make_key(), ana.make_key(), ben.make_key()
+    carla = Browser(server, "carla", passwords["carla"])
+    carla.make_key(), ben.post("open")
+    ana.upload(pain([(STEEL, "Steel Ltd", "20.00", "")]))
+    for action, wrong in {
+        "reference": (ben, dora),
+        "reject": (ben, dora),
+        "again": (dora,),
+        "clear": (ana, dora),
+    }.items():
+        assert {person.ask("POST", f"lines/1/{action}", json={"parts": []}).status_code for person in wrong} == {403}
     headers = ana.ask("GET", "home").headers
     assert headers["Access-Control-Allow-Origin"] == f"http://localhost:{server.port}"  # the pages, and nobody else
     assert "Set-Cookie" not in headers and headers["Content-Security-Policy"].startswith("default-src 'none'")

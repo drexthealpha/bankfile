@@ -112,6 +112,8 @@ def add_files(app, service, needs):
     @needs()
     def line_action(line_id, action):
         body, who = request.get_json(), g.user["name"]
+        if g.user["role"] != ("approver" if action == "clear" else "preparer"):
+            abort(403)
         line = store.one("SELECT * FROM lines WHERE id=?", line_id) or abort(404)
         if action == "reference":
             parts = [(str(p.get("reference", "")), str(p.get("amount", ""))) for p in body["parts"]]
