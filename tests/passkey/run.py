@@ -15,7 +15,7 @@ import traceback
 from pathlib import Path
 
 import requests
-from stellar_sdk import Asset, InvokeHostFunction, Keypair, Server, TransactionBuilder, TransactionEnvelope, scval
+from stellar_sdk import Asset, InvokeHostFunction, Keypair, TransactionBuilder, TransactionEnvelope, scval
 from stellar_sdk import xdr as X
 from stellar_sdk.auth import authorization_payload_hash, build_authorization_preimage
 from stellar_sdk.exceptions import PrepareTransactionException
@@ -511,15 +511,15 @@ def address_change(office, cora):
 
 def buy_coins(office, cents):
     """The company buys its coins on Stellar's own exchange, with test lumens."""
-    buyer, horizon, ledger = Keypair.random(), Server("https://horizon-testnet.stellar.org"), office.ledger
+    buyer, ledger = Keypair.random(), office.ledger
     requests.get(FRIENDBOT, params={"addr": buyer.public_key}, timeout=90).raise_for_status()
     coin = Asset(*ledger.state["asset"].split(":"))
-    tx = TransactionBuilder(horizon.load_account(buyer.public_key), PASSPHRASE, BASE_FEE).set_timeout(60)
+    tx = TransactionBuilder(ledger.rpc.load_account(buyer.public_key), PASSPHRASE, BASE_FEE).set_timeout(60)
     tx.append_change_trust_op(coin)
     tx.append_path_payment_strict_receive_op(buyer.public_key, Asset.native(), "2000", coin, f"{cents / 100:.2f}", [])
     tx = tx.build()
     tx.sign(buyer)
-    horizon.submit_transaction(tx)
+    ledger.rpc.poll_transaction(ledger.rpc.send_transaction(tx).hash, max_attempts=40)
     source = ledger.rpc.load_account(buyer.public_key)
     tx = TransactionBuilder(source, PASSPHRASE, BASE_FEE).set_timeout(60)
     tx.append_operation(InvokeHostFunction(transfer(office, buyer.public_key, ledger.state["contract"], cents)))

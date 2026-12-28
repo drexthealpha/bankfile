@@ -5,8 +5,7 @@ import sys
 from pathlib import Path
 
 import requests
-from stellar_sdk import Asset, Keypair, Network, TransactionBuilder
-from stellar_sdk import Server as Horizon
+from stellar_sdk import Asset, Keypair, Network, SorobanServer, TransactionBuilder
 from stellar_sdk.sep.stellar_uri import PayStellarUri
 
 SERVER = Path(__file__).resolve().parents[2] / "server"
@@ -84,11 +83,14 @@ class Office:
 
     @staticmethod
     def _send(key, build, memo=None):
-        network = Horizon("https://horizon-testnet.stellar.org")
+        network = SorobanServer("https://soroban-testnet.stellar.org")
         tx = TransactionBuilder(network.load_account(key.public_key), PASSPHRASE, FEE)
         build(tx)
         if memo:
             tx.add_text_memo(memo)
         envelope = tx.set_timeout(120).build()
         envelope.sign(key)
-        return network.submit_transaction(envelope)["hash"]
+        sent = network.send_transaction(envelope).hash
+        done = network.poll_transaction(sent, max_attempts=60)
+        assert done.status.value == "SUCCESS", done
+        return sent
