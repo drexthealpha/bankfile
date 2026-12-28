@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS vouch(payee TEXT PRIMARY KEY, by TEXT, code TEXT);
 CREATE TABLE IF NOT EXISTS batch(root TEXT PRIMARY KEY, total INTEGER, count INTEGER, expires INTEGER,
   approvers TEXT, cancelled INTEGER DEFAULT 0, needs_two INTEGER);
 CREATE TABLE IF NOT EXISTS alone(at REAL, total INTEGER);
-CREATE TABLE IF NOT EXISTS approver_change(remove TEXT, "add" TEXT, page TEXT, asked_by TEXT, ready INTEGER,
+CREATE TABLE IF NOT EXISTS approver_change(remove TEXT, "add" TEXT, page TEXT, asked_by TEXT, second TEXT, ready INTEGER,
   PRIMARY KEY(remove, "add", page));
 CREATE TABLE IF NOT EXISTS removed(address TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS repeat(key TEXT, seq INTEGER, cents INTEGER, payee TEXT, approver TEXT, PRIMARY KEY(key, seq));
@@ -60,8 +60,16 @@ WHILE_PAUSED = (
 )
 
 
+_raw = bytes.fromhex
+
+
 def _json(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
+
+
+def _refuse(wrong, why, code=""):
+    if wrong:
+        raise LedgerRefused(why, code)
 
 
 class PracticeLedger(Ledger):
@@ -98,8 +106,7 @@ class PracticeLedger(Ledger):
         return self._setting("people") is not None
 
     def open_account(self, people, limit_cents):
-        if self.is_open():
-            raise LedgerRefused("The account is already open.")
+        _refuse(self.is_open(), "The account is already open.")
         self._set("people", people)
         self._set("limit", limit_cents)
         self.open_receiver()
@@ -163,10 +170,8 @@ class PracticeLedger(Ledger):
         return ""
 
     def add_signature(self, operation, signer, signature):
-        if signer not in operation["signers"]:
-            raise LedgerRefused("This signature was not asked from that address.")
-        if signer.startswith("C"):
-            raise LedgerRefused("The practice ledger cannot check contract wallets.")
+        _refuse(signer not in operation["signers"], "This signature was not asked from that address.")
+        _refuse(signer.startswith("C"), "The practice ledger cannot check contract wallets.")
         try:
             Keypair.from_public_key(signer).verify(signed_digest(self.payload(operation, signer)), signature)
         except BadSignatureError:
@@ -175,8 +180,7 @@ class PracticeLedger(Ledger):
 
     def prepare(self, operation, root=b"", lines=(), batch=()):
         missing = [s for s in operation["signers"] if s not in operation["signed"]]
-        if missing:
-            raise LedgerRefused("A signature is still missing.")
+        _refuse(missing, "A signature is still missing.")
         if not lines:
             return self._prepared(operation)
         prepared = self._prepared(operation | {"pay": {"lines": self._rows(lines), "batch": self._rows(batch)}})
@@ -185,8 +189,11 @@ class PracticeLedger(Ledger):
 
     def prepare_pay(self, root, lines, batch):
         args = {"root": root.hex(), "lines": self._rows(lines), "batch": self._rows(batch)}
-        prepared = self._prepared({"action": "pay", "args": args, "nonce": time.time_ns()})
-        self._apply(prepared, dry=True)  # as a simulation: a refused payment is known before anything is sent
+        return self._unsigned("pay", args)
+
+    def _unsigned(self, action, args):
+        prepared = self._prepared({"action": action, "args": args, "nonce": time.time_ns()})
+        self._apply(prepared, dry=True)  # as a simulation: a refusal is known before anything is sent
         return prepared
 
     def try_pay(self, root, line, batch, sent, changed_cents=None):
@@ -205,9 +212,7 @@ class PracticeLedger(Ledger):
         raise LedgerDown("The practice ledger would accept this call.")
 
     def prepare_apply_change(self, payee):
-        prepared = self._prepared({"action": "apply_change", "args": {"payee": payee.hex()}, "nonce": time.time_ns()})
-        self._apply(prepared, dry=True)
-        return prepared
+        return self._unsigned("apply_change", {"payee": payee.hex()})
 
     def _prepared(self, operation):
         body = _json(operation)
@@ -223,8 +228,9 @@ class PracticeLedger(Ledger):
         operation = json.loads(prepared.body)
         with self.lock:
             self._one("SELECT 1")
-            if self._setting("paused") and operation["action"] not in WHILE_PAUSED:
-                raise LedgerRefused("Payments are paused.", "Paused")
+            _refuse(
+                self._setting("paused") and operation["action"] not in WHILE_PAUSED, "Payments are paused.", "Paused"
+            )
             self.db.execute("BEGIN IMMEDIATE")
             try:
                 getattr(self, "_do_" + operation["action"])(operation, prepared.tx, **operation["args"])
@@ -243,22 +249,23 @@ class PracticeLedger(Ledger):
 
     def _approver(self, operation):
         signer = operation["signers"][-1]
-        if signer not in self.approvers() or operation["signers"][0] != self.people()[signer]:
-            raise LedgerRefused("That person may not do this in this company.", "NotApprover")
+        _refuse(
+            signer not in self.approvers() or operation["signers"][0] != self.people()[signer],
+            "That person may not do this in this company.",
+            "NotApprover",
+        )
         return signer
 
     def _do_approve(self, op, tx, root, total, count, expires):
         who = self._approver(op)
+        _refuse(expires <= time.time(), "The approval has expired.", "BatchExpired")
         row = self._one("SELECT total, count, expires, approvers, cancelled FROM batch WHERE root=?", root)
         names = [a for a in json.loads(row[3]) if a in self.approvers()] if row else []
         if row and (row[4] or row[2] <= time.time() or not names):
             row, names = None, []  # cancelled, expired, or approved only by people who left: starts from zero
-        if row and row[:3] != (total, count, expires):
-            raise LedgerRefused("This batch was approved with other numbers.")
-        if who in names:
-            raise LedgerRefused(
-                "This person has already approved this batch. Another approver is needed.", "SamePerson"
-            )
+        _refuse(row and row[:3] != (total, count, expires), "This batch was approved with other numbers.")
+        _refuse(len(names) > 1, "Two people have approved this batch already.")
+        _refuse(who in names, "This person has already approved this batch. Another approver is needed.", "SamePerson")
         if row:
             self.db.execute("UPDATE batch SET approvers=? WHERE root=?", (_json(names + [who]), root))
             return
@@ -270,13 +277,17 @@ class PracticeLedger(Ledger):
         )
 
     def _do_repeat(self, op, tx, key, seq, cents, payee):
-        if seq != self.paid(bytes.fromhex(key)).last_seq + 1:
-            raise LedgerRefused("The sequence number is not the next one.")
-        self.db.execute("INSERT OR REPLACE INTO repeat VALUES(?,?,?,?,?)", (key, seq, cents, payee, self._approver(op)))
+        who, paid = self._approver(op), self.paid(_raw(key))
+        _refuse(not paid.count or seq != paid.last_seq + 1, "The sequence number is not the next one.")
+        self.db.execute("INSERT OR REPLACE INTO repeat VALUES(?,?,?,?,?)", (key, seq, cents, payee, who))
 
     def _do_cancel(self, op, tx, root):
         self._approver(op)
-        self.db.execute("UPDATE batch SET cancelled=1 WHERE root=?", (root,))
+        _refuse(
+            not self.db.execute("UPDATE batch SET cancelled=1 WHERE root=? AND NOT cancelled", (root,)).rowcount,
+            "This batch is not approved.",
+            "BatchNotFound",
+        )
 
     def _do_pause(self, op, tx):
         self._approver(op)
@@ -285,115 +296,119 @@ class PracticeLedger(Ledger):
 
     def _do_resume(self, op, tx):
         who, first = self._approver(op), self._setting("resume_vote")
-        if first == who:
-            raise LedgerRefused("Another approver must agree to start again.")
+        _refuse(not self._setting("paused"), "Payments are not paused.")
+        first = first if first == who or first in self.approvers() else None
+        _refuse(first == who, "Another approver must agree to start again.")
         self._set("resume_vote", None if first else who)
         self._set("paused", not first)
 
     def _after(self, remove, add, page):
         """The people after a change, if it is allowed. Someone who was removed can never come back."""
         people = self.people()
-        if remove and remove not in people:
-            raise LedgerRefused("That person may not do this in this company.", "NotApprover")
+        _refuse(remove and remove not in people, "That person may not do this in this company.", "NotApprover")
         known = people.get(add) == page or (add != remove and add in people)
-        if not (remove or add) or known or self._one("SELECT 1 FROM removed WHERE address=?", add):
-            raise LedgerRefused("This address cannot be used.", "BadAddress")
+        _refuse(
+            not (remove or add) or known or self._one("SELECT 1 FROM removed WHERE address=?", add),
+            "This address cannot be used.",
+            "BadAddress",
+        )
         people.pop(remove, None)
         if add:
             people[add] = page
-        if sum(address != page for address, page in people.items()) < 2:
-            raise LedgerRefused("At least two approvers must remain.", "TooFewApprovers")
+        _refuse(
+            sum(address != page for address, page in people.items()) < 2,
+            "At least two approvers must remain.",
+            "TooFewApprovers",
+        )
         return people
 
     def _do_approver_request(self, op, tx, remove, add, page):
         who = self._approver(op)
         self._after(remove, add, page)
         waiting = self.approver_change(remove, add, page)
-        if waiting and waiting.ready_at:
-            raise LedgerRefused("This change is already waiting.", "ChangePending")
-        if waiting and waiting.by == who:
-            raise LedgerRefused("A different approver must sign this.", "SamePerson")
-        ready = int(time.time()) + self.change_wait if waiting else None
-        by = waiting.by if waiting else who
-        self.db.execute("INSERT OR REPLACE INTO approver_change VALUES(?,?,?,?,?)", (remove, add, page, by, ready))
+        _refuse(waiting and waiting.ready_at, "This change is already waiting.", "ChangePending")
+        _refuse(waiting and waiting.by == who, "A different approver must sign this.", "SamePerson")
+        if waiting and waiting.by in self.approvers():
+            both, ready = (waiting.by, who), int(time.time()) + self.change_wait
+        else:
+            both, ready = (who, ""), None
+        self.db.execute("INSERT OR REPLACE INTO approver_change VALUES(?,?,?,?,?,?)", (remove, add, page, *both, ready))
 
     def _forget_change(self, *change):
         self.db.execute('DELETE FROM approver_change WHERE remove=? AND "add"=? AND page=?', change)
 
     def _do_approver_cancel(self, op, tx, remove, add, page):
-        if self._approver(op) == remove:
-            raise LedgerRefused("A different approver must sign this.", "SamePerson")
+        _refuse(self._approver(op) == remove, "A different approver must sign this.", "SamePerson")
+        _refuse(not self.approver_change(remove, add, page), "No change is waiting.")
         self._forget_change(remove, add, page)
 
     def _do_approver_apply(self, op, tx, remove, add, page):
         change = self.approver_change(remove, add, page)
-        if not change or not change.ready_at or change.ready_at > time.time():
-            raise LedgerRefused("The waiting time is not over.", "TooEarly")
-        if add and set(op["signers"]) != {add, page}:
-            raise LedgerRefused("The new person did not sign.")
+        _refuse(
+            not change or not change.ready_at or change.ready_at > time.time(),
+            "The waiting time is not over.",
+            "TooEarly",
+        )
+        _refuse(not {change.by, change.second} <= {*self.approvers()}, "Who asked for this has left.", "NotApprover")
+        _refuse(add and set(op["signers"]) != {add, page}, "The new person did not sign.")
         self._set("people", self._after(remove, add, page))
         if remove and remove != add:
             self.db.execute("INSERT INTO removed VALUES(?)", (remove,))
         self._forget_change(remove, add, page)
 
     def prepare_remove_approver(self, remove):
-        args = {"remove": remove, "add": "", "page": ""}
-        prepared = self._prepared({"action": "approver_apply", "args": args, "nonce": time.time_ns()})
-        self._apply(prepared, dry=True)
-        return prepared
+        return self._unsigned("approver_apply", {"remove": remove, "add": "", "page": ""})
 
     def _do_vouch(self, op, tx, payee, code):
         by = op["signers"][-1]
-        if self.people().get(by) != op["signers"][0]:
-            raise LedgerRefused("That person may not do this in this company.", "NotApprover")
+        _refuse(
+            self.people().get(by) != op["signers"][0], "That person may not do this in this company.", "NotApprover"
+        )
         self.db.execute("INSERT OR REPLACE INTO vouch VALUES(?,?,?)", (payee, by, code))
 
     def _do_link(self, op, tx, payee, address, code):
         """`code`: what the holder of the private link signed with the code in it."""
-        vouch = self.vouched(bytes.fromhex(payee))
-        if not vouch:
-            raise LedgerRefused("Nobody of the company said that they ordered from this supplier.", "NotVouched")
-        if vouch.by not in self.people():
-            raise LedgerRefused("Who ordered from this supplier has left.", "NotApprover")
+        vouch = self.vouched(_raw(payee))
+        _refuse(not vouch, "Nobody of the company said that they ordered from this supplier.", "NotVouched")
+        _refuse(vouch.by not in self.people(), "Who ordered from this supplier has left.", "NotApprover")
         try:
-            key = Keypair.from_raw_ed25519_public_key(bytes.fromhex(vouch.code))
-            key.verify(merkle.code_message(TOKEN, bytes.fromhex(payee), address), bytes.fromhex(code))
+            key = Keypair.from_raw_ed25519_public_key(_raw(vouch.code))
+            key.verify(merkle.code_message(TOKEN, _raw(payee), address), _raw(code))
         except BadSignatureError:
             raise LedgerRefused("This does not come from the link that the company sent.") from None
-        if op["signers"] != [address]:
-            raise LedgerRefused("The supplier did not sign.")
+        _refuse(vouch.by == address, "The supplier cannot be who ordered.", "SamePerson")
+        _refuse(op["signers"] != [address], "The supplier did not sign.")
         self.db.execute("DELETE FROM vouch WHERE payee=?", (payee,))
-        if self.payee(bytes.fromhex(payee)):
+        if self.payee(_raw(payee)):
             return self._start_change(payee, address, vouch.by)
         self.db.execute("INSERT INTO payee(hash, address, linked_by) VALUES(?,?,?)", (payee, address, vouch.by))
 
     def _do_accept_token(self, op, tx, address):
-        self.db.execute("INSERT OR REPLACE INTO setting VALUES(?,?)", ("token:" + address, "true"))
+        self._set("token:" + address, True)
 
     def needs_token(self, address):
         return not self._setting("token:" + address, False)
 
     def _start_change(self, payee, new, by):
         address, waiting = self._one("SELECT address, next FROM payee WHERE hash=?", payee)
-        if new == address:
-            raise LedgerRefused("There is no other address to change.", "BadAddress")
-        if waiting:
-            raise LedgerRefused("Another change is already waiting.", "ChangePending")
+        _refuse(new == address, "There is no other address to change.", "BadAddress")
+        _refuse(waiting, "Another change is already waiting.", "ChangePending")
         ready = int(time.time()) + self.change_wait
         self.db.execute("UPDATE payee SET next=?, asked_by=?, ready=? WHERE hash=?", (new, by, ready, payee))
 
     def _do_request_change(self, op, tx, payee, new):
-        if op["signers"] != [self.payee(bytes.fromhex(payee))]:
-            raise LedgerRefused("Only the supplier's present address can ask for this.")
+        _refuse(op["signers"] != [self.payee(_raw(payee))], "Only the supplier's present address can ask for this.")
         self._start_change(payee, new, op["signers"][0])
 
     def _do_apply_change(self, op, tx, payee):
-        change = self.change(bytes.fromhex(payee))
-        if not change or change.ready_at > time.time():
-            raise LedgerRefused("The waiting time is not over.", "TooEarly")
-        old = self.payee(bytes.fromhex(payee))
-        if change.by != old and change.by not in self.people():
-            raise LedgerRefused("Who ordered from this supplier has left.", "NotApprover")
+        change = self.change(_raw(payee))
+        _refuse(not change or change.ready_at > time.time(), "The waiting time is not over.", "TooEarly")
+        old = self.payee(_raw(payee))
+        _refuse(
+            change.by != old and change.by not in self.people(),
+            "Who ordered from this supplier has left.",
+            "NotApprover",
+        )
         # After the supplier's own change, who vouched for the supplier at first still counts.
         self.db.execute(
             "UPDATE payee SET linked_by=CASE WHEN asked_by=address THEN linked_by ELSE asked_by END, address=next,"
@@ -402,47 +417,51 @@ class PracticeLedger(Ledger):
         )
 
     def _do_cancel_change(self, op, tx, payee):
-        if op["signers"][0] != self.payee(bytes.fromhex(payee)):
+        if op["signers"][0] != self.payee(_raw(payee)):
             self._approver(op)
+        _refuse(not self.change(_raw(payee)), "No change is waiting.")
         self.db.execute("UPDATE payee SET next=NULL, asked_by=NULL, ready=NULL WHERE hash=?", (payee,))
 
     def _do_pay(self, op, tx, root, lines, batch):
         row = self._one("SELECT total, count, expires, approvers, cancelled, needs_two FROM batch WHERE root=?", root)
-        if not row or row[4]:
-            raise LedgerRefused("This batch is not approved.", "BatchNotFound")
-        if row[2] <= time.time():
-            raise LedgerRefused("The approval has expired.", "BatchExpired")
+        _refuse(not row or row[4], "This batch is not approved.", "BatchNotFound")
+        _refuse(row[2] <= time.time(), "The approval has expired.", "BatchExpired")
         approvers = [a for a in json.loads(row[3]) if a in self.approvers()]
-        if len(approvers) < (2 if row[5] else 1):
-            raise LedgerRefused("This batch needs a second approver.", "SecondApprovalNeeded")
+        _refuse(len(approvers) < (2 if row[5] else 1), "This batch needs a second approver.", "SecondApprovalNeeded")
         frozen = [
-            PayLine(tuple(bytes.fromhex(k) for k in keys), seq, bytes.fromhex(payee), cents, address)
+            PayLine(tuple(_raw(k) for k in keys), seq, _raw(payee), cents, address)
             for keys, seq, payee, cents, address in batch
         ]
-        if self.batch_root(frozen).hex() != root or any(line not in batch for line in lines):
-            raise LedgerRefused("A line was changed after approval.", "LineNotInBatch")
+        _refuse(
+            self.batch_root(frozen).hex() != root or any(line not in batch for line in lines),
+            "A line was changed after approval.",
+            "LineNotInBatch",
+        )
         for keys, seq, payee, cents, address in lines:
-            if self.payee(bytes.fromhex(payee)) != address:
-                raise LedgerRefused("The supplier's address changed after approval. Make a new batch.")
-            if approvers == [self.linked_by(bytes.fromhex(payee))]:
-                raise LedgerRefused("Who ordered from this supplier cannot pay it alone.", "OnlyLinkerApproved")
-            if self.needs_token(address):
-                raise LedgerRefused("The supplier's wallet does not accept this token yet.")
-            if seq > 1 and len(keys) > 1:
-                raise LedgerRefused("Several invoices can be paid together only once.", "BadSequence")
-            if any(seq != self.paid(bytes.fromhex(k)).last_seq + 1 for k in keys):
-                raise LedgerRefused("This invoice was already paid.", "AlreadyPaid")
-            if seq > 1 and not self._one(
-                "SELECT 1 FROM repeat WHERE key=? AND seq=? AND cents=? AND payee=? AND approver<>?",
-                keys[0],
-                seq,
-                cents,
-                payee,
-                approvers[0],
-            ):
-                raise LedgerRefused("Paying this invoice again was not approved.")
-            if cents > self.balance():
-                raise LedgerRefused("There is not enough money in the account.")
+            _refuse(
+                self.payee(_raw(payee)) != address,
+                "The supplier's address changed after approval. Make a new batch.",
+            )
+            _refuse(
+                approvers == [self.linked_by(_raw(payee))],
+                "Who ordered from this supplier cannot pay it alone.",
+                "OnlyLinkerApproved",
+            )
+            _refuse(self.needs_token(address), "The supplier's wallet does not accept this token yet.")
+            _refuse(seq > 1 and len(keys) > 1, "Several invoices can be paid together only once.", "BadSequence")
+            _refuse(
+                any(seq != self.paid(_raw(k)).last_seq + 1 for k in keys),
+                "This invoice was already paid.",
+                "AlreadyPaid",
+            )
+            allowed = "SELECT approver FROM repeat WHERE key=? AND seq=? AND cents=? AND payee=?"
+            _refuse(
+                seq > 1
+                and not {*(self._one(allowed, keys[0], seq, cents, payee) or ())}
+                & {*self.approvers()} - {approvers[0]},
+                "Paying this invoice again was not approved.",
+            )
+            _refuse(cents > self.balance(), "There is not enough money in the account.")
             self.db.executemany(
                 "INSERT INTO payment VALUES(?,?,?,?,?,?,?)",
                 [(k, seq, cents, payee, tx, len(keys), k == keys[0]) for k in keys],
@@ -485,7 +504,7 @@ class PracticeLedger(Ledger):
         return row and Vouch(*row)
 
     def approver_change(self, *change):
-        sql = 'SELECT asked_by, ready FROM approver_change WHERE remove=? AND "add"=? AND page=?'
+        sql = 'SELECT asked_by, ready, second FROM approver_change WHERE remove=? AND "add"=? AND page=?'
         row = self._one(sql, *change)
         return row and ApproverChange(*row)
 

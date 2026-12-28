@@ -37,6 +37,7 @@ mod approvers;
 mod pay_once;
 mod payees;
 mod safety;
+mod same_rules;
 mod setup;
 mod wallets;
 

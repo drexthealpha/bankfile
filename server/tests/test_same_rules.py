@@ -1,0 +1,269 @@
+"""The contract and the practice ledger follow the same payment rules.
+
+40 companies do 60 random things each. The practice ledger's answers stand in contract/src/test/same_rules.txt, and
+contract/src/test/same_rules.rs does the same things with the contract and wants the same answers. After a change of a
+rule in one place: `python server/tests/test_same_rules.py`, then `cargo test`, which names the first difference."""
+
+import random
+import sys
+import tempfile
+from pathlib import Path
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).parents[1]))
+
+from stellar_sdk import Keypair
+
+from bankfile.ledger import LedgerRefused, PayLine, merkle, practice
+
+FILE = Path(__file__).parents[2] / "contract/src/test/same_rules.txt"
+START = 1_800_000_000
+CODE = Keypair.from_raw_ed25519_seed(bytes([77]) * 32)
+
+
+def _address(n):
+    return Keypair.from_raw_ed25519_seed(bytes([n]) * 32).public_key
+
+
+def _hash(n):
+    return bytes([n]) * 32
+
+
+class Company:
+    """One company on the practice ledger. Every argument is a number: 0 to 5 are people, 6 to 10 suppliers' addresses."""
+
+    def __init__(self, path, clock):
+        self.clock = clock
+        clock.now = START
+        self.keys = [_address(n + 1) for n in range(11)]
+        self.pages = [_address(n + 101) for n in range(5)] + [self.keys[5]]  # person 5 has no wallet
+        self.ledger = practice.PracticeLedger(path)
+        self.ledger.open_account({self.keys[n]: self.pages[n] for n in (0, 1, 2)}, 1000)
+        for address in self.keys:
+            self.ledger._do_accept_token(None, "", address)
+        self.batches = []
+        self.steps = 0
+
+    def do(self, action, signers, **args):
+        self.steps += 1
+        operation = {"action": action, "args": args, "signers": signers, "nonce": self.steps}
+        self.ledger._apply(self.ledger._prepared(operation))
+
+    def by(self, n):
+        return [self.pages[n], self.keys[n]]
+
+    def change(self, remove, add):
+        old = self.keys[remove] if remove >= 0 else ""
+        return (
+            {"remove": old, "add": self.keys[add], "page": self.pages[add]}
+            if add >= 0
+            else {"remove": old, "add": "", "page": ""}
+        )
+
+    def wait(self, seconds):
+        self.clock.now += seconds
+
+    def vouch(self, supplier, by):
+        self.do("vouch", self.by(by), payee=_hash(supplier).hex(), code=CODE.raw_public_key().hex())
+
+    def link(self, supplier, address):
+        said = merkle.code_message(practice.TOKEN, _hash(supplier), self.keys[address])
+        args = {"payee": _hash(supplier).hex(), "address": self.keys[address], "code": CODE.sign(said).hex()}
+        self.do("link", [self.keys[address]], **args)
+
+    def move(self, supplier, new):
+        old = self.ledger.payee(_hash(supplier))
+        self.do("request_change", [old], payee=_hash(supplier).hex(), new=self.keys[new])
+
+    def moved(self, supplier):
+        self.do("apply_change", [], payee=_hash(supplier).hex())
+
+    def stay(self, supplier, by):
+        self.do("cancel_change", self.by(by), payee=_hash(supplier).hex())
+
+    def ask(self, remove, add, by):
+        self.do("approver_request", self.by(by), **self.change(remove, add))
+
+    def veto(self, remove, add, by):
+        self.do("approver_cancel", self.by(by), **self.change(remove, add))
+
+    def replace(self, remove, add):
+        change = self.change(remove, add)
+        self.do("approver_apply", sorted({change["add"], change["page"]} - {""}), **change)
+
+    def approve(self, batch, by):
+        lines, expires = self.batches[batch]
+        total = sum(line.cents for line in lines)
+        root = self.ledger.batch_root(lines).hex()
+        self.do("approve", self.by(by), root=root, total=total, count=len(lines), expires=expires)
+
+    def cancel(self, batch, by):
+        self.do("cancel", self.by(by), root=self.ledger.batch_root(self.batches[batch][0]).hex())
+
+    def pay(self, batch):
+        lines = self.ledger._rows(self.batches[batch][0])
+        self.do("pay", [], root=self.ledger.batch_root(self.batches[batch][0]).hex(), lines=lines, batch=lines)
+
+    def repeat(self, invoice, seq, cents, supplier, by):
+        args = {"key": _hash(invoice).hex(), "seq": seq, "cents": cents, "payee": _hash(supplier).hex()}
+        self.do("repeat", self.by(by), **args)
+
+    def pause(self, by):
+        self.do("pause", self.by(by))
+
+    def resume(self, by):
+        self.do("resume", self.by(by))
+
+
+class Story:
+    """60 random steps, as lines of text: what is done, + or - for the answer, and what one person may still approve."""
+
+    def __init__(self, company, seed):
+        self.company, self.luck, self.told = company, random.Random(seed), ["company"]
+
+    def pick(self, *of):
+        return of[int(self.luck.random() * len(of))]
+
+    def often(self, share):
+        return self.luck.random() < share
+
+    def person(self):
+        """Most often somebody who may approve now."""
+        may = [self.company.keys.index(address) for address in self.company.ledger.approvers()]
+        return self.pick(0, 1, 2, 3, 4, 5) if self.often(0.2) else self.pick(*may)
+
+    def step(self, name, *numbers):
+        try:
+            getattr(self.company, name)(*numbers)
+            answer = "+"
+        except LedgerRefused:
+            answer = "-"
+        numbers = " ".join(map(str, numbers))
+        self.told.append(f"{name} {numbers} {answer} {self.company.ledger.left_for_one()}")
+        return answer == "+"
+
+    def last_seq(self, invoice):
+        return self.company.ledger.paid(_hash(invoice)).last_seq
+
+    def line(self, invoices, seq, supplier, cents):
+        address = self.company.ledger.payee(_hash(supplier)) or self.company.keys[6]
+        return PayLine(tuple(map(_hash, invoices)), seq, _hash(supplier), cents, address)
+
+    def batch(self, lines, seconds):
+        for x in lines:
+            keys = "+".join(str(key[0]) for key in x.keys)
+            address = self.company.keys.index(x.address)
+            self.told.append(f"line {keys} {x.seq} {x.payee[0]} {x.cents} {address}")
+        expires = self.company.clock.now + seconds
+        self.company.batches.append((lines, expires))
+        self.told.append(f"batch {expires}")
+        return len(self.company.batches) - 1
+
+    def any_line(self):
+        first = 1 + int(self.luck.random() * 9)
+        invoices = [first, first + 1] if self.often(0.15) else [first]
+        seq = self.pick(1, self.last_seq(first) + 1, 2) if self.often(0.4) else 1
+        return self.line(invoices, seq, self.pick(1, 1, 2, 2, 3), self.pick(100, 300, 700, 1000, 1500))
+
+    def paying(self):
+        old = len(self.company.batches)
+        if old and self.often(0.3):
+            batch = int(self.luck.random() * old)
+        else:
+            batch = self.batch([self.any_line() for _ in range(self.pick(1, 1, 2))], self.pick(60, 3600, 3600))
+        for _ in range(self.pick(1, 1, 2, 3)):
+            self.step("approve", batch, self.person())
+        if self.often(0.1):
+            self.step("cancel", batch, self.person())
+        self.step("pay", batch)
+
+    def repeating(self):
+        used = [n for n in range(1, 11) if self.last_seq(n)] or [1]
+        invoice, supplier, cents = self.pick(*used), self.pick(1, 2), self.pick(100, 300, 700)
+        seq = self.last_seq(invoice) + self.pick(0, 1, 1, 1)
+        if not self.step("repeat", invoice, seq, cents, supplier, self.person()):
+            return
+        if self.often(0.2):  # who allowed it may leave before it is used
+            self.step("ask", 1, -1, 0)
+            self.step("ask", 1, -1, 2)
+            self.step("wait", 60)
+            self.step("replace", 1, -1)
+        batch = self.batch([self.line([invoice], seq, supplier, cents)], 3600)
+        for _ in range(self.pick(1, 2, 3)):
+            self.step("approve", batch, self.person())
+        self.step("pay", batch)
+
+    def moving(self):
+        supplier = self.pick(1, 2, 3)
+        if self.company.ledger.payee(_hash(supplier)) and self.often(0.5):
+            self.step("move", supplier, self.pick(6, 7, 8, 9))
+        else:
+            by = self.person()
+            self.step("vouch", supplier, by)
+            self.step("link", supplier, self.pick(6, 7, 8, 9, 10, by))
+        if self.often(0.3):
+            self.step("stay", supplier, self.person())
+        self.step("wait", self.pick(1, 60))
+        self.step("moved", supplier)
+
+    def people(self):
+        remove, add = self.pick(-1, 0, 1, 2, 3), self.pick(-1, 3, 4, 5, 1)
+        for _ in range(self.pick(2, 2, 3)):
+            self.step("ask", remove, add, self.person())
+        if self.often(0.2):
+            self.step("veto", remove, add, self.person())
+        self.step("wait", self.pick(1, 60, 60))
+        self.step("replace", remove, add)
+
+    def stopping(self):
+        self.step(self.pick("pause", "resume"), self.person())
+        self.paying()
+        self.step("resume", self.person())
+        self.step("resume", self.person())
+
+    def waiting(self):
+        self.step("wait", self.pick(1, 60, 3600, 86_399, 86_400))
+
+    def tell(self):
+        for supplier in (1, 2):
+            self.step("vouch", supplier, self.pick(0, 1, 2))
+            self.step("link", supplier, 5 + supplier)
+        while len(self.told) < 60:
+            parts = (
+                [self.paying] * 8
+                + [self.repeating] * 3
+                + [self.moving] * 3
+                + [self.people] * 3
+                + [self.stopping, self.waiting]
+            )
+            self.pick(*parts)()
+        for invoice in range(1, 11):
+            paid = self.company.ledger.paid(_hash(invoice))
+            self.told.append(f"paid {invoice} {paid.total} {paid.count} {paid.last_seq} {paid.joined}")
+        return self.told
+
+
+class Clock:
+    """Stands still until it is moved."""
+
+    now = START
+
+    def time(self):
+        return self.now
+
+
+def answers(folder, clock):
+    told = [line for n in range(40) for line in Story(Company(Path(folder) / f"{n}.db", clock), n).tell()]
+    return "\n".join(told) + "\n"
+
+
+def test_the_practice_ledger_gives_the_answers_that_the_contract_gave(tmp_path, monkeypatch):
+    clock = Clock()
+    monkeypatch.setattr(practice, "time", clock)
+    assert answers(tmp_path, clock) == FILE.read_text(), "Run this file, then `cargo test` in contract/."
+
+
+if __name__ == "__main__":
+    practice.time = Clock()
+    with tempfile.TemporaryDirectory() as folder:
+        FILE.write_text(answers(folder, practice.time))

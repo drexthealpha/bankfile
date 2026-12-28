@@ -51,7 +51,7 @@ Paid 3 to 5 seconds after signing (27 December 2026). On the real network, three
 | It pays Circle's test USDC | [a payment](https://stellar.expert/explorer/testnet/tx/00cc98e99e93d8386484417c566abc5f9d794abdc9c8c8a759ab5fbfce1e1b32) |
 | A paid invoice ends at the supplier's bank | `python tests/passkey/run.py CHROME DIR bank` ([more](docs/how-it-works.md#from-coins-to-cash-or-a-bank)) |
 | These links are real and match this code | `python3 docs/check_claims.py --ledger` |
-| 315 server tests, 85 contract tests | `./start.sh test`, and `cd contract && cargo test` |
+| 316 server tests, 86 contract tests | `./start.sh test`, and `cd contract && cargo test` |
 | 82 attacks fail in practice mode, 27 of them also on the test network | [tests/attack](tests/attack/README.md) |
 | Two real accounting systems close their invoices | [tests/accounting](tests/accounting/README.md) |
 

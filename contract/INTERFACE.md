@@ -250,7 +250,7 @@ Each line went to a different supplier with a normal account. Use at most 25 lin
 ## Build and test
 
 ```
-cargo test                                   # 85 tests
+cargo test                                   # 86 tests
 ./build.sh                                   # writes wasm/, needs stellar-cli 30.0.1
 pip install -r testnet/requirements.txt
 python testnet/run_testnet.py result.json    # every rule, about 20 minutes, makes its own keys

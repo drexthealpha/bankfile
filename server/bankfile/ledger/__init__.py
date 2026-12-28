@@ -92,6 +92,7 @@ class Vouch:
 class ApproverChange:
     by: str
     ready_at: int | None  # None: a second approver must agree first
+    second: str = ""
 
 
 class Ledger:

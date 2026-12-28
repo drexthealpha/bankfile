@@ -14,6 +14,8 @@
 
 Read [how-it-works.md](how-it-works.md) first.
 
+Practice mode has the payment rules a second time, in `server/bankfile/ledger/practice.py`. `server/tests/test_same_rules.py` and `contract/src/test/same_rules.rs` do the same 1900 random steps with both, and every answer must be the same.
+
 ## Run the tests
 
 ```
