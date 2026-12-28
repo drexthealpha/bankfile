@@ -34,7 +34,7 @@ Open the address that it prints, http://localhost:4310 (practice: 4330). The pag
 
 On one computer this server also hands out the pages. Whoever takes that computer over could then change them. So with a real address the server refuses to start until the pages come from somewhere else:
 
-1. Put the folder `../pages` on a web address of another host. Any host of plain files will do.
+1. Put the folder `../pages` on a web address of another host. Any host of plain files will do. GitHub Pages is free: in your own copy of this repository press Actions, "Host on GitHub Pages", "Run workflow".
 2. Start the server with `BANKFILE_URL=https://bank.example.com` (its own address, behind a proxy that adds HTTPS) and `BANKFILE_PAGES=https://pages.example.org`. It prints the link that people open; the link names the server.
 
 Each person's page makes a key and keeps it. The contract wants that key next to the wallet, so a signature that was made on any other page counts for nothing. Somebody has a new browser? Two approvers agree on the page People.

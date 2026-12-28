@@ -1,0 +1,37 @@
+name: Host on GitHub Pages
+# Runs only when somebody presses "Run workflow". First, once: Settings, Pages, Source "GitHub Actions".
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "The company's own pages, or the demo that runs without a server"
+        type: choice
+        options: [company pages, demo]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: pages
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - if: inputs.what == 'demo'
+        run: python3 online/build.py site
+      - if: inputs.what == 'company pages'
+        run: cp -r pages site
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+      - uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v5.0.0
+        id: site

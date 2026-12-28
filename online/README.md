@@ -7,4 +7,4 @@ python3 online/build.py site               # about 23 MB, from pypi.org, npm and
 python3 -m http.server -d site 4320        # then open http://localhost:4320
 ```
 
-Put the folder `site` on any host of plain files to share it. The first button is there after about ten seconds. When the page is closed the demo company is gone.
+Put the folder `site` on any host of plain files to share it. On GitHub: Actions, "Host on GitHub Pages", "Run workflow", and choose the demo. The first button is there after about ten seconds. When the page is closed the demo company is gone.
