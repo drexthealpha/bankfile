@@ -29,7 +29,7 @@ python tests/passkey/run.py CHROME DIR bank  # a paid invoice ends at the suppli
 python3 docs/check_claims.py             # does README.md still tell the truth?
 ```
 
-The last three need the server's packages and `playwright`. After a change in `web/`: `cd web && npm ci && npm run build`.
+The last three need the server's packages and `playwright`. After a change in `web/`: `cd web && npm ci && npm run build`, then `npm test`, which plays the demo and opens every page in a browser.
 
 With two real accounting systems, on testnet: [tests/accounting](../tests/accounting/README.md). Attacks: [tests/attack](../tests/attack/README.md).
 

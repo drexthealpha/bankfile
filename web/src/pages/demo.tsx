@@ -395,7 +395,10 @@ export default function Demo({ about }: { about: Json }) {
           No supplier invoice gets paid twice by mistake, or paid to a thief
         </h1>
         <p className="text-lg text-muted-foreground">
-          Play it once: nine steps{about.practice ? " without a network" : ", every payment on Stellar's test network"}. Then try to cheat.
+          Two bank files, 2729.00 in the first. In them hide a thief's bill for 999.00 and two invoices that were paid already. Play nine
+          steps
+          {about.practice ? " without a network" : ", every payment on Stellar's test network"}, and see which ones get money. Then try to
+          cheat.
         </p>
       </div>
       <ol>
