@@ -105,7 +105,7 @@ def first_users(store, quiet=False):
 
 
 def check_name(store, site):
-    """Passkeys work only under the name they were made at, so a new name must be a decision, not an accident."""
+    """Passkeys work only under the name they were made at, so a new name must be a decision."""
     name, old = urlsplit(site).hostname, store.get("site_name")
     count = store.one("SELECT COUNT(*) AS n FROM wallets WHERE address IS NOT NULL")["n"]
     if old and old != name and count and os.environ.get("BANKFILE_ACCEPT_NEW_NAME") != "1":
@@ -122,12 +122,12 @@ def get_ready(ledger):
         ledger.get_ready()
     except LedgerDown as e:
         print(f"{e} The first step of the demo tries again. {WITHOUT_NETWORK}", flush=True)
-    except Exception:  # the first step of the demo will say what is wrong
+    except Exception:  # the first step will say it
         traceback.print_exc()
 
 
 class Worker(threading.Thread):
-    """Finishes open payments in the background: at start, when an approval arrives, and every 20 seconds."""
+    """Finishes open payments, at once and every 20 seconds."""
 
     def __init__(self, service):
         super().__init__(daemon=True)
@@ -142,7 +142,7 @@ class Worker(threading.Thread):
                 self.service.recover()
             except (LedgerDown, Problem) as e:
                 print(f"Will try again: {e}", flush=True)
-            except Exception:  # the worker must outlive any single fault
+            except Exception:  # it goes on after any fault
                 traceback.print_exc()
             self.event.wait(20)
             self.event.clear()
@@ -231,6 +231,10 @@ def main():
     if sys.argv[1:2] in (["password"], ["person"]):
         return change_people(store, *sys.argv[1:])
     service = Service(store, load_ledger(folder), load_company(folder), wait_seconds=75)
+    if beside := os.environ.get("BANKFILE_BESIDE"):
+        other = Path(beside)
+        other.mkdir(mode=0o700, parents=True, exist_ok=True)
+        service.judging.beside = [Store(other / "bankfile.db")]
     first_users(store, quiet=demo)
     worker = Worker(service)
     service.signing.pay_soon, service.send_waiting = worker.wake, service.batches.send_ready

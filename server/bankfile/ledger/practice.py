@@ -48,16 +48,7 @@ CREATE TABLE IF NOT EXISTS tx(hash TEXT PRIMARY KEY, ok INTEGER);
 """
 OPENING_CENTS = 1_000_000
 TOKEN = StrKey.encode_contract(bytes(32))  # stands for the token in the batch code
-WHILE_PAUSED = (
-    "resume",
-    "cancel",
-    "cancel_change",
-    "pause",
-    "accept_token",
-    "approver_request",
-    "approver_cancel",
-    "approver_apply",
-)
+WHILE_PAUSED = "resume cancel cancel_change pause accept_token approver_request approver_cancel approver_apply".split()
 
 
 _raw = bytes.fromhex
@@ -83,7 +74,7 @@ class PracticeLedger(Ledger):
         self.lock = threading.RLock()
         self.change_wait, self.window = change_wait, window
         self.down = False  # tests set this to act out a lost network
-        self.off_switch = Path(path).with_suffix(".off")  # the attack tests, in another process, make this file instead
+        self.off_switch = Path(path).with_suffix(".off")  # for tests in another process
 
     def _check_network(self):
         if self.down or self.off_switch.exists():
@@ -136,7 +127,7 @@ class PracticeLedger(Ledger):
         return "EUR:" + self.receiver()
 
     def sweep(self):
-        return ""  # the practice ledger keeps all money in one place
+        return ""  # all money is in one place
 
     def play_customer(self, cents, memo):
         return self.deposit(cents, Keypair.random().public_key, memo)
@@ -197,19 +188,18 @@ class PracticeLedger(Ledger):
         return prepared
 
     def try_pay(self, root, line, batch, sent, changed_cents=None):
+        return self._refusal(self.prepare_pay, root, [replace(line, cents=changed_cents or line.cents)], batch)
+
+    def _refusal(self, call, *args, **kwargs):
         try:
-            self.prepare_pay(root, [replace(line, cents=changed_cents or line.cents)], batch)
+            call(*args, **kwargs)
         except LedgerRefused as refusal:
             return refusal, ""
         raise LedgerDown("The practice ledger would accept this call.")
 
     def try_let_in(self, payee):
         own = Keypair.random().public_key
-        try:
-            self.draft("link", [own], payee=payee, address=own, code=bytes(64))
-        except LedgerRefused as refusal:
-            return refusal, ""
-        raise LedgerDown("The practice ledger would accept this call.")
+        return self._refusal(self.draft, "link", [own], payee=payee, address=own, code=bytes(64))
 
     def prepare_apply_change(self, payee):
         return self._unsigned("apply_change", {"payee": payee.hex()})
@@ -387,7 +377,7 @@ class PracticeLedger(Ledger):
         self._set("token:" + address, True)
 
     def needs_token(self, address):
-        return not self._setting("token:" + address, False)
+        return not self._setting("token:" + address)
 
     def _start_change(self, payee, new, by):
         address, waiting = self._one("SELECT address, next FROM payee WHERE hash=?", payee)
@@ -533,7 +523,7 @@ class PracticeLedger(Ledger):
         )
 
     def holds(self, address):
-        """What a wallet got from this company. Nobody spends in practice."""
+        """What a wallet got. Nobody spends in practice."""
         paid = "SELECT COALESCE(SUM(p.cents),0) FROM payment p JOIN payee s ON s.hash=p.payee WHERE p.first=1 AND s.address=?"
         return self._one(paid, address)[0]
 

@@ -17,6 +17,7 @@ class Judging(Part):
     def __init__(self, shared, suppliers, wallets):
         super().__init__(shared)
         self.suppliers, self.wallets = suppliers, wallets
+        self.beside = []  # this company's records in another currency
 
     def check_lines(self, file_id=None):
         """Judge every open line again against our records and the ledger. Safe to call at any time."""
@@ -267,20 +268,20 @@ class Judging(Part):
         doubts = {}
         if line["salary"]:
             return doubts  # everybody's salary for September has the same text
-        for other in self.store.all(
+        ask = (
             "SELECT l.*, m.at FROM lines l LEFT JOIN movements m ON m.line_id=l.id WHERE l.supplier_id<>?"
             " AND NOT (l.file_id=? AND l.number=?)"
-            " AND (l.state IN ('paid','batched','sending') OR (l.state='ready' AND l.id<?)) ORDER BY l.id DESC",
-            supplier["id"],
-            line["file_id"],
-            line["number"],
-            line["id"],
-        ):
+            " AND (l.state IN ('paid','batched','sending') OR (l.state='ready' AND l.id<?)) ORDER BY l.id DESC"
+        )
+        found = self.store.all(ask, supplier["id"], line["file_id"], line["number"], line["id"])
+        for store in self.beside:
+            found += [{**other, "id": f"beside:{other['id']}"} for other in store.all(ask, "", 0, 0, 1 << 62)]
+        for other in found:
             near = abs(other["cents"] - line["cents"]) * 10 <= max(other["cents"], line["cents"])
             if self._own_references(other) & numbers and (near or alike(other["name"], line["name"])):
                 when = f"was paid {other['at'][:10]}" if other["at"] else "is waiting to be paid"
                 doubts[f"line:{other['id']}"] = (
-                    f"{other['reference']} {when} to {other['name']} at another bank account. "
+                    f"{other['reference']} {when} to {other['name']} at another bank account or in another currency. "
                     "Call the supplier, on a number that you had before."
                 )
         return doubts

@@ -3,14 +3,16 @@
 import hashlib
 import json
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from conftest import COMPANY
-from helpers import BOLT, OTHER, STEEL, approval_alone, coded, pain, sign
+from helpers import BOLT, OTHER, STEEL, People, approval_alone, coded, pain, sign
 from stellar_sdk import Keypair
 
 from bankfile.ledger import LedgerDown
+from bankfile.ledger.practice import PracticeLedger
 from bankfile.service import Problem, Service
 from bankfile.store import Store
 from bankfiles import xmlsafe
@@ -494,6 +496,23 @@ def test_a_paid_invoice_is_held_when_it_comes_with_another_bank_account(service,
     if held:
         assert "at another bank account" in line["reason"] and "INV-7 was paid" in line["reason"]
         assert service.ledger.paid(bytes.fromhex(line["key"])).count == 0
+
+
+def test_an_invoice_paid_in_euros_waits_in_the_account_in_dollars(service, people, tmp_path):
+    people.pay_file(pain([INV7]))
+    company = replace(service.company, id="dollars", currency="USD")
+    ledger = PracticeLedger(tmp_path / "dollars-ledger", change_wait=1)
+    dollars = Service(Store(tmp_path / "dollars"), ledger, company, wait_seconds=2)
+    dollars.judging.beside = [service.store]
+    there = People(dollars)
+    dollars.people.open_account("ben")
+    dollars.suppliers.of_account(STEEL, "Steel Ltd")
+    there.enrol(STEEL)
+    file_id = dollars.files.upload(
+        "ana", "d.xml", pain([(*INV7, "USD"), (STEEL, "Steel Ltd", "9.00", "INV-8", "USD")], msg="D1")
+    )
+    assert there.states(file_id) == [("held", "doubt"), ("ready", None)]
+    assert "INV-7 was paid" in there.lines(file_id)[0]["reason"]
 
 
 def test_a_number_that_differs_in_zeros_only_is_held(service, people):
