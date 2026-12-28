@@ -84,7 +84,7 @@ One file must never be lost: `server/data/company.json`. It holds the company's 
 ## What it cannot do
 
 - It cannot tell whether an invoice is honest, or whether a clerk typed the wrong number. The same invoice under a really different number looks new.
-- It cannot pay a new supplier when nobody wrote the order down before the bill came.
+- It cannot pay a new supplier when nobody wrote the order down before the bill came. A thief's bill looks exactly like that. So that nobody has to remember it, paste your whole list of open orders on the page Orders, as often as you like. A bill that still comes first is paid at your bank, and so are the next ones of that supplier.
 - A colleague who sends the link to a thief lets him in. See [SECURITY.md](../SECURITY.md).
 - It gives a statement, and not every accounting system can read one. Two that can, unchanged, are tested in [tests/accounting](../tests/accounting/README.md).
 

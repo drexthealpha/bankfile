@@ -5,24 +5,24 @@
 ## How to run
 
 1. **Setup:** Python 3.11 or newer, on Linux (Windows: WSL).
-2. **Environment variables:** none needed. Optional: `BANKFILE_PORT` (4310), `BANKFILE_OPEN=0` (no browser), `BANKFILE_DATA`.
+2. **Environment variables:** none. Optional: `BANKFILE_PORT` (4310), `BANKFILE_OPEN=0` (no browser), `BANKFILE_DATA`.
 3. **Start:** `./start.sh`
 
-The guided demo opens on Stellar's test network. No network? `./start.sh practice`. [online/](online/README.md) makes one page that needs no install.
+The guided demo opens on Stellar's test network. No network? `./start.sh practice`. [online/](online/README.md) makes a page without install.
 
 ![Steel Ltd is paid once, four cheats are refused](docs/demo.png)
 
 ## Who it is for
 
-Companies that pay suppliers from a list and want digital dollars or euros. The clerk uploads the usual file (pain.001, CSV or Excel). `BANKFILE_ASSET=USDC` or `EURC` uses Circle's coins.
+Companies that pay suppliers from a list and want digital dollars or euros. The clerk uploads the usual file (pain.001, CSV, Excel). `BANKFILE_ASSET=USDC` or `EURC` uses Circle's coins.
 
-Suppliers install nothing: a link and a fingerprint. They send USDC on to their bank, through Stellar's test bank service (10 at most).
+Suppliers install nothing: a link and a fingerprint. They send USDC to their bank through Stellar's test service (10 at most).
 
 ## How it stops both
 
-**Paid twice.** The contract remembers every invoice of every supplier, not the file. Remade files and joined invoices cannot get one paid again, unless a second person agrees. Our server keeps a supplier's accounts together, and holds a known number when name or amount is close.
+**Paid twice.** The contract remembers every invoice of every supplier, not the file. Remade files and joined invoices cannot get one paid again unless another person agrees. Our server keeps a supplier's accounts together, and holds a known number when name or amount is close.
 
-**Paid to a thief.** An account never paid before? The colleague who ordered says which order the bill is for. It must be older than the bill (server and page check). Its contact gets a private link, and only the link says where to pay.
+**Paid to a thief.** An account never paid before? Who ordered says which order the bill is for. It must be older than the bill (server and page check). Its contact gets a private link, and only the link says where to pay.
 
 **A hacked server.** Approvers sign with their own wallet (Varial). The contract also wants the key of the company's page, which comes from another address than the server.
 
@@ -41,7 +41,7 @@ Stellar's own [open-source payout platform](https://github.com/stellar/stellar-d
 
 Not new: two approvers, limits, [bank files on a ledger](https://github.com/radynamics/DalliPay).
 
-Paid 3 to 5 seconds after signing. Three invoices would cost about 0.15 real lumens ([worked out](contract/INTERFACE.md)).
+Paid 3 to 5 seconds after signing. Three invoices: about 0.15 real lumens ([worked out](contract/INTERFACE.md)).
 
 ## Check it
 
@@ -63,8 +63,9 @@ Contract code: `ec54604aa9334224dc79c1164c21318362aa428240c3ec3fb77bcf3547f5b3d7
 
 - **Test money only.** No outside expert has checked it.
 - One approver alone: up to 1000.00 in 24 hours.
+- A new supplier's bill without an older order is [not paid](docs/how-it-works.md#what-it-cannot-do).
 - Amounts and addresses are public, names and invoices are not. A fingerprint wallet's address [names nobody](docs/how-it-works.md). Salaries are refused.
-- The fingerprint wallet was tested without a real finger.
+- Fingerprint wallet: tested without a real finger.
 - Dollars and euros [start together](server/README.md), as two accounts. Reads pain.001 versions 03 to 12.
 
 ## More

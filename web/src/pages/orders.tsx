@@ -38,7 +38,7 @@ const readRows = (text: string) =>
       return { supplier, contact, amount }
     })
 
-function Several({ write, done }: { write: (order: Json) => Promise<unknown>; done: () => Promise<unknown> }) {
+function Several({ mine, write, done }: { mine: Json[]; write: (order: Json) => Promise<unknown>; done: () => Promise<unknown> }) {
   const [text, set] = useState("")
   return (
     <Task
@@ -51,7 +51,9 @@ function Several({ write, done }: { write: (order: Json) => Promise<unknown>; do
           busy="Writing them down"
           disabled={!text.trim()}
           act={async () => {
-            for (const order of readRows(text)) await write(order)
+            for (const row of readRows(text))
+              if (!mine.some((o) => o.supplier === row.supplier && o.contact === row.contact && o.cents === Math.round(+row.amount * 100)))
+                await write(row)
             await done()
             set("")
           }}
@@ -298,7 +300,7 @@ export function Orders(props: Props) {
                     }}
                   />
                 </Task>
-                <Several write={write} done={done} />
+                <Several mine={data.mine} write={write} done={done} />
                 {data.mine.length > 0 && (
                   <Task icon={TruckIcon} title="Your orders">
                     <Rows

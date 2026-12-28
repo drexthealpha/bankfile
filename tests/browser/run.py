@@ -83,6 +83,10 @@ def known_suppliers(page):
         "Van Dam BV\tpay@vandam.example\t900.00\n0612345678;J. Smit;250,00\nSteel Limited\toffice@steel.example\t500.00"
     )
     press("Write them all down")
+    page.locator("#several").fill("Van Dam BV\tpay@vandam.example\t900.00\nNew BV\toffice@new.example\t50.00")
+    press("Write them all down")  # the list again, one row longer
+    page.locator("text=office@new.example").first.wait_for()
+    assert page.locator("text=pay@vandam.example").count() == 1, "the same order was written down twice"
     go("Ana", "home")
     bills = [
         ("GB82WEST12345698765432", "Van Dam BV", "120.00", "VD-1"),
