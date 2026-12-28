@@ -28,6 +28,8 @@ Suppliers install nothing: a link and a fingerprint. They send USDC on to their 
 
 ## What exists already
 
+Stellar's own [open-source payout platform](https://github.com/stellar/stellar-disbursement-platform-backend) needs a database and accounts for texts and email. BankFile needs one command.
+
 | | An invoice twice | A false account |
 |---|---|---|
 | [Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/overview) | says nothing about it | [asks for a code sent by phone and a birth date](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/making-your-wallet-sdp-ready) |
@@ -35,11 +37,11 @@ Suppliers install nothing: a link and a fingerprint. They send USDC on to their 
 | [Trustpair](https://trustpair.com/?p=2756) | detects duplicates | checks who owns the bank account |
 | [Wise](https://wise.com/gb/blog/duplicate-payments) | advises how to look | [compares the name](https://docs.wise.com/guides/product/send-money/recipients/recipient-verification); the payer may go on |
 
-Known: two approvers, limits, warnings, [bank files on a ledger](https://github.com/radynamics/DalliPay). New: a contract keeps a paid-once record of each invoice, and any other contract can [ask it](contract/client/README.md).
+Known: two approvers, limits, [bank files on a ledger](https://github.com/radynamics/DalliPay). New: a contract keeps a paid-once record of each invoice, and any other contract can [ask it](contract/client/README.md).
 
-Paid 3 to 5 seconds after signing (27 December 2026). On the real network, three invoices would cost about 0.15 lumens, [worked out](contract/INTERFACE.md). Coins are extra.
+Paid 3 to 5 seconds after signing (27 December 2026). On the real network, three invoices would cost about 0.15 lumens ([worked out](contract/INTERFACE.md)).
 
-## Check it yourself
+## Check it
 
 | Claim | How to check |
 |---|---|
@@ -63,7 +65,6 @@ Contract code: `ec54604aa9334224dc79c1164c21318362aa428240c3ec3fb77bcf3547f5b3d7
 
 - **Test money only.** No outside expert has checked this code.
 - One approver alone: up to 1000.00 in 24 hours.
-- A new supplier needs an order written down before the bill came.
 - Amounts and addresses are public on the ledger, for salaries too.
 - The fingerprint wallet was tested without a real finger.
 - One company, one currency per start. It reads pain.001 versions 03 to 12.
