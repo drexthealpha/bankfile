@@ -1,11 +1,11 @@
 // The one check for an account that nobody here has paid before. Who ordered says so first, from what he wrote down when
 // he ordered, and the supplier's private link goes to the contact of that order.
 import { CircleHelpIcon, CopyIcon, LinkIcon, ListPlusIcon, MailIcon, NotebookPenIcon, SendIcon, TruckIcon } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Ask, day, Do, money, Notice, Rows, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { isMyOrder, keep, kept, newCode, prepare, signOrder, type Me } from "@/lib/keys"
+import { firstSeen, isMyOrder, keep, kept, newCode, orderText, prepare, signOrder, type Me } from "@/lib/keys"
 import { api, server, type Json } from "@/lib/server"
 import { MyKeys, type Props } from "@/pages/home"
 
@@ -22,7 +22,7 @@ export const linkFor = (token: string, code: string) =>
   `${location.href.split("#")[0]}#/supplier/${token}.${code}${window.bankfileAsk ? "" : `?server=${server}`}`
 
 const words = (name = "") => plain(name).toLowerCase()
-/** Rows of a spreadsheet, each with a name, a contact and an amount, in any order of the columns. */
+/** Rows with a name, a contact and an amount, in any order. */
 const readRows = (text: string) =>
   text
     .split("\n")
@@ -38,7 +38,6 @@ const readRows = (text: string) =>
       return { supplier, contact, amount }
     })
 
-/** The suppliers that a company has already, brought in once from its own list. */
 function Several({ write, done }: { write: (order: Json) => Promise<unknown>; done: () => Promise<unknown> }) {
   const [text, set] = useState("")
   return (
@@ -122,12 +121,15 @@ export function Orders(props: Props) {
     me: Me = home.me
   const [data, again] = useServer("orders"),
     [links, set] = useState(kept(me.name).codes ?? {})
+  useEffect(() => data?.bills?.forEach((bill: Json) => firstSeen(me.name, bill.id)), [data, me.name])
   const done = async () => {
     await Promise.all([again(), reload()])
   }
   const send = async (order: Json, account: string) => {
     if (!(await isMyOrder(me.name, order)))
       throw new Error(`This is not what you wrote down in this browser. Do not use ${order.contact}. Write the order down again.`)
+    if (firstSeen(me.name, orderText(order)) > firstSeen(me.name, account))
+      throw new Error("This page showed you the bill before you wrote this order down, so it does not count.")
     const { code } = await makeLink(me, order, account)
     const { token } = await api(`orders/${order.id}/link`, { account }),
       codes = { ...kept(me.name).codes, [order.id]: linkFor(token, code) }

@@ -7,7 +7,7 @@ import { api, play, server, type Json } from "./server"
 declare const StellarSdk: Json, BankfileCheck: Json, freighterApi: Json
 const { Keypair } = StellarSdk
 export const NETWORK = "Test SDF Network ; September 2015"
-type Kept = { page?: string; own?: string; known?: Json; codes?: Record<string, string> }
+type Kept = { page?: string; own?: string; known?: Json; codes?: Record<string, string>; seen?: Record<string, number> }
 export type Me = { name: string; role: string; address: string; page: string; known: boolean; page_words: string }
 
 const slot = (name: string) => `bankfile:${server}:${name}`
@@ -129,7 +129,16 @@ export function signCode(secret: string, contract: string, payee: string, addres
 }
 /** An order in one text, signed by this page, so that the server cannot change the contact later. */
 export const orderText = (o: Json) => JSON.stringify([o.supplier, o.contact])
-export const signOrder = (name: string, order: Json) => signature(kept(name).page!, new TextEncoder().encode(orderText(order)))
+export const signOrder = (name: string, order: Json) => {
+  firstSeen(name, orderText(order))
+  return signature(kept(name).page!, new TextEncoder().encode(orderText(order)))
+}
+/** When this page first knew an order or a bill. Kept here, so a hacked server cannot change it. */
+export function firstSeen(name: string, what: string) {
+  const seen = { [what]: Date.now(), ...kept(name).seen }
+  keep(name, { seen })
+  return seen[what]
+}
 export async function isMyOrder(name: string, order: Json) {
   const { page } = kept(name)
   try {

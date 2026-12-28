@@ -22,7 +22,7 @@ Suppliers install nothing: a link and a fingerprint. They send USDC on to their 
 
 **Paid twice.** The contract remembers every invoice of every supplier, not the file. Remade files and joined invoices cannot get one paid again, unless a second person agrees. Our server keeps a supplier's accounts together, and holds a known number when name or amount is close.
 
-**Paid to a thief.** An account that was never paid before? The colleague who ordered says which order the bill is for. It must be older than the bill (our server checks). Its contact gets a private link, and only the link says where to pay.
+**Paid to a thief.** An account never paid before? The colleague who ordered says which order the bill is for. It must be older than the bill (server and page check). Its contact gets a private link, and only the link says where to pay.
 
 **A hacked server.** Approvers sign with their own wallet (Varial, formerly Freighter). The contract also wants the key of the company's page, which comes from another address than the server.
 

@@ -3,7 +3,7 @@
 #   ./start.sh practice   the same demo without a network, for when the test network is down
 #   ./start.sh test       the server's tests, without network
 # It installs Python packages into server/.venv and nothing anywhere else.
-# For normal use, with a sign-in for each person, see server/README.md.
+# Normal use, with a sign-in for each person: server/README.md.
 set -eu
 cd "$(dirname "$0")"
 
@@ -14,7 +14,7 @@ stop() {
 
 mode=${1:-demo}
 case $mode in
-    demo | practice | test) ;;
+    demo | practice | test | server) ;;
     *) stop "there is no '$mode' here." "Use ./start.sh, ./start.sh practice or ./start.sh test. For normal use see server/README.md." ;;
 esac
 
@@ -37,7 +37,7 @@ if [ ! -f "$BANKFILE_VENV/ready" ]; then
     "$python" -c 'import ensurepip, venv' 2>/dev/null ||
         stop "$python is here, but its venv part is missing." \
             "On Debian or Ubuntu: sudo apt install python3-venv. Then run ./start.sh again."
-    echo "First start: getting five Python packages, usually under a minute..."
+    echo "First start: getting five Python packages, under a minute..."
     "$python" -m venv "$BANKFILE_VENV" ||
         stop "Python could not make the folder $BANKFILE_VENV." "Check the message above and the free disk space."
     "$BANKFILE_VENV/bin/pip" install --quiet --disable-pip-version-check -r server/requirements.txt ||
@@ -53,4 +53,9 @@ if [ "$mode" = test ]; then
     exec "$BANKFILE_VENV/bin/python" -m pytest -q tests
 fi
 
-exec sh server/start.sh "$mode"
+cd server
+case $mode in
+    server) shift ;;
+    *) set -- "$mode" ;;
+esac
+exec "$BANKFILE_VENV/bin/python" -m bankfile "$@"

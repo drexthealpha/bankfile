@@ -62,8 +62,7 @@ def check_files(readme, evidence):
     python = re.search(r"version_info < \((\d+), (\d+)\)", start).groups()
     check(
         "Python version",
-        f"Python {'.'.join(python)} or newer" in readme
-        and f"version_info < ({', '.join(python)})" in text("server/start.sh"),
+        f"Python {'.'.join(python)} or newer" in readme,
         python,
     )
 

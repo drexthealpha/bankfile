@@ -103,6 +103,39 @@ def known_suppliers(page):
     go("Ana", "suppliers")
     page.locator("text=DE89370400440532013000, FR1420041010050500013M02606").wait_for(timeout=5_000)  # one supplier
 
+    def order(name):
+        for field, text in (("supplier", name), ("amount", "500.00"), ("contact", f"{name.split()[0]}@quick.example")):
+            page.locator(f"[name={field}]").fill(text)
+        press("Write it down")
+
+    # A hacked server hides that an order was written after the bill came. Dora's own page saw both, and refuses.
+    go("Dora", "orders")
+    order("Older BV")
+    go("Ana", "home")
+    late = [("AT611904300234573201", "Quick BV", "70.00", "Q-1")]
+    page.locator("input[type=file]").set_input_files(
+        {"name": "late.xml", "mimeType": "text/xml", "buffer": pain(late, msg="LATE")}
+    )
+    press("Hand it in")
+    go("Dora", "orders")
+    order("Quick BV")
+
+    def lie(route):
+        answer = route.fetch()
+        said = answer.json()
+        for one in said.get("mine", []):
+            one["late"] = []
+        route.fulfill(response=answer, json=said)
+
+    page.route("**/api/orders", lambda route: lie(route) if route.request.method == "GET" else route.continue_())
+    page.reload()
+    settle(page)
+    bill = page.locator("[data-slot=card]").filter(has_text="AT611904300234573201")
+    bill.locator("tr").filter(has_text="Quick BV").get_by_role("button", name="This one").click()
+    page.locator("text=This page showed you the bill before you wrote this order down").wait_for(timeout=5_000)
+    page.unroute("**/api/orders")
+    print("the page refused an order that was written after the bill, although the server hid it")
+
 
 def main(folder=""):
     faults, seen = [], 0
