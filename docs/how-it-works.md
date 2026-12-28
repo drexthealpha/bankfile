@@ -63,6 +63,10 @@ A customer opens the payment page, types the reference and the amount from the i
 
 A supplier opens its private link and uses a fingerprint, face or screen lock. That makes a wallet that is itself a small contract. There is nothing to install, and the company pays the network fees. A backup opens it when the phone is lost; without a backup the server lets at most 100.00 be in it. See [web/WALLET.md](../web/WALLET.md). A supplier that has a Stellar wallet uses that instead.
 
+## From coins to cash or a bank
+
+BankFile pays coins, not bank money. On the real network a supplier who was paid in USDC can take [cash at MoneyGram](https://stellar.org/usdc), or send it to an own account at a service that sells USDC for bank money and gives an address on Stellar. If that service also asks for a memo, use a normal Stellar wallet: the fingerprint wallet sends none. A company buys the coins in the same places. None of this is built in or tested here, because the test network has no real money.
+
 ## Salaries
 
 When the file marks payments as salaries, the text of the line, such as "Salary September 2026", stands in the place of the invoice number, so each person is paid once for each text. The statement books them as one sum without names, as banks do. The amounts and addresses themselves are public on the ledger.

@@ -130,7 +130,11 @@ function Wallet({ wallet, info, done }: { wallet: Json; info: Json; done: () => 
           <Address>{sent}</Address>
         </Notice>
       )}
-      <Task icon={SendIcon} title="Send money">
+      <Task
+        icon={SendIcon}
+        title="Send money"
+        text="For cash or bank money, send it to your own address at a service that takes this coin on Stellar and needs no memo."
+      >
         <Ask
           icon={SendIcon}
           label="Send"
