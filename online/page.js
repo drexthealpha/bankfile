@@ -13,16 +13,19 @@
   now.style.cssText = "margin:4rem 1rem;text-align:center;font:1rem system-ui";
   const from = Date.now();
   let doing = "Starting";
-  const tick = () => { now.textContent = `${doing} (${Math.round((Date.now() - from) / 1000)} s)`; };
+  const tick = () => {
+    if (document.querySelector("h1")) return end("");
+    now.textContent = `No supplier invoice gets paid twice by mistake, or paid to a thief. ${doing} (${Math.round((Date.now() - from) / 1000)} s of about 10)`;
+  };
   const timer = setInterval(tick, 1000);
   addEventListener("DOMContentLoaded", () => { document.body.prepend(now); tick(); });
   const end = (text) => { clearInterval(timer); if (text) now.textContent = text; else now.remove(); };
 
   worker.onmessage = ({ data }) => {
     if (data.say) doing = data.say;
-    else if (data.ready) { doing = "Making the company of the demo"; ready.yes(); }
+    else if (data.ready) { doing = "Opening a company for you on Stellar's test network"; ready.yes(); }
     else if (data.failed) { const text = `This browser could not start it: ${data.failed}`; end(text); ready.no(new Error(text)); }
-    else { end(""); waiting.get(data.id)(data); waiting.delete(data.id); }
+    else { waiting.get(data.id)(data); waiting.delete(data.id); }
   };
   worker.onerror = (event) => { end(`This browser could not start it: ${event.message}`); ready.no(new Error(event.message)); };
 

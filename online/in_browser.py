@@ -54,7 +54,7 @@ service = Service(Store(folder / "bankfile.db"), ledger, start.load_company(fold
 start.first_users(service.store, quiet=True)
 start.check_name(service.store, "http://localhost")
 page = create_app(service, demo=True).test_client()
-waiting = [lambda: start.get_ready(ledger)]
+waiting, shown = [], []
 service.signing.pay_soon = lambda _batch=None: waiting.append(service.recover)
 service.send_waiting = service.batches.send_ready
 
@@ -63,6 +63,8 @@ def answer(method, path, headers, body):
     got = page.open(
         path, method=method, headers=json.loads(headers), data=bytes(body.to_py()), base_url="http://localhost"
     )
+    if path.endswith("demo/state") and not shown:  # the first page is on the screen before the test network is asked
+        shown.append(waiting.append(lambda: start.get_ready(ledger)))
     return got.status_code, got.content_type, got.data
 
 
