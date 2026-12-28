@@ -12,7 +12,7 @@ import {
   UnlockIcon,
 } from "lucide-react"
 import { useEffect, useState } from "react"
-import { day, Do, Ledger, money, Notice, Rows, Sign, State, Task, Title, useServer, Waiting } from "@/components/parts"
+import { day, Do, Ledger, money, Notice, plainAmount, Rows, Sign, State, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
@@ -54,7 +54,7 @@ function Name({ line, done }: { line: Json; done: () => Promise<void> }) {
           size="sm"
           icon={SaveIcon}
           act={async () => {
-            await api(`lines/${line.id}/reference`, { parts })
+            await api(`lines/${line.id}/reference`, { parts: parts.map((p) => ({ ...p, amount: plainAmount(p.amount) })) })
             await done()
           }}
         >

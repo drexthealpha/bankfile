@@ -26,6 +26,9 @@ import { prepare, type Checked, type Me } from "@/lib/keys"
 import { api, type Json } from "@/lib/server"
 
 export const money = (cents: number) => `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`
+/** "1.250,00" and "1,250.00" both give "1250.00". What can be read in two ways, such as "1.250", is refused later. */
+export const plainAmount = (sum: string) =>
+  (/,\d\d?$/.test(sum.trim()) ? sum.replace(/[.' ]/g, "").replace(",", ".") : sum.replace(/[,' ]/g, "")).replace(/\.$/, "")
 export const day = (at: string | number) =>
   new Date(typeof at === "number" ? at * 1000 : `${at}Z`).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
 
@@ -187,7 +190,11 @@ export function Ask({
           {f.hint && <FieldDescription>{f.hint}</FieldDescription>}
         </Field>
       ))}
-      <Do type="button" icon={icon} act={() => send(said)}>
+      <Do
+        type="button"
+        icon={icon}
+        act={() => send({ ...said, ...Object.fromEntries(fields.flatMap((f) => (f.mode ? [[f.name, plainAmount(said[f.name])]] : []))) })}
+      >
         {label}
       </Do>
       <input type="submit" hidden />

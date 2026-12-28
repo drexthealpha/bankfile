@@ -2,7 +2,7 @@
 // he ordered, and the supplier's private link goes to the contact of that order.
 import { CircleHelpIcon, CopyIcon, LinkIcon, ListPlusIcon, MailIcon, NotebookPenIcon, SendIcon, TruckIcon } from "lucide-react"
 import { useEffect, useState } from "react"
-import { Ask, day, Do, money, Notice, Rows, Task, Title, useServer, Waiting } from "@/components/parts"
+import { Ask, day, Do, money, Notice, plainAmount, Rows, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { firstSeen, isMyOrder, keep, kept, newCode, orderText, prepare, signOrder, type Me } from "@/lib/keys"
@@ -31,7 +31,7 @@ const readRows = (text: string) =>
       const cells = row.split(/\t|;/).map(plain).filter(Boolean),
         contact = cells.find((c) => c.includes("@")) ?? cells.find((c) => /^[+0-9 ()/-]{7,}$/.test(c)),
         sum = cells.find((c) => c !== contact && /^[\d.,' ]+$/.test(c)) ?? "",
-        amount = (/,\d\d?$/.test(sum) ? sum.replace(/[.' ]/g, "").replace(",", ".") : sum.replace(/[,' ]/g, "")).replace(/\.$/, ""),
+        amount = plainAmount(sum),
         supplier = cells.find((c) => c !== contact && c !== sum)
       if (!supplier || !contact || !/^\d+(\.\d\d?)?$/.test(amount))
         throw new Error(`This row needs a name, a contact and an amount: ${plain(row)}`)

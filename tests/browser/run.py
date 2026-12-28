@@ -152,10 +152,10 @@ def orders(page):
         return page.locator("[data-slot=card]").filter(has_text=f"at account {account}")
 
     go("Dora", "orders", page)
-    for field, text in (("supplier", "Oak BV"), ("amount", "500.00"), ("contact", "oak@oak.example")):
+    for field, text in (("supplier", "Oak BV"), ("amount", "1.500,00"), ("contact", "oak@oak.example")):
         page.locator(f"[name={field}]").fill(text)
     page.get_by_role("button", name="Write it down").click()
-    page.locator("td", has_text="oak@oak.example").first.wait_for()
+    page.locator("tr", has_text="oak@oak.example").filter(has_text="1500.00").wait_for(timeout=5_000)
     real, false, other = "DE77100100100123456789", "LT576010100123456789", "NL39RABO0300065264"
     bills = [(real, "Oak BV", "50.00", "O-1"), (false, "Oak BV", "60.00", "O-2"), (other, "Steel Ltd", "70.00", "S-70")]
     clerk = page.context.new_page()
