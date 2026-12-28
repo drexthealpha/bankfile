@@ -11,28 +11,41 @@ bankfile-client = { path = "contract/client" }     # or git = "..." once this re
 
 ## Ten lines
 
-A contract that asks whether a grant was paid, and does something only then:
+A lender pays a supplier early for an invoice. If the company paid it already, the loan is lost. The lender's contract asks ours first:
 
 ```rust
 #[contract]
-pub struct Badge;
+pub struct Lender;
 
 #[contractimpl]
-impl Badge {
-    /// True once the payout contract has paid this grant.
-    pub fn earned(env: Env, payouts: Address, grant: BytesN<32>) -> bool {
-        Client::new(&env, &payouts).paid(&grant).count > 0
+impl Lender {
+    /// Lends on an invoice, unless the company that owes it has paid it already.
+    pub fn lend(
+        env: Env,
+        company: Address,
+        invoice: BytesN<32>,
+        token: Address,
+        to: Address,
+        amount: i128,
+    ) {
+        let paid = Client::new(&env, &company).paid(&invoice);
+        assert!(paid.count == 0, "this invoice was paid already");
+        TokenClient::new(&env, &token).transfer(&env.current_contract_address(), &to, &amount);
     }
 }
 ```
 
-[`tests/pay_once.rs`](tests/pay_once.rs) is this example with everything around it: set up the contract, let a payee in, approve twice, pay, and see the second payment refused. Run it with `cargo test`.
+`invoice` is the code of the invoice (its key). Only the company can make it, so the supplier asks the company for it and passes it on. The lender learns whether that invoice was paid, and nothing about others. It does not learn that the invoice is genuine.
+
+On the test network, on 28 December 2026, [this lender lent on a code that was never paid](https://stellar.expert/explorer/testnet/tx/cad6fde532c06c4e6d5dd0b0fc693719d33506ee2a9045d8d17039c244e7632f) and [was refused on the paid invoice of the main README](https://stellar.expert/explorer/testnet/tx/d8b1922e7cefb8269bd5a62efe6607f96c63d9557e57bbcd7c46e25a414d10d2). The unpaid code was made up for this run. To play it again: [`tests/lend_on_testnet.py`](tests/lend_on_testnet.py).
+
+[`tests/pay_once.rs`](tests/pay_once.rs) is this example with everything around it: set up the contract, let a supplier in, borrow on an invoice, approve twice, pay, and see a second payment and a second loan refused. Run it with `cargo test`.
 
 ## What is in it
 
 * `Client`, and every type and `Error` of the contract.
 * A refused `try_` call gives this contract's `Error`, so compare with `Error::AlreadyPaid`.
-* Your contract does not carry the payout contract inside it: this example builds to 832 bytes.
+* Your contract does not carry the payout contract inside it: the lender builds to 1353 bytes.
 * `WASM`, the built contract, for `env.register(WASM, (...))` in tests. The crate does not compile when the file is not the one whose SHA-256 is written in `src/lib.rs`.
 
 It is made for soroban-sdk 30 (tested with 30.0.0). Use version 30 in your own `Cargo.toml` too: with another one the two `Env` types do not match. Build your contract with `stellar contract build`, from version 30 or newer of the Stellar command line tool.

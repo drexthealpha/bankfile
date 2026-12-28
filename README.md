@@ -28,7 +28,7 @@ Suppliers install nothing: a link and a fingerprint. They send USDC on to their 
 
 ## What is new on Stellar
 
-Of 1008 projects in the [Stellar Ecosystem DB](https://github.com/lumenloop/stellar-ecosystem-db) (December 2026), 17 name invoices or suppliers. None names duplicates. Our contract remembers each paid invoice, and theirs can [ask it](contract/client/README.md) before they pay or lend.
+Of 1008 projects in the [Stellar Ecosystem DB](https://github.com/lumenloop/stellar-ecosystem-db) (December 2026), 17 name invoices or suppliers. None names duplicates. Our contract remembers each paid invoice, and theirs can [ask it](contract/client/README.md): a lender [lent](https://stellar.expert/explorer/testnet/tx/cad6fde532c06c4e6d5dd0b0fc693719d33506ee2a9045d8d17039c244e7632f) on an unpaid code, and [could not](https://stellar.expert/explorer/testnet/tx/d8b1922e7cefb8269bd5a62efe6607f96c63d9557e57bbcd7c46e25a414d10d2) on a paid one.
 
 Stellar's own [open-source payout platform](https://github.com/stellar/stellar-disbursement-platform-backend) [starts with](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/getting-started) Docker, Go, jq and a wizard. BankFile: Python, one command.
 
@@ -59,10 +59,6 @@ Paid 3 to 5 seconds after signing. On the real network, three invoices would cos
 
 Contract code: `ec54604aa9334224dc79c1164c21318362aa428240c3ec3fb77bcf3547f5b3d7`.
 
-## Build on it
-
-[Bank files and statements](server/bankfiles/README.md) in Python, and [the pay-once contract](contract/client/README.md).
-
 ## Limits
 
 - **Test money only.** No outside expert has checked it.
@@ -73,6 +69,6 @@ Contract code: `ec54604aa9334224dc79c1164c21318362aa428240c3ec3fb77bcf3547f5b3d7
 
 ## More
 
-[How it works](docs/how-it-works.md) · [For developers](docs/for-developers.md) · [Server](server/README.md) · [Contract](contract/INTERFACE.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+[How it works](docs/how-it-works.md) · [For developers](docs/for-developers.md) · [Server](server/README.md) · [Contract](contract/INTERFACE.md) · [Bank files in Python](server/bankfiles/README.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 Licence: [Apache-2.0](LICENSE). [Other people's work](THIRD-PARTY.md).
