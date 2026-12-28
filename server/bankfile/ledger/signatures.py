@@ -99,10 +99,13 @@ class Signatures:
         raise ValueError(action)
 
     def _draft_trustline(self, address):
+        payer = Keypair.random()  # pays the fee: a supplier pays none, and an empty wallet does not warn about it
         self._fund(address)
-        code, issuer = self.state["asset"].split(":")
-        builder = TransactionBuilder(self._call(self.rpc.load_account, address), PASSPHRASE, BASE_FEE)
-        envelope = builder.append_change_trust_op(Asset(code, issuer)).set_timeout(15 * 60).build()
+        self._fund(payer.public_key)
+        asset = Asset(*self.state["asset"].split(":"))
+        builder = TransactionBuilder(self._call(self.rpc.load_account, payer.public_key), PASSPHRASE, BASE_FEE)
+        envelope = builder.append_change_trust_op(asset, source=address).set_timeout(15 * 60).build()
+        envelope.sign(payer)
         return {"action": "accept_token", "signers": [address], "envelope": envelope.to_xdr(), "signed": []}
 
     def payload(self, operation, signer):

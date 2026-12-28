@@ -348,7 +348,7 @@ export default function Supplier({ link, about }: { link: string; about: Json })
         <Task
           icon={WalletIcon}
           title="Get paid in a Stellar wallet you have"
-          text="Varial, which was called Freighter. It asks you twice: to accept the money, and to say that the address is yours. A new wallet may first say that its funds are insufficient: press “Got it” and go on. Never type a secret key or recovery words here."
+          text="Varial, which was called Freighter. It asks you twice: to accept the money, and to say that the address is yours. Never type a secret key or recovery words here."
           action={
             about.practice ? (
               <Do

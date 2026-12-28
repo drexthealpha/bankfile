@@ -104,10 +104,8 @@ def play(people, clerk, dora, words, folder):
 
     steel.page.goto(link)  # this wallet was never used, as that of most suppliers
     steel.page.wait_for_selector("text=Use my wallet")
-    shown = steel.page.inner_text("main")
     steel.says_yes(lambda: press(steel.page, "Use my wallet"), times=3)  # it may know this site, the token, the address
-    told = "A new wallet may first say that its funds are insufficient"
-    check("the page prepares Steel Ltd for its wallet's warning", not steel.warned or told in shown, steel.warned)
+    check("the wallet of Steel Ltd gave no warning about funds", not steel.warned)
     steel.page.wait_for_selector("text=You are paid at your own wallet", timeout=120_000)
     check("Steel Ltd said with Varial where it is paid", "link_payee" in steel.shown[-1], steel.shown[-1][:200])
 
