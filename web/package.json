@@ -5,7 +5,7 @@
   "description": "The pages of BankFile. `npm run build` writes them to ../pages, which is committed.",
   "scripts": {
     "build": "tsc --noEmit && vite build && node recover.mjs",
-    "test": "cd .. && server/.venv/bin/python tests/browser/run.py"
+    "test": "cd ../server && .venv/bin/python -m pip install -q playwright==1.63.0 && .venv/bin/playwright install chromium && .venv/bin/python ../tests/browser/run.py"
   },
   "dependencies": {
     "@radix-ui/react-checkbox": "1.4.4",

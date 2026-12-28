@@ -30,7 +30,7 @@ python tests/passkey/approvers.py        # approvers and a supplier with a finge
 python3 docs/check_claims.py             # does README.md still tell the truth?
 ```
 
-The last three need the server's packages and `playwright`. After a change in `web/`: `cd web && npm ci && npm run build`, then `npm test`, which plays the demo and opens every page in a browser.
+The last three need the server's packages and `playwright`. After a change in `web/`: `cd web && npm ci && npm run build`, then `npm test` (after a first `./start.sh test`), which fetches a browser, plays the demo and opens every page.
 
 With two real accounting systems, on testnet: [tests/accounting](../tests/accounting/README.md). Attacks: [tests/attack](../tests/attack/README.md).
 
