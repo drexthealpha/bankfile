@@ -18,10 +18,10 @@ The start looks at the test network first and says what it does. If the contract
 
 ```
 ./start.sh                              # Stellar testnet, a sign-in for each person
-BANKFILE_LEDGER=practice ./start.sh     # the same screens without any ledger
+BANKFILE_LEDGER=practice ./start.sh     # the same screens without any ledger, kept apart from the real records
 ```
 
-Open http://localhost:4310. The pages come from there, and this server answers at the next port. The first start prints four names and passwords, once: `ana` prepares, `ben` and `carla` approve, `dora` orders. Lost one? `./start.sh password ben` prints a new one. A new person: `./start.sh person NAME preparer`, `approver` or `colleague`.
+Open the address that it prints, http://localhost:4310 (practice: 4330). The pages come from there, and this server answers at the next port. The first start prints four names and passwords, once: `ana` prepares, `ben` and `carla` approve, `dora` orders. Lost one? `./start.sh password ben` prints a new one. A new person: `./start.sh person NAME preparer`, `approver` or `colleague`. Use the same settings as at the start, such as `BANKFILE_ASSET=both`.
 
 1. Everybody signs in, each in an own browser. `ben` and `carla` press "Connect my wallet". One of them opens the account (about half a minute).
 2. `dora` writes an order down: from whom, up to how much, and the contact that she ordered with.
@@ -108,7 +108,7 @@ The server's own account pays every network fee, also for suppliers with a finge
 - The contract knows account numbers and addresses as codes, not supplier names. The browser remembers each name it signed for and refuses if the name of an account changes, but the first time it cannot know.
 - Approvers, and suppliers who want to, sign with Varial, which was called Freighter: `../tests/wallet/run.py` runs the real one. Other wallets are not tried. Only the guided demo and practice mode keep a person's own key in the browser.
 - Fingerprint wallets need a site with a name and HTTPS, or `localhost`. The limit without a backup is a rule of this server, not of the contract. More limits: `../web/WALLET.md`.
-- One company for each start. `BANKFILE_ASSET=both` starts its dollars and its euros together, each at its own address: an invoice that one of them paid waits in the other. People sign in to each. For another company, start again with its own `BANKFILE_DATA` and `BANKFILE_PORT`. Behind a site name, start the two one by one; `BANKFILE_BESIDE` names the data folder of the other one. The token is our own test euro, or Circle's test coins with `BANKFILE_ASSET=USDC` or `EURC`. With only two approvers, a lost wallet cannot be replaced; have three.
+- One company for each start. `BANKFILE_ASSET=both` starts its dollars and its euros together, each at its own address: an invoice that one of them paid waits in the other. People sign in to each, with the same password. For another company, start again with its own `BANKFILE_DATA` and `BANKFILE_PORT`. Behind a site name, start the two one by one; `BANKFILE_BESIDE` names the data folder of the other one. The token is our own test euro, or Circle's test coins with `BANKFILE_ASSET=USDC` or `EURC`. With only two approvers, a lost wallet cannot be replaced; have three.
 - The 90 day check uses this server's records, so it is weaker after they are lost. The check for paid invoice numbers uses the ledger.
 - Money received is read from the network's event list, which goes back about a week. A longer stop can make the statement refuse.
 - No HTTPS here; a proxy must add it. Passkeys belong to the name of the pages: the server refuses to start under another one while suppliers depend on it, unless `BANKFILE_ACCEPT_NEW_NAME=1`.

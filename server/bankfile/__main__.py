@@ -86,8 +86,12 @@ def load_ledger(folder: Path):
     )
 
 
-def first_users(store, quiet=False):
+def first_users(store, quiet=False, beside=()):
     if store.one("SELECT 1 FROM users"):
+        return
+    if known := [user for other in beside for user in other.all("SELECT name, role, password FROM users")]:
+        store.db.executemany("INSERT INTO users(name, role, password) VALUES(:name,:role,:password)", map(dict, known))
+        print("The same people sign in here with the same passwords.")
         return
     if quiet:
         for name, role in FIRST_USERS:
@@ -175,12 +179,12 @@ def check_pages(site, pages):
         )
 
 
-def change_people(store, command, *given):
+def change_people(stores, command, *given):
     """A new password for someone, or a new person. The password is shown once."""
     password = secrets.token_urlsafe(9)
     if command == "password" and len(given) == 1:
-        (name,) = given
-        if not store.run("UPDATE users SET password=? WHERE name=?", hash_password(password), name).rowcount:
+        name, change = given[0].lower(), "UPDATE users SET password=? WHERE name=?"
+        if not sum(store.run(change, hash_password(password), name).rowcount for store in stores):
             sys.exit("There is no such person.")
         print(f"New password for {name}: {password}")
     elif (
@@ -190,9 +194,10 @@ def change_people(store, command, *given):
         and given[1] in ("preparer", "approver", "colleague")
     ):
         name, role = given[0].lower(), given[1]
-        if store.one("SELECT 1 FROM users WHERE name=?", name):
+        if any(store.one("SELECT 1 FROM users WHERE name=?", name) for store in stores):
             sys.exit("There is a person with this name already.")
-        store.run("INSERT INTO users(name, role, password) VALUES(?,?,?)", name, role, hash_password(password))
+        for store in stores:
+            store.run("INSERT INTO users(name, role, password) VALUES(?,?,?)", name, role, hash_password(password))
         print(f"{name} can sign in as {role} with this password: {password}")
     else:
         sys.exit(__doc__)
@@ -224,7 +229,7 @@ def start_both(folder):
     """Dollars and euros of one company, started together. What one account paid, the other one does not pay again."""
     if os.environ.get("BANKFILE_URL"):
         sys.exit("Behind a site name, start dollars and euros one by one, each with its own BANKFILE_URL.")
-    host, port = os.environ.get("BANKFILE_HOST", "127.0.0.1"), int(os.environ.get("BANKFILE_PORT", "4310"))
+    host, port = os.environ.get("BANKFILE_HOST", "127.0.0.1"), int(os.environ["BANKFILE_PORT"])
     places = {"USDC": folder / "USDC", "EURC": folder / "EURC"}
     running = []
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())
@@ -247,26 +252,32 @@ def main():
     demo = sys.argv[1:] in (["demo"], ["practice"])
     if sys.argv[1:] == ["practice"]:
         os.environ["BANKFILE_LEDGER"] = "practice"
-    folder = Path(os.environ.get("BANKFILE_DATA", HERE / "data"))
-    if os.environ.get("BANKFILE_ASSET") == "both" and not sys.argv[1:]:
+    practice = os.environ.get("BANKFILE_LEDGER") == "practice" and not demo  # apart from real records and real keys
+    os.environ.setdefault("BANKFILE_PORT", "4330" if practice else "4310")
+    folder = Path(os.environ.get("BANKFILE_DATA", HERE / "data" / ("practice" if practice else "")))
+    both = os.environ.get("BANKFILE_ASSET") == "both"
+    os.umask(0o077)
+    if sys.argv[1:2] in (["password"], ["person"]):
+        places = [folder / "USDC", folder / "EURC"] if both else [folder]
+        for place in places:
+            place.mkdir(parents=True, exist_ok=True)
+        return change_people([Store(place / "bankfile.db") for place in places], *sys.argv[1:])
+    if both and not sys.argv[1:]:
         return start_both(folder)
     if demo:  # a fresh company every time, apart from any real data
         folder = folder / "demo" / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.umask(0o077)
     store = Store(folder / "bankfile.db")
-    if sys.argv[1:2] in (["password"], ["person"]):
-        return change_people(store, *sys.argv[1:])
     service = Service(store, load_ledger(folder), load_company(folder), wait_seconds=75)
     if beside := os.environ.get("BANKFILE_BESIDE"):
         other = Path(beside)
         other.mkdir(mode=0o700, parents=True, exist_ok=True)
         service.judging.beside = [Store(other / "bankfile.db")]
-    first_users(store, quiet=demo)
+    first_users(store, demo, service.judging.beside)
     worker = Worker(service)
     service.signing.pay_soon, service.send_waiting = worker.wake, service.batches.send_ready
     worker.start()
-    host, port = os.environ.get("BANKFILE_HOST", "127.0.0.1"), int(os.environ.get("BANKFILE_PORT", "4310"))
+    host, port = os.environ.get("BANKFILE_HOST", "127.0.0.1"), int(os.environ["BANKFILE_PORT"])
     site = "" if demo else os.environ.get("BANKFILE_URL", "").rstrip("/")
     pages = "" if demo else os.environ.get("BANKFILE_PAGES", "").rstrip("/")
     if site:
