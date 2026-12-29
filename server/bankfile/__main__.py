@@ -61,7 +61,7 @@ def load_company(folder: Path) -> Company:
     return Company(**values | {"salt": bytes.fromhex(values["salt"])})
 
 
-def load_ledger(folder: Path):
+def load_ledger(folder: Path, demo=False):
     asset = os.environ.get("BANKFILE_ASSET", "")
     kind, wait = os.environ.get("BANKFILE_LEDGER", "testnet"), int(os.environ.get("BANKFILE_CHANGE_WAIT", "300"))
     window = int(os.environ.get("BANKFILE_LIMIT_HOURS", "24")) * 3600
@@ -74,9 +74,10 @@ def load_ledger(folder: Path):
         return PracticeLedger(folder / "practice-ledger.db", wait, window)
     if kind != "testnet":
         sys.exit("BANKFILE_LEDGER must be testnet or practice.")
+    from .demo.cheats import DemoLedger
     from .ledger.soroban import SorobanLedger
 
-    return SorobanLedger(
+    return (DemoLedger if demo else SorobanLedger)(
         folder,
         Path(os.environ.get("BANKFILE_WASM", HERE.parent / "contract" / "wasm" / "bankfile.wasm")),
         wait,
@@ -240,7 +241,7 @@ def main():
         folder = folder / "demo" / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     store = Store(folder / "bankfile.db")
-    service = Service(store, load_ledger(folder), load_company(folder), wait_seconds=75)
+    service = Service(store, load_ledger(folder, demo), load_company(folder), wait_seconds=75)
     if beside := os.environ.get("BANKFILE_BESIDE"):
         other = Path(beside)
         other.mkdir(mode=0o700, parents=True, exist_ok=True)

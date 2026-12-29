@@ -25,7 +25,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Do, Ledger, money, Notice, Rows, Sign, State, Task, Title, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { isMyOrder, keep, kept, newSecret, publicOf, signCode, signOrder, useThisPage, type Me } from "@/lib/keys"
+import { isMyOrder, keep, kept, newSecret, publicOf, signCode, signOrder, takeThisPage, type Me } from "@/lib/keys"
 import { api, go, play, save, server, setToken, signedIn, type Json } from "@/lib/server"
 import { makeLink } from "@/pages/orders"
 import { sayWhere } from "@/pages/supplier"
@@ -162,7 +162,7 @@ export default function Demo({ about }: { about: Json }) {
       keep(name, { known: undefined })
       play(name)
       try {
-        await useThisPage((await api("home")).me, approves ? { secret: newSecret() } : {})
+        await takeThisPage((await api("home")).me, approves ? { secret: newSecret() } : {})
         me[name] = (await api("home")).me
       } finally {
         play("")
@@ -316,10 +316,13 @@ export default function Demo({ about }: { about: Json }) {
       button: () =>
         simple("Mill BV pays invoice 2026-0042", BanknoteIcon, "The customer's wallet pays", async () => {
           const paid = await act("customer-pays")
-          await done("Mill BV paid 480.00, and the invoice number came with the money.", [
-            ["The payment page", paid.page],
-            ["The payment", paid.tx],
-          ])
+          await done(
+            `Mill BV paid 480.00 to ${paid.address.slice(0, 5)}...${paid.address.slice(-5)}, an address that exists for this invoice alone. So the money says which invoice it pays.`,
+            [
+              ["The payment page", paid.page],
+              ["The payment", paid.tx],
+            ],
+          )
         }),
     },
     {
@@ -348,27 +351,14 @@ export default function Demo({ about }: { about: Json }) {
     ],
     ["approve-twice", "Approve twice", "1320.00 needs two people. Ben approves it, and then once more in Carla's place.", StampIcon],
   ]
-  const again = async () => {
-    const said = await act("approve-twice", { batch: second.id })
+  const cheat = async (id: string) => {
+    const said = await act(id, { batch: second?.id })
     await refresh()
-    change({ tries: { ...memory.tries, "approve-twice": said } })
+    change({ tries: { ...memory.tries, [id]: said } })
   }
   const press = (id: string, label: string, Icon: LucideIcon) =>
     id !== "approve-twice" || second?.approved_by.includes("ben") ? (
-      <Do
-        size="sm"
-        variant="outline"
-        icon={Icon}
-        busy="Asking the contract"
-        act={
-          id === "approve-twice"
-            ? startAgain
-            : async () => {
-                const said = await act(id)
-                change({ tries: { ...memory.tries, [id]: said } })
-              }
-        }
-      >
+      <Do size="sm" variant="outline" icon={Icon} busy="Asking the contract" act={() => cheat(id)}>
         {label}
       </Do>
     ) : (
@@ -382,7 +372,7 @@ export default function Demo({ about }: { about: Json }) {
         icon={Icon}
         title="Ben: approve this payment?"
         label={label}
-        done={again}
+        done={() => cheat(id)}
       />
     )
 

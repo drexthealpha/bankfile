@@ -183,7 +183,8 @@ function Columns({ file, currency, done }: { file: Json; currency: string; done:
             <Select
               value={field in chosen ? String(chosen[field]) : "none"}
               onValueChange={(at) => {
-                const { [field]: _, ...rest } = chosen
+                const rest = { ...chosen }
+                delete rest[field]
                 choose(at === "none" ? rest : { ...rest, [field]: Number(at) })
               }}
             >

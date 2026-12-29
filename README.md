@@ -10,13 +10,15 @@
 2. **Environment variables:** none. Optional: `BANKFILE_PORT` (4310), `BANKFILE_OPEN=0` (no browser), `BANKFILE_DATA`.
 3. **Start:** `./start.sh`
 
-The guided demo opens on Stellar's test network and plays itself. No network? `./start.sh practice`. [online/](online/README.md) makes a page without install.
+The guided demo opens on Stellar's test network and plays itself after one press on **Only watch**. No network? `./start.sh practice`. [online/](online/README.md) makes a page without install.
 
 ## Who it is for
 
-Whoever pays the suppliers of a company, from a list. New Haven's schools sent [$5.9 million](https://www.justice.gov/usao-ct/pr/asset-forfeiture-actions-result-more-228-million-returned-victims-2-business-email) to a thief who changed the bus company's bank details. Such e-mail fraud cost [almost $3.05 billion](https://cyberscoop.com/fbi-internet-crime-complaint-center-annual-cybercrime-report/) in 2025.
+**Importers and exporters that already pay suppliers abroad in digital dollars.** Companies paid each other [an estimated $226 billion](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) that way in 2025. Such a payment cannot be called back, so the check must come first.
 
-They upload the usual file (pain.001, CSV, Excel) and pay in digital dollars or euros (`BANKFILE_ASSET=USDC` or `EURC`: Circle's coins).
+New Haven's schools sent [$5.9 million](https://www.justice.gov/usao-ct/pr/asset-forfeiture-actions-result-more-228-million-returned-victims-2-business-email) to a thief who changed the bus company's bank details. Such e-mail fraud cost [almost $3.05 billion](https://cyberscoop.com/fbi-internet-crime-complaint-center-annual-cybercrime-report/) in 2025.
+
+The clerk uploads the usual file (pain.001, CSV, Excel) and pays in digital dollars or euros (`BANKFILE_ASSET=USDC` or `EURC`: Circle's coins). The network fee for [a payment of two bills](https://stellar.expert/explorer/testnet/tx/c1760e0a3eb4de45392badf6ddcdc257e3425e6116713b20082b3534836d2bba) was 0.016 lumens on the test network.
 
 The supplier list comes from the accounting program as one file (CSV): every private link is ready before the first bill. Approvers and suppliers install nothing: a fingerprint, face or screen lock signs.
 
@@ -32,12 +34,13 @@ The supplier list comes from the accounting program as one file (CSV): every pri
 
 **Every customer's invoice has its own address on the contract,** new on Stellar since November. **Every payment to a supplier carries its bill's number.**
 
-Of 1008 projects in the [Stellar Ecosystem DB](https://github.com/lumenloop/stellar-ecosystem-db), 17 name invoices or suppliers. None names duplicates. Other contracts can [ask ours](contract/client/README.md): a lender [lent](https://stellar.expert/explorer/testnet/tx/0a9a12b0bcc77ecb459c35ce7a6cc1bc923d29c9e350e6b9e7357d988a3bf413) on an unpaid code, and [could not](https://stellar.expert/explorer/testnet/tx/c67487db356154fe8bd5bbb762f464bd45bfca9e1e4c20fb3a40638e72a1d21e) on a paid one.
+Of 1011 projects in the [Stellar Ecosystem DB](https://github.com/lumenloop/stellar-ecosystem-db) on 29 December 2026, 20 name invoices or suppliers and none names duplicates (`grep -liE "invoic|supplier" projects/*`). Other contracts can [ask ours](contract/client/README.md): a lender [lent](https://stellar.expert/explorer/testnet/tx/0a9a12b0bcc77ecb459c35ce7a6cc1bc923d29c9e350e6b9e7357d988a3bf413) on an unpaid code, and [could not](https://stellar.expert/explorer/testnet/tx/c67487db356154fe8bd5bbb762f464bd45bfca9e1e4c20fb3a40638e72a1d21e) on a paid one.
 
 | | An invoice twice | A false account |
 |---|---|---|
 | [Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/overview) | says nothing about it | [asks for a code sent by phone and a birth date](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/making-your-wallet-sdp-ready) |
 | [Smart Treasury](https://smarttreasury.io/docs) on Stellar | keeps the invoice number as a private note | pays only addresses on the company's own list |
+| [Request Finance](https://www.requestfinance.com/products/accounts-payable), bills in USDC and USDT | its page says nothing about it | approval rules by amount and supplier |
 | [Trustpair](https://trustpair.com/?p=2756) | detects duplicates | checks who owns the bank account, for 600+ companies |
 
 ## Check it

@@ -94,7 +94,7 @@ async function fingerSigns(name: string, { entry, payload, until }: Json, addres
 
 /** Makes this page's key if there is none, and tells the server. `own`: a wallet's address or, in practice and in the
  *  demo, the key that is played with. */
-export async function useThisPage(me: Me, own: { address?: string; secret?: string } = {}) {
+export async function takeThisPage(me: Me, own: { address?: string; secret?: string } = {}) {
   const page = kept(me.name).page ?? newSecret()
   keep(me.name, own.secret ? { page, own: own.secret } : { page })
   await api("key", {

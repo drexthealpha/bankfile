@@ -69,7 +69,7 @@ async function simulate(tx) {
     try {
       reply = await server.simulateTransaction(tx)
       break
-    } catch (error) {
+    } catch {
       if (!wait) throw new Error("The Stellar server is busy. Try again in a minute.")
       await new Promise((done) => setTimeout(done, wait * 1000))
     }

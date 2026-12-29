@@ -41,15 +41,15 @@ concurrent.futures.ThreadPoolExecutor = OneByOne
 hashlib.scrypt = lambda password, **_: hashlib.sha256(password).digest()
 
 from bankfile import __main__ as start  # noqa: E402
+from bankfile.demo.cheats import DemoLedger  # noqa: E402
 from bankfile.ledger import LedgerDown  # noqa: E402
-from bankfile.ledger.soroban import SorobanLedger  # noqa: E402
 from bankfile.service import Problem, Service  # noqa: E402
 from bankfile.store import Store  # noqa: E402
 from bankfile.web import create_app  # noqa: E402
 
 folder = Path("/tmp") / secrets.token_hex(4)
 folder.mkdir()
-ledger = SorobanLedger(folder, Path("/bankfile/contract/bankfile.wasm"), 300, 86_400)
+ledger = DemoLedger(folder, Path("/bankfile/contract/bankfile.wasm"), 300, 86_400)
 service = Service(Store(folder / "bankfile.db"), ledger, start.load_company(folder), wait_seconds=75)
 start.first_users(service.store, quiet=True)
 start.check_name(service.store, "http://localhost")

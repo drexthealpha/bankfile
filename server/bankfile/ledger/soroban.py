@@ -39,7 +39,6 @@ from . import (
     Vouch,
     merkle,
 )
-from .cheats import Cheats
 from .errors import ERRORS
 from .opening import Opening
 from .passkeys import Passkeys
@@ -51,7 +50,7 @@ RESERVE = 20 * LUMEN  # an account must always keep a little
 KEYS = ("sender", "test_token_issuer")
 
 
-class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Cheats, Ledger):
+class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Ledger):
     label = "Stellar testnet"
     explorer_site = "https://stellar.expert/explorer/testnet"
     network = RPC  # approvers' browsers ask it directly
@@ -138,9 +137,9 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Cheats, Ledger):
             answer = self._call(self.rpc.simulate_transaction, envelope)
         return answer
 
-    def _simulate(self, function, arguments):
+    def _simulate(self, *call):
         builder = TransactionBuilder(self._account(self._key("sender").public_key)[0], PASSPHRASE, BASE_FEE)
-        self._invoke(function, arguments)(builder)
+        self._invoke(*call)(builder)
         return self._try_out(builder.set_timeout(SEND_SECONDS).build())
 
     def _sign(self, key, build, ours=True, max_fee=None, tell=None):
@@ -193,8 +192,9 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Cheats, Ledger):
             print(f"Ledger error without a known code: {(error or '')[:600]}", flush=True)
         return LedgerRefused(text, name, code if name else 0)
 
-    def _invoke(self, function, arguments, entries=None):
-        return lambda b: b.append_invoke_contract_function_op(self.state["contract"], function, arguments, entries)
+    def _invoke(self, function, arguments, entries=None, contract=None):
+        contract = contract or self.state["contract"]
+        return lambda b: b.append_invoke_contract_function_op(contract, function, arguments, entries)
 
     def send(self, prepared):
         # The answer to a send is not final. `outcome` decides, so an odd answer here is not treated as a failure.

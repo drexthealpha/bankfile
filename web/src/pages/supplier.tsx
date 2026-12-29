@@ -123,7 +123,10 @@ function ToBank({ wallet, info, done }: { wallet: Json; info: Json; done: () => 
       const { BankPayout } = await import("@/wallet/wallet.js")
       const payout = new BankPayout(wallet, info.bank),
         page = await payout.begin(amount, info.coin)
-      if (tab) (tab.opener = null), (tab.location.href = page)
+      if (tab) {
+        tab.opener = null
+        tab.location.href = page
+      }
       go({ page, payout })
       payout.details().then(
         (offer: Json) => go({ payout, offer }),

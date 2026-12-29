@@ -18,10 +18,7 @@ HERE = Path(__file__).resolve().parent
 WITHOUT_NETWORK = f"To see the same screens without the network: sh {HERE.parents[1] / 'start.sh'} practice"
 FILES = ("bank-file-1.xml", "bank-file-2.xml")
 SUPPLIER = "DE89370400440532013000"  # Steel Ltd in both sample files
-CUSTOMER_REFERENCE, CUSTOMER_AMOUNT = (
-    "RF88 2026 0042",
-    "480.00",
-)  # as an accounting system prints it on invoice 2026-0042
+CUSTOMER_REFERENCE, CUSTOMER_AMOUNT = "RF88 2026 0042", "480.00"  # as printed on invoice 2026-0042
 PEOPLE = ("ana", "ben", "carla", "dora")
 
 
@@ -110,7 +107,11 @@ def add_demo(app, service, start_session, pages):
         reference, cents, address = service.receiving.payment_request(CUSTOMER_REFERENCE, CUSTOMER_AMOUNT)
         with service.shared.one_at_a_time:
             tx = ask_ledger(ledger.play_customer, cents, address)
-        return {"tx": ledger.explorer(tx), "page": f"{pages}/#/pay?reference={reference}&amount={CUSTOMER_AMOUNT}"}
+        return {
+            "tx": ledger.explorer(tx),
+            "address": address,
+            "page": f"{pages}/#/pay?reference={reference}&amount={CUSTOMER_AMOUNT}",
+        }
 
     def statement():
         number = service.books.make_statement("ana")
@@ -133,19 +134,18 @@ def add_demo(app, service, start_session, pages):
             refusal, tx = ask_ledger(call, *args)
         return {"refusal": _in_words(refusal), "tx": ledger.explorer(tx)}
 
-    def pay_again():
-        return _refused(ledger.try_pay, *_first_payment())
-
     def change_amount():
         root, line, batch_lines, sent = _first_payment()
         return _refused(ledger.try_pay, root, line, batch_lines, sent, line.cents * 10)
 
-    def let_in():
-        return _refused(ledger.try_let_in, bytes.fromhex(service.suppliers.get(SUPPLIER)["payee_hash"]))
-
     def lend():
         """The lender holds only the code of the bill. Any contract can ask this too."""
         key = _first_payment()[1].keys[0]
+        if not ledger.practice:
+            try:
+                return _refused(ledger.try_lend, key)
+            except Problem:
+                pass  # testnet is emptied a few times a year, the lender too. Then our contract answers alone.
         paid = ask_ledger(ledger.paid, key)
         if not paid.count:
             raise Problem("The contract does not know this bill.")
@@ -164,9 +164,9 @@ def add_demo(app, service, start_session, pages):
         "upload": upload,
         "customer-pays": customer_pays,
         "statement": statement,
-        "pay-again": pay_again,
+        "pay-again": lambda: _refused(ledger.try_pay, *_first_payment()),
         "change-amount": change_amount,
-        "let-in": let_in,
+        "let-in": lambda: _refused(ledger.try_let_in, bytes.fromhex(service.suppliers.get(SUPPLIER)["payee_hash"])),
         "lend": lend,
         "approve-twice": approve_twice,
     }

@@ -29,5 +29,5 @@ ERRORS = {
         "OnlyLinkerApproved",
         "who ordered from this supplier cannot pay it alone; another approver must approve too",
     ),
-    32: ("NotVouched", "nobody in the company said that they ordered from this supplier"),
+    32: ("NotVouched", "this supplier has no open link; who ordered must send one first"),
 }

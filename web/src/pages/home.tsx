@@ -20,7 +20,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
-import { canTouch, isThisPage, kept, makeFinger, newSecret, useThisPage, walletAddress, type Me } from "@/lib/keys"
+import { canTouch, isThisPage, kept, makeFinger, newSecret, takeThisPage, walletAddress, type Me } from "@/lib/keys"
 import { api, post, go, type Json } from "@/lib/server"
 
 const VARIAL = "https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk"
@@ -41,7 +41,7 @@ export function MyKeys({ home, about, reload }: Omit<Props, "at">) {
   useEffect(() => {
     if (first) {
       asked.current = true
-      useThisPage(me).then(reload)
+      takeThisPage(me).then(reload)
     }
   }, [first]) // eslint-disable-line
   const elsewhere = me.page && !isThisPage(me)
@@ -73,7 +73,7 @@ export function MyKeys({ home, about, reload }: Omit<Props, "at">) {
                 icon={FingerprintIcon}
                 busy="Use your fingerprint, face or screen lock"
                 act={async () => {
-                  await useThisPage(me, { address: kept(me.name).finger?.address ?? (await makeFinger(me)) })
+                  await takeThisPage(me, { address: kept(me.name).finger?.address ?? (await makeFinger(me)) })
                   await reload()
                 }}
               >
@@ -85,7 +85,7 @@ export function MyKeys({ home, about, reload }: Omit<Props, "at">) {
               variant={about.practice || !canTouch() ? "default" : "outline"}
               busy="Look at your wallet"
               act={async () => {
-                await useThisPage(me, about.practice ? { secret: kept(me.name).own ?? newSecret() } : { address: await walletAddress() })
+                await takeThisPage(me, about.practice ? { secret: kept(me.name).own ?? newSecret() } : { address: await walletAddress() })
                 await reload()
               }}
             >
@@ -106,7 +106,7 @@ export function MyKeys({ home, about, reload }: Omit<Props, "at">) {
             variant="outline"
             icon={LaptopIcon}
             act={async () => {
-              await useThisPage(me)
+              await takeThisPage(me)
               await reload()
             }}
           >

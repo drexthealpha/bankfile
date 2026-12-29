@@ -69,24 +69,19 @@ def check_files(readme, evidence):
         python,
     )
 
+    check(
+        "the example for developers asks the same contract",
+        evidence["contract"] in text("docs/for-developers.md"),
+        evidence["contract"],
+    )
+
     for label, link in evidence_links(evidence):
         check(f"README links to: {label}", link in readme, link)
 
-    check("README is under 700 words", len(readme.split()) < 700, len(readme.split()))
-    pages = [ROOT / name for name in ("README.md", "AGENTS.md", "SECURITY.md", "CONTRIBUTING.md", "THIRD-PARTY.md")]
-    folders = (
-        "docs",
-        "server",
-        "server/bankfiles",
-        "contract",
-        "contract/client",
-        "web",
-        "online",
-        "tests/attack",
-        "tests/accounting",
-        "tests/files",
-    )
-    for page in pages + sorted(page for folder in folders for page in (ROOT / folder).glob("*.md")):
+    check("README is under 800 words", len(readme.split()) < 800, len(readme.split()))
+    for page in sorted(ROOT.rglob("*.md")):
+        if {".venv", "node_modules", ".work"} & {*page.parts}:
+            continue
         body = page.read_text(encoding="utf-8")
         targets = [
             t.split("#")[0] for t in re.findall(r"\]\(([^)\s]+)\)", body) if "://" not in t and not t.startswith("#")

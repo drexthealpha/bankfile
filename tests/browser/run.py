@@ -85,7 +85,7 @@ def demo(page):
             sign.wait_for(state="detached")
             settle(page)
             presses += 1
-    for name in CHEATS:
+    for name in (*CHEATS, "Approve twice"):  # the last one once more: the results before it must stay
         page.get_by_role("button", name=name, exact=True).click()
         page.wait_for_timeout(150)
         settle(page)
@@ -93,6 +93,7 @@ def demo(page):
             sign.click()
             sign.wait_for(state="detached")
         settle(page)
+        page.locator("text=Now cheat").wait_for()
     page.locator("text=/Refused: no money/").nth(4).wait_for()
     return presses
 

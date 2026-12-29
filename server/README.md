@@ -96,7 +96,7 @@ Import each statement **once**. Some accounting systems book the money again whe
 
 ## Network fees
 
-The server's own account pays every network fee, also for suppliers with a fingerprint wallet. Storage prices on the test network jump. On 22 December 2026, one payment of two lines went from 6 to 28 test lumens within three hours, and a new supplier with a fingerprint wallet and a backup from 29 to 65. The first page shows what is left and what the last payment and supplier cost, and warns in plain words when it is not enough for ten more. On the test network the server then gets more free lumens by itself. A call of a supplier that would cost more than 1000 lumens is refused.
+The server's own account pays every network fee, also for suppliers with a fingerprint wallet. Storage prices on the test network jump. On 22 December 2026, one payment of two lines went from 6 to 28 test lumens within three hours, and a new supplier with a fingerprint wallet and a backup from 29 to 65. On 29 December 2026 a payment of two bills cost 0.016. The first page shows what is left and what the last payment and supplier cost, and warns in plain words when it is not enough for ten more. On the test network the server then gets more free lumens by itself. A call of a supplier that would cost more than 1000 lumens is refused.
 
 ## Keep safe
 

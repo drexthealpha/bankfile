@@ -45,7 +45,7 @@ def test_nobody_asks_and_the_approver_believes_the_number_on_the_bill(service, p
             people.signs(name, "vouch", f"{people.order('dora')}|{OTHER}|{'ab' * 32}")
     thief, code = Keypair.random(), Keypair.random()
     payee = bytes.fromhex(service.suppliers.get(OTHER)["payee_hash"])
-    with pytest.raises(Exception, match="ordered from this supplier"):
+    with pytest.raises(Exception, match="no open link"):
         said = coded(service, code, OTHER, thief.public_key)
         service.ledger.draft("link", [thief.public_key], payee=payee, address=thief.public_key, code=said)
     assert service.ledger.balance() == 1_000_000
