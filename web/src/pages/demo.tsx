@@ -221,7 +221,7 @@ export default function Demo({ about }: { about: Json }) {
       if (lines[0].state === "paid")
         return done("Steel Ltd is paid: 1730.00 for three invoices. The money left as soon as Carla approved.", [
           ["The payment", lines[0].tx],
-          ["What Steel Ltd sees", `${location.origin}/#/supplier/${memory.token}`],
+          ["What Steel Ltd sees", `#/supplier/${memory.token}`],
         ])
       if (tries > 90) throw new Error(batch.problem || "The payment is not confirmed yet.")
       await new Promise((next) => setTimeout(next, 1000))
@@ -436,7 +436,11 @@ export default function Demo({ about }: { about: Json }) {
                     ?.filter(([, to]) => to)
                     .map(([label, to]) => (
                       <span key={label} className="mr-3">
-                        {to.startsWith("http") ? (
+                        {to.includes("#/") ? ( // our own page, in this tab: without an install the server lives in it
+                          <a className="underline underline-offset-4" href={to.slice(to.indexOf("#"))}>
+                            {label}
+                          </a>
+                        ) : to.startsWith("http") ? (
                           <Ledger href={to}>{label}</Ledger>
                         ) : (
                           <button
