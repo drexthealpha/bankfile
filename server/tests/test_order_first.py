@@ -47,3 +47,16 @@ def test_nothing_to_do_without_an_account_or_with_a_known_one(service, people):
     again = service.orders.note(people.user("dora"), "Steel Ltd", "5000.00", "office@steel.example")
     assert service.orders.expect_account(again, OTHER) == ""
     assert service.orders.expect_account(again, "BE85735556927306") == ""  # one more account of a supplier we pay
+
+
+def test_a_supplier_list_has_no_amounts(service, people):
+    """The list of the accounting system says who, where and which account, and not how much."""
+    order = service.orders.note(people.user("dora"), "Steel Ltd", "", "office@steel.example")
+    assert service.orders.expect_account(order, OTHER) == OTHER
+    supplier = Keypair.random()
+    people.supplier_says(OTHER, people.sends_link(OTHER, "dora", order), supplier)
+    people.signs("ben", "approve", service.batches.make("ana", bill(service)))
+    assert service.ledger.holds(supplier.public_key) == 90_000
+    for amount in ("0", "12,50", "much"):
+        with pytest.raises(Problem, match="how much at most"):
+            service.orders.note(people.user("dora"), "Steel Ltd", amount, "office@steel.example")

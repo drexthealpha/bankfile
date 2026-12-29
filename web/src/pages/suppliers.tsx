@@ -1,5 +1,5 @@
 import { ShieldAlertIcon, TruckIcon, XIcon } from "lucide-react"
-import { Address, day, Do, Facts, money, Notice, Sign, Task, Title, useServer, Waiting } from "@/components/parts"
+import { Address, day, Do, Facts, money, Notice, Sign, Task, Title, upTo, useServer, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { post, type Json } from "@/lib/server"
 import type { Props } from "@/pages/home"
@@ -33,7 +33,7 @@ export function Suppliers({ home, reload }: Props) {
                 of={[
                   ["Bank account", s.accounts.join(", ")],
                   ["Wallet to pay", s.address ? <Address short>{s.address}</Address> : "Not given yet"],
-                  ...(s.order ? [["Ordered by", `${s.order.who}, up to ${money(s.order.cents)}`] as [string, string]] : []),
+                  ...(s.order ? [["Ordered by", `${s.order.who}, ${upTo(s.order)}`] as [string, string]] : []),
                 ]}
               />
               {s.change && (

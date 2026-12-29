@@ -36,16 +36,18 @@ class Orders(Part):
     def note(self, user, supplier, amount, contact, signature=""):
         """`signature`: by the key of this person's page, so that nobody can change the contact here later."""
         supplier, contact, cents = rules.one_line(supplier, 100), rules.one_line(contact, 100), rules.to_cents(amount)
-        if not supplier or not cents:
+        if not supplier or amount and not cents:  # a supplier list has no amounts
             raise Problem("Say from whom you ordered, and for how much at most, such as 1250.00.")
         if not contact_of(contact)[0]:
             raise Problem("Give the e-mail address or telephone number that you ordered with.")
         order = self.store.run(
             "INSERT INTO orders(who, supplier, cents, contact, signature, at, last_file)"
             " VALUES(?,?,?,?,?,?,(SELECT COALESCE(MAX(id), 0) FROM files))",
-            *(user["name"], supplier, cents, contact, signature, now()),
+            *(user["name"], supplier, cents or 0, contact, signature, now()),
         ).lastrowid
-        self.store.note(user["name"], f"added an order from {supplier}, up to {rules.money(cents)}")
+        self.store.note(
+            user["name"], f"added an order from {supplier}" + (f", up to {rules.money(cents)}" if cents else "")
+        )
         return order
 
     def expect_account(self, order_id, account):
@@ -62,7 +64,7 @@ class Orders(Part):
         return order
 
     def unknown_accounts(self):
-        """Suppliers whose lines wait because nobody has said yet who ordered from them, with their first line."""
+        """Suppliers whose lines wait until somebody says who ordered, with their first line."""
         found = self.store.all(
             "SELECT s.id, s.name, s.state, SUM(l.cents) AS cents, l.reference, l.file_id"
             " FROM lines l JOIN suppliers s ON s.id=l.supplier_id"

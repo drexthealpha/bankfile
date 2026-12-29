@@ -27,6 +27,7 @@ import { api, type Json } from "@/lib/server"
 
 export const money = (cents: number) => `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`
 /** "1.250,00" and "1,250.00" both give "1250.00". */
+export const upTo = (order: Json) => (order.cents ? `up to ${money(order.cents)}` : "no highest amount")
 export const plainAmount = (sum: string) =>
   (/,\d\d?$/.test(sum.trim()) ? sum.replace(/[.' ]/g, "").replace(",", ".") : sum.replace(/[,' ]/g, "")).replace(/\.$/, "")
 /** The same, and stops at what can be read in two ways, such as "1.250". */
@@ -286,9 +287,9 @@ export function List({ lines, currency = "" }: { lines: Json[]; currency?: strin
           {l.order && (
             <>
               <br />
-              <span className={l.cents > l.order.cents ? "font-medium text-destructive" : "text-muted-foreground"}>
-                {l.order.who} ordered, up to {money(l.order.cents)}
-                {l.cents > l.order.cents && ". This is more"}
+              <span className={l.order.cents && l.cents > l.order.cents ? "font-medium text-destructive" : "text-muted-foreground"}>
+                {l.order.who} ordered, {upTo(l.order)}
+                {!!l.order.cents && l.cents > l.order.cents && ". This is more"}
               </span>
             </>
           )}

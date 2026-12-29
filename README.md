@@ -18,7 +18,7 @@ Whoever pays the suppliers of a company, from a list. New Haven's schools sent [
 
 They upload the usual file (pain.001, CSV, Excel) and pay in digital dollars or euros (`BANKFILE_ASSET=USDC` or `EURC`: Circle's coins).
 
-Open orders come as one file (CSV). With the bank account in it, a new supplier's private link is ready before the first bill. Approvers and suppliers install nothing: a fingerprint, face or screen lock signs.
+The supplier list comes from the accounting program as one file (CSV): every private link is ready before the first bill. Approvers and suppliers install nothing: a fingerprint, face or screen lock signs.
 
 ## How it stops both
 
@@ -51,7 +51,7 @@ Of 1008 projects in the [Stellar Ecosystem DB](https://github.com/lumenloop/stel
 | A paid invoice ends at the supplier's bank | `python tests/passkey/run.py CHROME DIR bank` ([more](docs/how-it-works.md#from-coins-to-cash-or-a-bank)) |
 | Fingerprints approve, a lost one is replaced, a thief's page gets none | `python tests/passkey/approvers.py` ([paid](https://stellar.expert/explorer/testnet/tx/a5a4dd8b5387b970e506aa40618c293361a414a03f82a06e702438dc720313fc), [paid after](https://stellar.expert/explorer/testnet/tx/7f63226e07e803f79832cff2ed55e6feebcb3f70f02003ec32b713f8f467b35c)) |
 | These links match this code | `python3 docs/check_claims.py --ledger` |
-| 376 server tests, 87 contract tests | `./start.sh test`, and `cd contract && cargo test` |
+| 377 server tests, 87 contract tests | `./start.sh test`, and `cd contract && cargo test` |
 | 82 attacks fail in practice mode, 27 also on the test network | [tests/attack](tests/attack/README.md) |
 | Two real accounting systems close their invoices | [tests/accounting](tests/accounting/README.md) |
 

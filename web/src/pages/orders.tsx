@@ -1,8 +1,8 @@
-// The one check for an account that nobody here has paid before. Who ordered says so first, from what he noted when
-// he ordered, and the supplier's private link goes to the contact of that order.
+// The one check for an account that nobody here has paid before. Who ordered says so first, and the supplier's private link
+// goes to the contact of that order.
 import { CircleHelpIcon, CopyIcon, LinkIcon, ListPlusIcon, MailIcon, NotebookPenIcon, SendIcon, TruckIcon } from "lucide-react"
 import { useEffect, useState } from "react"
-import { Ask, day, Do, money, Notice, plainAmount, Rows, Task, Title, useServer, Waiting } from "@/components/parts"
+import { Ask, day, Do, money, Notice, plainAmount, Rows, Task, Title, upTo, useServer, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -12,7 +12,7 @@ import { MyKeys, type Props } from "@/pages/home"
 
 const plain = (text = "") => text.trim().split(/\s+/).join(" ")
 
-/** Signs that this bill is for this order, and makes the supplier's private link. The code in it is made here. */
+/** Signs that this bill is for this order, and makes the supplier's private link. */
 export async function makeLink(me: Me, order: Json, account: string, as = "") {
   const code = newCode(),
     signed = await prepare(me, "vouch", `${order.id}|${account}|${code.open}`, code.open, as)
@@ -23,7 +23,7 @@ export const linkFor = (token: string, code: string) =>
   `${location.href.split("#")[0]}#/supplier/${token}.${code}${window.bankfileAsk ? "" : `?server=${server}`}`
 
 const words = (name = "") => plain(name).toLowerCase()
-/** Rows of name, contact and amount, or by heading, then also with the bank account. */
+/** Rows of name, contact and amount, or by heading. */
 const readRows = (text: string) => {
   const rows = text
       .split("\n")
@@ -33,16 +33,16 @@ const readRows = (text: string) => {
         return [...(by + row).matchAll(RegExp(`${by}\\s*(?:"([^"]*)"|([^${by}]*))`, "g"))].map((m) => plain(m[1] ?? m[2]))
       }),
     at = [/supplier|vendor|name/i, /mail|phone/i, /amount|total/i].map((head) => rows[0].findIndex((c) => head.test(c))),
-    bank = rows[0].findIndex((c) => /iban|bank acc/i.test(c)),
-    named = !at.includes(-1) && !rows[0].join().includes("@")
+    bank = rows[0].findIndex((c) => /iban|banks?.?acc(?!.*name)/i.test(c)),
+    named = at[0] >= 0 && at[1] >= 0 && !rows[0].join().includes("@")
   return rows.slice(+named).map((all) => {
     const cells = named ? at.map((i) => all[i]) : all.filter(Boolean),
       contact = cells.find((c) => c?.includes("@")) ?? cells.find((c) => /^[+0-9 ()/-]{7,}$/.test(c)),
       sum = cells.find((c) => c !== contact && /^[\d.,' ]+$/.test(c)) ?? "",
       amount = plainAmount(sum),
       supplier = cells.find((c) => c !== contact && c !== sum)
-    if (!supplier || !contact || !/^\d+(\.\d\d?)?$/.test(amount))
-      throw new Error(`This row needs a name, a contact and an amount: ${all.join(" ")}`)
+    if (!supplier || !contact || (cells[2] && !/^\d+(\.\d\d?)?$/.test(amount)))
+      throw new Error(`This row needs a name, a contact, and a plain amount or none: ${all.join(" ")}`)
     return { supplier, contact, amount, account: named ? (all[bank] ?? "") : "" }
   })
 }
@@ -53,7 +53,7 @@ function Several({ mine, write, done }: Write & { mine: Json[] }) {
     <Task
       icon={ListPlusIcon}
       title="Bring in the suppliers you have"
-      text="Choose the open orders from your accounting program (CSV), or paste rows with a name, a contact and an amount."
+      text="Choose the supplier list or the open orders from your accounting program (CSV), or paste rows: name, contact, amount"
       action={
         <Do
           icon={ListPlusIcon}
@@ -143,10 +143,10 @@ function Send({ order, link = "", again }: { order: Json; link?: string; again: 
 
 type Work = { data: Json; currency: string; send: (order: Json, account: string) => Promise<void>; done: () => Promise<unknown> }
 
-/** Orders that may be the one of this bill. */
+/** Orders this bill may be for. */
 const fitting = (data: Json, bill: Json): Json[] =>
   data.mine.filter((o: Json) => o.known.includes(bill.id) || ((!o.account || o.account === bill.id) && !o.late.includes(bill.id)))
-/** [order, account] for each bill that carries the name of exactly one free order. */
+/** [order, account] for each bill with the name of exactly one free order. */
 function sure(data: Json): [Json, string][] {
   const free = data.mine.filter((o: Json) => !o.account)
   const named = data.bills.flatMap((bill: Json) => {
@@ -163,7 +163,7 @@ function ManyLinks({ data, send, done }: Work) {
     <Task
       icon={LinkIcon}
       title={`${pairs.length} of these bills carry the name of one of your orders`}
-      text="Make their private links in one go. Each link goes to the contact of your order."
+      text="Each link goes to the contact of your order."
       action={
         <Do
           icon={LinkIcon}
@@ -215,10 +215,7 @@ function Bill({ bill, data, currency, send, done }: Work & { bill: Json }) {
       }
     >
       {orders.length > 0 && (
-        <Rows
-          heads={["You ordered from", "Up to", "Contact", ""]}
-          rows={orders.map((o) => [o.supplier, money(o.cents), o.contact, choose(o)])}
-        />
+        <Rows heads={["You ordered from", "Amount", "Contact", ""]} rows={orders.map((o) => [o.supplier, upTo(o), o.contact, choose(o)])} />
       )}
       <p className="text-sm text-muted-foreground">
         {orders.length ? "None of them? Then" : "You wrote none down before this bill came, so"} BankFile does not pay it. Call the
@@ -237,7 +234,7 @@ function LinksToSend({ links, data, send, done }: Work & { links: Record<string,
         <Task
           icon={MailIcon}
           title={`${open.length} links to send`}
-          text="Copy them as a table for the mail merge of your mail program: name, contact, link."
+          text="As a table for a mail merge: name, contact, link."
           action={
             <Do icon={CopyIcon} variant="outline" act={() => navigator.clipboard.writeText(table())}>
               Copy the table
@@ -267,7 +264,7 @@ function WriteDown({ currency, write, done }: Write & { currency: string }) {
     <Task
       icon={NotebookPenIcon}
       title="Add an order"
-      text="Do this when you first order from a supplier, before the bill arrives. Then nobody can send you a false bill in that supplier's name."
+      text="Do this before the first bill. Then nobody can send you a false one in that supplier's name."
     >
       <Ask
         icon={NotebookPenIcon}
@@ -294,10 +291,10 @@ function WriteDown({ currency, write, done }: Write & { currency: string }) {
 const Written = ({ orders }: { orders: Json[] }) => (
   <Task icon={TruckIcon} title="Your orders">
     <Rows
-      heads={["From", "Up to", "Contact", "Added on"]}
+      heads={["From", "Amount", "Contact", "Added on"]}
       rows={orders.map((o) => [
         o.supplier,
-        money(o.cents),
+        upTo(o),
         o.contact,
         <>
           {day(o.at)} {o.account && <Badge variant="secondary">Link made</Badge>}

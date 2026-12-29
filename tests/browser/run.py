@@ -124,7 +124,7 @@ def known_suppliers(page):
     page.wait_for_timeout(250)
     press("Save all orders")  # the file as an accounting program writes it
     page.locator("text=Bolt, Nut & Co").first.wait_for()
-    assert "Bolt, Nut & Co\t1250.00\tpay@bolt.example" in page.locator("main").inner_text()
+    assert "Bolt, Nut & Co\tup to 1250.00\tpay@bolt.example" in page.locator("main").inner_text()
     page.locator("#several").fill("Van Dam BV\tpay@vandam.example\t900.00\nNew BV\toffice@new.example\t50.00")
     press("Save all orders")  # the list again, one row longer
     page.locator("text=office@new.example").first.wait_for()
@@ -154,6 +154,19 @@ def known_suppliers(page):
         for field, text in (("supplier", name), ("amount", "500.00"), ("contact", f"{name.split()[0]}@quick.example")):
             page.locator(f"[name={field}]").fill(text)
         press("Save the order")
+
+    # The supplier list as an accounting program writes it, without amounts: every private link is there before any bill.
+    go("Dora", "orders")
+    export = '"*ContactName","EmailAddress","City","BankAccountName","BankAccountNumber"\r\n'
+    export += '"Pine, Ltd",pay@pine.example,Oslo,Pine,NO93 8601 1117 947\r\nElm AG,pay@elm.example,Bern,Elm,CH93 0076 2011 6238 5295 7\r\n'
+    page.locator("#orders").set_input_files({"name": "list.csv", "mimeType": "text/csv", "buffer": export.encode()})
+    page.wait_for_timeout(250)
+    press("Save all orders")
+    for contact in ("pay@pine.example", "pay@elm.example"):
+        card = page.locator("[data-slot=card]").filter(has_text=f"Send this to {contact}")
+        assert "#/supplier/" in card.locator("#link").inner_text()
+    assert "no highest amount" in page.locator("main").inner_text()
+    print("a supplier list without amounts gave every supplier its private link")
 
     # An order with the bank account: the private link is there before any bill.
     go("Dora", "orders")
