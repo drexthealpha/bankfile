@@ -1,5 +1,4 @@
-"""Suppliers' passkey wallets on the network. The wallet and its checker are OpenZeppelin's contracts, uploaded by the
-makers of the wallet library (see web/WALLET.md). Here: what they look like, and which calls name whom."""
+"""Suppliers' passkey wallets on the network: OpenZeppelin's contracts (see web/WALLET.md). Here: what they look like, and which calls name whom."""
 
 from stellar_sdk import Address, InvokeHostFunction, Keypair, scval
 from stellar_sdk import xdr as X
@@ -19,8 +18,7 @@ class Passkeys:
     passkeys = True
 
     def has_backup(self, wallet):
-        """True if one signer that is not a passkey can act alone. A passkey does not count, because it stops working
-        when the site's name changes. Nobody can see whether the supplier kept the backup safe."""
+        """True if one signer that is not a passkey can act alone: a passkey stops when the site changes its name."""
         for number in range(min(self.view(wallet, "get_context_rules_count"), MAX_RULES)):
             try:
                 rule = self.view(wallet, "get_context_rule", scval.to_uint32(number))

@@ -233,8 +233,7 @@ class Judging(Part):
         return sorted(rules.references_in(text), key=len)  # of two with one code, the longer one is shown
 
     def doubts(self, line, supplier, hidden_paid):
-        """What makes this line look like an earlier payment to the supplier under another reference.
-        {who or what it resembles: plain reason}. The same reference is not meant here: that is the same key."""
+        """What makes this line look like an earlier payment to the supplier under another reference: {what: reason}."""
         doubts = {
             f"ledger:{r}": f"This text contains {r}, which was already paid to this supplier." for r in hidden_paid
         }
@@ -288,9 +287,8 @@ class Judging(Part):
         return {k: v for k, v in doubts.items() if k not in json.loads(line["cleared"])}
 
     def _paid_elsewhere(self, line, supplier, own, numbers):
-        """The same invoice number under another bank account, for a name that is alike or nearly the same amount. For the
-        ledger that is another supplier, so the contract cannot see it. Two companies that both have an invoice 1001 stay
-        apart: other names and other amounts."""
+        """The same invoice number under another bank account, for a name that is alike or nearly the same amount. The
+        contract cannot see it: there that is another supplier."""
         doubts = {}
         ask = (
             "SELECT l.*, m.at FROM lines l LEFT JOIN movements m ON m.line_id=l.id WHERE l.supplier_id<>?"

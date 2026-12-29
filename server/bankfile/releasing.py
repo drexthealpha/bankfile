@@ -56,7 +56,7 @@ class Releasing(Part):
         self.judging.check_lines(line["file_id"])
 
     def clear_doubt(self, user, line_id, reason, expected=False):
-        """An approver says why a line that looks like an earlier payment is another one. With `expected`, equal amounts
+        """An approver says why a line that looks like an earlier payment is another one. With `expected`, equal sums
         to this supplier (rent, for example) no longer raise the doubt. When the number itself looks like a paid one, two
         approvers must say so."""
         line, reason = self.held(line_id, "doubt"), " ".join(reason.split())[:200]

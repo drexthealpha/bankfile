@@ -29,8 +29,7 @@ class Cheats:
         return self._try("link_payee", arguments, X.SorobanTransactionData.from_xdr(seen))
 
     def _try(self, function, arguments, like):
-        """Normally a call that would fail is never sent. Here it is sent anyway, so that the refusal is on the ledger.
-        `like` lends the list of ledger entries, which the network cannot work out for a call that fails."""
+        """Sends a call that must fail, so that the refusal is on the ledger. `like` lends the list of ledger entries."""
         error = self._simulate(function, arguments).error
         if not error:
             raise LedgerDown("The contract would accept this call, so it was not sent.")

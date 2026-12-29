@@ -57,7 +57,7 @@ class Receiving(Part):
         number = references.pack(reference)
         if number is None:
             raise Problem(
-                "This reference does not fit in an address, which holds 12 letters, digits, - and /, or 18 digits. RF and its check digits do not count."
+                "This reference does not fit in an address, which holds INV/2026/000001, 12 letters, digits, - and /, or 18 digits without RF."
             )
         if not cents:
             raise Problem("Type the amount as a plain number with at most two decimals, such as 1250.00.")

@@ -122,7 +122,7 @@ def test_the_payment_page_needs_no_sign_in_and_catches_typing_mistakes(people):
         (RF[:-1] + "5", "1", "typing mistake"),
         (RF, "1.005", "at most two"),
         (RF, "0", "plain number"),
-        ("X" * 13, "1", "does not fit in an address"),
+        ("INV/2026/0000001", "1", "does not fit in an address"),
         ("Größe", "1", "does not fit in an address"),
         ("", "5", "printed on the invoice"),
         ("<script>", "x", "does not fit in an address"),
@@ -135,7 +135,21 @@ def test_the_payment_page_needs_no_sign_in_and_catches_typing_mistakes(people):
 
 @pytest.mark.parametrize(
     "reference",
-    ["", "0", "007", "INV-2026/041", RF, "RF712348231", "9" * 18, "RF941234567890123456", "Z" * 12, "OPENING"],
+    [
+        "",
+        "0",
+        "007",
+        "INV-2026/041",
+        RF,
+        "RF712348231",
+        "9" * 18,
+        "RF941234567890123456",
+        "Z" * 12,
+        "OPENING",
+        "INV/2026/00001",
+        "INV-2026-000417",
+        "ZZZZZ/9999/999999",
+    ],
 )
 def test_an_address_holds_the_reference_itself(reference):
     reference = rules.creditor_reference(reference) or reference

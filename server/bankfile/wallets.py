@@ -1,7 +1,6 @@
 """Passkey wallets of suppliers and approvers: a fingerprint, face or screen lock, nothing to install.
 
-The company pays the network fees, for a short list of calls only. It can never open a supplier's wallet. One without a
-backup may hold only so much, because a lost phone could lock it for good."""
+The company pays the network fees, for a short list of calls only. It can never open a supplier's wallet."""
 
 import secrets
 import time
