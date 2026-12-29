@@ -29,7 +29,7 @@ export type Props = { home: Json; about: Json; reload: () => Promise<void>; at: 
 /** A third approver costs a sign-in before the account is open, and three signatures after it. */
 export const ThirdApprover = () => (
   <Notice kind="todo" title="Have three approvers, best before the account is open">
-    With two, nobody can replace one who loses the wallet or the browser. Let the third one sign in too.
+    With two, nobody can replace one who loses the key. Let the third sign in too.
   </Notice>
 )
 
@@ -43,15 +43,18 @@ export function MyKeys({ home, about, reload }: Omit<Props, "at">) {
     if (first) {
       asked.current = true
       useThisPage(me).then(reload)
-    } // nobody has to decide this
+    }
   }, [first]) // eslint-disable-line
-  if (approver && !me.address)
+  const elsewhere = me.page && !isThisPage(me)
+  if (approver && (!me.address || elsewhere))
     return (
       <Task
         icon={KeyRoundIcon}
-        title="How do you approve?"
+        title={elsewhere ? "You approved in another browser before" : "How do you approve?"}
         text={
-          about.practice ? (
+          elsewhere ? (
+            "Go on there. Is it lost? Choose here: two approvers then let you in on the page People and remove the old key."
+          ) : about.practice ? (
             "Practice has no network, so it plays with a key that is made in this browser."
           ) : (
             <>
@@ -71,7 +74,7 @@ export function MyKeys({ home, about, reload }: Omit<Props, "at">) {
                 icon={FingerprintIcon}
                 busy="Use your fingerprint, face or screen lock"
                 act={async () => {
-                  await useThisPage(me, { address: await makeFinger(me) })
+                  await useThisPage(me, { address: kept(me.name).finger?.address ?? (await makeFinger(me)) })
                   await reload()
                 }}
               >
@@ -83,7 +86,7 @@ export function MyKeys({ home, about, reload }: Omit<Props, "at">) {
               variant={about.practice || !canTouch() ? "default" : "outline"}
               busy="Look at your wallet"
               act={async () => {
-                await useThisPage(me, about.practice ? { secret: newSecret() } : { address: await walletAddress() })
+                await useThisPage(me, about.practice ? { secret: kept(me.name).own ?? newSecret() } : { address: await walletAddress() })
                 await reload()
               }}
             >
@@ -93,18 +96,18 @@ export function MyKeys({ home, about, reload }: Omit<Props, "at">) {
         }
       />
     )
-  if (me.page && !isThisPage(me))
+  if (elsewhere)
     return (
       <Task
         icon={LaptopIcon}
         title="You signed in another browser before"
-        text="The key of this page is only there. Go on in that browser, or use this one from now on: two approvers must then agree on the page People."
+        text="Go on there, or use this one from now on: two approvers must then agree on the page People."
         action={
           <Do
             variant="outline"
             icon={LaptopIcon}
             act={async () => {
-              await useThisPage(me, { secret: kept(me.name).own })
+              await useThisPage(me)
               await reload()
             }}
           >

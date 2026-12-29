@@ -64,7 +64,7 @@ def add_office(app, service, needs):
     @needs()
     def register_key():
         """The key of this person's page, made there and kept there, and for an approver the address of the wallet. Nothing
-        has to prove that the wallet is his: with another one he could only not sign."""
+        has to prove that the wallet is his: two approvers let it in."""
         body = request.get_json()
         page, address = str(body.get("page", "")), str(body.get("address", "")) or g.user["address"]
         try:
@@ -75,8 +75,6 @@ def add_office(app, service, needs):
         if g.user["role"] != "approver":
             address = None
         elif address and address != g.user["address"]:
-            if g.user["address"]:
-                raise Problem("You have a wallet here already.")
             if not (
                 StrKey.is_valid_ed25519_public_key(address) or StrKey.is_valid_contract(address) and ledger.passkeys
             ):

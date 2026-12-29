@@ -52,9 +52,9 @@ class Wallets(Part):
     }
 
     def for_approver(self, user):
-        """What the page of an approver without a wallet needs to make one with a finger. The pass pays for one."""
-        if not self.ledger.passkeys or user["address"]:
-            raise Problem("You have a wallet here already, or this is practice mode.")
+        """What an approver's page needs to make a finger wallet. The pass pays for one."""
+        if not self.ledger.passkeys:
+            raise Problem("This is practice mode.")
         self.store.put(f"wallet pass {(token := secrets.token_urlsafe(18))}", user["id"])
         own = {"company": self.company.name, "supplier": user["name"], "relay": f"/api/wallet/approver/{token}/relay"}
         return self.NETWORK | own

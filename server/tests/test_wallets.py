@@ -239,11 +239,8 @@ def test_a_new_site_name_is_refused_while_wallets_depend_on_the_old(office, monk
     check_name(store, "http://localhost")
 
 
-def test_an_approver_without_a_wallet_gets_one_wallet_of_the_known_kind(office):
+def test_an_approver_gets_one_new_wallet_of_the_known_kind_also_after_a_loss(office):
     wallets, transfer = office.service.wallets, call(TOKEN, "transfer", scval.to_address(WALLET))
-    with pytest.raises(Problem, match="have a wallet"):
-        wallets.for_approver(office.user("ben"))
-    office.service.store.run("UPDATE users SET address=NULL WHERE name='carla'")
     token = wallets.for_approver(office.user("carla"))["relay"].split("/")[-2]
     for func, by in ((new_wallet(), "guessed"), (transfer, token), (new_wallet(code="00" * 32), token)):
         with pytest.raises(Problem, match="Only one new wallet"):
