@@ -1,44 +1,20 @@
-import { cn } from "cn"
+const Empty = (props: React.ComponentProps<"div">) => (
+  <div
+    className="flex min-w-0 flex-1 flex-col items-center justify-center gap-6 rounded-lg border-dashed p-6 text-center text-balance md:p-12"
+    {...props}
+  />
+)
 
-function Empty({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn(
-        "flex min-w-0 flex-1 flex-col items-center justify-center gap-6 rounded-lg border-dashed p-6 text-center text-balance md:p-12",
-        className,
-      )}
-      {...props}
-    />
-  )
-}
+const EmptyHeader = (props: React.ComponentProps<"div">) => (
+  <div className="flex max-w-sm flex-col items-center gap-2 text-center" {...props} />
+)
 
-function EmptyHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("flex max-w-sm flex-col items-center gap-2 text-center", className)} {...props} />
-}
+const EmptyMedia = (props: React.ComponentProps<"div">) => (
+  <div className="mb-2 flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground [&_svg]:size-6" {...props} />
+)
 
-function EmptyMedia({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn(
-        "mb-2 flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-6",
-        className,
-      )}
-      {...props}
-    />
-  )
-}
+const EmptyTitle = (props: React.ComponentProps<"div">) => <div className="text-lg font-medium tracking-tight" {...props} />
 
-function EmptyTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("text-lg font-medium tracking-tight", className)} {...props} />
-}
-
-function EmptyDescription({ className, ...props }: React.ComponentProps<"p">) {
-  return (
-    <div
-      className={cn("text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary", className)}
-      {...props}
-    />
-  )
-}
+const EmptyDescription = (props: React.ComponentProps<"div">) => <div className="text-sm/relaxed text-muted-foreground" {...props} />
 
 export { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia }

@@ -119,6 +119,12 @@ def known_suppliers(page):
         "Van Dam BV\tpay@vandam.example\t900.00\n0612345678;J. Smit;250,00\nSteel Limited\toffice@steel.example\t500.00"
     )
     press("Save all orders")
+    export = 'Order,Vendor,Vendor Email,Order Date,Total\r\nP00007,"Bolt, Nut & Co",pay@bolt.example,2026-12-01,"1,250.00"\r\n'
+    page.locator("#orders").set_input_files({"name": "orders.csv", "mimeType": "text/csv", "buffer": export.encode()})
+    page.wait_for_timeout(250)
+    press("Save all orders")  # the file as an accounting program writes it
+    page.locator("text=Bolt, Nut & Co").first.wait_for()
+    assert "Bolt, Nut & Co\t1250.00\tpay@bolt.example" in page.locator("main").inner_text()
     page.locator("#several").fill("Van Dam BV\tpay@vandam.example\t900.00\nNew BV\toffice@new.example\t50.00")
     press("Save all orders")  # the list again, one row longer
     page.locator("text=office@new.example").first.wait_for()

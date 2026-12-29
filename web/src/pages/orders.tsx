@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 import { Ask, day, Do, money, Notice, plainAmount, Rows, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { firstSeen, isMyOrder, keep, kept, newCode, orderText, prepare, signOrder, type Me } from "@/lib/keys"
 import { api, post, server, type Json } from "@/lib/server"
 import { MyKeys, type Props } from "@/pages/home"
@@ -22,21 +23,28 @@ export const linkFor = (token: string, code: string) =>
   `${location.href.split("#")[0]}#/supplier/${token}.${code}${window.bankfileAsk ? "" : `?server=${server}`}`
 
 const words = (name = "") => plain(name).toLowerCase()
-/** Rows with a name, a contact and an amount, in any order. */
-const readRows = (text: string) =>
-  text
-    .split("\n")
-    .filter((row) => row.trim())
-    .map((row) => {
-      const cells = row.split(/\t|;/).map(plain).filter(Boolean),
-        contact = cells.find((c) => c.includes("@")) ?? cells.find((c) => /^[+0-9 ()/-]{7,}$/.test(c)),
-        sum = cells.find((c) => c !== contact && /^[\d.,' ]+$/.test(c)) ?? "",
-        amount = plainAmount(sum),
-        supplier = cells.find((c) => c !== contact && c !== sum)
-      if (!supplier || !contact || !/^\d+(\.\d\d?)?$/.test(amount))
-        throw new Error(`This row needs a name, a contact and an amount: ${plain(row)}`)
-      return { supplier, contact, amount }
-    })
+/** Rows of name, contact and amount, or by heading. */
+const readRows = (text: string) => {
+  const rows = text
+      .split("\n")
+      .filter((row) => row.trim())
+      .map((row) => {
+        const by = ["\t", ";"].find((c) => row.includes(c)) ?? ","
+        return [...(by + row).matchAll(RegExp(`${by}\\s*(?:"([^"]*)"|([^${by}]*))`, "g"))].map((m) => plain(m[1] ?? m[2]))
+      }),
+    at = [/supplier|vendor|name/i, /mail|phone/i, /amount|total/i].map((head) => rows[0].findIndex((c) => head.test(c))),
+    named = !at.includes(-1) && !rows[0].join().includes("@")
+  return rows.slice(+named).map((all) => {
+    const cells = named ? at.map((i) => all[i]) : all.filter(Boolean),
+      contact = cells.find((c) => c?.includes("@")) ?? cells.find((c) => /^[+0-9 ()/-]{7,}$/.test(c)),
+      sum = cells.find((c) => c !== contact && /^[\d.,' ]+$/.test(c)) ?? "",
+      amount = plainAmount(sum),
+      supplier = cells.find((c) => c !== contact && c !== sum)
+    if (!supplier || !contact || !/^\d+(\.\d\d?)?$/.test(amount))
+      throw new Error(`This row needs a name, a contact and an amount: ${all.join(" ")}`)
+    return { supplier, contact, amount }
+  })
+}
 
 function Several({ mine, write, done }: { mine: Json[]; write: (order: Json) => Promise<unknown>; done: () => Promise<unknown> }) {
   const [text, set] = useState("")
@@ -44,7 +52,7 @@ function Several({ mine, write, done }: { mine: Json[]; write: (order: Json) => 
     <Task
       icon={ListPlusIcon}
       title="Bring in the suppliers you have"
-      text="Copy three columns from your own list: the name, the e-mail address or telephone number that you use, and the most you order there."
+      text="Choose the open orders from your accounting program (CSV), or paste rows with a name, a contact and an amount."
       action={
         <Do
           icon={ListPlusIcon}
@@ -62,6 +70,13 @@ function Several({ mine, write, done }: { mine: Json[]; write: (order: Json) => 
         </Do>
       }
     >
+      <Input
+        id="orders"
+        type="file"
+        accept=".csv,.txt"
+        aria-label="Open orders"
+        onChange={async (e) => set((await e.target.files?.[0]?.text()) ?? "")}
+      />
       <textarea
         id="several"
         aria-label="One supplier on each row"
