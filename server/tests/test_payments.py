@@ -15,6 +15,7 @@ from bankfile.ledger import LedgerDown
 from bankfile.ledger.practice import PracticeLedger
 from bankfile.service import Problem, Service
 from bankfile.store import Store
+from bankfile.web import create_app
 from bankfiles import xmlsafe
 
 INV7 = (STEEL, "Steel Ltd", "250.00", "INV-7")
@@ -218,6 +219,17 @@ def test_wrong_signatures_are_refused(service, people):
         service.signing.finish(people.user("ben"), request["id"], sign(people.keys["ben"], request), bytes(64))
     with pytest.raises(Problem, match="Only an approver"):
         service.signing.begin(people.user("ana"), "approve", batch)
+
+
+def test_a_used_link_shows_the_supplier_the_paid_bills_with_the_number_in_the_wallet(service, people):
+    service.suppliers.of_account(OTHER, "New BV")
+    client, token = create_app(service).test_client(), people.sends_link(OTHER)
+    people.supplier_says(OTHER, token, Keypair.random())
+    assert client.get(f"/api/supplier/{token}").json == {"company": service.company.name, "bills": []}
+    paid = people.lines(people.pay_file(pain([(OTHER, "New BV", "250.00", "INV-7")])))[0]
+    bill = client.get(f"/api/supplier/{token}").json["bills"][0]
+    assert (bill["reference"], bill["cents"]) == ("INV-7", 25_000)
+    assert int(bill["number"]) == int.from_bytes(bytes.fromhex(json.loads(paid["keys"])[0])[:8])
 
 
 def test_supplier_link_works_once_and_only_for_that_supplier(service, people):

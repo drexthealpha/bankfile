@@ -281,7 +281,7 @@ def approvers(page):
     page.goto(f"{SITE}/#/home")
     page.locator("text=The account is empty").wait_for(timeout=25_000)
     page.get_by_role("link", name="the payment page").click()
-    page.locator("text=Scan this with your wallet").wait_for()
+    page.locator("text=Copy the address").wait_for()
     page.unroute("**/api/home")
 
 
@@ -335,7 +335,7 @@ def main(folder=""):
                         settle(page)
                         look(f"{name}-{place}")
                 page.goto(f"{SITE}/#/pay?reference=RF88%202026%200042&amount=480.00")
-                page.wait_for_selector("text=Scan this with your wallet")
+                page.wait_for_selector("text=Copy the address")
                 look("pay")
         finally:
             server.send_signal(signal.SIGTERM)

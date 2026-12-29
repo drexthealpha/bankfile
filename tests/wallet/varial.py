@@ -3,6 +3,7 @@
 import hashlib
 import io
 import os
+import re
 import struct
 import sys
 import urllib.request
@@ -93,3 +94,23 @@ class Person:
             if os.environ.get("SHOT"):
                 window.screenshot(path=f"{os.environ['SHOT']}-{len(self.shown)}.png")
             button.click()
+
+    def sends(self, address, token, amount):
+        """The wallet's own page to send money, as a person fills it in who copied the address."""
+        page = self.context.new_page()
+        money = page.get_by_text(re.compile(rf"^[1-9][\d,.]* {token}$")).first
+        for _ in range(20):  # the wallet shows its older balance for some minutes
+            page.goto(self.home + "/account")
+            page.wait_for_timeout(8000)
+            page.goto(self.home + "/account/sendPayment")
+            page.wait_for_timeout(4000)
+            if money.count():
+                break
+        money.click()
+        page.locator("[data-testid=send-to-input]").fill(address)
+        page.click("[data-testid=send-to-btn-continue]")
+        page.fill("[data-testid=send-amount-amount-input]", amount)
+        page.click("[data-testid=send-amount-btn-continue]")
+        page.click("text=Confirm")
+        page.wait_for_selector("text=Sent!")
+        page.close()

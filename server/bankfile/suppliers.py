@@ -66,6 +66,15 @@ class Suppliers(Part):
             raise Problem("This link is no longer valid. Ask the company for a new one.")
         return row, self.get(row["supplier_id"])
 
+    def paid_bills(self, token):
+        """What a supplier whose link was used has been paid. None while the link still waits."""
+        invite = self.store.one("SELECT supplier_id FROM invites WHERE token=? AND used=1", _hash(token))
+        return invite and self.store.all(
+            "SELECT l.reference, l.cents, l.keys, m.at, m.tx FROM lines l JOIN movements m ON m.line_id=l.id"
+            " WHERE l.supplier_id=? ORDER BY m.id DESC",
+            invite["supplier_id"],
+        )
+
     def use_invite(self, token, supplier, what):
         self.store.run("UPDATE invites SET used=1 WHERE token=?", _hash(token))
         self.store.note(f"supplier {supplier['name']}", what)

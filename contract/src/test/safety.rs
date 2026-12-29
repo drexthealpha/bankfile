@@ -23,6 +23,22 @@ fn rule6_events_and_records_hold_only_hashes_and_numbers() {
     );
 }
 
+#[test]
+fn the_money_carries_the_start_of_the_bills_hash_and_reaches_the_supplier() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 300)]);
+    c.contract.pay(&root, &lines);
+    let events = c.env.events().all().filter_by_contract(&c.token.address);
+    let [.., paid] = events.events() else {
+        panic!("no transfer")
+    };
+    let bill = c.hash(10).to_array();
+    let number = u64::from_be_bytes(bill[..8].try_into().unwrap());
+    assert!(std::format!("{paid:?}").contains(&std::format!("U64({number})")));
+    assert_eq!(c.token.balance(&supplier), 300);
+}
+
 // ---- Rule 7: expiry, cancel, pause ----
 
 #[test]

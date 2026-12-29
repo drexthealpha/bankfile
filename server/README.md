@@ -65,20 +65,18 @@ A salary is refused, because everybody could read its amount on the ledger. The 
 ## Customers pay you
 
 1. Print two things on your invoices: the payment reference that your accounting system makes, and the address of the payment page, which the page Statements shows. A payment term is a good place for the address.
-2. The customer opens the page, types reference and amount, and gets a code to scan, a link for the wallet, and the same details as text. The page needs no sign-in, and does not say whether an invoice exists.
+2. The customer opens the page, types reference and amount, and gets the address of this one invoice, as text and as a code to scan. The page needs no sign-in, and does not say whether an invoice exists.
 3. The payment appears under Statements within a minute, and on the next statement as a credit with the payer's address and the reference. The accounting system closes the invoice when it imports that statement.
 
-**Why customers pay a small receiving account and not the contract.** A wallet can write an invoice number (memo) only on a payment to an ordinary account. The network does not allow a memo on a payment to a contract, and a contract has no numbered addresses (M...). So each company has one receiving account. The server moves what arrives there to the contract, at every look (20 seconds), from 1.00 up. Until then the server's own key could move that money; after that only approvers can. Statements count both places as one account.
+**Each invoice has its own address on the contract.** Since November 2026 (Protocol 30) one Stellar contract can have a separate address for every number of 64 bits, written W... The number is the payment reference itself, packed by `bankfile/references.py`: up to 12 letters, digits, - and /, or up to 18 digits, and RF with its check digits does not count. So nothing has to be stored, the customer types no memo, and the money is in the contract from the first second. **The server has no key that could move it.** The customer's wallet must know these addresses; Varial does.
 
 **Which reference is safe.** A creditor reference (ISO 11649, starts with RF) has check digits, so a typing mistake is noticed: by the page, and again when the money comes in. Only such a reference goes into the statement's field for references. Any other text is passed on as free text, and a person finds the invoice.
 
 | What arrives | What happens |
 |---|---|
 | Too much, too little, or twice | listed as it is; the accounting system knows the invoice and decides |
-| No memo | the account asks for a memo (SEP-29), so wallets that follow that standard refuse to send it. If it comes, it is listed without a reference |
-| Another token, also one with the same name | the network refuses it, because the account accepts only the company's token |
-| Lumens | arrive, but are not listed and not counted |
-| A payment to the contract itself | listed with the payer and without a reference |
+| Another token, also one with the same name | not listed and not counted |
+| A payment to the contract's plain address | listed with the payer and without a reference |
 
 **Amounts, payers and references are public on the ledger.**
 

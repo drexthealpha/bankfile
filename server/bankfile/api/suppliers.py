@@ -1,5 +1,7 @@
 """Orders, suppliers, and the supplier's own page behind a private link."""
 
+import json
+
 from flask import abort, g, request
 
 from ..core import Problem, ask_ledger
@@ -88,6 +90,14 @@ def add_suppliers(app, service, needs, pages):
     # The supplier's own page. The private link is the permission; there is no sign-in.
     @app.get("/api/supplier/<token>")
     def supplier_page(token):
+        if (paid := service.suppliers.paid_bills(token)) is not None:
+            bills = [
+                {k: b[k] for k in ("reference", "cents", "at")}
+                # the number that the contract sends with the money: the start of the bill's first key
+                | {"number": str(int(json.loads(b["keys"])[0][:16], 16)), "link": ledger.explorer(b["tx"])}
+                for b in paid
+            ]
+            return {"company": service.company.name, "bills": bills}
         _, supplier = service.suppliers.invited(token)
         return {
             "supplier": supplier["name"],

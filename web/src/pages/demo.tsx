@@ -221,6 +221,7 @@ export default function Demo({ about }: { about: Json }) {
       if (lines[0].state === "paid")
         return done("Steel Ltd is paid: 1730.00 for three invoices. The money left as soon as Carla approved.", [
           ["The payment", lines[0].tx],
+          ["What Steel Ltd sees", `${location.origin}/#/supplier/${memory.token}`],
         ])
       if (tries > 90) throw new Error(batch.problem || "The payment is not confirmed yet.")
       await new Promise((next) => setTimeout(next, 1000))

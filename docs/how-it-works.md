@@ -55,9 +55,11 @@ An order that was added after the bill came, or after another unpaid bill with n
 
 **One supplier with two accounts.** When the contact of the order is paid already under a name that is alike, no link is made. The new account joins that supplier, so its paid invoices stay paid, and the money goes where the supplier said before. When the contact differs, the same invoice number is held if the name is alike or the amounts differ by a tenth or less. The reason names the earlier payment, and an approver decides.
 
+**Which bill was that?** Each payment carries a number: the start of the bill's code, which means nothing to others. The supplier's private link lists its paid bills with their numbers, so the money in the wallet can be matched to the bill.
+
 ## Money that comes in
 
-A customer opens the payment page, types the reference and the amount from the invoice, and gets a code to scan or a link for any Stellar wallet. The payment carries the reference. It arrives in a small receiving account and is moved to the contract within about 20 seconds. The next statement lists it with its reference, and the accounting system closes the invoice. A reference with check digits (RF...) is checked twice for typing mistakes.
+A customer opens the payment page, types the reference and the amount from the invoice, and gets an address that belongs to this invoice alone, to copy or to scan. The reference is inside the address, so there is no memo to forget. The money goes straight into the contract, and the server has no key that could move it. The next statement lists it with its reference, and the accounting system closes the invoice. A reference with check digits (RF...) is checked twice for typing mistakes.
 
 What customers pay in can go straight out to suppliers: it is the same account. A company can also add money from its bank: [Circle](https://www.circle.com/circle-mint) changes it into USDC or EURC for companies it has checked.
 

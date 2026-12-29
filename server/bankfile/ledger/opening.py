@@ -53,12 +53,10 @@ class Opening:
             asset = self.own_asset()
             token = asset.contract_id(PASSPHRASE)
             code = self._pool.submit(self._put_code, sender)  # other accounts, so all can go at the same time
-            receiver = self._pool.submit(self.open_receiver)
             if "token" not in self.state:
                 if asset.issuer == issuer.public_key:  # Circle's coins have their contract on the network already
                     self._run(issuer, lambda b: b.append_create_stellar_asset_contract_from_asset_op(asset))
                 self._save(token=token, asset=f"{asset.code}:{asset.issuer}")
-            receiver.result()
             self._save(wasm_hash=code.result())
 
     def open_account(self, people, limit_cents):

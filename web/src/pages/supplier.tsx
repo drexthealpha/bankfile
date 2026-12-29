@@ -8,11 +8,12 @@ import {
   KeyRoundIcon,
   LifeBuoyIcon,
   PrinterIcon,
+  ReceiptTextIcon,
   SendIcon,
   WalletIcon,
 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { Address, Ask, Do, Facts, Notice, Task, Title, Waiting } from "@/components/parts"
+import { Address, Ask, day, Do, Facts, Ledger, money, Notice, Rows, Task, Title, Waiting } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { canTouch, NETWORK, newSecret, publicOf, signBytes, signCode, walletAddress, walletSigns, walletSignsTransaction } from "@/lib/keys"
 import { api, server, type Json } from "@/lib/server"
@@ -237,6 +238,31 @@ function Wallet({ wallet, info, currency, done }: { wallet: Json; info: Json; cu
   )
 }
 
+/** What the link shows once it was used. */
+const Bills = ({ info, currency }: { info: Json; currency: string }) => (
+  <>
+    <Title icon={ReceiptTextIcon}>What {info.company} paid you</Title>
+    {!info.bills.length && <Notice title="Nothing yet">Come back to this link when a bill is paid.</Notice>}
+    <Rows
+      heads={["Bill", "Amount", "When", "Number in your wallet", ""]}
+      rows={info.bills.map((b: Json) => [
+        b.reference,
+        <b className="font-medium">
+          {money(b.cents)} {currency}
+        </b>,
+        day(b.at),
+        <span className="font-mono text-sm break-all">{b.number}</span>,
+        <Ledger href={b.link}>Ledger</Ledger>,
+      ])}
+    />
+    <p className="text-sm text-muted-foreground">
+      <a className="underline" href="#/supplier">
+        Open your fingerprint wallet
+      </a>
+    </p>
+  </>
+)
+
 export default function Supplier({ link, about }: { link: string; about: Json }) {
   const [token, code] = link.split("."),
     wallet = useRef<Json>(null)
@@ -252,7 +278,7 @@ export default function Supplier({ link, about }: { link: string; about: Json })
         return set({ passkeys: true })
       }
       const found = await api(`supplier/${token}`)
-      if (!found.passkeys || !canTouch()) return set(found)
+      if (found.bills || !found.passkeys || !canTouch()) return set(found)
       const mine = await api(`wallet/invite/${token}`)
       wallet.current = await library(mine, token)
       set({ ...found, step: mine.step, wallet: mine.wallet })
@@ -264,6 +290,7 @@ export default function Supplier({ link, about }: { link: string; about: Json })
     ;(window as Json).supplierWallet = wallet.current
   }, [info]) // for the tests
   if (!info || info.failed) return <Waiting data={info} />
+  if (info.bills) return <Bills info={info} currency={about.currency} />
   if (open) return <Wallet wallet={wallet.current} info={open} currency={about.currency} done={show} />
   if (!token)
     return (
@@ -293,7 +320,7 @@ export default function Supplier({ link, about }: { link: string; about: Json })
   if (done)
     return (
       <Notice kind="good" title="Done. You are paid at your own wallet">
-        You can close this page.
+        Keep your link. It shows every bill that {info.company} has paid you.
       </Notice>
     )
   const ways = info.step === "link" || info.step === "making"

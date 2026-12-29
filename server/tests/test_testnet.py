@@ -8,12 +8,12 @@ from pathlib import Path
 import pytest
 from conftest import COMPANY
 from helpers import BOLT, OTHER, STEEL, People, coded, pain
-from stellar_sdk import Address, Asset, Keypair, MuxedAccount, auth, scval
+from stellar_sdk import Address, Keypair, auth, scval
 from stellar_sdk import xdr as X
 from test_approver_check import PAGES, browser
 from test_payments import balanced
 
-from bankfile.ledger import LedgerDown, LedgerRefused
+from bankfile.ledger import LedgerRefused
 from bankfile.ledger.soroban import PASSPHRASE, UNITS_PER_CENT, SorobanLedger
 from bankfile.ledger.testnet import CIRCLE
 from bankfile.service import Company, Problem, Service
@@ -101,39 +101,19 @@ def test_batch_repeat_statement_and_deposit(people):
     ]
 
 
-def test_customers_pay_the_receiving_account(people):
-    """The memo of an ordinary payment comes back, an M... address too, a foreign token bounces, and the money ends in the contract."""
+def test_each_invoice_has_its_own_address_on_the_contract(people):
+    """The reference comes back from the address alone, the money is in the contract at once, and the server cannot move it."""
     service, ledger = people.service, people.service.ledger
-    issuer, asset = ledger._key("test_token_issuer"), Asset(*ledger.asset.split(":"))
-    tx = ledger.play_customer(12_345, "RF18539007547034")
-    ledger._run(
-        issuer,
-        lambda b: b.append_payment_op(MuxedAccount(ledger.receiver(), 2026).account_muxed, asset, "3.0000001"),
-        result=False,
-        contract=False,
-    )
-    forged = Keypair.random()
-    ledger._fund(forged.public_key)
-    with pytest.raises(LedgerDown):
-        ledger._run(
-            forged,
-            lambda b: b.append_payment_op(ledger.receiver(), Asset("EUR", forged.public_key), "9"),
-            result=False,
-            contract=False,
-        )
-    ledger._run(
-        forged, lambda b: b.append_payment_op(ledger.receiver(), Asset.native(), "9"), result=False, contract=False
-    )
-    time.sleep(6)
     before = ledger.balance()
+    reference, cents, address = service.receiving.payment_request("RF18539007547034", "123.45")
+    tx = ledger.play_customer(cents, address)
+    assert ledger.balance() == before + 12_345 and set(ledger._keys) == {"sender", "test_token_issuer"}
+    ledger.play_customer(300, service.receiving.payment_request("inv-7", "3")[2])
+    time.sleep(6)
     service.receiving.receive()
-    assert ledger._units_of(ledger.receiver()) == 0 and ledger.balance() == before
-    service.receiving.receive()  # moving the money is not income
+    service.receiving.receive()  # what was seen is not income again
     found = service.store.all("SELECT * FROM movements WHERE kind='deposit' AND statement_id IS NULL ORDER BY id")
-    assert [(m["cents"], m["memo"], m["tx"] == tx, m["payer"][:1]) for m in found] == [
-        (12_345, "RF18539007547034", True, "G"),
-        (300, "2026", False, ""),
-    ]
+    assert [(m["cents"], m["memo"], m["tx"] == tx) for m in found] == [(12_345, reference, True), (300, "INV-7", False)]
     opening, closing, entries = balanced(service, service.books.make_statement("ana"))
     assert closing - opening == 12_645 and [(a, d) for a, d, _ in entries] == [(12_345, "CRDT"), (300, "CRDT")]
 
@@ -278,7 +258,7 @@ def test_an_account_in_circles_usdc(tmp_path):
     service = people.service
     service.people.open_account("ben")
     assert (ledger.asset, ledger.balance(), ledger.opening_cents()) == (CIRCLE["USDC"], 0, 0)
-    ledger.play_customer(300, "RF8820260042")
+    ledger.play_customer(300, service.receiving.payment_request("RF8820260042", "3")[2])
     time.sleep(6)
     service.receiving.receive()
     assert ledger.balance() == 300

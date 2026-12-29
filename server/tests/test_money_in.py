@@ -3,9 +3,10 @@
 import pytest
 from helpers import STEEL, pain
 from lxml import etree
-from stellar_sdk.sep.stellar_uri import PayStellarUri
+from stellar_sdk import StrKey
 
 from bankfile import rules
+from bankfile.references import pack, unpack
 from bankfile.service import Problem
 from bankfile.web import create_app
 
@@ -111,22 +112,41 @@ def test_money_in_and_out_share_one_statement(people):
 def test_the_payment_page_needs_no_sign_in_and_catches_typing_mistakes(people):
     client = create_app(people.service).test_client()
     page = client.get("/api/pay", query_string={"reference": "rf18 5390 0754 7034", "amount": "1250"}).json
-    request, ledger = PayStellarUri.from_uri(page["link"]), people.service.ledger
-    assert (request.destination, request.amount, request.memo) == (ledger.receiver(), "1250.00", RF)
-    assert f"{request.asset_code}:{request.asset_issuer}" == ledger.asset
+    ledger, raw = people.service.ledger, StrKey.decode_muxed_contract(page["address"])
+    assert (raw[:32], unpack(int.from_bytes(raw[32:]))) == (StrKey.decode_contract(ledger.address), RF)
+    assert (page["amount"], page["asset"]) == ("1250.00", ledger.asset)
+    ledger.play_customer(125_000, page["address"])
+    assert credits(people.service)[0][:3] == ("1250.00", RF, RF)
     assert page["sure"] and len(page["code"]) == len(page["code"][0]) > 20
     for reference, amount, words in (
         (RF[:-1] + "5", "1", "typing mistake"),
         (RF, "1.005", "at most two"),
         (RF, "0", "plain number"),
-        ("X" * 29, "1", "too long"),
+        ("X" * 13, "1", "does not fit in an address"),
+        ("Größe", "1", "does not fit in an address"),
         ("", "5", "printed on the invoice"),
-        ("<script>", "x", "plain number"),
+        ("<script>", "x", "does not fit in an address"),
     ):
         page = client.get("/api/pay", query_string={"reference": reference, "amount": amount})
         assert page.status_code == 400 and words in page.json["problem"] and "link" not in page.json
     assert not client.get("/api/pay?reference=INV-7&amount=5").json["sure"]
     assert client.get("/api/statements").status_code == 401
+
+
+@pytest.mark.parametrize(
+    "reference",
+    ["", "0", "007", "INV-2026/041", RF, "RF712348231", "9" * 18, "RF941234567890123456", "Z" * 12, "OPENING"],
+)
+def test_an_address_holds_the_reference_itself(reference):
+    reference = rules.creditor_reference(reference) or reference
+    assert pack(reference) < 2**64 and unpack(pack(reference)) == reference
+
+
+def test_any_number_can_be_read_and_no_two_references_share_one():
+    numbers = [*range(0, 2**64, 2**64 // 5_000), 2**64 - 1]
+    read = [unpack(n) for n in numbers]
+    assert all(pack(text) == n for n, text in zip(numbers, read) if text and not text.startswith("RF0"))
+    assert pack("X" * 13) is pack("a b") is None
 
 
 def test_an_older_database_gets_the_new_columns(tmp_path):

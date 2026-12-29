@@ -1,8 +1,16 @@
 // The bank statement, and the public page where customers pay.
-import { ArrowDownLeftIcon, ArrowUpRightIcon, DownloadIcon, FileTextIcon, QrCodeIcon, ReceiptTextIcon, WalletIcon } from "lucide-react"
+import {
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
+  CopyIcon,
+  DownloadIcon,
+  FileTextIcon,
+  QrCodeIcon,
+  ReceiptTextIcon,
+  WalletIcon,
+} from "lucide-react"
 import { useEffect, useState } from "react"
 import { Address, Ask, day, Do, Facts, Ledger, money, Notice, Rows, Task, Title, useServer, Waiting } from "@/components/parts"
-import { Button } from "@/components/ui/button"
 import { api, save, type Json } from "@/lib/server"
 import type { Props } from "@/pages/home"
 
@@ -75,7 +83,8 @@ export function Statements({ about }: Props) {
               <a className="underline" href={data.pay}>
                 {data.pay}
               </a>
-              . They pay in {about.currency} from any Stellar wallet.
+              . Each invoice has its own address there. They pay in {about.currency} from a Stellar wallet that knows W addresses, such as
+              Varial.
             </Notice>
           </>
         )}
@@ -94,7 +103,7 @@ function Code({ rows }: { rows: string[] }) {
       viewBox={`0 0 ${size} ${size}`}
       className="w-full max-w-64 rounded-md bg-white"
       role="img"
-      aria-label="Payment code for your wallet"
+      aria-label="The address as a code to scan"
     >
       <path
         fill="#000"
@@ -117,7 +126,7 @@ export function Pay({ about, query }: { about: Json; query: URLSearchParams }) {
       <Task icon={ReceiptTextIcon} title="What does the invoice say?">
         <Ask
           icon={QrCodeIcon}
-          label="Show the payment code"
+          label="Show the address"
           send={ask}
           fields={[
             { name: "reference", label: "Payment reference", value: given.reference },
@@ -125,26 +134,23 @@ export function Pay({ about, query }: { about: Json; query: URLSearchParams }) {
           ]}
         />
       </Task>
-      {asked && !asked.link && <Notice kind="bad" title="This company cannot be paid here yet" />}
-      {asked?.link && (
+      {asked && !asked.address && <Notice kind="bad" title="This company cannot be paid here yet" />}
+      {asked?.address && (
         <Task
           icon={QrCodeIcon}
-          title="Scan this with your wallet"
+          title={`Send ${asked.amount} ${asked.asset.split(":")[0]} to this address`}
+          text="It is made for this invoice only, so you need no memo. What you send goes straight into the company's account."
           action={
-            <Button asChild>
-              <a href={asked.link}>
-                <WalletIcon />
-                Open my wallet
-              </a>
-            </Button>
+            <Do icon={CopyIcon} act={() => navigator.clipboard.writeText(asked.address)}>
+              Copy the address
+            </Do>
           }
         >
+          <p className="font-mono text-sm break-all">{asked.address}</p>
           <Code rows={asked.code} />
           <Facts
             of={[
-              ["Amount", `${asked.amount} ${asked.asset.split(":")[0]}`],
-              ["Text (memo)", asked.reference],
-              ["To", <Address>{asked.address}</Address>],
+              ["Invoice", asked.reference],
               ["Made by", <Address>{asked.asset.split(":")[1]}</Address>],
             ]}
           />

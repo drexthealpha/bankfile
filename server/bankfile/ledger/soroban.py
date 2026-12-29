@@ -48,7 +48,7 @@ from .signatures import Signatures, optional, person
 from .testnet import BASE_FEE, LUMEN, MAX_FEE, PASSPHRASE, RPC, SEND_SECONDS, UNITS_PER_CENT, lumens
 
 RESERVE = 20 * LUMEN  # an account must always keep a little
-KEYS = ("sender", "test_token_issuer", "receiver")
+KEYS = ("sender", "test_token_issuer")
 
 
 class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Cheats, Ledger):
@@ -97,9 +97,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Cheats, Ledger):
         with self._lock:
             if self._keys is None:
                 keys = json.loads(self.key_file.read_text()) if self.key_file.exists() else {}
-                if missing := {
-                    n: Keypair.random().secret for n in KEYS if n not in keys
-                }:  # "receiver" came later than the others
+                if missing := {n: Keypair.random().secret for n in KEYS if n not in keys}:
                     _write(self.key_file, keys | missing)
                 self._keys = {n: Keypair.from_secret(s) for n, s in (keys | missing).items()}
         return self._keys[name]
@@ -336,8 +334,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Cheats, Ledger):
         return self._own_view("config")["paused"]
 
     def balance(self):
-        """The contract's money and what customers paid that was not moved to it yet."""
-        return _cents(sum(self._units_of(a) for a in (self.state["contract"], self.receiver()) if a))
+        return _cents(self._units_of(self.state["contract"]))
 
     def holds(self, address):
         return _cents(self._units_of(address))

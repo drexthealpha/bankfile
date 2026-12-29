@@ -1,18 +1,18 @@
 {
  "about": "A company made by ./start.sh on Stellar testnet. README.md links to it, and python3 docs/check_claims.py --ledger asks the network about each entry. Testnet is emptied a few times a year; every demo run makes a new company.",
  "network": "Stellar testnet",
- "made_on": "2026-12-27",
+ "made_on": "2026-12-29",
  "explorer": "https://stellar.expert/explorer/testnet",
- "code_sha256": "ec54604aa9334224dc79c1164c21318362aa428240c3ec3fb77bcf3547f5b3d7",
- "contract": "CBQNDX556ACKC4FUXMLENPEYDCCONIZEOCEJMZW2TIH2Y7EGSSSI52LN",
- "token": "CCZ2ZKZX623Y4LDVINBVOXD4S5EIGQQPULYMZYURKXPBLWSYSIP2KYYE",
- "supplier_wallet": "GBDY6PVVDAAWT33PKHGPJLR6XF7GFS5ZAHGNR66QTMZBA2ZLCUEL6ZFF",
- "created": "10dadeca21a951bbd775a596e22e60f97c5505e851e3c2917be91a732372fbc5",
- "paid": {"tx": "35b345cdde365fe5ad13af252616f3af16761023c2f94ddb8de217609ccfd6e3", "amounts": ["1250.0000000", "480.0000000"]},
- "customer_paid": {"tx": "8e3b6bad58d5791b4691b90f7eacc9bf1247fba1f6e6fceeb213d644287cec19", "amount": "480.0000000", "reference": "RF8820260042"},
+ "code_sha256": "44e9adc5669fc61129662ae7862084a502399b6551db25096b55fa3ede103101",
+ "contract": "CA6ZCHPNUB6Y2CU4A6M3UXKCIRPKYP6AERMQBLIIXDPR2ARSOP5Q6X4H",
+ "token": "CA6AP4Z675L62NIF57MQA4CNU4IFAJTAW7STA2FRJNUEO2LNDBKWL7T2",
+ "supplier_wallet": "GAYICV37URNVKCNHBG3EKFBVPLNYONSG53JYGFDU2XXUR5GF7T66UOQU",
+ "created": "f86e26f2da90366b9bb327c832ab91f7613ab09f73a9634c6fb587bd165614df",
+ "paid": {"tx": "21fc08ccb44f2b97ae6d5d8f6faca66e838c0f26a252336689eeae924acf289e", "amounts": ["1250.0000000", "480.0000000"]},
+ "customer_paid": {"tx": "ae2ed776725d4335c13e95516939b847efe96e94fef112dea702f706c233bb6d", "amount": "480.0000000", "reference": "RF8820260042"},
  "refused": {
-  "same invoice paid again": "2a8279d88fe03e4deec4ed063f478d90bf1a40b67031e718663d1d133ef0eb86",
-  "amount changed after approval": "10c24c0c00abdcb71415d288a76b9e2c1122d31278b858f592266c2de36dceb9",
-  "a thief let in by the server": "09507a8e8c0f70444609276c3ed828e0a2c26df4bd549365730ff188977d1ed5"
+  "same invoice paid again": "2a90b103596f87da1f656c7f57f1c6236f50246c5375e2fc03440552ac2b69e9",
+  "amount changed after approval": "4f894438ce7a207995b11d6bd8c97f6407bdf3d688bae1cc7a202da0c507ce9f",
+  "a thief let in by the server": "a82e5371b3f852d0d33d437ef71f98b7423075be239df6c357cc41cf7b4bcbf3"
  }
 }

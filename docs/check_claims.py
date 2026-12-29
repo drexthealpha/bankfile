@@ -14,6 +14,9 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "server/bankfile"))
+from references import unpack
+
 LEDGER = "https://horizon-testnet.stellar.org/transactions/"
 failures = 0
 
@@ -126,10 +129,11 @@ def check_ledger(evidence):
             moves,
         )
         customer = evidence["customer_paid"]
-        payment = ask(LEDGER + customer["tx"] + "/operations")["_embedded"]["records"][0]
+        payment = ask(LEDGER + customer["tx"] + "/operations")["_embedded"]["records"][0]["asset_balance_changes"][0]
         check(
             "ledger: a customer paid this amount with this reference",
-            (payment["amount"], ask(LEDGER + customer["tx"])["memo"]) == (customer["amount"], customer["reference"]),
+            (payment["amount"], unpack(int(payment["destination_muxed_id"])))
+            == (customer["amount"], customer["reference"]),
         )
         for label, tx in evidence["refused"].items():
             check(f"ledger: refused, {label}", ask(LEDGER + tx)["successful"] is False)

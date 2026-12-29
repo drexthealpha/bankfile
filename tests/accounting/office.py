@@ -5,8 +5,7 @@ import sys
 from pathlib import Path
 
 import requests
-from stellar_sdk import Asset, Keypair, Network, SorobanServer, TransactionBuilder
-from stellar_sdk.sep.stellar_uri import PayStellarUri
+from stellar_sdk import Asset, Keypair, Network, SorobanServer, TransactionBuilder, scval
 
 SERVER = Path(__file__).resolve().parents[2] / "server"
 sys.path[:0] = [str(SERVER), str(SERVER / "tests")]
@@ -69,26 +68,27 @@ class Office:
     # ---- the customer ----
 
     def customer_pays(self, reference, amount):
-        """An ordinary wallet pays from the link on our payment page, knowing only what the invoice says. Returns the transaction."""
+        """An ordinary wallet pays the address on our payment page, knowing only what the invoice says. Returns the transaction."""
         asked = {"reference": reference, "amount": amount}
-        link = PayStellarUri.from_uri(
-            requests.get(f"{self.server.url}/api/pay", params=asked, timeout=60).json()["link"]
-        )
-        token, wallet = Asset(link.asset_code, link.asset_issuer), Keypair.random()
+        page = requests.get(f"{self.server.url}/api/pay", params=asked, timeout=60).json()
+        token, wallet = Asset(*page["asset"].split(":")), Keypair.random()
         requests.get("https://friendbot.stellar.org", params={"addr": wallet.public_key}, timeout=90).raise_for_status()
         self._send(wallet, lambda tx: tx.append_change_trust_op(token))
         issuer = Keypair.from_secret(json.loads((self.data / "server-keys.json").read_text())["test_token_issuer"])
         self._send(issuer, lambda tx: tx.append_payment_op(wallet.public_key, token, amount))  # its first test money
-        return self._send(wallet, lambda tx: tx.append_payment_op(link.destination, token, link.amount), link.memo)
+        units = scval.to_int128(int(page["amount"].replace(".", "")) * 100_000)
+        to = [scval.to_address(wallet.public_key), scval.to_address(page["address"]), units]
+        contract = token.contract_id(PASSPHRASE)
+        return self._send(wallet, lambda tx: tx.append_invoke_contract_function_op(contract, "transfer", to), True)
 
     @staticmethod
-    def _send(key, build, memo=None):
+    def _send(key, build, contract=False):
         network = SorobanServer("https://soroban-testnet.stellar.org")
         tx = TransactionBuilder(network.load_account(key.public_key), PASSPHRASE, FEE)
         build(tx)
-        if memo:
-            tx.add_text_memo(memo)
         envelope = tx.set_timeout(120).build()
+        if contract:
+            envelope = network.prepare_transaction(envelope)
         envelope.sign(key)
         sent = network.send_transaction(envelope).hash
         done = network.poll_transaction(sent, max_attempts=60)

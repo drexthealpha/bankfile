@@ -152,6 +152,7 @@ The server cannot use an approver's signature for another batch, or a second tim
 * An expired or cancelled root can be approved again; approvals start from zero, lines already paid stay paid.
 * A batch may be paid in several `pay` calls. The sum and number of lines can never pass the approved total and count, and must match them when the last line is paid.
 * While paused only `resume`, `cancel`, `cancel_change`, `pause`, the three calls that change people, and views work.
+* The money goes to the payee's address with a number inside (muxed): the first 8 bytes of the line's first key. The token's transfer event shows it as `to_muxed_id`.
 * One bad line refuses the whole `pay` call. Simulate first, drop or hold the bad line, send the rest. A payee with no trustline for the token fails inside the token contract, with that contract's error.
 * **After a crash:** a key counts as paid at `seq` when `paid(key).last_seq >= seq`. Never decide from the server's own records. If every key of a line is paid, do not send the line. If only some are, another line paid them: hold it. Sending a paid line again is refused.
 * **A resource fee can pass 429 lumens**, the most a plain transaction can carry. Such a transaction must be sent inside a fee bump; `Testnet.send` in `testnet/bankfile_client.py` shows how.
@@ -218,9 +219,9 @@ A refused call changes nothing, so it leaves no event: the error code is the rec
 | | |
 |---|---|
 | Network | Stellar testnet |
-| Contract | `CAZPS3NOQA4BZOH7MVT36BXX2WBVZAHDS7IQRETMNG6XDIC5AENPBZMF` |
+| Contract | `CAWO34XQLDJP2SMIVIXM5OLQGRIX7LGMJFAIHO3TYNCZM2ZP3HLMRR3E` |
 | Token | Circle's test USDC, `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
-| Code | `wasm/bankfile.wasm`, 30,361 bytes, SHA-256 `ec54604aa9334224dc79c1164c21318362aa428240c3ec3fb77bcf3547f5b3d7` |
+| Code | `wasm/bankfile.wasm`, 30,611 bytes, SHA-256 `44e9adc5669fc61129662ae7862084a502399b6551db25096b55fa3ede103101` |
 
 Its approvers were throwaway keys that no longer exist. Deploy your own copy to use it.
 
@@ -250,7 +251,7 @@ Each line went to a different supplier with a normal account. Use at most 25 lin
 ## Build and test
 
 ```
-cargo test                                   # 86 tests
+cargo test                                   # 87 tests
 ./build.sh                                   # writes wasm/, needs stellar-cli 30.0.1
 pip install -r testnet/requirements.txt
 python testnet/run_testnet.py result.json    # every rule, about 20 minutes, makes its own keys

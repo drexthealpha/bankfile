@@ -18,7 +18,10 @@ mod types;
 mod test;
 
 use soroban_sdk::{
-    contract, contractimpl, token::TokenClient, xdr::ToXdr, Address, BytesN, Env, Vec,
+    contract, contractimpl,
+    token::TokenClient,
+    xdr::{FromXdr, ToXdr},
+    Address, Bytes, BytesN, Env, MuxedAddress, Vec,
 };
 
 pub use types::*;
@@ -609,7 +612,7 @@ fn pay_lines(
         let to = check_line(env, config, &batch_root, &people, &line)?;
         record_payment(env, config, &batch, &line)?;
         add_to_batch(&mut batch, line.amount)?;
-        token.transfer(&from, &to, &line.amount);
+        token.transfer(&from, &with_bill(env, &to, &line)?, &line.amount);
         Payment {
             payee_hash: line.payee_hash,
             keys: line.keys,
@@ -620,6 +623,18 @@ fn pay_lines(
     }
     store::set(env, &DataKey::Batch(batch_root), &batch);
     Ok(())
+}
+
+/// The supplier's address with the bill's number inside: the start of its keyed
+/// hash, which tells others nothing. Written down, an address ends in 32 bytes.
+fn with_bill(env: &Env, to: &Address, line: &Line) -> Result<MuxedAddress, Error> {
+    let plain = to.to_xdr(env);
+    let kind = if plain.get(7) == Some(1) { 5 } else { 2 };
+    let mut numbered = Bytes::from_array(env, &[0, 0, 0, 18, 0, 0, 0, kind]);
+    let bill: Bytes = line.keys.get_unchecked(0).into();
+    numbered.append(&bill.slice(..8));
+    numbered.append(&plain.slice(plain.len() - 32..));
+    MuxedAddress::from_xdr(env, &numbered).map_err(|_| Error::BadAddress)
 }
 
 fn linked_payee(env: &Env, payee_hash: &BytesN<32>) -> Result<Payee, Error> {

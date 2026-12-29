@@ -107,9 +107,9 @@ def add_demo(app, service, start_session, pages):
 
     def customer_pays():
         """The customer is played here. Everything after the payment is the server's normal work."""
-        reference, cents = service.receiving.payment_request(CUSTOMER_REFERENCE, CUSTOMER_AMOUNT)
+        reference, cents, address = service.receiving.payment_request(CUSTOMER_REFERENCE, CUSTOMER_AMOUNT)
         with service.shared.one_at_a_time:
-            tx = ask_ledger(ledger.play_customer, cents, reference)
+            tx = ask_ledger(ledger.play_customer, cents, address)
         return {"tx": ledger.explorer(tx), "page": f"{pages}/#/pay?reference={reference}&amount={CUSTOMER_AMOUNT}"}
 
     def statement():

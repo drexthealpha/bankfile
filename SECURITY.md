@@ -31,8 +31,9 @@ Have three approvers. With two, a lost wallet or browser cannot be replaced.
 - The server speaks plain HTTP and listens only on your own computer. Do not open it to a network without HTTPS in front.
 - The guided demo has no sign-in. It refuses to run on anything but your own computer.
 - The fingerprint wallet uses a library that its makers say has had no outside check.
+- A supplier's private link stays open as the list of its paid bills. Who has the link can read them, and can change nothing.
 - Amounts, times, Stellar addresses and the references that customers write are public on the ledger.
-- What customers pay waits about 20 seconds in an account that the server's key can move, then goes to the contract.
+- The payment page shows the customer where to pay. A hacked server could show another address there, as any website could.
 
 ## Keys and secrets in this repository
 

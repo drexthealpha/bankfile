@@ -49,7 +49,7 @@ class Received:
     units: int  # of the token, UNITS_PER_CENT to a cent
     tx: str
     payer: str = ""  # Stellar address, "" for new money from the issuer
-    memo: str = ""  # what the payer wrote, or the number inside an M... address
+    memo: str = ""  # the payment reference in the address that was paid
     at: str = ""  # when the ledger closed, as YYYY-MM-DDTHH:MM:SS
 
 
@@ -221,20 +221,9 @@ class Ledger:
     def deposits(self, cursor) -> tuple:
         raise NotImplementedError  # ([Received], new cursor)
 
-    # Money in. An ordinary wallet can write an invoice number only on a payment to an account (G...), not to a contract.
-    # So customers pay a small receiving account, and the server moves the money on to the contract.
     asset = ""  # "CODE:ISSUER", what customers pay with
 
-    def receiver(self) -> str:
-        raise NotImplementedError  # address of the receiving account, "" when there is none yet
-
-    def open_receiver(self) -> None:
-        raise NotImplementedError
-
-    def sweep(self) -> str:
-        raise NotImplementedError  # transaction, "" when there was nothing worth moving
-
-    def play_customer(self, cents, memo) -> str:
+    def play_customer(self, cents, address) -> str:
         raise NotImplementedError  # demo and tests: someone pays with test money
 
     def needs_token(self, address) -> bool:

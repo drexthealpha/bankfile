@@ -37,7 +37,7 @@ impl Lender {
 
 `invoice` is the code of the invoice (its key). Only the company can make it, so the supplier asks the company for it and passes it on. The lender learns whether that invoice was paid, and nothing about others. It does not learn that the invoice is genuine.
 
-On the test network, on 28 December 2026, [this lender lent on a code that was never paid](https://stellar.expert/explorer/testnet/tx/cad6fde532c06c4e6d5dd0b0fc693719d33506ee2a9045d8d17039c244e7632f) and [was refused on the paid invoice of the main README](https://stellar.expert/explorer/testnet/tx/d8b1922e7cefb8269bd5a62efe6607f96c63d9557e57bbcd7c46e25a414d10d2). The unpaid code was made up for this run. To play it again: [`tests/lend_on_testnet.py`](tests/lend_on_testnet.py).
+On the test network, on 29 December 2026, [this lender lent on a code that was never paid](https://stellar.expert/explorer/testnet/tx/0a9a12b0bcc77ecb459c35ce7a6cc1bc923d29c9e350e6b9e7357d988a3bf413) and [was refused on the paid invoice of the main README](https://stellar.expert/explorer/testnet/tx/c67487db356154fe8bd5bbb762f464bd45bfca9e1e4c20fb3a40638e72a1d21e). The unpaid code was made up for this run. To play it again: [`tests/lend_on_testnet.py`](tests/lend_on_testnet.py).
 
 [`tests/pay_once.rs`](tests/pay_once.rs) is this example with everything around it: set up the contract, let a supplier in, borrow on an invoice, approve twice, pay, and see a second payment and a second loan refused. Run it with `cargo test`.
 

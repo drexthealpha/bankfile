@@ -123,6 +123,19 @@ def play(people, clerk, dora, words, folder):
     clerk.wait_for_selector("text=See it on the ledger", timeout=90_000)
     check("Steel Ltd is paid", True, clerk.locator("a[href*='/tx/']").first.get_attribute("href"))
 
+    steel.page.goto(f"{SITE}/#/pay?reference=RF18539007547034&amount=480.00")
+    steel.page.wait_for_selector("text=Copy the address")
+    steel.sends(steel.page.locator("p.font-mono").inner_text(), "EUR", "480")
+    clerk.goto(f"{SITE}/#/statements")
+    paid = clerk.locator("tr", has_text="RF18539007547034")
+    for _ in range(30):
+        clerk.reload()
+        clerk.wait_for_selector("text=/moved since the last statement/")
+        if paid.count():
+            break
+        time.sleep(2)
+    check("Steel Ltd pays our invoice from Varial's own page, and the reference arrives", "480.00" in paid.inner_text())
+
 
 # ---- the thief has the server ----
 
@@ -233,7 +246,7 @@ def main(keep):
             attack(*people[:2], folder)
         except Exception:
             for n, person in enumerate(people):
-                person.page.screenshot(path=f"{keep}/failed-{n}.png")
+                person.context.pages[-1].screenshot(path=f"{keep}/failed-{n}.png")
             raise
         finally:
             server.terminate()

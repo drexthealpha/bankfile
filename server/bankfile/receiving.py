@@ -2,23 +2,18 @@
 
 import re
 
-from . import rules
+from stellar_sdk import StrKey
+
+from . import references, rules
 from .core import Part, Problem, ask_ledger
 from .ledger.merkle import UNITS_PER_CENT
 from .store import now
 
-MEMO_BYTES = 28  # the longest text a Stellar payment can carry
-
 
 class Receiving(Part):
     def receive(self):
-        """Note customers' payments, then move the money from the receiving account to the contract."""
         with self.shared.one_at_a_time:
-            if not self.ledger.receiver():
-                ask_ledger(self.ledger.open_receiver)
             self.read_deposits()
-            if tx := ask_ledger(self.ledger.sweep):
-                self.store.note("server", f"moved received money to the contract ({tx[:12]})")
 
     def read_deposits(self):
         """Write down the money that came in since we last looked."""
@@ -49,21 +44,22 @@ class Receiving(Part):
             memo,
         )
 
-    @staticmethod
-    def payment_request(reference, amount_text):
-        """What a customer's wallet needs to pay an invoice: (reference as it must be written, cents)."""
+    def payment_request(self, reference, amount_text):
+        """What a customer's wallet needs to pay an invoice: (reference, cents, the invoice's own address)."""
         plain, cents = rules.one_line(reference, 200), rules.to_cents(amount_text)
-        reference = rules.creditor_reference(plain) or plain
+        reference = rules.creditor_reference(plain) or plain.upper()
         if not reference:
             raise Problem("Type the payment reference that is printed on the invoice.")
         if re.match(r"RF ?[0-9]{2}", plain.upper()) and not rules.creditor_reference(plain):
             raise Problem(
                 "There is a typing mistake in the reference: its check digits do not fit. Copy it from the invoice again."
             )
-        if len(reference.encode()) > MEMO_BYTES:
+        number = references.pack(reference)
+        if number is None:
             raise Problem(
-                f"This reference is too long for a Stellar payment, which carries {MEMO_BYTES} letters and digits."
+                "This reference does not fit in an address, which holds 12 letters, digits, - and /, or 18 digits. RF and its check digits do not count."
             )
         if not cents:
             raise Problem("Type the amount as a plain number with at most two decimals, such as 1250.00.")
-        return reference, cents
+        contract = StrKey.decode_contract(self.ledger.address)
+        return reference, cents, StrKey.encode_muxed_contract(contract + number.to_bytes(8))

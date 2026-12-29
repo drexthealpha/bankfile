@@ -2,11 +2,8 @@
 
 import segno
 from flask import abort, g, request
-from stellar_sdk import Asset, TextMemo
-from stellar_sdk.sep.stellar_uri import PayStellarUri
 
 from .. import rules
-from ..ledger.testnet import PASSPHRASE
 from . import download, rows
 
 
@@ -17,31 +14,19 @@ def add_money(app, service, needs, pages):
     def pay():
         """Public: turns the reference on an invoice into something a wallet can pay. It never says whether an invoice
         exists, and it asks nothing about the customer."""
-        address = ledger.receiver() if ledger.is_open() else ""
-        answer = {"address": address, "asset": ledger.asset if address else ""}
-        if not address or not (request.args.get("reference") or request.args.get("amount")):
-            return answer
-        reference, cents = service.receiving.payment_request(
+        if not ledger.is_open() or not (request.args.get("reference") or request.args.get("amount")):
+            return {}
+        reference, cents, address = service.receiving.payment_request(
             request.args.get("reference", ""), request.args.get("amount", "")
         )
-        link = PayStellarUri(
-            address,
-            amount=rules.money(cents),
-            asset=Asset(*ledger.asset.split(":")),
-            memo=TextMemo(reference),
-            message=f"Invoice of {service.company.name}"[:300],
-            network_passphrase=PASSPHRASE,
-        ).to_uri()
-        squares = [
-            "".join("1" if dark else "0" for dark in row) for row in segno.make(link, error="m", micro=False).matrix
-        ]
-        sure = bool(rules.creditor_reference(reference))
-        return answer | {
+        code = segno.make(address, error="m", micro=False).matrix
+        return {
+            "address": address,
+            "asset": ledger.asset,
             "reference": reference,
             "amount": rules.money(cents),
-            "link": link,
-            "code": squares,
-            "sure": sure,
+            "code": ["".join("1" if dark else "0" for dark in row) for row in code],
+            "sure": bool(rules.creditor_reference(reference)),
         }
 
     @app.route("/api/statements", methods=["GET", "POST"])

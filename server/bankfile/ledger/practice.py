@@ -14,6 +14,7 @@ from pathlib import Path
 from stellar_sdk import Keypair, StrKey
 from stellar_sdk.exceptions import BadSignatureError
 
+from ..references import unpack
 from . import (
     ApproverChange,
     BatchView,
@@ -66,6 +67,7 @@ def _refuse(wrong, why, code=""):
 class PracticeLedger(Ledger):
     label = "PRACTICE (no ledger, no money)"
     practice = True
+    asset = "EUR:" + StrKey.encode_ed25519_public_key(hashlib.sha256(b"practice euro").digest())
     address = TOKEN  # one address stands for the contract and for its token
 
     def __init__(self, path, change_wait=60, window=86_400):
@@ -100,7 +102,6 @@ class PracticeLedger(Ledger):
         _refuse(self.is_open(), "The account is already open.")
         self._set("people", people)
         self._set("limit", limit_cents)
-        self.open_receiver()
         self.deposit(OPENING_CENTS)
 
     def opening_cents(self):
@@ -116,21 +117,9 @@ class PracticeLedger(Ledger):
         )
         return tx
 
-    def receiver(self):
-        return self._setting("receiver", "")
-
-    def open_receiver(self):
-        self._set("receiver", Keypair.random().public_key)
-
-    @property
-    def asset(self):
-        return "EUR:" + self.receiver()
-
-    def sweep(self):
-        return ""  # all money is in one place
-
-    def play_customer(self, cents, memo):
-        return self.deposit(cents, Keypair.random().public_key, memo)
+    def play_customer(self, cents, address):
+        number = StrKey.decode_muxed_contract(address)[32:]
+        return self.deposit(cents, Keypair.random().public_key, unpack(int.from_bytes(number)))
 
     # signing
     def batch_root(self, lines):
