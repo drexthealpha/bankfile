@@ -89,7 +89,7 @@ Import each statement **once**. Some accounting systems book the money again whe
 - The contract, not this server, decides whether a payment is allowed. Approval keys stay in the approvers' browsers.
 - A person's page does not trust this server. It works out the batch code from the lines on the screen with the formulas in `../contract/INTERFACE.md`, asks the contract over the public network where each supplier is paid, and refuses to sign if anything differs. The same goes for orders, repeated payments and new people. The code is `../pages/check.js`.
 - For that check the company secret is sent to who signs, only after sign-in and only with a request to sign. Suppliers never get it. The browser keeps a hash of it, to notice another company account.
-- Two approvers together can replace one (page Approvers). Approvals of a person who left no longer count.
+- Two approvers together can replace one (page People). Approvals of a person who left no longer count.
 - A payment is written down before it is sent. After a crash the server asks the ledger what was paid.
 - Each statement holds only what moved since the last one, opens with the last closing balance, and is refused if the ledger's balance differs. Old statements never change.
 - Files with a DOCTYPE, wrong totals or another paying account are refused.

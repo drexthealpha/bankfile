@@ -140,6 +140,8 @@ pub enum DataKey {
     ApproverChange(BytesN<32>),
     // Set for an address that belonged to a person and may not again.
     Removed(Address),
+    // Who a supplier signed an unpaid invoice over to.
+    Assigned(BytesN<32>),
 }
 
 #[contracterror]
@@ -177,6 +179,8 @@ pub enum Error {
     TooFewApprovers = 30,
     OnlyLinkerApproved = 31,
     NotVouched = 32,
+    NothingToAssign = 33,
+    AssignedApart = 34,
 }
 
 #[contractevent]
@@ -280,4 +284,11 @@ pub struct ApproverChangeCancelled {
     pub remove: Option<Address>,
     pub add: Option<Person>,
     pub by: Address,
+}
+
+#[contractevent]
+pub struct Assigned {
+    #[topic]
+    pub to: Address,
+    pub keys: Vec<BytesN<32>>,
 }

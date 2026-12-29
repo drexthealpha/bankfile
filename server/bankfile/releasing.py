@@ -19,7 +19,7 @@ class Releasing(Part):
         return line
 
     def set_references(self, who, line_id, parts):
-        """The clerk says which invoices a line pays: [(invoice number, amount text)]. With more than one part the line is split, and the amounts must add up exactly."""
+        """The clerk says which invoices a line pays: [(invoice number, amount text)]. The amounts must add up exactly."""
         line = self.held(line_id, "reference", "many", "unclear")
         parts = [(" ".join(r.split()), a.strip()) for r, a in parts if r.strip() or a.strip()]
         names = [rules.same_number(r) for r, _ in parts]

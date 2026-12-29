@@ -11,42 +11,46 @@ bankfile-client = { path = "contract/client" }     # or git = "..." once this re
 
 ## Ten lines
 
-A lender pays a supplier early for a bill. If the company has paid it already, or never approved it, the loan is lost. The lender's contract asks ours first:
+A lender pays a supplier early for a bill. If the company never approved it, has paid it already, or somebody else lent on it too, the money is lost. So the supplier signs the bill over to the lender, once, and the company then pays the lender:
 
 ```rust
+const COMPANY: Symbol = soroban_sdk::symbol_short!("COMPANY");
+
 #[contract]
 pub struct Lender;
 
 #[contractimpl]
 impl Lender {
-    /// Lends on a bill that the company approved and has not paid yet. Only its supplier gets the money.
-    pub fn lend(
-        env: Env,
-        company: Address,
-        batch: BytesN<32>,
-        bill: Line,
-        token: Address,
-        amount: i128,
-    ) {
-        assert!(amount <= bill.amount, "more than the bill");
-        let supplier = Client::new(&env, &company).will_pay(&batch, &bill);
-        let supplier = supplier.expect("not approved, or paid already");
-        TokenClient::new(&env, &token).transfer(&env.current_contract_address(), &supplier, &amount);
+    /// `company`: the contract whose bills this lender trusts. A borrower cannot name another one.
+    pub fn __constructor(env: Env, company: Address) {
+        env.storage().instance().set(&COMPANY, &company);
+    }
+
+    /// Gives the supplier the whole bill now. The company then pays the lender.
+    pub fn lend(env: Env, supplier: Address, batch: BytesN<32>, bill: Line) {
+        supplier.require_auth();
+        let company = Client::new(&env, &env.storage().instance().get(&COMPANY).unwrap());
+        let me = env.current_contract_address();
+        assert!(company.assign(&batch, &bill, &me) == supplier);
+        TokenClient::new(&env, &company.config().token).transfer(&me, &supplier, &bill.amount);
     }
 }
 ```
 
-The company gives the supplier the line and the root of the list that its approvers signed, and the supplier passes them on. A bill that somebody made up is in no such list. The lender sees codes and the amount, and learns nothing about other bills. The lender must know which contract is the company's, and an approver can still cancel after the loan.
+The company gives the supplier the line and the root of the list that its approvers signed, and the supplier passes them on. The lender sees codes and the amount, and learns nothing about other bills. It gives the whole amount and gets the same amount back.
 
-On the test network, on 29 December 2026, [this lender lent on an approved bill](https://stellar.expert/explorer/testnet/tx/abbfe61e4cb24dfa4855b35885ad7aedf10fcbc01fd5232616da05bdbf56af63), [refused one that was made up](https://stellar.expert/explorer/testnet/tx/80eaad0097f07fd143feb685f31ec095e370d954281c2b92e7243eb86ddfa9d0), and [refused the first one](https://stellar.expert/explorer/testnet/tx/347ea01b4e4832e23d813c9f38bb03a2b7c919c25b269ee1cb93ab0ca414cb8e) after [the company had paid it](https://stellar.expert/explorer/testnet/tx/d8b8926846159ab37cade75a3453598115c5febc5da9a923ac185c22fb143297). To play it again: [`tests/lend_on_testnet.py`](tests/lend_on_testnet.py).
+* **The lender is set up for one company's contract.** If the borrower could name the contract, a thief would name one of his own that says yes to everything.
+* **An approver can still cancel after the loan.** The lender is paid when the company approves that invoice again. A lender who needs more asks the company to promise it.
 
-[`tests/pay_once.rs`](tests/pay_once.rs) is this example with everything around it: set up the contract, let a supplier in, approve twice, borrow on the bill, pay, and see a second payment and a second loan refused. Run it with `cargo test`.
+On the test network, on 29 December 2026, [a supplier got all of an approved bill](https://stellar.expert/explorer/testnet/tx/55bb41843289bc309616d330ada24d06fcf83f663a214027bb44633e2c0d670c). Refused were [the same bill a second time](https://stellar.expert/explorer/testnet/tx/38504770a65ea8794533ec76a7c09df80de42682b9e599f786435695a4476a1b), [the same bill at another lender](https://stellar.expert/explorer/testnet/tx/38cdb21ce601fb5a84ec08cf36cb363a185fafb5ea3446c79042eb402dba3116) and [one that somebody made up](https://stellar.expert/explorer/testnet/tx/f6f41ef30c85abb9c0003da7c34afe9a2d93453f1c9266a5051395958a326873). Then [the company paid the bill, and the money went to the lender](https://stellar.expert/explorer/testnet/tx/ceef6ac206be6ae744527a607c15b4587a03693e34e959d109438400f8b608ea). [A loan on the paid bill](https://stellar.expert/explorer/testnet/tx/6e199c84f17e401a2ad1c1434be862a3898477ad914185d8d3e02fc3905f3d8d) was refused too. To play it again: [`tests/lend_on_testnet.py`](tests/lend_on_testnet.py).
+
+[`tests/pay_once.rs`](tests/pay_once.rs) is this example with everything around it: set up the contract, let a supplier in, approve twice, borrow on the bill, see a second loan refused, pay, and see that the lender got the money and that a second payment is refused. Run it with `cargo test`.
 
 ## What is in it
 
 * `Client`, and every type and `Error` of the contract.
 * A refused `try_` call gives this contract's `Error`, so compare with `Error::AlreadyPaid`.
-* Your contract does not carry the payout contract inside it: the lender builds to 1862 bytes.
+* Your contract does not carry the payout contract inside it: the lender builds to 2377 bytes.
 * `WASM`, the built contract, for `env.register(WASM, (...))` in tests. The crate does not compile when the file is not the one whose SHA-256 is written in `src/lib.rs`.
 
 It is made for soroban-sdk 30 (tested with 30.0.0). Use version 30 in your own `Cargo.toml` too: with another one the two `Env` types do not match. Build your contract with `stellar contract build`, from version 30 or newer of the Stellar command line tool.

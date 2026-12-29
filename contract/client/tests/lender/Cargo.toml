@@ -3,7 +3,7 @@ name = "lender"
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "An example: lends on a bill only while it is approved and not paid"
+description = "An example: lends on an approved bill that the supplier signs over"
 
 [lib]
 crate-type = ["cdylib"]

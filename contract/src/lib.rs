@@ -493,20 +493,43 @@ impl BankFile {
         paid_record(&env, &key)
     }
 
-    /// Where this line of an approved batch will be paid, or nothing when it is
-    /// paid, cancelled, expired or not approved.
-    // For other contracts, such as a lender's: a code that somebody made up is
-    // in no batch. An approver can still cancel after the answer.
+    /// Where this line of an approved batch will be paid. Nothing when it is
+    /// paid, cancelled, expired, not approved or signed over.
+    // For other contracts. An approver can still cancel after the answer.
     pub fn will_pay(env: Env, batch_root: BytesN<32>, line: Line) -> Option<Address> {
         let config = store::config_if_running(&env).ok()?;
         let batch: Batch = store::get(&env, &DataKey::Batch(batch_root.clone()))?;
         let open = !batch.cancelled && env.ledger().timestamp() < batch.expires;
-        let new = |key| line.seq == 1 && paid_record(&env, &key).count == 0;
+        let new = |key: BytesN<32>| {
+            line.seq == 1
+                && paid_record(&env, &key).count == 0
+                && store::get::<Address>(&env, &DataKey::Assigned(key)).is_none()
+        };
         if !open || !approvers::are_enough(&config, &batch) || !line.keys.iter().all(new) {
             return None;
         }
         let people = approvers::of_batch(&config, &batch);
         check_line(&env, &config, &batch_root, &people, &line).ok()
+    }
+
+    /// Signs an approved, unpaid bill over to `to`, such as a lender: whoever
+    /// pays it pays `to`. The supplier signs. Returns the supplier's address.
+    // Once for each invoice, so nobody can borrow on it twice.
+    pub fn assign(
+        env: Env,
+        batch_root: BytesN<32>,
+        line: Line,
+        to: Address,
+    ) -> Result<Address, Error> {
+        let supplier = Self::will_pay(env.clone(), batch_root, line.clone());
+        let supplier = supplier.ok_or(Error::NothingToAssign)?;
+        supplier.require_auth();
+        for key in line.keys.iter() {
+            store::set(&env, &DataKey::Assigned(key), &to);
+        }
+        let keys = line.keys;
+        Assigned { to, keys }.publish(&env);
+        Ok(supplier)
     }
 
     /// The address a supplier is paid at.
@@ -625,7 +648,8 @@ fn pay_lines(
     let from = env.current_contract_address();
     let people = approvers::of_batch(config, &batch);
     for line in lines.iter() {
-        let to = check_line(env, config, &batch_root, &people, &line)?;
+        let supplier = check_line(env, config, &batch_root, &people, &line)?;
+        let to = assigned(env, &line)?.unwrap_or(supplier);
         record_payment(env, config, &batch, &line)?;
         add_to_batch(&mut batch, line.amount)?;
         token.transfer(&from, &with_bill(env, &to, &line)?, &line.amount);
@@ -651,6 +675,19 @@ fn with_bill(env: &Env, to: &Address, line: &Line) -> Result<MuxedAddress, Error
     numbered.append(&bill.slice(..8));
     numbered.append(&plain.slice(plain.len() - 32..));
     MuxedAddress::from_xdr(env, &numbered).map_err(|_| Error::BadAddress)
+}
+
+/// Who a line's invoices were signed over to: all to one address, or none.
+fn assigned(env: &Env, line: &Line) -> Result<Option<Address>, Error> {
+    if line.seq != 1 {
+        return Ok(None); // nobody lent on a second payment
+    }
+    let to = |key| store::get::<Address>(env, &DataKey::Assigned(key));
+    let first = to(line.keys.get_unchecked(0));
+    if line.keys.iter().any(|key| to(key) != first) {
+        return Err(Error::AssignedApart);
+    }
+    Ok(first)
 }
 
 fn linked_payee(env: &Env, payee_hash: &BytesN<32>) -> Result<Payee, Error> {

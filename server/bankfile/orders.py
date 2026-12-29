@@ -73,7 +73,7 @@ class Orders(Part):
         return [s for s in found if not self.suppliers.is_asked(s["id"])]
 
     def written_later(self, order, account):
-        """An order that was written down after the bill came may be the thief's story, so it opens no account. An older bill of the same name counts too: the thief may send a second one from elsewhere."""
+        """An order written down after a bill of that name came may be the thief's story, so it opens no account."""
         before = self.store.all(
             "SELECT DISTINCT s.id, s.state, l.name FROM lines l JOIN suppliers s ON s.id=l.supplier_id "
             "WHERE l.file_id<=? AND l.hold IS NOT 'bank'",

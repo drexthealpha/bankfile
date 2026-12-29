@@ -81,7 +81,7 @@ The service here is Stellar's own test service, [testanchor.stellar.org](https:/
 
 Your company is let in like any supplier. A colleague adds an order from your own company, with its bank account and your treasurer's address. The treasurer opens the link and signs with the company's wallet. Then a payment to that account goes into a bank file with a number such as `OUT-1`, and two approvers release it. So one person alone cannot empty the account.
 
-On the test network [a company took all it had left](https://stellar.expert/explorer/testnet/tx/077ec6739318727806e18d7e083b13a4df2dc7c424ac62b982531998e8c2d7b1), after the contract had refused one approver alone. To play it again: [`contract/client/tests/lend_on_testnet.py`](../contract/client/tests/lend_on_testnet.py).
+On the test network [a company took all it had left](https://stellar.expert/explorer/testnet/tx/296756c59103ed774f4f63c15176295de60d810ef9d4ccd617df99629db6bd5b), after the contract had refused one approver alone. To play it again: [`contract/client/tests/lend_on_testnet.py`](../contract/client/tests/lend_on_testnet.py).
 
 ## Salaries
 

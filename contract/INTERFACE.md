@@ -26,6 +26,7 @@ approve(batch_root: BytesN<32>, total: i128, count: u32, expires: u64, approver:
 approve_repeat(key: BytesN<32>, seq: u32, amount: i128, payee_hash: BytesN<32>, approver: Address)
 pay(batch_root: BytesN<32>, lines: Vec<Line>)                               // anyone; all lines are paid or none
 cancel(batch_root: BytesN<32>, approver: Address)
+assign(batch_root: BytesN<32>, line: Line, to: Address) -> Address          // signed by the supplier; `pay` then pays `to`. Returns the supplier
 
 // Emergency stop
 pause(approver: Address)
@@ -34,7 +35,7 @@ resume(approver: Address) -> bool                                           // t
 // Views (simulate, no signature)
 paid(key: BytesN<32>) -> Paid                                               // all zero when never paid
 payee(payee_hash: BytesN<32>) -> Option<Address>
-will_pay(batch_root: BytesN<32>, line: Line) -> Option<Address>             // where, while the line is approved and unpaid; else nothing
+will_pay(batch_root: BytesN<32>, line: Line) -> Option<Address>             // where, while the line is approved, unpaid and not signed over; else nothing
 batch(batch_root: BytesN<32>) -> Option<Batch>
 change(payee_hash: BytesN<32>) -> Option<Change>
 repeat(key: BytesN<32>) -> Option<Repeat>                                   // unused repeat approval
@@ -126,7 +127,7 @@ The payee's address is inside the leaf. If the address changes after approval th
 
 ### Who may call what
 
-Tried on testnet as a stranger, the server, one approver and a removed approver: `testnet/who_may_call.py`, 101 checks of 101, as below.
+Tried on testnet as a stranger, the server, one approver and a removed approver: `testnet/who_may_call.py`, 110 checks of 110, as below.
 
 | Function | Stranger, server or removed approver | One approver alone |
 |---|---|---|
@@ -138,7 +139,8 @@ Tried on testnet as a stranger, the server, one approver and a removed approver:
 | `cancel_change`, `cancel_approver_change`, `cancel`, `pause` | refused (the supplier's present address may use the first) | works; not against one's own removal |
 | `approve` | refused | enough only within what is left of the limit |
 | `approve_repeat` | refused | only for a batch whose first approver is someone else |
-| `pay` | works for lines that are approved, and pays only the linked supplier | the same; own approval alone does not pay a supplier they vouched for |
+| `assign` | refused; only the supplier's present address may | refused |
+| `pay` | works for lines that are approved, and pays only the linked supplier, or who it signed the bill over to | the same; own approval alone does not pay a supplier they vouched for |
 | `resume` | refused | first of two, still paused |
 | views | the same answer for everybody | the same |
 | `__constructor` | refused after set-up | refused after set-up |
@@ -158,7 +160,8 @@ The server cannot use an approver's signature for another batch, or a second tim
 * **After a crash:** a key counts as paid at `seq` when `paid(key).last_seq >= seq`. Never decide from the server's own records. If every key of a line is paid, do not send the line. If only some are, another line paid them: hold it. Sending a paid line again is refused.
 * **A resource fee can pass 429 lumens**, the most a plain transaction can carry. Such a transaction must be sent inside a fee bump; `Testnet.send` in `testnet/bankfile_client.py` shows how.
 * **Signing with two keys:** testnet simulation returns credentials of type `ADDRESS_V2`. Read them from `credentials.address_v2`, not only `credentials.address`, or the entry goes out unsigned and fails with `Error(Auth, InvalidAction)`.
-* **`will_pay` is an answer for now.** An approver can still cancel the batch or pause the contract, and the approval ends at its date. A lender who needs more asks the company to promise it.
+* **`assign` signs a bill over once.** The supplier signs. Every invoice of the line then pays `to`, in this batch or in a later one, and nobody can sign it over again. A second payment that two people allow (`approve_repeat`) goes to the supplier.
+* **`will_pay` is an answer for now, and so is `assign`.** An approver can still cancel the batch or pause the contract, and the approval ends at its date. Then the lender has no money until the company approves that invoice again. A lender who needs more asks the company to promise it.
 * **Ask `paid`, never read the ledger entry yourself.** An archived record can look missing to a program that reads entries directly. The contract and its views always see it.
 * Unspent money leaves only as a payment. To take it back, let the company's own address in as a payee and pay it.
 
@@ -197,6 +200,8 @@ The server cannot use an approver's signature for another batch, or a second tim
 | 30 | TooFewApprovers | fewer than two approvers would be left |
 | 31 | OnlyLinkerApproved | the only present approver of the batch vouched for the line's supplier; another approver must approve too |
 | 32 | NotVouched | nobody said that they ordered from this supplier, or the code is used |
+| 33 | NothingToAssign | the bill is paid, not approved, cancelled, expired or signed over already, or payments are paused |
+| 34 | AssignedApart | one payment names invoices that were not all signed over to the same address: pay them one by one |
 
 ## Events
 
@@ -205,7 +210,7 @@ First topic is the name; `*` marks further topics; the rest is a map. A field wi
 `payment(payee_hash*, keys, seq, amount)`, `batch_approved(batch_root*, approver, total, count, expires, ready)`,
 `batch_cancelled(batch_root*, approver)`, `repeat_approved(key*, seq, amount, payee_hash, approver)`,
 `vouched(payee_hash*, by)`, `payee_linked(payee_hash*, address, by)`, `change_requested(payee_hash*, new, by, ready_at)`,
-`change_applied(payee_hash*, address)`, `change_cancelled(payee_hash*, by)`,
+`assigned(to*, keys)`, `change_applied(payee_hash*, address)`, `change_cancelled(payee_hash*, by)`,
 `approver_change_requested(remove, add, by, ready_at)`, `approver_change_applied(remove, add)`, `approver_change_cancelled(remove, add, by)`, `pause_changed(paused, approver)`.
 
 A refused call changes nothing, so it leaves no event: the error code is the record. RPC servers keep events for a limited time; use `paid` for the truth.
@@ -221,9 +226,9 @@ A refused call changes nothing, so it leaves no event: the error code is the rec
 | | |
 |---|---|
 | Network | Stellar testnet |
-| Contract | `CCR525VYH6B3ISRGKVFDVWZ34SCW6UWMOPARTYVVEWNAIHVQX5RCTY7Q` |
-| Token | the demo's test euro, `CBNHEVTHNVR7W6WFRFH5REPHRBEXE4H3X6CFVWLGPI5WJCZVRM4XHDOB` |
-| Code | `wasm/bankfile.wasm`, 31,421 bytes, SHA-256 `afe935db011241bb358c9eb6926ea552bfdf713c37d29cdb81b282e409bf812f` |
+| Contract | `CCRDHK4CGBHA5OBLYJVAZSKA3UAN3QWWJDKXCRV6ZYBG7WDRVMWE5FG4` |
+| Token | the demo's test euro, `CC5E75SBHHADE53ALRTCPEO5AZDVK2M6IARATNGPDIO6UT2BM6O7PLLR` |
+| Code | `wasm/bankfile.wasm`, 32,669 bytes, SHA-256 `c61e047c37962a706387c94d39074471009df626c3bee87bb9c86a2db9554174` |
 
 Its approvers were throwaway keys that no longer exist. Deploy your own copy to use it.
 
@@ -253,7 +258,7 @@ Each line went to a different supplier with a normal account. Use at most 25 lin
 ## Build and test
 
 ```
-cargo test                                   # 87 tests
+cargo test                                   # 92 tests
 ./build.sh                                   # writes wasm/, needs stellar-cli 30.0.1
 pip install -r testnet/requirements.txt
 python testnet/run_testnet.py result.json    # every rule, about 20 minutes, makes its own keys

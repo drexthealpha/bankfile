@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS removed(address TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS repeat(key TEXT, seq INTEGER, cents INTEGER, payee TEXT, approver TEXT, PRIMARY KEY(key, seq));
 CREATE TABLE IF NOT EXISTS payment(key TEXT, seq INTEGER, cents INTEGER, payee TEXT, tx TEXT, joined INTEGER, first INTEGER,
   PRIMARY KEY(key, seq));
+CREATE TABLE IF NOT EXISTS assigned(key TEXT PRIMARY KEY, address TEXT);
 CREATE TABLE IF NOT EXISTS received(id INTEGER PRIMARY KEY, units INTEGER, tx TEXT, payer TEXT, memo TEXT);
 CREATE TABLE IF NOT EXISTS tx(hash TEXT PRIMARY KEY, ok INTEGER);
 """
@@ -180,6 +181,10 @@ class PracticeLedger(Ledger):
 
     def try_pay(self, root, line, batch, sent, changed_cents=None):
         return self._refusal(self.prepare_pay, root, [replace(line, cents=changed_cents or line.cents)], batch)
+
+    def try_lend(self, root, line, batch):
+        args = {"root": root.hex(), "lines": self._rows([line]), "batch": self._rows(batch), "address": TOKEN}
+        return self._refusal(self._unsigned, "assign", args)
 
     def _refusal(self, call, *args, **kwargs):
         try:
@@ -393,7 +398,8 @@ class PracticeLedger(Ledger):
         _refuse(not self.change(_raw(payee)), "NoChange")
         self.db.execute("UPDATE payee SET next=NULL, asked_by=NULL, ready=NULL WHERE hash=?", (payee,))
 
-    def _do_pay(self, op, tx, root, lines, batch):
+    def _approved(self, root, lines, batch):
+        """Who approved exactly these lines."""
         row = self._one("SELECT total, count, expires, approvers, cancelled, needs_two FROM batch WHERE root=?", root)
         _refuse(not row or row[4], "BatchNotFound")
         _refuse(row[2] <= time.time(), "BatchExpired")
@@ -407,7 +413,7 @@ class PracticeLedger(Ledger):
             self.batch_root(frozen).hex() != root or any(line not in batch for line in lines),
             "LineNotInBatch",
         )
-        for keys, seq, payee, cents, address in lines:
+        for _, _, payee, _, address in lines:
             _refuse(
                 self.payee(_raw(payee)) != address,
                 "The supplier's address changed after approval. Approve it again.",
@@ -416,6 +422,24 @@ class PracticeLedger(Ledger):
                 approvers == [self.linked_by(_raw(payee))],
                 "OnlyLinkerApproved",
             )
+        return approvers
+
+    def _assigned(self, seq, keys):
+        to = {self._one("SELECT address FROM assigned WHERE key=? AND ?=1", key, seq) for key in keys}
+        _refuse(len(to) > 1, "AssignedApart")
+        return to.pop()
+
+    def _do_assign(self, op, tx, root, lines, batch, address):
+        self._approved(root, lines, batch)
+        ((keys, seq, _, _, supplier),) = lines
+        _refuse(seq != 1 or self.paid(_raw(keys[0])).count or self._assigned(seq, keys), "NothingToAssign")
+        _refuse(op["signers"] != [supplier], "The supplier did not sign.")
+        self.db.executemany("INSERT INTO assigned VALUES(?,?)", [(key, address) for key in keys])
+
+    def _do_pay(self, op, tx, root, lines, batch):
+        approvers = self._approved(root, lines, batch)
+        for keys, seq, payee, cents, address in lines:
+            self._assigned(seq, keys)
             _refuse(self.needs_token(address), "The supplier's wallet does not accept this token yet.")
             _refuse(seq > 1 and len(keys) > 1, "BadSequence")
             _refuse(
@@ -502,7 +526,8 @@ class PracticeLedger(Ledger):
 
     def holds(self, address):
         """What a wallet got. Nobody spends in practice."""
-        paid = "SELECT COALESCE(SUM(p.cents),0) FROM payment p JOIN payee s ON s.hash=p.payee WHERE p.first=1 AND s.address=?"
+        paid = "SELECT COALESCE(SUM(p.cents),0) FROM payment p JOIN payee s ON s.hash=p.payee"
+        paid += " LEFT JOIN assigned a ON a.key=p.key AND p.seq=1 WHERE p.first=1 AND COALESCE(a.address, s.address)=?"
         return self._one(paid, address)[0]
 
     def has_backup(self, wallet):

@@ -1,4 +1,4 @@
-"""Suppliers' passkey wallets on the network: OpenZeppelin's contracts (see web/WALLET.md). Here: what they look like, and which calls name whom."""
+"""Suppliers' passkey wallets on the network: OpenZeppelin's contracts (see web/WALLET.md)."""
 
 from stellar_sdk import Address, InvokeHostFunction, Keypair, scval
 from stellar_sdk import xdr as X

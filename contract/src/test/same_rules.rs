@@ -10,7 +10,7 @@ const TOLD: &str = include_str!("same_rules.txt");
 /// A company whose people, addresses and batches are known by number.
 struct Story {
     company: Company,
-    // 0 to 5 are people, 6 to 10 are addresses of suppliers.
+    // 0 to 5 are people, 6 to 10 are addresses of suppliers, 11 a lender.
     addresses: StdVec<Address>,
     batches: StdVec<(BytesN<32>, Vec<Line>, u64)>,
     lines: StdVec<(Line, Address)>,
@@ -24,7 +24,7 @@ impl Story {
             company.bob.clone(),
             company.carol.clone()
         ];
-        addresses.resize_with(11, || Address::generate(&company.env));
+        addresses.resize_with(12, || Address::generate(&company.env));
         Story {
             company,
             addresses,
@@ -139,6 +139,12 @@ impl Story {
                 let (root, lines, _) = &self.batches[n[0] as usize];
                 contract.try_pay(root, lines).is_ok()
             }
+            "lend" => {
+                let (root, lines, _) = &self.batches[n[0] as usize];
+                contract
+                    .try_assign(root, &lines.get_unchecked(0), self.who(11))
+                    .is_ok()
+            }
             "repeat" => contract
                 .try_approve_repeat(
                     &hash(n[0]),
@@ -168,6 +174,10 @@ fn the_practice_ledger_gives_the_same_answers() {
             "company" => story = Story::new(),
             "line" => story.add_line(words[1], &numbers(&words[2..])),
             "batch" => story.add_batch(numbers(&words[1..])[0]),
+            "lender" => {
+                let has = story.company.balance(story.who(11));
+                assert_eq!(has as i64, numbers(&words[1..])[0], "line {at}: {told}");
+            }
             "paid" => {
                 let n = numbers(&words[1..]);
                 let paid = story.company.contract.paid(&story.company.hash(n[0] as u8));

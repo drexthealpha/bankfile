@@ -3,17 +3,19 @@
  "network": "Stellar testnet",
  "made_on": "2026-12-29",
  "explorer": "https://stellar.expert/explorer/testnet",
- "code_sha256": "afe935db011241bb358c9eb6926ea552bfdf713c37d29cdb81b282e409bf812f",
- "contract": "CCR525VYH6B3ISRGKVFDVWZ34SCW6UWMOPARTYVVEWNAIHVQX5RCTY7Q",
- "token": "CBNHEVTHNVR7W6WFRFH5REPHRBEXE4H3X6CFVWLGPI5WJCZVRM4XHDOB",
- "supplier_wallet": "GDHVCDBRG5W3SPSN44WCZTM7LBPFIP5OTODBFIRZTWD2DP47XG7DAWAL",
- "created": "0c9696a58b2ffe8beee2a1e957a2ff8fb7f5f8a34ebddeca6f3ed1cf0e959b45",
- "paid": {"tx": "1c015c1a552f0a01a9921e2b714bfb4e90cac610f7b13816258e563c7749cd07", "amounts": ["1250.0000000", "480.0000000"]},
- "customer_paid": {"tx": "9d5f9391788ae2a45a6b0de9872945d4caee362bc5651b23bb4582dca1fd5396", "amount": "480.0000000", "reference": "RF8820260042"},
+ "code_sha256": "c61e047c37962a706387c94d39074471009df626c3bee87bb9c86a2db9554174",
+ "contract": "CCRDHK4CGBHA5OBLYJVAZSKA3UAN3QWWJDKXCRV6ZYBG7WDRVMWE5FG4",
+ "token": "CC5E75SBHHADE53ALRTCPEO5AZDVK2M6IARATNGPDIO6UT2BM6O7PLLR",
+ "supplier_wallet": "GDX3UMLEOB3OWHHCQE662SHO7S5PAQ4VXTYWZPOJJISTO6Q2MFOSFXMD",
+ "created": "0cfeca20f45eb95e23a89c62b6fb87244af4c77c7afe354e6231c5ef9bac6b1b",
+ "paid": {"tx": "e623f7b91660ca688b9db857adb9ad5c8f584f356f994610b255403c54265a0c", "amounts": ["1250.0000000", "480.0000000"]},
+ "customer_paid": {"tx": "f6f0ed4e2e56a0446843353c5ae9273a5d73bcc238f5ff7973a5269fb4d7f3e5", "amount": "480.0000000", "reference": "RF8820260042"},
  "refused": {
-  "a signature from a page of a thief": "8c5c0cc696ac38402a7c2e537c31ad066b606d8e1cf494a526548f146cd64d9a",
-  "same invoice paid again": "e2984d9096fae3af8aecf32fa202eb975516eca22ab02a48f117654418037102",
-  "amount changed after approval": "a4b2fe276c3bef21011bcec8f8747f97a9fea14d8cac1439deb7d29606270a0b",
-  "a thief let in by the server": "f26ba243ef095e2faf85ada7098e0b342ea1bdd6b83a0927f0a7350fb69c5739"
+  "a signature from a page of a thief": "4ae2004f986cda96a2d5a9174a1f7d6f5c739461a6794c39254c1f1bd50d0ade",
+  "a second loan on one bill": "38504770a65ea8794533ec76a7c09df80de42682b9e599f786435695a4476a1b",
+  "a loan from another lender": "38cdb21ce601fb5a84ec08cf36cb363a185fafb5ea3446c79042eb402dba3116",
+  "same invoice paid again": "607dee57068179e209239943ac8c848360812a03f0f83b7c6e861cdf2247e31f",
+  "amount changed after approval": "e6043d2c84f521c9358ec5d8724b23c0409f0115ce9a9af7ed033ec51d67147d",
+  "a thief let in by the server": "253a7b1e8fdce261721c1bdbefa1f2984f99c4a5c838f8272f528003c9e7c49d"
  }
 }

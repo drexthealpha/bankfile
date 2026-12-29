@@ -220,7 +220,7 @@ class Company:
         source, contract = source or self.runner, self.contract
         write = [*touches, bf.data_key(contract, "Alone")] + ([bf.data_key(contract, "Batch", root)] if root else [])
         for key in (k for l in lines for k in l["keys"]):
-            write += [bf.data_key(contract, "Paid", key), bf.data_key(contract, "Repeat", key)]
+            write += [bf.data_key(contract, kind, key) for kind in ("Paid", "Repeat", "Assigned")]
         for payee in {l["payee_hash"] for l in lines} | set(payees):
             write += [bf.data_key(contract, "Payee", payee), bf.data_key(contract, "Change", payee)]
             write.append(bf.data_key(contract, "Vouch", payee))

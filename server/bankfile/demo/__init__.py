@@ -140,20 +140,6 @@ def add_demo(app, service, start_session, pages):
         root, line, batch_lines, sent = _first_payment()
         return _refused(ledger.try_pay, root, line, batch_lines, sent, line.cents * 10)
 
-    def lend():
-        """The lender holds the approved bill. Any contract can ask this too."""
-        root, line, batch_lines, _ = _first_payment()
-        if not ledger.practice:
-            try:
-                return _refused(ledger.try_lend, root, line, batch_lines)
-            except Problem:
-                pass  # testnet is emptied a few times a year, the lender too. Then our contract answers alone.
-        paid = ask_ledger(ledger.paid, line.keys[0])
-        if not paid.count:
-            raise Problem("The contract does not know this bill.")
-        text = f"The contract says that this bill is paid, {paid.total / 100:.2f}. So the lender keeps its money"
-        return {"refusal": {"text": text}, "tx": ""}
-
     def other_page():
         """Carla's wallet signs on a thief's page, which has a key of its own."""
         said, carla = request.get_json(), person("carla")
@@ -185,7 +171,7 @@ def add_demo(app, service, start_session, pages):
         "pay-again": lambda: _refused(ledger.try_pay, *_first_payment()),
         "change-amount": change_amount,
         "let-in": lambda: _refused(ledger.try_let_in, bytes.fromhex(service.suppliers.get(SUPPLIER)["payee_hash"])),
-        "lend": lend,
+        "lend": lambda: _refused(ledger.try_lend, *_first_payment()[:3]),
         "other-page": other_page,
         "approve-twice": approve_twice,
     }

@@ -1,5 +1,4 @@
-// The guided demo. One person plays the clerk, two approvers, a colleague, a supplier and a customer. Every step is the
-// server's normal work, and everything that is signed is signed and checked here, as on the other pages.
+// The guided demo: one person plays everybody. Each step is the server's normal work, signed and checked as on the other pages.
 import {
   BanknoteIcon,
   Building2Icon,
@@ -350,12 +349,7 @@ export default function Demo({ about }: { about: Json }) {
     ["pay-again", "Pay an invoice again", "The server sends the paid bill of 1250.00 once more.", CopyIcon],
     ["change-amount", "Change an amount", "Two people approved 1250.00. The server asks to pay 12500.00.", SquarePenIcon],
     ["let-in", "Let a thief in", "The server says that Steel Ltd is now paid at the server's own account.", ShieldXIcon],
-    [
-      "lend",
-      "Borrow on a paid bill",
-      "Steel Ltd shows a lender the paid bill as if it were open. The lender asks the contract.",
-      HandCoinsIcon,
-    ],
+    ["lend", "Borrow on a paid bill", "Steel Ltd signs the paid bill over to a lender, to get money for it a second time.", HandCoinsIcon],
     ["approve-twice", "Approve twice", "1320.00 needs two people. Ben approves it, and then once more in Carla's place.", StampIcon],
   ]
   // What a thief's page gets: the real request, signed by Carla's wallet and by a key that the thief made.

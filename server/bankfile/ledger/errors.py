@@ -30,4 +30,6 @@ ERRORS = {
         "who ordered from this supplier cannot pay it alone; another approver must approve too",
     ),
     32: ("NotVouched", "this supplier has no open link; who ordered must send one first"),
+    33: ("NothingToAssign", "this bill is paid, not approved, or signed over to a lender already"),
+    34: ("AssignedApart", "the invoices of this line were signed over to different lenders"),
 }

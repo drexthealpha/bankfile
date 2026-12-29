@@ -1,5 +1,5 @@
-//! The example of the README, against the real built contract: a company pays an invoice once, and a lender's contract
-//! sees that it did.
+//! The example of the README, against the real built contract: a company pays an invoice once, and a lender
+//! who gave the supplier the money early gets it.
 use bankfile_client::{Client, Error, Line, Person, WASM};
 use ed25519_dalek::{Signer, SigningKey};
 use soroban_sdk::{
@@ -15,7 +15,7 @@ mod lender;
 use lender::{Lender, LenderClient};
 
 #[test]
-fn an_invoice_is_paid_once_and_a_lender_sees_it() {
+fn an_invoice_is_paid_once_and_lent_on_once() {
     let env = Env::default();
     env.mock_all_auths();
     env.ledger().set_timestamp(1_800_000_000);
@@ -35,7 +35,8 @@ fn an_invoice_is_paid_once_and_a_lender_sees_it() {
     let id = env.register(WASM, (people, token.clone(), 0i128, 60u64, 86_400u64));
     StellarAssetClient::new(&env, &token).mint(&id, &1_000);
     let payouts = Client::new(&env, &id);
-    let lender = LenderClient::new(&env, &env.register(Lender, ()));
+    let money = TokenClient::new(&env, &token);
+    let lender = LenderClient::new(&env, &env.register(Lender, (id.clone(),)));
     StellarAssetClient::new(&env, &token).mint(&lender.address, &1_000);
 
     let (invoice, payee) = (
@@ -68,7 +69,7 @@ fn an_invoice_is_paid_once_and_a_lender_sees_it() {
         Err(Ok(Error::SecondApprovalNeeded.into()))
     );
     let bill = lines.get_unchecked(0);
-    let borrows = |bill: &Line| lender.try_lend(&id, &root, bill, &token, &300).is_ok();
+    let borrows = |bill: &Line| lender.try_lend(&supplier, &root, bill).is_ok();
     assert!(!borrows(&bill)); // only Ana approved it
     payouts.approve(&root, &400, &1, &expires, &ben, &vec![&env]);
     let made_up = Line {
@@ -76,8 +77,17 @@ fn an_invoice_is_paid_once_and_a_lender_sees_it() {
         ..bill.clone()
     };
     assert!(!borrows(&made_up)); // no such bill in what they approved
-    assert!(borrows(&bill)); // approved and not paid yet, so the lender lends
+    assert!(borrows(&bill)); // approved and not paid yet, so the lender gives all of it now
+    assert_eq!(money.balance(&supplier), 400);
+    assert!(!borrows(&bill)); // once
+    let other = LenderClient::new(&env, &env.register(Lender, (id.clone(),)));
+    StellarAssetClient::new(&env, &token).mint(&other.address, &1_000);
+    assert!(other.try_lend(&supplier, &root, &bill).is_err()); // nor from another lender
     payouts.pay(&root, &lines);
+    assert_eq!(
+        (money.balance(&lender.address), money.balance(&supplier)),
+        (1_000, 400)
+    ); // the company paid the lender
     assert!(!borrows(&bill)); // paid: nobody can borrow on it any more
     assert_eq!(
         payouts.try_pay(&root, &lines),
@@ -97,5 +107,5 @@ fn an_invoice_is_paid_once_and_a_lender_sees_it() {
         let paid = payouts.try_pay(&root, &vec![&env, line]);
         assert_eq!(paid == Err(Ok(Error::AlreadyPaid.into())), refused);
     }
-    assert_eq!(TokenClient::new(&env, &token).balance(&supplier), 300 + 800);
+    assert_eq!(money.balance(&supplier), 400 + 400);
 }

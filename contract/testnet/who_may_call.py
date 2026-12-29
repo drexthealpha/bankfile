@@ -115,9 +115,12 @@ approvers_only("cancel", numbers[0], root=root, then=("stopped", lambda: c.view(
 
 first = c.line(0, "SMALL", UNIT)
 root, sealed = c.batch([first], people=[carol])
+over = [scval.to_bytes(root), bf.line_value(sealed[0]), address(stranger)]
+not_yet("assign", over, NO_SIGNATURE, "the supplier did not sign", root=root, lines=sealed, auth=[])
 tx, _ = c.net.call(stranger, c.contract, "pay", c.pay_args(root, sealed))
 c.note("pay as stranger, approved: goes to the supplier and nowhere else", c.balance(c.suppliers[0]) == UNIT, tx)
 pay_all("already paid", "AlreadyPaid", root, sealed)
+not_yet("assign", over, "NothingToAssign", "already paid", root=root, lines=sealed, auth=[])
 
 c.call(c.suppliers[1], "link_payee", *link)
 own_root, own = c.batch([c.line(new_id, "OWN", UNIT // 10)], people=[carol])
@@ -192,6 +195,7 @@ not_yet("__constructor", c.setup, "SCE_CONTEXT/SCEC_INVALID_ACTION", "after set-
 root = scval.to_bytes(root)
 views = {
     "paid": [key],
+    "will_pay": over[:2],
     "payee": [payee],
     "linked_by": [payee],
     "vouched": [payee],

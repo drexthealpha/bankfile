@@ -249,8 +249,7 @@ class Judging(Part):
 
     @staticmethod
     def hidden_in(line):
-        """References in the line's text. When a person typed the number, the file's own text still counts; when the line
-        was split, each part answers only for its own number."""
+        """References in the line's text. A part of a split line has only its own."""
         text = line["reference"] if line["part"] else f"{line['original_text']} | {line['reference']}"
         return sorted(rules.references_in(text), key=len)  # of two with one code, the longer one is shown
 
@@ -308,8 +307,7 @@ class Judging(Part):
             return f"Possible repeat of {name}, {when}. The supplier and the amount are the same."
 
     def _paid_elsewhere(self, line, supplier, own, numbers):
-        """The same invoice number under another bank account, for a name that is alike or nearly the same amount. The
-        contract cannot see it: there that is another supplier."""
+        """The same invoice number under another bank account, for a name that is alike or nearly the same amount."""
         doubts = {}
         ask = EARLIER.format("<>")
         found = self.store.all(ask, *self._except(line, supplier["id"]))

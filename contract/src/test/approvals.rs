@@ -338,3 +338,47 @@ fn a_cancelled_or_repeated_bill_is_nothing_to_lend_on() {
     c.contract.cancel(&root, &c.bob);
     assert_eq!(c.contract.will_pay(&root, &lines.get_unchecked(0)), None);
 }
+
+#[test]
+fn a_bill_is_signed_over_once_and_then_pays_the_lender() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let [lender, other] = [(); 2].map(|_| Address::generate(&c.env));
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 1500), c.line(11, 1, 1, 7)]);
+    let (bill, rest) = (lines.get_unchecked(0), lines.get_unchecked(1));
+    let sign = |line: &Line, to: &Address| c.contract.try_assign(&root, line, to);
+    assert_eq!(sign(&bill, &lender), Err(Ok(Error::NothingToAssign))); // one of two approvals
+    c.contract
+        .approve(&root, &1507, &2, &EXPIRES, &c.bob, &c.later());
+    assert_eq!(sign(&bill, &lender), Ok(Ok(supplier.clone())));
+    // The supplier signed, and nobody else had to.
+    assert_eq!(c.env.auths().len(), 1);
+    assert_eq!(c.env.auths()[0].0, supplier);
+    for to in [&lender, &other] {
+        assert_eq!(sign(&bill, to), Err(Ok(Error::NothingToAssign)));
+    }
+    assert_eq!(c.contract.will_pay(&root, &bill), None);
+    c.contract.pay(&root, &lines);
+    assert_eq!((c.balance(&lender), c.balance(&supplier)), (1500, 7));
+    assert_eq!(sign(&rest, &other), Err(Ok(Error::NothingToAssign))); // paid
+}
+
+#[test]
+fn a_signed_over_invoice_pays_the_lender_in_another_batch_too() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let lender = Address::generate(&c.env);
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 300)]);
+    c.contract.assign(&root, &lines.get_unchecked(0), &lender);
+    c.contract.cancel(&root, &c.bob);
+    // Together with an invoice that is not signed over nobody could say who gets what.
+    let (joined, both) = c.approved(std::vec![c.joined_line(&[10, 11], 1, 500)]);
+    assert_eq!(
+        c.contract.try_pay(&joined, &both),
+        Err(Ok(Error::AssignedApart))
+    );
+    let (again, alone) = c.approved(std::vec![c.line(10, 1, 1, 290)]);
+    c.again(&again, &c.bob);
+    c.contract.pay(&again, &alone);
+    assert_eq!((c.balance(&lender), c.balance(&supplier)), (290, 0));
+}

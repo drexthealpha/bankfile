@@ -3,45 +3,23 @@
 import base64
 import time
 
-from stellar_sdk import Address, Asset, auth, parse_transaction_envelope_from_xdr, scval
+from stellar_sdk import Address, auth, parse_transaction_envelope_from_xdr, scval
 from stellar_sdk import xdr as X
 
-from ..ledger import LedgerDown, LedgerRefused
+from ..ledger import LedgerDown
 from ..ledger.soroban import SorobanLedger
 from ..ledger.testnet import PASSPHRASE
-
-# The lender of contract/client on the test network, and the hash of its code.
-LENDER = "CDRJZ7YKAUCEUDGDPQVNII2ABEXWP5NYKW2S3T6VR7SKALBIMHGG6IR2"
-LENDER_CODE = "a6d1d79417b4960a103f4bc507f7c5106e54ed303db06853274cef5f711be339"
 
 
 class DemoLedger(SorobanLedger):
     """The real ledger with the demo's tricks."""
 
     def try_lend(self, root, line, batch):
-        """A supplier shows a lender's contract a paid bill. That contract asks ours, and keeps its money."""
+        """A supplier signs a paid bill over to a lender."""
         root, lines = self._pay_arguments(root, [line], batch)
-        bill, token = lines.vec.sc_vec[0], scval.to_address(Asset.native().contract_id(PASSPHRASE))
-        loan = "lend", [scval.to_address(self.address), root, bill, token, scval.to_int128(1)], None, LENDER
-        answer = self._simulate("will_pay", [root, bill])
-        if answer.error or "WasmVm, InvalidAction" not in (self._simulate(*loan).error or ""):
-            raise LedgerDown("The lender on the test network did not answer as it should.")
-        # A refused call does not say what it reads: here what our contract reads, and the lender itself.
-        like = X.SorobanTransactionData.from_xdr(answer.transaction_data)
-        code = X.LedgerKeyContractCode(X.Hash(bytes.fromhex(LENDER_CODE)))
-        like.resources.footprint.read_only += [
-            X.LedgerKey(
-                X.LedgerEntryType.CONTRACT_DATA,
-                contract_data=X.LedgerKeyContractData(
-                    Address(LENDER).to_xdr_sc_address(),
-                    X.SCVal(X.SCValType.SCV_LEDGER_KEY_CONTRACT_INSTANCE),
-                    X.ContractDataDurability.PERSISTENT,
-                ),
-            ),
-            X.LedgerKey(X.LedgerEntryType.CONTRACT_CODE, contract_code=code),
-        ]
-        words = "the lender asked our contract, heard that this bill is paid, and kept its money"
-        return LedgerRefused(words), self._send_wrong(self._invoke(*loan), like)
+        bill, lender = lines.vec.sc_vec[0], scval.to_address(self._key("sender").public_key)
+        seen = self._simulate("will_pay", [root, bill]).transaction_data
+        return self._try("assign", [root, bill, lender], X.SorobanTransactionData.from_xdr(seen))
 
     def try_other_page(self, operation, page, key, signature):
         """An approval with the wallet's own signature and that of a thief's page, `key`, in place of our page's."""

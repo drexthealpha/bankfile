@@ -75,7 +75,7 @@ class Batches(Part):
         return batch_id
 
     def send_ready(self, file_id=None):
-        """Send what is ready for approval, unless the clerk still has to do something in the same file. What waits for others goes later in its own batch."""
+        """Send what is ready, unless the clerk still has something to do in this file. The rest goes later, in its own batch."""
         with self.shared.one_at_a_time:  # one at a time, or two would send the same lines
             files = self.store.all(
                 "SELECT f.id, f.uploaded_by FROM files f WHERE (? IS NULL OR f.id=?)"

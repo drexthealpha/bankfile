@@ -30,12 +30,12 @@ def _hash(n):
 
 
 class Company:
-    """One company on the practice ledger. Every argument is a number: 0 to 5 are people, 6 to 10 suppliers' addresses."""
+    """One company on the practice ledger. Every argument is a number: 0 to 5 are people, 6 to 10 suppliers' addresses, 11 a lender."""
 
     def __init__(self, path, clock):
         self.clock = clock
         clock.now = START
-        self.keys = [_address(n + 1) for n in range(11)]
+        self.keys = [_address(n + 1) for n in range(12)]
         self.pages = [_address(n + 101) for n in range(5)] + [self.keys[5]]  # person 5 has no wallet
         self.ledger = practice.PracticeLedger(path)
         self.ledger.open_account({self.keys[n]: self.pages[n] for n in (0, 1, 2)}, 1000)
@@ -103,6 +103,13 @@ class Company:
     def pay(self, batch):
         lines = self.ledger._rows(self.batches[batch][0])
         self.do("pay", [], root=self.ledger.batch_root(self.batches[batch][0]).hex(), lines=lines, batch=lines)
+
+    def lend(self, batch):
+        """The supplier of the first line signs it over to the lender."""
+        lines = self.batches[batch][0]
+        root, first = self.ledger.batch_root(lines).hex(), lines[0]
+        args = {"lines": self.ledger._rows([first]), "batch": self.ledger._rows(lines), "address": self.keys[11]}
+        self.do("assign", [first.address], root=root, **args)
 
     def repeat(self, invoice, seq, cents, supplier, by):
         args = {"key": _hash(invoice).hex(), "seq": seq, "cents": cents, "payee": _hash(supplier).hex()}
@@ -175,6 +182,8 @@ class Story:
             self.step("approve", batch, self.person())
         if self.often(0.1):
             self.step("cancel", batch, self.person())
+        while self.often(0.3):
+            self.step("lend", batch)
         self.step("pay", batch)
 
     def repeating(self):
@@ -240,6 +249,7 @@ class Story:
         for invoice in range(1, 11):
             paid = self.company.ledger.paid(_hash(invoice))
             self.told.append(f"paid {invoice} {paid.total} {paid.count} {paid.last_seq} {paid.joined}")
+        self.told.append(f"lender {self.company.ledger.holds(self.company.keys[11])}")
         return self.told
 
 
