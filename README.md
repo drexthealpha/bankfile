@@ -14,7 +14,7 @@ The guided demo opens on Stellar's test network and can play by itself. No netwo
 
 ## Who it is for
 
-Companies that pay suppliers from a list and want digital dollars or euros. The clerk uploads the usual file (pain.001, CSV, Excel). `BANKFILE_ASSET=USDC` or `EURC` uses Circle's coins.
+Companies that pay suppliers from a list and want digital dollars or euros. They upload the usual file (pain.001, CSV, Excel). `BANKFILE_ASSET=USDC` or `EURC` uses Circle's coins.
 
 Approvers and suppliers install nothing: a fingerprint signs. Suppliers send USDC to their bank through Stellar's test service (10 at most).
 
@@ -38,7 +38,7 @@ Of 1008 projects in the [Stellar Ecosystem DB](https://github.com/lumenloop/stel
 
 Not new: two approvers, limits, [bank files on a ledger](https://github.com/radynamics/DalliPay).
 
-Paid 3 to 5 seconds after signing. Three invoices: about 0.15 real lumens ([worked out](contract/INTERFACE.md)).
+Paid in 3 to 5 seconds. Three invoices: about 0.15 real lumens ([worked out](contract/INTERFACE.md)).
 
 ## Check it
 
@@ -49,9 +49,9 @@ Paid 3 to 5 seconds after signing. Three invoices: about 0.15 real lumens ([work
 | The contract refused each trick | [paid again](https://stellar.expert/explorer/testnet/tx/2a8279d88fe03e4deec4ed063f478d90bf1a40b67031e718663d1d133ef0eb86), [amount changed](https://stellar.expert/explorer/testnet/tx/10c24c0c00abdcb71415d288a76b9e2c1122d31278b858f592266c2de36dceb9), [a thief let in](https://stellar.expert/explorer/testnet/tx/09507a8e8c0f70444609276c3ed828e0a2c26df4bd549365730ff188977d1ed5) |
 | It pays Circle's test USDC | [a payment](https://stellar.expert/explorer/testnet/tx/00cc98e99e93d8386484417c566abc5f9d794abdc9c8c8a759ab5fbfce1e1b32) |
 | A paid invoice ends at the supplier's bank | `python tests/passkey/run.py CHROME DIR bank` ([more](docs/how-it-works.md#from-coins-to-cash-or-a-bank)) |
-| Two fingerprints approve, a thief's page gets none | `python tests/passkey/approvers.py` ([its payment](https://stellar.expert/explorer/testnet/tx/94ff7e38473b4bd3e1a6e4b4bd62e20510a4cf345e4d0277ca94c0e67111a5f6)) |
+| Fingerprints approve, a lost one is replaced, a thief's page gets none | `python tests/passkey/approvers.py` ([paid](https://stellar.expert/explorer/testnet/tx/74287181b6fef8e8b9e7bc88e35bcd0d4f50ef84ce5df5bb7ea58f1c3598117d), [paid after](https://stellar.expert/explorer/testnet/tx/ed3b43705eed7245829bdd0c973c5cbf56336dde637a8d453676d1dfb96687c8)) |
 | These links match this code | `python3 docs/check_claims.py --ledger` |
-| 345 server tests, 86 contract tests | `./start.sh test`, and `cd contract && cargo test` |
+| 349 server tests, 86 contract tests | `./start.sh test`, and `cd contract && cargo test` |
 | 82 attacks fail in practice mode, 27 of them also on the test network | [tests/attack](tests/attack/README.md) |
 | Two real accounting systems close their invoices | [tests/accounting](tests/accounting/README.md) |
 
