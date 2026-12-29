@@ -18,7 +18,7 @@ The guided demo opens on Stellar's test network and plays itself after one press
 
 New Haven's schools sent [$5.9 million](https://www.justice.gov/usao-ct/pr/asset-forfeiture-actions-result-more-228-million-returned-victims-2-business-email) to a thief who changed a supplier's bank details. Such e-mail fraud cost [almost $3.05 billion](https://cyberscoop.com/fbi-internet-crime-complaint-center-annual-cybercrime-report/) in 2025.
 
-The clerk uploads the usual file (pain.001, CSV, Excel) and pays in digital dollars or euros (`BANKFILE_ASSET=USDC` or `EURC`: Circle's coins). [A payment of two bills](https://stellar.expert/explorer/testnet/tx/c1760e0a3eb4de45392badf6ddcdc257e3425e6116713b20082b3534836d2bba) cost 0.016 test lumens.
+The clerk uploads the usual file (pain.001, CSV, Excel) and pays in digital dollars or euros (`BANKFILE_ASSET=USDC` or `EURC`: Circle's coins). [A payment of three invoices](https://stellar.expert/explorer/testnet/tx/e623f7b91660ca688b9db857adb9ad5c8f584f356f994610b255403c54265a0c) cost 0.019 test lumens.
 
 The supplier list comes from the accounting program (CSV): every private link is ready before the first bill. Approvers and suppliers install nothing: a fingerprint, face or screen lock signs.
 

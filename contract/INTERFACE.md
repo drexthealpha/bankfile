@@ -241,15 +241,15 @@ Nearly all of a payment's cost is rent for the new paid record. The contract pay
 
 **What is shown:** a unit test lets every record be archived and then tries to pay again: refused (`rule8_an_archived_paid_record...`). On testnet it cannot be shown before 30 December 2026, because 7 days is the shortest life. A paid record was left there for it; from that day until 19 January 2027 run `python testnet/archived_record.py check testnet/archived_record.json`.
 
-## Limits and costs, measured on testnet on 27 December 2026
+## Limits and costs, measured on testnet on 27 and 29 December 2026
 
 | Invoices per line | Most lines in one transaction | What stops it | Cost of that transaction |
 |---|---|---|---|
-| 1 | 33 | the budget of a transaction | 0.106 lumens |
-| 2 | 31 | the budget of a transaction | 0.184 lumens |
-| 20 | 9 | the network does not take it | 0.494 lumens |
+| 1 | 30 | the budget of a transaction | 0.162 lumens |
+| 2 | 28 | the budget of a transaction | 0.289 lumens |
+| 20 | 9 | more than 400 ledger entries | 0.889 lumens |
 
-Each line went to a different supplier with a normal account. Use at most 25 lines per call, and fewer when lines carry many invoices: a call that must also restore archived suppliers writes more entries.
+The table is of 29 December, with the contract above; the costs below are of 27 December. Each line went to a different supplier with a normal account. Use at most 25 lines per call, and fewer when lines carry many invoices: a call that must also restore archived suppliers writes more entries.
 
 * 25 lines: 0.080 lumens, 4.9 seconds. One line paid with the last approval: 0.009 lumens, 4.9 seconds.
 * **On mainnet a payment costs more, because a record lives 120 days there and 7 here.** The rent of these 25 lines times 120/7 makes 1.1 lumens. In the same way the example in the README costs 0.15 lumens for its payment and 0.11 for letting its supplier in (`vouch` and `link_payee`). That is worked out, not measured. On 28 December 2026 the settings of both networks gave mainnet the lower price per day, 1000 against 1194 for each KB, so this is on the high side.
