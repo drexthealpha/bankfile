@@ -16,15 +16,15 @@ The guided demo opens on Stellar's test network and plays itself. No network? `.
 
 Companies that pay suppliers from a list and want digital dollars or euros. They upload the usual file (pain.001, CSV, Excel). `BANKFILE_ASSET=USDC` or `EURC` uses Circle's coins.
 
-Open orders come as one file (CSV). Approvers and suppliers install nothing: a fingerprint signs. Suppliers send USDC to their bank through Stellar's test service (10 at most).
+Open orders come as one file (CSV). Approvers and suppliers install nothing: a fingerprint, face or screen lock signs. Suppliers send USDC to their bank through Stellar's test service (10 at most).
 
 ## How it stops both
 
 **Paid twice.** The contract remembers every invoice of every supplier, not the file. Remade files and joined invoices cannot get one paid again unless another person agrees. Our server keeps a supplier's accounts together, and holds a known number when name or amount is close.
 
-**Paid to a thief.** An account never paid before? Who ordered says which order the bill is for. It must be older than the bill. Its contact gets a private link, and only the link says where to pay.
+**Paid to a thief.** An account never paid before? Who ordered names the order, which must be older than the bill. Its contact gets a private link; only that link says where to pay.
 
-**A hacked server.** Approvers sign with a fingerprint or Varial. A fingerprint works only on the company's own page, so a thief's page gets nothing. The contract also wants the key of that page, which is not on the server.
+**A hacked server.** Approvers sign with a fingerprint, face, screen lock or Varial. The first three work only on the company's own page: a thief's page gets nothing. The contract also wants the key of that page, which is not on the server.
 
 ## What is new on Stellar
 
@@ -50,7 +50,7 @@ Of 1008 projects in the [Stellar Ecosystem DB](https://github.com/lumenloop/stel
 | Fingerprints approve, a lost one is replaced, a thief's page gets none | `python tests/passkey/approvers.py` ([paid](https://stellar.expert/explorer/testnet/tx/a5a4dd8b5387b970e506aa40618c293361a414a03f82a06e702438dc720313fc), [paid after](https://stellar.expert/explorer/testnet/tx/7f63226e07e803f79832cff2ed55e6feebcb3f70f02003ec32b713f8f467b35c)) |
 | These links match this code | `python3 docs/check_claims.py --ledger` |
 | 372 server tests, 87 contract tests | `./start.sh test`, and `cd contract && cargo test` |
-| 82 attacks fail in practice mode, 27 of them also on the test network | [tests/attack](tests/attack/README.md) |
+| 82 attacks fail in practice mode, 27 also on the test network | [tests/attack](tests/attack/README.md) |
 | Two real accounting systems close their invoices | [tests/accounting](tests/accounting/README.md) |
 
 Contract code: `44e9adc5669fc61129662ae7862084a502399b6551db25096b55fa3ede103101`.
@@ -61,7 +61,7 @@ Contract code: `44e9adc5669fc61129662ae7862084a502399b6551db25096b55fa3ede103101
 - One approver alone: up to 1000.00 in 24 hours.
 - A new supplier's bill with no older order must be [paid at your bank](docs/how-it-works.md#what-it-cannot-do).
 - Amounts and addresses are public, names and invoices are not. Salaries are refused.
-- Fingerprint wallet: tested without a real finger.
+- Fingerprint wallet: tested with Chrome's test device.
 - Dollars and euros are [two accounts](server/README.md). Reads pain.001 versions 03 to 12.
 
 ## More
