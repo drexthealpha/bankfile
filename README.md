@@ -57,7 +57,7 @@ Contract code: `44e9adc5669fc61129662ae7862084a502399b6551db25096b55fa3ede103101
 
 ## Limits
 
-- **Test money only.** No outside expert has checked it.
+- Runs on Stellar's test network. [No outside audit](SECURITY.md).
 - One approver alone: up to 1000.00 in 24 hours.
 - A new supplier's bill without an older order is [not paid](docs/how-it-works.md#what-it-cannot-do).
 - Amounts and addresses are public, names and invoices are not. Salaries are refused.

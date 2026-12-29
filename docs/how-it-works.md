@@ -51,7 +51,7 @@ It may be a new supplier, a changed account, a lost one, or a thief. All go the 
 
 An order that was added after the bill came, or after another unpaid bill with nearly the same name, may be the thief's own story, also when several colleagues repeat it. It opens no account. The server checks this rule. So does the colleague's own page: it remembers when it first showed each bill and each order, so a hacked server cannot hide it. The contract demands the rest: a colleague signs, and only the holder of the link says where to pay. The bill stays on hold, and an honest one is paid at the bank as before.
 
-**Suppliers you have already** come in with one press: on the page Orders, paste three columns of your own list before the first file. When their bills come, one press makes all links, as a table for the mail merge of your mail program.
+**Suppliers you have already** come in with one press: on the page Orders, choose the list your accounting system exports (CSV). When their bills come, one press makes all links, as a table for the mail merge of your mail program.
 
 **One supplier with two accounts.** When the contact of the order is paid already under a name that is alike, no link is made. The new account joins that supplier, so its paid invoices stay paid, and the money goes where the supplier said before. When the contact differs, the same invoice number is held if the name is alike or the amounts differ by a tenth or less. The reason names the earlier payment, and an approver decides.
 
@@ -88,7 +88,7 @@ One file must never be lost: `server/data/company.json`. It holds the company's 
 ## What it cannot do
 
 - It cannot tell whether an invoice is honest, or whether a clerk typed the wrong number. The same invoice under a really different number looks new.
-- It cannot pay a new supplier when nobody added the order before the bill came. A thief's bill looks exactly like that. So that nobody has to remember it, paste your whole list of open orders on the page Orders, as often as you like. A bill that still comes first is paid at your bank, and so are the next ones of that supplier.
+- It cannot pay a new supplier when nobody added the order before the bill came. A thief's bill looks exactly like that. So that nobody has to remember it, bring in your whole list of open orders as a file, as often as you like. A bill that still comes first is paid at your bank, and so are the next ones of that supplier.
 - A colleague who sends the link to a thief lets him in. See [SECURITY.md](../SECURITY.md).
 - It gives a statement, and not every accounting system can read one. Two that can, unchanged, are tested in [tests/accounting](../tests/accounting/README.md).
 
