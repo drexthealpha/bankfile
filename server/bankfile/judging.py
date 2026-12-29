@@ -154,12 +154,12 @@ class Judging(Part):
             return "AM05", "doubt", f"{reason} {who}"
         if not address:
             if self.suppliers.is_asked(supplier["id"]):
-                return "AC01", "supplier", "This supplier has a private link. It is paid once it says there where."
+                return "AC01", "supplier", "Waiting for the supplier to say on its private link where to be paid."
             return (
                 "AC01",
                 "supplier",
-                "Nobody here has paid this account before. The colleague who ordered must say so. If nobody wrote the "
-                "order down before this bill came, pay it at your bank.",
+                "We have never paid this account. The colleague who ordered must confirm it. No order "
+                "added before this bill came? Then pay it at your bank.",
             )
         if line["hold"] == "ledger" and line["reason"]:
             return "NARR", "ledger", line["reason"]

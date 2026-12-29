@@ -27,8 +27,8 @@ const VARIAL = "https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjla
 export type Props = { home: Json; about: Json; reload: () => Promise<void>; at: string[] }
 
 export const ThirdApprover = () => (
-  <Notice kind="todo" title="Have three approvers, best before the account is open">
-    With two, nobody can replace one who loses the key. Let the third sign in too.
+  <Notice kind="todo" title="You need a third approver">
+    With only two, nobody can replace an approver who loses the key.
   </Notice>
 )
 
@@ -143,7 +143,7 @@ function OpenAccount({ home, about, reload }: Omit<Props, "at">) {
         }
       >
         <Rows
-          heads={["Name", "Work", "State"]}
+          heads={["Name", "Role", "State"]}
           rows={home.people.map((p: Json) => [
             p.name,
             p.role,
@@ -166,11 +166,11 @@ function Upload() {
   return (
     <Task
       icon={FileUpIcon}
-      title="Hand in a payment file"
-      text="The file that your accounting system makes for the bank, or CSV or Excel. What is in order goes to the approvers by itself. A new supplier? Write the order down first, on the page Orders."
+      title="Upload a payment file"
+      text="The file that your accounting system makes for the bank, or CSV or Excel. What is in order goes to the approvers by itself. A new supplier? Add the order first."
       action={
         <Do id="hand-in" icon={FileUpIcon} busy="Checking every line" act={send}>
-          Hand it in
+          Upload
         </Do>
       }
     >
@@ -211,8 +211,8 @@ export function Home(props: Props) {
         </Notice>
       )}
       {home.unknown > 0 && (
-        <Notice kind="todo" title={`${home.unknown} ${home.unknown === 1 ? "bill waits" : "bills wait"} for who ordered`}>
-          Nobody here has paid the account before.{" "}
+        <Notice kind="todo" title={`${home.unknown} on hold: who ordered this?`}>
+          We have never paid these accounts. The colleague who ordered must confirm.{" "}
           <a className="underline" href="#/orders">
             <NotebookPenIcon className="mr-1 inline size-4" />
             Orders
@@ -236,7 +236,7 @@ export function Home(props: Props) {
       <Task icon={FilesIcon} title="Files">
         {home.files.length ? (
           <Rows
-            heads={["File", "Handed in", "Amount", "Lines"]}
+            heads={["File", "Uploaded", "Amount", "Lines"]}
             rows={home.files.map((f: Json) => [
               <a className="font-medium underline underline-offset-4" href={`#/file/${f.id}`}>
                 {f.filename}
@@ -246,8 +246,8 @@ export function Home(props: Props) {
               f.state === "open"
                 ? [
                     f.paid && `${f.paid} paid`,
-                    f.open && `${f.open} on the way`,
-                    f.held && `${f.held} held`,
+                    f.open && `${f.open} not paid yet`,
+                    f.held && `${f.held} on hold`,
                     f.refused && `${f.refused} refused`,
                   ]
                     .filter(Boolean)
@@ -287,7 +287,7 @@ export function Home(props: Props) {
           <Button asChild variant="ghost">
             <a href="#/approve">
               <CheckCheckIcon />
-              {money(home.left)} left for one approver alone
+              One approver alone can still pay {money(home.left)} today
             </a>
           </Button>
         </div>

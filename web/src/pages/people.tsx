@@ -12,10 +12,10 @@ function NewPassword({ done }: { done: () => unknown }) {
   const [role, choose] = useState(""),
     [said, tell] = useState("")
   return (
-    <Task icon={KeyRoundIcon} title="Add a person, or give a new password" text={said || "Choose the work only for a new person."}>
+    <Task icon={KeyRoundIcon} title="Add a person, or give a new password" text={said || "Choose a role only for a new person."}>
       <Select value={role} onValueChange={choose}>
-        <SelectTrigger aria-label="Work">
-          <SelectValue placeholder="Work" />
+        <SelectTrigger aria-label="Role">
+          <SelectValue placeholder="Role" />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="preparer">Hands in files</SelectItem>
@@ -25,7 +25,7 @@ function NewPassword({ done }: { done: () => unknown }) {
       </Select>
       <Ask
         fields={[{ name: "name", label: "Name" }]}
-        label="Make the password"
+        label="Create the password"
         send={async ({ name }) => {
           tell(`Tell ${name} now, it is shown once: ${(await api("people", { name, role })).password}`)
           done()
@@ -120,10 +120,10 @@ export function People(props: Props) {
                 <Task
                   icon={UsersIcon}
                   title="Who works in BankFile"
-                  text="Approvers sign with their wallet and with this page. Colleagues say from whom they ordered."
+                  text="Preparers upload the files. Colleagues confirm what they ordered. Approvers approve the payments."
                 >
                   <Rows
-                    heads={["Name", "Work", "Wallet", ""]}
+                    heads={["Name", "Role", "Wallet", ""]}
                     rows={[
                       ...data.users.map((u: Json) => [
                         <b className="font-medium">{u.name}</b>,

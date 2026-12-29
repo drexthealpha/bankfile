@@ -109,7 +109,7 @@ def _received(event):
 
 
 def _memo(value):
-    """The payer's note. The network reports a text memo, a number (memo or M... address), or 32 bytes that name no invoice."""
+    """The payer's note: a text memo, a number, or 32 bytes that name no invoice."""
     if isinstance(value, bytes) and len(value) <= 28:
         value = value.decode("utf-8", "replace")
     return str(value) if isinstance(value, (str, int)) else ""

@@ -80,9 +80,9 @@ def add_office(app, service, needs):
             ):
                 raise Problem("This is not the address of a wallet.")
         if store.one("SELECT 1 FROM users WHERE id<>? AND (address=? OR page=?)", g.user["id"], address, page):
-            raise Problem("Someone else here signs with this. Everybody needs an own one.")
+            raise Problem("Someone else here uses this wallet. Everybody needs their own.")
         store.run("UPDATE users SET address=?, page=? WHERE id=?", address, page, g.user["id"])
-        store.note(g.user["name"], f"signs with {address or page}")
+        store.note(g.user["name"], f"linked the wallet {address or page}")
         return {}
 
     @app.post("/api/sign/begin")

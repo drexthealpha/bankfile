@@ -10,6 +10,18 @@ from . import rules
 from .core import Part, Problem, ask_ledger
 
 SIGNING_SECONDS = 15 * 60
+SAID = {
+    "approve": "approved batch",
+    "cancel": "cancelled batch",
+    "vouch": "confirmed the order from supplier",
+    "repeat": "let a bill be paid again, line",
+    "pause": "stopped all payments",
+    "resume": "agreed to start payments again",
+    "approver_apply": "agreed to the new people",
+    "approver_request": "asked to change the people",
+    "approver_cancel": "cancelled the change of people",
+    "cancel_change": "kept the old wallet of supplier",
+}
 OWN_PAGE_IS_ENOUGH = ("vouch", "approver_apply")  # what a colleague without a wallet may sign
 LINKED = (
     "You ordered from a supplier in this batch, so another approver must sign too."  # else one could pay an own wallet
@@ -202,7 +214,7 @@ class Signing(Part):
             if purpose == "approve"
             else self.sending.send_and_wait(operation)
         )
-        self.store.note(user["name"], f"signed: {purpose} {subject.split('|')[0]} ({tx[:12]})")
+        self.store.note(user["name"], f"{SAID.get(purpose, purpose)} {subject.split('|')[0]}, transaction {tx[:12]}")
         if purpose == "approve":
             self.store.run(
                 "INSERT OR IGNORE INTO approvals VALUES(?,?,?,?)", int(subject), user["address"], user["name"], tx

@@ -83,7 +83,7 @@ function Send({ order, link = "", again }: { order: Json; link?: string; again: 
     <Task
       icon={SendIcon}
       title={`Send this to ${order.contact}`}
-      text="That is the contact of your order. Send it nowhere else, also when the bill or a new mail names another one."
+      text="This is the contact on your order. Never send it to an address from the bill or from a new e-mail."
       action={
         <>
           {link && (
@@ -194,7 +194,7 @@ function Bill({ bill, data, currency, send, done }: Work & { bill: Json }) {
       text={
         <>
           {bill.name || "Somebody"} asks for {currency} {money(bill.cents)} at account {bill.id}, invoice{" "}
-          {bill.reference || "without a number"}. Nobody here has paid that account before.
+          {bill.reference || "without a number"}. We have never paid that account.
         </>
       }
     >
@@ -257,15 +257,15 @@ function WriteDown({
     <Task
       icon={NotebookPenIcon}
       title="Add an order"
-      text="When you order somewhere for the first time, and before the bill comes. It takes a moment, and later nobody can pass off a bill or a new account as your supplier's."
+      text="Do this when you first order from a supplier, before the bill arrives. Then nobody can send you a false bill in that supplier's name."
     >
       <Ask
         icon={NotebookPenIcon}
         label="Save the order"
         fields={[
-          { name: "supplier", label: "From whom" },
-          { name: "amount", label: `For how much at most, in ${currency}`, mode: "decimal" },
-          { name: "contact", label: "Their e-mail address or telephone number", hint: "The one that you ordered with." },
+          { name: "supplier", label: "Supplier" },
+          { name: "amount", label: `Highest amount, in ${currency}`, mode: "decimal" },
+          { name: "contact", label: "Their e-mail address or telephone number", hint: "The one you used when you ordered." },
         ]}
         send={async (said) => {
           await write(said)

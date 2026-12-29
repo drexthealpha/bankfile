@@ -1,4 +1,4 @@
-"""Reads CSV text into rows. It never guesses in silence: letters or separators that can be read in two ways become questions."""
+"""Reads CSV text into rows. What can be read in two ways becomes a question."""
 
 import re
 
@@ -38,7 +38,7 @@ def _decode(data: bytes, wanted: str) -> tuple[str, str, list]:
 
 
 def _split(text: str, delimiter: str) -> list[Row]:
-    """Split CSV text into rows and remember where each row ends, so the writer can add cells and leave the rest alone."""
+    """Split CSV text into rows, and keep where each row ends for the writer."""
     d = re.escape(delimiter)
     token = re.compile(
         rf'(?:"(?P<quoted>(?:[^"]|"")*)"(?P<tail>[^{d}\r\n]*)|(?P<plain>[^{d}\r\n]*))(?P<stop>{d}|\r\n|\n|\r|\Z)'

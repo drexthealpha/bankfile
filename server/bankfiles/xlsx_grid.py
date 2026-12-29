@@ -1,4 +1,4 @@
-"""Reads the sheets of an .xlsx workbook into rows, with what a person sees in each cell and why a cell cannot be trusted."""
+"""Reads the sheets of an .xlsx workbook into rows."""
 
 import io
 import posixpath

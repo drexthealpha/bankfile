@@ -254,17 +254,17 @@ export default function Demo({ about }: { about: Json }) {
     },
     {
       who: "Ana, clerk",
-      title: "The accounting system's bank file is handed in",
+      title: "The accounting system's bank file is uploaded",
       icon: FileUpIcon,
       button: () =>
-        simple("Ana hands in the file", FileUpIcon, "Checking every line", async () => {
+        simple("Ana uploads the file", FileUpIcon, "Checking every line", async () => {
           await act("upload", { file: 1 })
           await done("Three bills are held: nobody here has paid their accounts before.", [["The file", "demo/files/bank-file-1.xml"]])
         }),
     },
     {
       who: "Dora, colleague",
-      title: "Who ordered says so",
+      title: "The colleague who ordered confirms it",
       icon: NotebookPenIcon,
       text: `Dora wrote this down when she ordered: Steel Ltd, up to 2000.00, ${ORDER.contact}.`,
       button: () => simple("Dora says: that bill is for my order", NotebookPenIcon, "Telling the contract", ask),
@@ -301,7 +301,7 @@ export default function Demo({ about }: { about: Json }) {
       title: "Next week's file asks for a paid invoice again",
       icon: ShieldXIcon,
       button: () =>
-        simple("Ana hands in the next file", FileUpIcon, "Checking every line", async () => {
+        simple("Ana uploads the next file", FileUpIcon, "Checking every line", async () => {
           await act("upload", { file: 2 })
           await done(
             "Two lines are stopped. INV-2026-0417 was paid, although it is written differently now. INV-0422 was paid inside the joined line.",

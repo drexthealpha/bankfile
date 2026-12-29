@@ -38,10 +38,12 @@ const pages = {
   log: [HistoryIcon, "Log", Log],
 } as const
 const menu: Record<string, (keyof typeof pages)[]> = {
-  approver: ["approve", "home", "orders", "suppliers", "people", "log"],
-  preparer: ["home", "orders", "suppliers", "statements", "people", "log"],
-  colleague: ["orders", "people"],
+  approver: ["approve", "home"],
+  preparer: ["home", "statements"],
+  colleague: ["orders"],
 }
+const all = ["orders", "suppliers", "people", "log"] as const
+const more: Record<string, readonly (keyof typeof pages)[]> = { approver: all, preparer: all, colleague: ["people"] }
 
 function Office({ about, at }: { about: Json; at: string[] }) {
   const [home, reload] = useServer("home", 20)
@@ -91,6 +93,14 @@ function Office({ about, at }: { about: Json; at: string[] }) {
         </Button>
       </header>
       <Waiting data={home}>{home && !home.failed && <Page home={home} about={about} reload={reload} at={at} />}</Waiting>
+      <footer className="flex gap-4 text-sm underline">
+        {home?.open &&
+          more[me.role].map((key) => (
+            <a href={`#/${key}`} key={key}>
+              {pages[key][1]}
+            </a>
+          ))}
+      </footer>
     </>
   )
 }

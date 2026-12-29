@@ -22,7 +22,7 @@ class Cheats:
         return self._try("pay", self._pay_arguments(root, [line], batch, changed_cents), like)
 
     def try_let_in(self, payee):
-        """The server alone says where a supplier is paid: at the server's own account. Nobody has the code for that."""
+        """The server alone says where a supplier is paid: at its own account."""
         own = scval.to_address(self._key("sender").public_key)
         arguments = [scval.to_bytes(payee), own, scval.to_bytes(bytes(64))]
         seen = self._simulate("payee", [scval.to_bytes(payee)]).transaction_data

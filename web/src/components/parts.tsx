@@ -328,7 +328,7 @@ export function Facts({ of }: { of: [string, ReactNode][] }) {
 
 export const checkedBy = (c: Checked) =>
   !c.onNetwork
-    ? "Your browser worked this out itself. Practice has no network, so the addresses were not checked."
+    ? "Your browser checked this list itself. Practice has no network, so the addresses were not checked."
     : c.lines.length
       ? "Your browser worked this list out itself and asked the contract for every address."
       : "Your browser read this out of the request itself."

@@ -29,7 +29,7 @@ def wallet_pages(wallets):
 
     @pages.get("/index/api/contract/<address>")
     def rules(address):
-        """The library asks which rules a wallet has. We keep no such list, so it reads them from the network itself."""
+        """The rules of a wallet, read from the network."""
         return {"summary": {}, "contextRules": []}
 
     @pages.get("/invite/<token>")

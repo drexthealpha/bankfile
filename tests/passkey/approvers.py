@@ -114,14 +114,14 @@ def play(chrome, words, folder):
         press(page, "Approve with my fingerprint")
         page.get_by_text("How do you approve?").wait_for(state="detached")
     ben.reload()
-    ben.wait_for_selector("text=Have three approvers")
+    ben.wait_for_selector("text=You need a third approver")
     press(eli, "Approve with my fingerprint")
     eli.get_by_text("How do you approve?").wait_for(state="detached")
     ben.reload()
     ben.wait_for_selector("text=Open the account")
     check(
         "the third approver came in from the page, and the reminder is gone",
-        not ben.get_by_text("Have three approvers").count(),
+        not ben.get_by_text("You need a third approver").count(),
     )
     press(ben, "Open the account")
     ben.wait_for_selector("text=Nothing to approve", timeout=300_000)
@@ -136,7 +136,7 @@ def play(chrome, words, folder):
     press(dora, "Save the order")
     dora.wait_for_selector("text=Your orders")
     send_bill(ana, folder, "WEEK-1")
-    ana.wait_for_selector("text=Nobody here has paid this account before")
+    ana.wait_for_selector("text=We have never paid this account")
     dora.reload()
     press(dora, "Yes, this order")
     steel.goto(dora.locator("#link").inner_text())

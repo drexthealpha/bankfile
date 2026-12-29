@@ -58,13 +58,13 @@ export function Statements({ about }: Props) {
             {data.rows.length > 0 && (
               <Task icon={DownloadIcon} title="Made earlier">
                 <Rows
-                  heads={["Statement", "Opens", "Closes", ""]}
+                  heads={["Statement", "Opening balance", "Closing balance", ""]}
                   rows={data.rows.map((s: Json) => [
                     `${s.id}, ${day(s.made_at)}`,
                     money(s.opening),
                     money(s.closing),
                     <Do size="sm" variant="outline" icon={DownloadIcon} act={() => get(s.id)}>
-                      camt.053
+                      Download
                     </Do>,
                   ])}
                 />

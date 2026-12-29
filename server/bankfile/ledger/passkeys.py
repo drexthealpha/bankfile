@@ -45,12 +45,12 @@ class Passkeys:
         )
 
     def company_addresses(self):
-        """None of these may ever be able to open a supplier's wallet. Asked each time, because approvers can change."""
+        """None of these may be able to open a supplier's wallet."""
         return {*self.approvers(), self._key("sender").public_key, self.state["contract"]}
 
 
 def new_wallet_passkey(func):
-    """The passkey's id, if this call makes one wallet of the known kind with that passkey as its only signer. Else ""."""
+    """The passkey's id, if this call makes one known wallet with it as only signer."""
     create = func.create_contract_v2
     code = create and create.executable.wasm_hash
     if not code or code.hash.hex() != WALLET_CODE or len(create.constructor_args) != 2:

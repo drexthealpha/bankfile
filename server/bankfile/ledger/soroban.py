@@ -146,7 +146,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Cheats, Ledger):
         return self._try_out(builder.set_timeout(SEND_SECONDS).build())
 
     def _sign(self, key, build, ours=True, max_fee=None, tell=None):
-        """Build, simulate and sign. `ours`: the call goes to our contract, so its error numbers have a meaning here."""
+        """Build, simulate and sign. `ours`: the call goes to our contract."""
         source, held = self._account(key.public_key)
         builder = TransactionBuilder(source, PASSPHRASE, BASE_FEE).set_timeout(SEND_SECONDS)
         build(builder)
@@ -183,7 +183,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Cheats, Ledger):
 
     @staticmethod
     def _refusal(error, ours=True):
-        """Translate a simulation error. Only the first code belongs to the called contract; later ones are call details."""
+        """Translate a simulation error. Only its first code is from the called contract."""
         found = re.search(r"HostError: Error\(Contract, #(\d+)\)", error or "")
         code = int(found[1]) if found else 0
         if not ours:
@@ -232,7 +232,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Cheats, Ledger):
         return merkle.root([merkle.line_leaf(line, self.state["token"]) for line in lines])
 
     def _pay_arguments(self, root, lines, batch, changed_cents=None):
-        """`changed_cents` asks for another amount than was approved. Only `try_pay` uses it, to show the refusal."""
+        """`changed_cents`: another amount than was approved, for `try_pay`."""
         leaves = [merkle.line_leaf(line, self.state["token"]) for line in batch]
         return [
             scval.to_bytes(root),
@@ -408,5 +408,5 @@ def _write(path, values):
 
 
 def _cents(units):
-    """Whole cents. A stranger can send the contract a part of a cent; a bank statement cannot show that, so drop it."""
+    """Whole cents, as bank statements show."""
     return units // UNITS_PER_CENT

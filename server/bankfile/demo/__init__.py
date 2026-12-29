@@ -34,7 +34,7 @@ def add_demo(app, service, start_session, pages):
 
     @app.before_request
     def play():
-        """The demo page names the person it plays in a header. The normal pages are those of the person last chosen."""
+        """The demo page names the person it plays in a header."""
         if g.session and (name := request.headers.get("X-Demo-Person")):
             g.user = person(name)
 

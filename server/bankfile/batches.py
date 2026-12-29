@@ -70,7 +70,7 @@ class Batches(Part):
                         ]
                     ),
                 )
-            self.store.note(who, f"sent batch {batch_id} for approval: {len(lines)} lines, {rules.money(total)}")
+            self.store.note(who, f"sent batch {batch_id} for approval, {rules.money(total)} in all")
         self.read(batch_id)
         return batch_id
 

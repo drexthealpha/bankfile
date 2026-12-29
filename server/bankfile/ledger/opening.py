@@ -62,7 +62,7 @@ class Opening:
             self._save(wasm_hash=code.result())
 
     def open_account(self, people, limit_cents):
-        """Make the company's contract and fill it with test money. Each step is saved, so a stopped run can continue."""
+        """Make the company's contract and fill it with test money."""
         if self.is_open():
             raise LedgerRefused("the account is already open")
         list(
