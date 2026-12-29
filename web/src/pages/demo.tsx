@@ -259,7 +259,7 @@ export default function Demo({ about }: { about: Json }) {
       button: () =>
         simple("Ana uploads the file", FileUpIcon, "Checking every line", async () => {
           await act("upload", { file: 1 })
-          await done("Three bills are held: nobody here has paid their accounts before.", [["The file", "demo/files/bank-file-1.xml"]])
+          await done("Three bills are on hold: we have never paid these accounts.", [["The file", "demo/files/bank-file-1.xml"]])
         }),
     },
     {

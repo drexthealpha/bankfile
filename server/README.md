@@ -24,8 +24,8 @@ BANKFILE_LEDGER=practice ./start.sh     # the same screens without any ledger, k
 Open the address that it prints, http://localhost:4310 (practice: 4330). The pages come from there, and this server answers at the next port. The first start prints five names and passwords, once: `ana` prepares, `ben`, `carla` and `eli` approve, `dora` orders. Two approvers are enough to begin; with the third in, a lost key can be replaced. An approver adds a person, or gives a new password, on the page People. Has every approver lost theirs? `./start.sh server password ben` prints a new one, with the same settings as at the start, such as `BANKFILE_ASSET=both`.
 
 1. Everybody signs in, each in an own browser. `ben` and `carla` press "Approve with my fingerprint", or "Connect my wallet" if they have one. One of them opens the account (about half a minute).
-2. `dora` writes an order down: from whom, up to how much, and the contact that she ordered with.
-3. `ana` hands in a file. `tests/samples/own-number-and-supplier-number.xml` is one that an accounting system wrote. For CSV and Excel she first says which column is which. What is in order goes to the approvers by itself.
+2. `dora` adds an order: from whom, up to how much, and the contact that she ordered with.
+3. `ana` uploads a file. `tests/samples/own-number-and-supplier-number.xml` is one that an accounting system wrote. For CSV and Excel she first says which column is which. What is in order goes to the approvers by itself.
 4. A bill for an account that nobody here has paid waits on the page Orders. `dora` says which of her orders it is for, and sends the link that she gets to the contact of the order. The supplier opens it and signs.
 5. `ben` and `carla` open Approve and press one button each. One approver alone can release 1000.00 in 24 hours, all approvers counted together; above that two must approve. The last approval pays, in the same transaction.
 6. `ana` makes and saves a statement (camt.053), and downloads the status report (pain.002) or the same list with results.
@@ -50,7 +50,7 @@ Each person's page makes a key and keeps it. The contract wants that key next to
 | The number of another payment is in it, of the same supplier or of a similar one with another account or currency | two approvers, each with a reason |
 | The number lies inside a paid `INV-1 - INV-3`, which may have meant a range | an approver, with a reason |
 | Our records were lost less than 90 days ago, and the supplier is from before that | an approver, after checking that it was not paid |
-| Nobody here has paid the account before | who ordered sends the link, and the supplier signs. If nobody wrote the order down before the bill came, pay it at your bank |
+| Nobody here has paid the account before | who ordered sends the link, and the supplier signs. If nobody added the order before the bill came, pay it at your bank |
 | Supplier's fingerprint wallet has no backup, and more than 100.00 would be in it | releases itself when the supplier adds a backup |
 | Payment date in the future | releases itself on that day |
 

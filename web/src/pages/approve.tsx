@@ -48,7 +48,7 @@ function Batch({ batch, me, currency, done, say }: Work) {
               variant="outline"
               icon={XIcon}
               title="Cancel these payments?"
-              label="Cancel it"
+              label="Cancel"
               done={async () => {
                 await Promise.all([again(), done()])
               }}
@@ -110,10 +110,10 @@ export function Approve(props: Props) {
           <Batch key={batch.id} batch={batch} me={home.me} currency={about.currency} done={reload} say={say} />
         ))}
       {doubts.map((f: Json) => (
-        <Notice key={f.id} kind="todo" title={`${f.doubts} held in ${f.filename}`}>
+        <Notice key={f.id} kind="todo" title={`${f.doubts} on hold in ${f.filename}`}>
           Perhaps paid before. Only an approver can release {f.doubts === 1 ? "it" : "them"}.{" "}
           <a className="underline" href={`#/file/${f.id}`}>
-            Look
+            Open file
           </a>
         </Notice>
       ))}

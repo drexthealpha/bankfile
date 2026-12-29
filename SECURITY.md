@@ -17,9 +17,9 @@ If that button is missing, open an issue that says only "please contact me about
 | A clerk | Upload a false invoice | Only an approver who looks |
 | One approver | Alone release up to the limit (1000.00 in each 24 hours) to suppliers that someone else ordered from, also save up several days' approvals and pay them at once. Pause payments | The limit. Set it to what you can afford to lose. For a supplier they ordered from themselves, the contract wants another approver. They cannot let a supplier in without the supplier signing. They can give anybody a new password and sign in as them: the log says so, and a new browser signs nothing before two approvers let it in |
 | Two approvers together | Everything | Nothing. Choose them with care |
-| A colleague who orders | Let a wrong supplier in, by sending the link to a thief | The contact is written down with the order, before the bill comes. A later order lets nobody in. A colleague who still sends the link to somebody else lets that one in, and approvers see who it was |
+| A colleague who orders | Let a wrong supplier in, by sending the link to a thief | The contact is saved with the order, before the bill comes. A later order lets nobody in. A colleague who still sends the link to somebody else lets that one in, and approvers see who it was |
 | Whoever sets the company up | Name wrong people | Before you put money in, compare the page People with everybody |
-| A supplier | Choose where their own money goes. Come back with a second account, contact and name, and hand in a paid invoice again | A colleague must have ordered from that second one too. The server holds a known invoice number when the name or the amount is close. If all differ, it looks new |
+| A supplier | Choose where their own money goes. Come back with a second account, contact and name, and send a paid invoice again | A colleague must have ordered from that second one too. The server holds a known invoice number when the name or the amount is close. If all differ, it looks new |
 
 Have three approvers. With two, a lost wallet or browser cannot be replaced.
 

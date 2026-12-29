@@ -252,7 +252,7 @@ def approvers(page):
     page.locator("text=INV-9500").wait_for()
     go("Ben", "approve")
     page.locator("text=This is more").wait_for(timeout=5_000)
-    page.locator("[role=alert]", has_text="1 held in big.xml").get_by_role("link").click()
+    page.locator("[role=alert]", has_text="1 on hold in big.xml").get_by_role("link").click()
     page.get_by_role("button", name="Release it").first.wait_for()
     assert not page.locator("text=such as rent").count(), "this doubt is about a number, not about an amount"
     page.go_back()
