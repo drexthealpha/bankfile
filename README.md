@@ -57,7 +57,7 @@ The supplier list comes from the accounting program (CSV): every private link is
 | A paid invoice ends at the supplier's bank | `python tests/passkey/run.py CHROME DIR bank` ([more](docs/how-it-works.md#from-coins-to-cash-or-a-bank)) |
 | Fingerprints approve, a lost one is replaced, a thief's page gets none | `python tests/passkey/approvers.py`, [with Playwright](docs/for-developers.md#run-the-tests) ([paid](https://stellar.expert/explorer/testnet/tx/b0d4582bfb70fe5ecb7dd495fdeda4eba4cfdd7fac2a9ef48933c4cc961df1a6), [paid after](https://stellar.expert/explorer/testnet/tx/44bd6d2744ad4354c5b8c5fbf8554f84d3145cfda1ab0a01f83211db10bee900)) |
 | These links match this code | `python3 docs/check_claims.py --ledger` |
-| 380 server tests, 92 contract tests | `./start.sh test`, and `cd contract && cargo test` |
+| 382 server tests, 92 contract tests | `./start.sh test`, and `cd contract && cargo test` |
 | 82 attacks fail in practice mode, 27 also on the test network | [tests/attack](tests/attack/README.md) |
 | Two real accounting systems close their invoices | [tests/accounting](tests/accounting/README.md) |
 

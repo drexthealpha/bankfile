@@ -129,15 +129,17 @@ class Opening:
     # ---- test lumens ----
 
     def _fund(self, address):
-        """Free test lumens for a new testnet account. A fingerprint wallet is a contract and needs none."""
+        """Free test lumens for a new testnet account. A fingerprint wallet needs none."""
         if address.startswith("C"):
-            return
-        try:
-            self._account(address)
-        except AccountNotFoundException:
-            response = self._call(requests.get, FRIENDBOT, params={"addr": address}, timeout=60)
-            if response.status_code != 200:
-                raise LedgerDown("The service that gives free test lumens (friendbot) did not answer.") from None
+            return None
+        for wait in (0, 1, 2, 4, 8):  # a node may not know the new account at once
+            time.sleep(wait)
+            try:
+                return self._account(address)[0]
+            except AccountNotFoundException:
+                if not wait and not self._call(requests.get, FRIENDBOT, params={"addr": address}, timeout=60).ok:
+                    break
+        raise LedgerDown("The service that gives free test lumens (friendbot) did not answer.")
 
     def top_up(self, address, stroops):
         """Collects at least this much. A new account gets 10000 free test lumens, so several are emptied."""

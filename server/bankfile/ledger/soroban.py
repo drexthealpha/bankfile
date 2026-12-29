@@ -10,7 +10,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import requests
 from stellar_sdk import (
     Account,
     Asset,
@@ -85,7 +84,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Ledger):
                 return function(*args, **kwargs)
             except (AccountNotFoundException, PrepareTransactionException):
                 raise
-            except (SdkError, requests.RequestException, OSError) as e:
+            except (SdkError, OSError, ValueError) as e:  # also an answer that is not readable
                 error = e
                 time.sleep(1 + attempt)
         raise LedgerDown(type(error).__name__)

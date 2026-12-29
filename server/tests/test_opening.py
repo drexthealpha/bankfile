@@ -4,8 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 from stellar_sdk import Keypair
+from stellar_sdk.exceptions import AccountNotFoundException
 
-from bankfile.ledger import LedgerDown, Prepared
+from bankfile.ledger import LedgerDown, Prepared, opening
 from bankfile.ledger.soroban import SorobanLedger
 from bankfile.ledger.testnet import LUMEN
 from bankfile.sending import ENOUGH_FOR, LOW
@@ -94,3 +95,29 @@ def test_a_no_without_the_contracts_reason_is_asked_twice(ledger, monkeypatch, s
     ledger._call = lambda *_: heard.append(next(answers)) or heard[-1]
     assert ledger._try_out("envelope").error == said[asked - 1]
     assert len(heard) == asked
+
+
+def test_a_new_account_that_the_network_shows_late_is_no_error(ledger, monkeypatch):
+    """Seen on the test network: the supplier got "Internal Server Error" while being let in."""
+    asked = []
+
+    def account(address):
+        asked.append(address)
+        if len(asked) < 4:
+            raise AccountNotFoundException(address)
+        return "the account", 0
+
+    monkeypatch.setattr(opening.time, "sleep", lambda seconds: None)
+    ledger._account, given = account, []
+    ledger._call = lambda *_, **__: given.append(1) or SimpleNamespace(ok=True)
+    assert ledger._fund("G") == "the account" and given == [1]  # free money is asked for once
+    asked.clear()
+    ledger._call = lambda *_, **__: SimpleNamespace(ok=False)
+    with pytest.raises(LedgerDown, match="friendbot"):
+        ledger._fund("G")
+
+
+def test_an_unreadable_answer_of_the_network_is_told_in_words(ledger, monkeypatch):
+    monkeypatch.setattr(opening.time, "sleep", lambda seconds: None)
+    with pytest.raises(LedgerDown):
+        SorobanLedger._call(ledger, int, "<html>Bad gateway</html>")
