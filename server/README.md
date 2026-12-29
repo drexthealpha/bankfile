@@ -21,7 +21,7 @@ The start looks at the test network first and says what it does. If the contract
 BANKFILE_LEDGER=practice ./start.sh     # the same screens without any ledger, kept apart from the real records
 ```
 
-Open the address that it prints, http://localhost:4310 (practice: 4330). The pages come from there, and this server answers at the next port. The first start prints five names and passwords, once: `ana` prepares, `ben`, `carla` and `eli` approve, `dora` orders. Two approvers are enough to begin; with the third in, a lost key can be replaced. Lost one? `./start.sh password ben` prints a new one. A new person: `./start.sh person NAME preparer`, `approver` or `colleague`. Use the same settings as at the start, such as `BANKFILE_ASSET=both`.
+Open the address that it prints, http://localhost:4310 (practice: 4330). The pages come from there, and this server answers at the next port. The first start prints five names and passwords, once: `ana` prepares, `ben`, `carla` and `eli` approve, `dora` orders. Two approvers are enough to begin; with the third in, a lost key can be replaced. An approver adds a person, or gives a new password, on the page People. Has every approver lost theirs? `./start.sh server password ben` prints a new one, with the same settings as at the start, such as `BANKFILE_ASSET=both`.
 
 1. Everybody signs in, each in an own browser. `ben` and `carla` press "Approve with my fingerprint", or "Connect my wallet" if they have one. One of them opens the account (about half a minute).
 2. `dora` writes an order down: from whom, up to how much, and the contact that she ordered with.

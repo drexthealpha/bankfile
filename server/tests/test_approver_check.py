@@ -104,7 +104,11 @@ def test_a_server_that_shows_another_list_gets_no_signature(office, lie, words):
     assert words in browser(request, "approve", me, chain=chain)["refused"]
 
 
-@pytest.mark.parametrize("paid", ["RG-2026/417", "417", "26-0417", "0417/2026", "SINV-2026/00417", "bill 2026417"])
+@pytest.mark.parametrize(
+    "paid",
+    ["RG-2026/417", "417", "26-0417", "0417/2026", "SINV-2026/00417", "bill 2026417"]
+    + ["FV-2026/417", "SI-2026/417", "PINV-2026/417", "INV-2026/0417-A", "RE 417"],
+)
 def test_a_new_browser_finds_the_paid_spelling_on_the_ledger_when_the_server_keeps_silent(office, paid):
     people, batch, chain, me = office
     company = people.service.company

@@ -21,12 +21,11 @@ import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
 import { canTouch, isThisPage, kept, makeFinger, newSecret, useThisPage, walletAddress, type Me } from "@/lib/keys"
-import { api, go, type Json } from "@/lib/server"
+import { api, post, go, type Json } from "@/lib/server"
 
 const VARIAL = "https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk"
 export type Props = { home: Json; about: Json; reload: () => Promise<void>; at: string[] }
 
-/** A third approver costs a sign-in before the account is open, and three signatures after it. */
 export const ThirdApprover = () => (
   <Notice kind="todo" title="Have three approvers, best before the account is open">
     With two, nobody can replace one who loses the key. Let the third sign in too.
@@ -137,14 +136,7 @@ function OpenAccount({ home, about, reload }: Omit<Props, "at">) {
         action={
           home.me.role === "approver" &&
           home.ready && (
-            <Do
-              icon={VaultIcon}
-              busy="Opening. About 30 seconds"
-              act={async () => {
-                await api("open", {})
-                await reload()
-              }}
-            >
+            <Do icon={VaultIcon} busy="Opening. About 30 seconds" act={post("open", reload)}>
               Open the account
             </Do>
           )

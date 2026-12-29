@@ -1,7 +1,6 @@
 """Gives a payment list back as the same file with Status, Date and Receipt columns added.
 
-Nothing in the original is rewritten. In a CSV the new cells go in at the end of each row and every original byte stays.
-In an .xlsx only the payment sheet changes, by adding cells; formulas, formats and all other parts are copied as they are.
+In a CSV every original byte stays. In an .xlsx only the payment sheet changes, by adding cells.
 """
 
 import io

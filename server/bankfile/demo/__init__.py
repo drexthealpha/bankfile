@@ -1,8 +1,7 @@
-"""The guided demo: one person plays clerk, two approvers, supplier and customer on one page, with a fresh company each time.
+"""The guided demo: one person plays everybody on one page, with a fresh company each time.
 
-It is a way through the real server, not a copy of it. Every step calls the same functions, every signature is made in
-the browser, and the contract judges every payment. Only the sign-in is different: the page says who it plays. That is
-why this mode is off unless it is asked for, runs only on this computer, and never touches the data of a real company."""
+It is a way through the real server, not a copy of it. Only the sign-in is different: the page says who it plays. So it is
+off unless asked for, runs only on this computer, and never touches the data of a real company."""
 
 import json
 import os

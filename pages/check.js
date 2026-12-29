@@ -46,7 +46,7 @@
   /** What stays the same however an invoice number is written: INV-2026/0417 and 2026/0417 are one invoice. */
   const sameNumber = (plain) => plain.replace(BEFORE_NUMBER, "").replace(/O/g, "0").replace(/[IL]/g, "1").replace(/^0+(?=.)/, "");
   const bare = (invoice) => invoice.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  /** How somebody else may have written this number: with or without the year, its century, zeros, or the letters. */
+  /** How somebody else may have written this number: the year, its century, zeros and letters may differ. */
   const spellings = (invoice) => {
     const found = (invoice.match(/(?<![0-9])20[0-9]{2}(?=[0-9]{2})|[0-9]+/g) || []).map((n) => n.replace(/^0+(?=.)/, ""));
     const letters = invoice.toUpperCase().replace(/[^A-Z]/g, "").replace(BEFORE_LETTERS, ""), now = new Date().getFullYear();
@@ -58,7 +58,8 @@
     if (rest.length !== 1) return [];
     const [n] = rest, all = new Set();
     for (let size = n.length; size <= Math.max(6, n.length); size++) for (const year of years.length ? years : [String(now), String(now - 1)])
-      for (const front of new Set(["", letters, "SINV"])) for (const [a, b] of [["", ""], [year, ""], ["", year], [year.slice(2), ""], ["", year.slice(2)]])
+      for (const front of new Set(["", letters, "SINV", "PINV", "SI", "FV", "FA", "RE"]))
+        for (const [a, b] of [["", ""], [year, ""], ["", year], [year.slice(2), ""], ["", year.slice(2)], [year, "A"], ["", "A"]])
         all.add(sameNumber(front + a + n.padStart(size, "0") + b));
     all.delete(sameNumber(bare(invoice)));
     return [...all];
@@ -163,7 +164,7 @@
     if (before !== undefined && before !== supplier.name)
       stop(`Account ${supplier.account} was called ${before} when you signed before, and is now called ${supplier.name}.`);
   };
-  /** {account and number of a line: another spelling of it that the contract has paid}. Needs no word of the server. */
+  /** {account and number of a line: another spelling of it that the contract has paid}. The server is not asked. */
   const paidBefore = async (company, lines, ask) => {
     const asked = new Map(), found = {}; // a key goes out once: the network refuses a question that names one twice
     for (const line of lines) for (const invoice of line.invoices) for (const other of spellings(invoice)) {

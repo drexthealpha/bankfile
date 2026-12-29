@@ -100,6 +100,12 @@ async function ask(path: string, body?: Json | FormData): Promise<Answer> {
 /** Asks, or with `body` tells. */
 export const api = async (path: string, body?: Json | FormData): Promise<Json> => (await ask(path, body)).json()
 
+/** For a button: tells the server, then looks again. */
+export const post =
+  (path: string, done: () => Promise<unknown>, body: Json = {}) =>
+  () =>
+    api(path, body).then(done)
+
 /** Hands a file of the server to the person. */
 export async function save(path: string, name: string) {
   const link = document.createElement("a")

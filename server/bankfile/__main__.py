@@ -1,8 +1,7 @@
 """Start the server: python -m bankfile
 Guided demo, one person plays everyone: python -m bankfile demo
 The same without a network: python -m bankfile practice
-Set a new password: python -m bankfile password NAME
-Add a person: python -m bankfile person NAME preparer|approver|colleague"""
+A new password, or a new person: python -m bankfile password NAME [preparer|approver|colleague]"""
 
 import json
 import os
@@ -25,16 +24,10 @@ from .demo import WITHOUT_NETWORK
 from .ledger import LedgerDown
 from .service import Company, Problem, Service
 from .store import Store
-from .web import create_app, create_pages, hash_password
+from .web import create_app, create_pages, new_password
 
 HERE = Path(__file__).resolve().parent.parent
-FIRST_USERS = (
-    ("ana", "preparer"),
-    ("ben", "approver"),
-    ("carla", "approver"),
-    ("dora", "colleague"),
-    ("eli", "approver"),
-)
+FIRST_USERS = {"preparer": ("ana",), "approver": ("ben", "carla", "eli"), "colleague": ("dora",)}
 
 
 def load_company(folder: Path) -> Company:
@@ -99,20 +92,13 @@ def first_users(store, quiet=False, beside=()):
         store.db.executemany("INSERT INTO users(name, role, password) VALUES(:name,:role,:password)", map(dict, known))
         print("The same people sign in here with the same passwords.")
         return
-    if quiet:
-        for name, role in FIRST_USERS:
-            store.run(
-                "INSERT INTO users(name, role, password) VALUES(?,?,?)",
-                name,
-                role,
-                hash_password(secrets.token_urlsafe(24)),
-            )
-        return
-    print("\nFirst start. These people can sign in. Write the passwords down, they are shown once:")
-    for name, role in FIRST_USERS:
-        password = secrets.token_urlsafe(9)
-        store.run("INSERT INTO users(name, role, password) VALUES(?,?,?)", name, role, hash_password(password))
-        print(f"  {name:6} {role:9} {password}")
+    if not quiet:
+        print("\nFirst start. These people can sign in. Write the passwords down, they are shown once:")
+    for role, names in FIRST_USERS.items():
+        for name in names:
+            password = new_password([store], name, role)
+            if not quiet:
+                print(f"  {name:6} {role:9} {password}")
     print()
 
 
@@ -185,30 +171,6 @@ def check_pages(site, pages):
         )
 
 
-def change_people(stores, command, *given):
-    """A new password for someone, or a new person. The password is shown once."""
-    password = secrets.token_urlsafe(9)
-    if command == "password" and len(given) == 1:
-        name, change = given[0].lower(), "UPDATE users SET password=? WHERE name=?"
-        if not sum(store.run(change, hash_password(password), name).rowcount for store in stores):
-            sys.exit("There is no such person.")
-        print(f"New password for {name}: {password}")
-    elif (
-        command == "person"
-        and len(given) == 2
-        and given[0].isalnum()
-        and given[1] in ("preparer", "approver", "colleague")
-    ):
-        name, role = given[0].lower(), given[1]
-        if any(store.one("SELECT 1 FROM users WHERE name=?", name) for store in stores):
-            sys.exit("There is a person with this name already.")
-        for store in stores:
-            store.run("INSERT INTO users(name, role, password) VALUES(?,?,?)", name, role, hash_password(password))
-        print(f"{name} can sign in as {role} with this password: {password}")
-    else:
-        sys.exit(__doc__)
-
-
 def start_demo(service, host, port):
     """Everything that only the guided demo needs. Returns the port it runs on."""
     if host not in ("127.0.0.1", "localhost"):
@@ -263,11 +225,15 @@ def main():
     folder = Path(os.environ.get("BANKFILE_DATA", HERE / "data" / ("practice" if practice else "")))
     both = os.environ.get("BANKFILE_ASSET") == "both"
     os.umask(0o077)
-    if sys.argv[1:2] in (["password"], ["person"]):
+    if sys.argv[1:2] == ["password"] and len(sys.argv) > 2:
         places = [folder / "USDC", folder / "EURC"] if both else [folder]
         for place in places:
             place.mkdir(parents=True, exist_ok=True)
-        return change_people([Store(place / "bankfile.db") for place in places], *sys.argv[1:])
+        try:
+            words = new_password([Store(place / "bankfile.db") for place in places], *map(str.lower, sys.argv[2:4]))
+        except Problem as e:
+            sys.exit(e)
+        return print(f"New password for {sys.argv[2].lower()}: {words}")
     if both and not sys.argv[1:]:
         return start_both(folder)
     if demo:  # a fresh company every time, apart from any real data

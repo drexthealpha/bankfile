@@ -31,6 +31,19 @@ def hash_password(password: str) -> str:
     return salt.hex() + ":" + hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1).hex()
 
 
+def new_password(stores, name, role=""):
+    """A new password for someone, or for a new person with this work. It is shown once."""
+    password, work = secrets.token_urlsafe(9), ("preparer", "approver", "colleague")
+    for store in stores:
+        if store.run("UPDATE users SET password=? WHERE name=?", hash_password(password), name).rowcount:
+            store.run("DELETE FROM sessions WHERE user_id=(SELECT id FROM users WHERE name=?)", name)
+        elif name.isalnum() and role in work:
+            store.run("INSERT INTO users(name, role, password) VALUES(?,?,?)", name, role, hash_password(password))
+        else:
+            raise Problem("A new name has only letters and digits, and a work.")
+    return password
+
+
 def password_ok(password: str, stored: str) -> bool:
     salt, digest = stored.split(":")
     found = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1).hex()
@@ -171,6 +184,14 @@ def create_app(service, pages="", demo=False):
     def logout():
         store.run("DELETE FROM sessions WHERE token=?", g.session["token"])
         return {}
+
+    @app.post("/api/people")
+    @needs("approver")
+    def give_password():
+        name, role = (str(request.get_json().get(k, "")).strip().lower() for k in ("name", "role"))
+        password = new_password([store, *service.judging.beside], name, role)
+        store.note(g.user["name"], f"gave {name} a new password")
+        return {"password": password}
 
     add_office(app, service, needs)
     add_files(app, service, needs)

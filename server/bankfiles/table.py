@@ -1,8 +1,7 @@
 """Reads payment lists kept as CSV or .xlsx, with any column order and any header names.
 
-A table does not say which column is the invoice number or whether 1.234 is one or a thousand. So the reader never decides
-that alone. `look` shows what is in the file and suggests, a person confirms a `Mapping`, `remember` keeps it under the
-file's header row, and `read` refuses with `NeedsMapping` as long as anything is open.
+A table does not say which column is the invoice number or whether 1.234 is one or a thousand. `look` suggests, a person
+confirms a `Mapping`, `remember` keeps it, and `read` refuses with `NeedsMapping` as long as anything is open.
 """
 
 import hashlib

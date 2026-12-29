@@ -133,7 +133,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Cheats, Ledger):
         self.top_up(self._key("sender").public_key, 1)
 
     def _try_out(self, envelope):
-        """What the network says to it; nothing is sent. A no without the contract's reason is asked again: that node may be behind."""
+        """Nothing is sent. A no without the contract's reason is asked again: that node may be behind."""
         answer = self._call(self.rpc.simulate_transaction, envelope)
         if answer.error and "Error(Contract" not in answer.error:
             time.sleep(5)

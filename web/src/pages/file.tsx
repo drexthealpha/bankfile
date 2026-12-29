@@ -18,7 +18,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { Me } from "@/lib/keys"
-import { api, save, type Json } from "@/lib/server"
+import { api, post, save, type Json } from "@/lib/server"
 import type { Props } from "@/pages/home"
 
 /** The clerk says which invoices a line pays. With more than one the parts must add up. */
@@ -52,10 +52,7 @@ function Name({ line, done }: { line: Json; done: () => Promise<void> }) {
         <Do
           size="sm"
           icon={SaveIcon}
-          act={async () => {
-            await api(`lines/${line.id}/reference`, { parts: parts.map((p) => ({ ...p, amount: plainAmount(p.amount) })) })
-            await done()
-          }}
+          act={post(`lines/${line.id}/reference`, done, { parts: parts.map((p) => ({ ...p, amount: plainAmount(p.amount) })) })}
         >
           This is the invoice
         </Do>
@@ -85,14 +82,7 @@ function Doubt({ line, done }: { line: Json; done: () => Promise<void> }) {
           Equal amounts are normal here, such as rent
         </label>
       )}
-      <Do
-        size="sm"
-        icon={UnlockIcon}
-        act={async () => {
-          await api(`lines/${line.id}/clear`, { reason, expected })
-          await done()
-        }}
-      >
+      <Do size="sm" icon={UnlockIcon} act={post(`lines/${line.id}/clear`, done, { reason, expected })}>
         Release it
       </Do>
     </div>
@@ -293,14 +283,7 @@ export function File({ home, about, at, reload }: Props) {
                   title={`${ready.length} ready, ${about.currency} ${money(ready.reduce((n: number, l: Json) => n + l.cents, 0))}`}
                   text="They go to the approvers by themselves once you have named the invoices below. You can also send them now."
                   action={
-                    <Do
-                      variant="outline"
-                      icon={SendIcon}
-                      act={async () => {
-                        await api(`files/${file.id}/batch`, {})
-                        await done()
-                      }}
-                    >
+                    <Do variant="outline" icon={SendIcon} act={post(`files/${file.id}/batch`, done)}>
                       Send them now
                     </Do>
                   }
@@ -314,15 +297,7 @@ export function File({ home, about, at, reload }: Props) {
                   {waits.approvals.length
                     ? `Approved by ${waits.approvals.map((a: Json) => a.who).join(" and ")}.`
                     : clerk && (
-                        <Do
-                          size="sm"
-                          variant="outline"
-                          icon={RotateCcwIcon}
-                          act={async () => {
-                            await api(`batches/${waits.id}/withdraw`, {})
-                            await done()
-                          }}
-                        >
+                        <Do size="sm" variant="outline" icon={RotateCcwIcon} act={post(`batches/${waits.id}/withdraw`, done)}>
                           Take it back
                         </Do>
                       )}
@@ -355,15 +330,7 @@ export function File({ home, about, at, reload }: Props) {
                             The same list with results
                           </Do>
                           {clerk && (
-                            <Do
-                              size="sm"
-                              variant="ghost"
-                              icon={Columns3Icon}
-                              act={async () => {
-                                await api(`files/${file.id}/columns/again`, {})
-                                await done()
-                              }}
-                            >
+                            <Do size="sm" variant="ghost" icon={Columns3Icon} act={post(`files/${file.id}/columns/again`, done)}>
                               Choose the columns again
                             </Do>
                           )}

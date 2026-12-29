@@ -1,9 +1,39 @@
-import { ArrowRightLeftIcon, HistoryIcon, UserCheckIcon, UserMinusIcon, UserPlusIcon, UsersIcon, XIcon } from "lucide-react"
-import { Address, day, Rows, Sign, Task, Title, useServer, Waiting } from "@/components/parts"
+import { ArrowRightLeftIcon, HistoryIcon, KeyRoundIcon, UserCheckIcon, UserMinusIcon, UserPlusIcon, UsersIcon, XIcon } from "lucide-react"
+import { useState } from "react"
+import { Address, Ask, day, Rows, Sign, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { Me } from "@/lib/keys"
-import type { Json } from "@/lib/server"
+import { api, type Json } from "@/lib/server"
 import { MyKeys, ThirdApprover, type Props } from "@/pages/home"
+
+/** For signing in only: who signs is decided by two approvers. */
+function NewPassword({ done }: { done: () => unknown }) {
+  const [role, choose] = useState(""),
+    [said, tell] = useState("")
+  return (
+    <Task icon={KeyRoundIcon} title="Add a person, or give a new password" text={said || "Choose the work only for a new person."}>
+      <Select value={role} onValueChange={choose}>
+        <SelectTrigger aria-label="Work">
+          <SelectValue placeholder="Work" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="preparer">Hands in files</SelectItem>
+          <SelectItem value="approver">Approves</SelectItem>
+          <SelectItem value="colleague">Orders</SelectItem>
+        </SelectContent>
+      </Select>
+      <Ask
+        fields={[{ name: "name", label: "Name" }]}
+        label="Make the password"
+        send={async ({ name }) => {
+          tell(`Tell ${name} now, it is shown once: ${(await api("people", { name, role })).password}`)
+          done()
+        }}
+      />
+    </Task>
+  )
+}
 
 /** Who may do what. The contract keeps the list, and two approvers together change it. */
 export function People(props: Props) {
@@ -128,7 +158,7 @@ export function People(props: Props) {
                             done={done}
                           />
                         ) : (
-                          <Badge variant="outline">Not in the contract</Badge>
+                          <Badge variant="outline">Not let in yet</Badge>
                         ),
                       ]),
                       ...gone.map((c: Json) => [
@@ -152,6 +182,7 @@ export function People(props: Props) {
                     ]}
                   />
                 </Task>
+                {me.role === "approver" && <NewPassword done={done} />}
                 {approvers < 3 && <ThirdApprover />}
               </>
             )

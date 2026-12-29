@@ -123,6 +123,24 @@ def test_doors_are_closed(tmp_path, server_for):
     assert (tmp_path / "data" / "company.json").stat().st_mode & 0o077 == 0
 
 
+def test_an_approver_adds_a_person_and_gives_a_new_password(server_for):
+    server = server_for("practice")
+    server.start()
+    passwords = server.passwords()
+    ana, ben, dora = (Browser(server, name, passwords[name]) for name in ("ana", "ben", "dora"))
+    for person in (ana, dora):
+        assert person.ask("POST", "people", json={"name": "ana"}).status_code == 403
+    erin = Browser(server, "erin", ben.post("people", name=" Erin ", role="colleague")["password"])
+    assert erin.get("home")["me"]["role"] == "colleague"
+    assert ben.ask("POST", "people", json={"name": "finn"}).status_code == 400  # a new person needs a work
+    assert ben.ask("POST", "people", json={"name": "a b", "role": "approver"}).status_code == 400
+    word = ben.post("people", name="dora", role="approver")["password"]
+    assert dora.ask("GET", "home").status_code == 401  # whoever was signed in with the old one is out
+    assert Browser(server, "dora", word).get("home")["me"]["role"] == "colleague"  # the work stays
+    said = [row["what"] for row in ben.get("log")["rows"]]
+    assert "gave dora a new password" in said and word not in str(said)
+
+
 def test_a_company_s_pages_cannot_come_from_its_server():
     check_pages("https://pay.example.com", "https://pages.example.org/bankfile")
     for pages in ("", "https://pay.example.com", "https://pay.example.com:444/pages", "http://pages.example.org"):

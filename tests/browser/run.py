@@ -2,9 +2,11 @@
 
     server/.venv/bin/python tests/browser/run.py [FOLDER for pictures]
 
-It fails on an error in the console, on a page that is wider than the screen, and on a step that does not end."""
+It fails on an error in the console, on a page that is wider than the screen, on a step that does not end, and on
+words that a person in accounts would have to ask about."""
 
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -26,6 +28,26 @@ PAGES = {
     "ben": ("approve", "home", "file/1", "orders", "suppliers", "people"),
     "dora": ("orders", "people"),
 }
+
+# A label may only be one of these, and a page may not use a word that needs an expert.
+LABELS = {"Ready", "Held", "Refused", "Waits for approval", "Being paid", "Paid", "Not here yet", "Takes part"}
+LABELS |= {"Not let in yet", "Bill came", "Is paid", "Has the link", "Needs a link", "Ana", "Ben", "Carla"}
+EXPERT = re.compile(
+    r"\b(worst.case|likelihood|probabilit\w+|confidence|threshold|anomal\w+|outlier|payload|endpoint|undefined|NaN|"
+    r"null|exception|timeout|nonce|hash|ABI|XDR|RPC|contract id|\d+ ?%)",
+    re.I,
+)
+
+
+def unclear(page):
+    """The texts that a reader would have to ask about: unlisted labels, expert words, sentences of over 30 words."""
+    states = page.locator("span[data-variant]").all_inner_texts()
+    text = page.locator("body").inner_text()
+    long = [s for s in re.split(r"(?<=[.!?:])\s|\n", text) if len(s.split()) > 30]
+    return [f"label {s!r}" for s in states if s.strip() not in LABELS] + [
+        *(f"word {m[0]!r} in {text[max(0, m.start() - 40) : m.end() + 20]!r}" for m in EXPERT.finditer(text)),
+        *(f"long sentence {s!r}" for s in long),
+    ]
 
 
 def settle(page):
@@ -267,6 +289,7 @@ def main(folder=""):
                     seen += 1
                     if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
                         faults.append(f"{name} is wider than {width}")
+                    faults.extend(f"{name}: {found}" for found in unclear(page))
                     if folder:
                         page.screenshot(path=f"{folder}/{name.replace('/', '-')}-{width}-{scheme}.png", full_page=True)
 

@@ -65,7 +65,7 @@ What customers pay in can go straight out to suppliers: it is the same account. 
 
 A supplier opens its private link and uses a fingerprint, face or screen lock. That makes a wallet that is itself a small contract. There is nothing to install, and the company pays the network fees. A backup opens it when the phone is lost; without a backup the server lets at most 100.00 be in it. See [web/WALLET.md](../web/WALLET.md). A supplier that has a Stellar wallet uses that instead.
 
-An approver can sign in the same way. The key stays in the device and signs only on the address of the company's own pages. Before the finger is asked for, the page compares what it is about to sign with the list on the screen. It also asks the contract whether the number was paid in another spelling, such as RG-2026/417 for INV-2026/0417, and warns, even if the server says nothing. If the device is lost, two other approvers put a new one in its place.
+An approver can sign in the same way. The key stays in the device and signs only on the address of the company's own pages. Before the finger is asked for, the page compares what it is about to sign with the list on the screen. It also asks the contract whether the number was paid in another spelling, such as RG-2026/417 for INV-2026/0417, and warns, even if the server says nothing. It guesses the usual words, years and zeros, not every one: `INV-2026-0417-2` would pass if the server is hacked and both approvers miss it. If the device is lost, two other approvers put a new one in its place.
 
 ## From coins to cash or a bank
 

@@ -1,9 +1,8 @@
 """Who ordered what. The one check for an account that this company has not paid before.
 
-A colleague writes down an order: from whom, up to how much, and the contact that the supplier gave then. When a bill
-asks for money to an unknown account, that colleague says which order it is for, and a private link goes to the contact
-of the order, never to one that came with the bill. Only who has the link can say where to pay (contract: vouch and
-link_payee). So a false bill, a changed account and "we lost our old account" all end at the supplier who was asked."""
+A colleague writes down an order and the contact that the supplier gave then. When a bill asks for money to an unknown
+account, that colleague says which order it is for, and a private link goes to the contact of the order, never to one that
+came with the bill. Only who has the link can say where to pay (contract: vouch and link_payee)."""
 
 import re
 from difflib import SequenceMatcher

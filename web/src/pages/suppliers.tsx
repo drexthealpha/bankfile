@@ -1,7 +1,7 @@
 import { ShieldAlertIcon, TruckIcon, XIcon } from "lucide-react"
 import { Address, day, Do, Facts, money, Notice, Sign, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
-import { api, type Json } from "@/lib/server"
+import { post, type Json } from "@/lib/server"
 import type { Props } from "@/pages/home"
 
 export function Suppliers({ home, reload }: Props) {
@@ -24,7 +24,7 @@ export function Suppliers({ home, reload }: Props) {
                 <>
                   {s.name}
                   <Badge variant={s.state === "linked" ? "default" : "outline"}>
-                    {s.state === "linked" ? "Is paid" : s.state === "invited" ? "Has a link" : "Unknown"}
+                    {s.state === "linked" ? "Is paid" : s.state === "invited" ? "Has the link" : "Needs a link"}
                   </Badge>
                 </>
               }
@@ -58,15 +58,7 @@ export function Suppliers({ home, reload }: Props) {
                 <div key={e.cents} className="flex flex-wrap items-center gap-2 text-sm">
                   Equal payments of {money(e.cents)} are normal: {e.reason} ({e.who})
                   {approver && (
-                    <Do
-                      size="sm"
-                      variant="ghost"
-                      icon={XIcon}
-                      act={async () => {
-                        await api("suppliers/unexpect", { supplier: s.id, cents: e.cents })
-                        await done()
-                      }}
-                    >
+                    <Do size="sm" variant="ghost" icon={XIcon} act={post("suppliers/unexpect", done, { supplier: s.id, cents: e.cents })}>
                       No longer
                     </Do>
                   )}

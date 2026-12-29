@@ -1,7 +1,7 @@
 """Setting up a company on the test network: free test lumens, the contract's code, the test token, the contract.
 
-Weeks may pass between two starts. The network puts code to sleep that nobody used for some days, is emptied now and
-then, and changes its storage prices. So nothing is assumed here: each start looks first, and says what it does."""
+The network puts unused code to sleep, is emptied now and then, and changes its storage prices. So each start looks first,
+and says what it does."""
 
 import hashlib
 import math

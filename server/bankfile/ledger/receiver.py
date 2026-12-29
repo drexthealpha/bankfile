@@ -1,8 +1,7 @@
 """The receiving account: where customers pay.
 
-An ordinary wallet can write an invoice number (memo) only on a payment to an ordinary account. The network allows no
-memo on a payment to a contract. So customers pay this small account, and the server moves the money to the contract.
-The server's key can move what is here, which is why it stays only for a moment."""
+The network allows no invoice number (memo) on a payment to a contract. So customers pay this ordinary account, and the
+server moves the money to the contract at once, because its key can move what is here."""
 
 from stellar_sdk import Asset, Keypair, scval
 from stellar_sdk import xdr as X

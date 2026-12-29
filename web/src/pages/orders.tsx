@@ -6,7 +6,7 @@ import { Ask, day, Do, money, Notice, plainAmount, Rows, Task, Title, useServer,
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { firstSeen, isMyOrder, keep, kept, newCode, orderText, prepare, signOrder, type Me } from "@/lib/keys"
-import { api, server, type Json } from "@/lib/server"
+import { api, post, server, type Json } from "@/lib/server"
 import { MyKeys, type Props } from "@/pages/home"
 
 const plain = (text = "") => text.trim().split(/\s+/).join(" ")
@@ -171,14 +171,7 @@ function Bill({ bill, data, currency, send, done }: Work & { bill: Json }) {
   const orders = fitting(data, bill)
   const choose = (order: Json) =>
     order.known.includes(bill.id) ? (
-      <Do
-        size="sm"
-        icon={LinkIcon}
-        act={async () => {
-          await api(`orders/${order.id}/same`, { account: bill.id })
-          await done()
-        }}
-      >
+      <Do size="sm" icon={LinkIcon} act={post(`orders/${order.id}/same`, done, { account: bill.id })}>
         You pay them already. Pay it there
       </Do>
     ) : (
@@ -292,7 +285,7 @@ const Written = ({ orders }: { orders: Json[] }) => (
         money(o.cents),
         o.contact,
         <>
-          {day(o.at)} {o.account && <Badge variant="secondary">Used</Badge>}
+          {day(o.at)} {o.account && <Badge variant="secondary">Bill came</Badge>}
         </>,
       ])}
     />

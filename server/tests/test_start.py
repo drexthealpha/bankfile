@@ -25,10 +25,10 @@ def test_dollars_and_euros_have_the_same_people_and_passwords(tmp_path, monkeypa
     assert said.count("shown once") == 1
     settings = {"DATA": tmp_path, "ASSET": "both"}
     said += run(monkeypatch, capsys, "password", "Ben", **settings)
-    said += run(monkeypatch, capsys, "person", "Erin", "approver", **settings)
+    said += run(monkeypatch, capsys, "password", "Erin", "approver", **settings)
     words = dict(re.findall(r"^  (ana) +\w+ +(\S+)$", said, re.M)) | {
         "ben": re.search("for ben: (.+)", said)[1],
-        "erin": re.search("erin .* password: (.+)", said)[1],
+        "erin": re.search("for erin: (.+)", said)[1],
     }
     for store in both:
         for name, word in words.items():
@@ -38,7 +38,7 @@ def test_dollars_and_euros_have_the_same_people_and_passwords(tmp_path, monkeypa
 
 def test_practice_is_kept_apart_from_the_real_records(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(start, "HERE", tmp_path)
-    run(monkeypatch, capsys, "person", "erin", "approver")
-    run(monkeypatch, capsys, "person", "erin", "approver", LEDGER="practice")
+    run(monkeypatch, capsys, "password", "erin", "approver")
+    run(monkeypatch, capsys, "password", "erin", "approver", LEDGER="practice")
     assert start.os.environ["BANKFILE_PORT"] != "4310"
     assert (tmp_path / "data/bankfile.db").exists() and (tmp_path / "data/practice/bankfile.db").exists()

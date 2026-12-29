@@ -1,6 +1,6 @@
 # BankFile
 
-**No supplier invoice gets paid twice by mistake, or paid to a thief.** BankFile pays the bank file of your accounting system on Stellar, and answers with the bank statement that it reads. A contract refuses a second payment and a false account, even when our server is hacked.
+**No supplier invoice gets paid twice by mistake, or paid to a thief.** BankFile pays your accounting system's bank file on Stellar, and answers with the bank statement it reads. A contract refuses a paid invoice number and a false account, even when our server is hacked.
 
 ## How to run
 
@@ -51,7 +51,7 @@ Paid in 3 to 5 seconds. Three invoices: about 0.15 real lumens ([worked out](con
 | A paid invoice ends at the supplier's bank | `python tests/passkey/run.py CHROME DIR bank` ([more](docs/how-it-works.md#from-coins-to-cash-or-a-bank)) |
 | Fingerprints approve, a lost one is replaced, a thief's page gets none | `python tests/passkey/approvers.py` ([paid](https://stellar.expert/explorer/testnet/tx/74287181b6fef8e8b9e7bc88e35bcd0d4f50ef84ce5df5bb7ea58f1c3598117d), [paid after](https://stellar.expert/explorer/testnet/tx/ed3b43705eed7245829bdd0c973c5cbf56336dde637a8d453676d1dfb96687c8)) |
 | These links match this code | `python3 docs/check_claims.py --ledger` |
-| 349 server tests, 86 contract tests | `./start.sh test`, and `cd contract && cargo test` |
+| 355 server tests, 86 contract tests | `./start.sh test`, and `cd contract && cargo test` |
 | 82 attacks fail in practice mode, 27 of them also on the test network | [tests/attack](tests/attack/README.md) |
 | Two real accounting systems close their invoices | [tests/accounting](tests/accounting/README.md) |
 
