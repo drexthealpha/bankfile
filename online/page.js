@@ -15,7 +15,7 @@
   let doing = "Starting";
   const tick = () => {
     if (document.querySelector("h1")) return end("");
-    now.textContent = `No supplier invoice gets paid twice by mistake, or paid to a thief. ${doing} (${Math.round((Date.now() - from) / 1000)} s of about 10)`;
+    now.textContent = `Each invoice number is paid once, and only where the supplier said. ${doing} (${Math.round((Date.now() - from) / 1000)} s of about 10)`;
   };
   const timer = setInterval(tick, 1000);
   addEventListener("DOMContentLoaded", () => { document.body.prepend(now); tick(); });

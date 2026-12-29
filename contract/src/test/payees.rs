@@ -269,3 +269,23 @@ fn rule5_an_approval_does_not_follow_a_changed_address() {
     c.contract.apply_change(&c.hash(1));
     assert_refused!(c.contract.try_pay(&root, &lines), Error::LineNotInBatch);
 }
+
+// ---- The company's own money ----
+
+#[test]
+fn the_company_takes_all_its_money_out_as_its_own_supplier() {
+    let c = Company::new();
+    let own = c.supplier(9); // the company's own wallet, let in like any supplier
+    let (root, lines) = c.approved(std::vec![c.line(90, 1, 9, FUNDS)]);
+    assert_refused!(
+        c.contract.try_pay(&root, &lines),
+        Error::SecondApprovalNeeded
+    );
+    c.contract
+        .approve(&root, &FUNDS, &1, &EXPIRES, &c.bob, &c.later());
+    c.contract.pay(&root, &lines);
+    assert_eq!(
+        (c.balance(&own), c.balance(&c.contract.address)),
+        (FUNDS, 0)
+    );
+}

@@ -1,7 +1,7 @@
 // A supplier's or an approver's passkey wallet, without any page around it.
 // Every method that needs the person's finger, face or screen lock asks for it exactly once.
-import { IndexedDBStorage, SmartAccountKit, createDefaultContext, createDelegatedSigner, createEd25519Signer } from "smart-account-kit"
-import { Account, Address, Keypair, MuxedAccount, Operation, StrKey, contract, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk"
+import { IndexedDBStorage, SmartAccountKit, createDefaultContext, createEd25519Signer } from "smart-account-kit"
+import { Account, Address, Keypair, MuxedAccount, Operation, contract, nativeToScVal, xdr } from "@stellar/stellar-sdk"
 import { send } from "./shared.js"
 
 /** Tries a dry run again when the public Stellar server is busy. Only for work that asks nobody for a signature. */
@@ -61,20 +61,9 @@ export class SupplierWallet {
     return Keypair.random()
   }
 
-  backUpWithKey(key) {
-    return this.#addBackup(createEd25519Signer(this.info.key_verifier, key.rawPublicKey()))
-  }
-
-  async backUpWithAddress(address) {
-    if (!StrKey.isValidEd25519PublicKey(address)) throw new Error("That is not a Stellar address.")
-    await new rpc.Server(this.info.rpc).getAccount(address).catch(() => {
-      throw new Error("That address is not in use on this network.")
-    })
-    return this.#addBackup(createDelegatedSigner(address))
-  }
-
-  /** Adds one signer that may act alone, on its own rule. */
-  async #addBackup(signer) {
+  /** Adds the recovery key, which may act alone, on a rule of its own. */
+  async backUpWithKey(key) {
+    const signer = createEd25519Signer(this.info.key_verifier, key.rawPublicKey())
     const change = await patient(() => this.kit.rules.add(createDefaultContext(), "backup", [signer], new Map()))
     const done = await this.kit.signAndSubmitAdmin(change)
     if (!done.success) throw new Error(done.error.message)

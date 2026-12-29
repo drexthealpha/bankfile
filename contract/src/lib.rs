@@ -493,6 +493,22 @@ impl BankFile {
         paid_record(&env, &key)
     }
 
+    /// Where this line of an approved batch will be paid, or nothing when it is
+    /// paid, cancelled, expired or not approved.
+    // For other contracts, such as a lender's: a code that somebody made up is
+    // in no batch. An approver can still cancel after the answer.
+    pub fn will_pay(env: Env, batch_root: BytesN<32>, line: Line) -> Option<Address> {
+        let config = store::config_if_running(&env).ok()?;
+        let batch: Batch = store::get(&env, &DataKey::Batch(batch_root.clone()))?;
+        let open = !batch.cancelled && env.ledger().timestamp() < batch.expires;
+        let new = |key| line.seq == 1 && paid_record(&env, &key).count == 0;
+        if !open || !approvers::are_enough(&config, &batch) || !line.keys.iter().all(new) {
+            return None;
+        }
+        let people = approvers::of_batch(&config, &batch);
+        check_line(&env, &config, &batch_root, &people, &line).ok()
+    }
+
     /// The address a supplier is paid at.
     pub fn payee(env: Env, payee_hash: BytesN<32>) -> Option<Address> {
         linked_payee(&env, &payee_hash).ok().map(|p| p.address)

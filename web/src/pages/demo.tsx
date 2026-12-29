@@ -9,6 +9,7 @@ import {
   EyeIcon,
   FileUpIcon,
   FingerprintIcon,
+  FishIcon,
   HandCoinsIcon,
   NotebookPenIcon,
   PlayIcon,
@@ -25,7 +26,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Do, Ledger, money, Notice, Rows, Sign, State, Task, Title, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { isMyOrder, keep, kept, newSecret, publicOf, signCode, signOrder, takeThisPage, type Me } from "@/lib/keys"
+import { isMyOrder, keep, kept, newSecret, publicOf, signBytes, signCode, signOrder, takeThisPage, type Me } from "@/lib/keys"
 import { api, go, play, save, server, setToken, signedIn, type Json } from "@/lib/server"
 import { makeLink } from "@/pages/orders"
 import { sayWhere } from "@/pages/supplier"
@@ -340,6 +341,12 @@ export default function Demo({ about }: { about: Json }) {
     },
   ]
   const cheats: [string, string, string, LucideIcon][] = [
+    [
+      "other-page",
+      "Sign on a thief's page",
+      "Carla gets a false link. Her own wallet signs the 1320.00 there, on a page that looks like the company's.",
+      FishIcon,
+    ],
     ["pay-again", "Pay an invoice again", "The server sends the paid bill of 1250.00 once more.", CopyIcon],
     ["change-amount", "Change an amount", "Two people approved 1250.00. The server asks to pay 12500.00.", SquarePenIcon],
     ["let-in", "Let a thief in", "The server says that Steel Ltd is now paid at the server's own account.", ShieldXIcon],
@@ -351,8 +358,19 @@ export default function Demo({ about }: { about: Json }) {
     ],
     ["approve-twice", "Approve twice", "1320.00 needs two people. Ben approves it, and then once more in Carla's place.", StampIcon],
   ]
+  // What a thief's page gets: the real request, signed by Carla's wallet and by a key that the thief made.
+  const phished = async () => {
+    const asked = await as("carla", "sign/begin", { purpose: "approve", subject: String(second?.id) }),
+      thief = newSecret()
+    return {
+      id: asked.id,
+      signature: await signBytes(kept("carla").own!, asked.payload),
+      page_signature: await signBytes(thief, asked.page_payload),
+      key: publicOf(thief),
+    }
+  }
   const cheat = async (id: string) => {
-    const said = await act(id, { batch: second?.id })
+    const said = await act(id, id === "other-page" ? await phished() : { batch: second?.id })
     await refresh()
     change({ tries: { ...memory.tries, [id]: said } })
   }
@@ -381,7 +399,7 @@ export default function Demo({ about }: { about: Json }) {
     <>
       <div className="space-y-3 py-6">
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight md:text-5xl">
-          No supplier invoice gets paid twice by mistake, or paid to a thief
+          Each invoice number is paid once, and only where the supplier said
         </h1>
         <p className="text-lg text-muted-foreground">
           Play a company that pays its suppliers, in nine steps

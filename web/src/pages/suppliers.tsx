@@ -1,7 +1,7 @@
-import { ShieldAlertIcon, TruckIcon, XIcon } from "lucide-react"
-import { Address, day, Do, Facts, money, Notice, Sign, Task, Title, upTo, useServer, Waiting } from "@/components/parts"
+import { ShieldAlertIcon, TruckIcon } from "lucide-react"
+import { Address, day, Facts, Notice, Sign, Task, Title, upTo, useServer, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
-import { post, type Json } from "@/lib/server"
+import { type Json } from "@/lib/server"
 import type { Props } from "@/pages/home"
 
 export function Suppliers({ home, reload }: Props) {
@@ -54,16 +54,6 @@ export function Suppliers({ home, reload }: Props) {
                   )}
                 </Notice>
               )}
-              {s.expected.map((e: Json) => (
-                <div key={e.cents} className="flex flex-wrap items-center gap-2 text-sm">
-                  Equal payments of {money(e.cents)} are normal: {e.reason} ({e.who})
-                  {approver && (
-                    <Do size="sm" variant="ghost" icon={XIcon} act={post("suppliers/unexpect", done, { supplier: s.id, cents: e.cents })}>
-                      No longer
-                    </Do>
-                  )}
-                </div>
-              ))}
             </Task>
           ))}
         </div>

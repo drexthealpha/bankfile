@@ -210,7 +210,7 @@ class Practice(Target):
         text, numbers = self.files_for(xml)
         line = self.page(numbers[0])["lines"][0]
         if line["hold"] == "doubt":
-            self.people["A"].post(f"lines/{line['id']}/clear", reason="monthly rent", expected=True)
+            self.people["A"].post(f"lines/{line['id']}/clear", reason="monthly rent")
         elif line["state"] == "held" and line["hold"] != "repeat":
             raise Missing("marking an equal payment as expected")
         return self.submit(xml)

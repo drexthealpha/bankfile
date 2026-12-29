@@ -100,7 +100,7 @@ def replace(chrome, words, folder, ana, ben, eli):
     for page in (ben, carla):
         on(page, "approve", "INV-2026-0533")
         press(page, "Approve")
-        page.wait_for_selector("text=/You approved this|Nothing to approve/")
+        page.wait_for_selector("text=/You approved|Nothing to approve/")
     ana.wait_for_selector("text=See it on the ledger")
     link = ana.locator("a[href*='/tx/']").first.get_attribute("href")
     check("the next bill is paid with Carla's new fingerprint", True, link)
@@ -150,7 +150,7 @@ def play(chrome, words, folder):
         page.reload()
         page.wait_for_selector("text=INV-2026-0417")
         press(page, "Approve")
-        page.wait_for_selector("text=/You approved this|Nothing to approve/")
+        page.wait_for_selector("text=/You approved|Nothing to approve/")
         check("one press and one fingerprint approve", True)
     ana.wait_for_selector("text=See it on the ledger")
     check("Steel Ltd is paid", True, ana.locator("a[href*='/tx/']").first.get_attribute("href"))

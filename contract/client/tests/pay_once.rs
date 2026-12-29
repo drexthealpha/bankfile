@@ -53,7 +53,7 @@ fn an_invoice_is_paid_once_and_a_lender_sees_it() {
     let signature = BytesN::from_array(&env, &code.sign(&said).to_bytes());
     payouts.link_payee(&payee, &supplier, &signature);
     let line = Line {
-        keys: vec![&env, invoice.clone()],
+        keys: vec![&env, invoice],
         seq: 1,
         payee_hash: payee,
         amount: 400,
@@ -67,12 +67,18 @@ fn an_invoice_is_paid_once_and_a_lender_sees_it() {
         payouts.try_pay(&root, &lines),
         Err(Ok(Error::SecondApprovalNeeded.into()))
     );
-    lender.lend(&id, &invoice, &token, &supplier, &300); // not paid yet, so the lender lends
+    let bill = lines.get_unchecked(0);
+    let borrows = |bill: &Line| lender.try_lend(&id, &root, bill, &token, &300).is_ok();
+    assert!(!borrows(&bill)); // only Ana approved it
     payouts.approve(&root, &400, &1, &expires, &ben, &vec![&env]);
+    let made_up = Line {
+        keys: vec![&env, BytesN::from_array(&env, &[9; 32])],
+        ..bill.clone()
+    };
+    assert!(!borrows(&made_up)); // no such bill in what they approved
+    assert!(borrows(&bill)); // approved and not paid yet, so the lender lends
     payouts.pay(&root, &lines);
-    assert!(lender
-        .try_lend(&id, &invoice, &token, &supplier, &300)
-        .is_err()); // paid: nobody can borrow on it any more
+    assert!(!borrows(&bill)); // paid: nobody can borrow on it any more
     assert_eq!(
         payouts.try_pay(&root, &lines),
         Err(Ok(Error::AlreadyPaid.into()))

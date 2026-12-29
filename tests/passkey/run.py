@@ -15,7 +15,7 @@ import traceback
 from pathlib import Path
 
 import requests
-from stellar_sdk import Asset, InvokeHostFunction, Keypair, TransactionBuilder, TransactionEnvelope, scval
+from stellar_sdk import Asset, InvokeHostFunction, Keypair, TransactionBuilder, scval
 from stellar_sdk import xdr as X
 from stellar_sdk.auth import authorization_payload_hash, build_authorization_preimage
 from stellar_sdk.exceptions import PrepareTransactionException
@@ -229,21 +229,16 @@ class Supplier:
             self.browser.type(f"#{kind}", value)
         return self.press_there("#check", must_work)
 
-    def move(self, to, amount, outside=None):
+    def move(self, to, amount):
         self.browser.type("#to", to)
         self.browser.type("#amount", str(amount))
-        return self.act("#move", outside)
+        return self.act("#move")
 
-    def act(self, button, outside=None):
-        """A recovery button. `outside` stands in for the supplier's own wallet app: it signs a plain transaction."""
+    def act(self, button):
+        """A recovery button."""
         before, held = self.balance(), self.browser.passkeys().keys()
         status = self.press_there(button)
         self.mine = self.mine | (self.browser.passkeys().keys() - held)
-        if outside:
-            tx = TransactionEnvelope.from_xdr(self.browser.page.input_value("#unsigned"), PASSPHRASE)
-            tx.sign(outside)
-            self.browser.type("#signed", tx.to_xdr())
-            status = self.press_there("#send-signed")
         return before - self.balance(), status
 
     def balance(self):
@@ -373,27 +368,16 @@ def wrong_passkey(office, browser, asha, shop):
     )
 
 
-def sign_up_with_address(office, browser, bo):
-    own = Keypair.random()  # stands in for a Stellar wallet the supplier already has
-    office.ledger._fund(own.public_key)
+def sign_up_again(office, browser, bo):
     bo.open_link()
     bo.create()
     tx = bo.link()
-    browser.page.click("summary")
-    browser.type("#backup", office.people.keys["ben"].public_key)
-    company = bo.press("Use it as my backup", must_work=False)
-    check(
-        "the company cannot be a signer", "must never" in company and not office.ledger.has_backup(bo.wallet), company
-    )
-    browser.type("#backup", own.public_key)
-    bo.press("Use it as my backup")
+    secret = bo.make_key()
+    browser.type("#end", secret[-6:])
+    bo.press("I kept it. Turn it on")
     office.pay(bo, 50)
-    check(
-        "backup with an existing Stellar wallet",
-        tx and office.ledger.has_backup(bo.wallet) and bo.balance() == 50 * UNIT,
-        tx,
-    )
-    return own
+    check("a second supplier with a recovery key", tx and office.ledger.has_backup(bo.wallet), tx)
+    return Keypair.from_secret(secret)
 
 
 def sign_up_without_backup(office, browser, cora):
@@ -479,13 +463,15 @@ def name_changed(office, asha, key, bo, bo_key, saved, shop):
     for supplier in (asha, bo):
         old.append(supplier.open_wallet(must_work=False))
     check("name changed: old passkeys do not work", all(o.startswith("Stopped") for o in old), old)
-    for supplier, kind, value, outside in ((asha, "key", key.secret, None), (bo, "address", bo_key.public_key, bo_key)):
+    for supplier, kind, value in ((asha, "key", key.secret), (bo, "key", bo_key.secret)):
         supplier.recover(saved, kind, value)
-        moved, text = supplier.move(shop, 10, outside)
+        if supplier is bo:  # Asha's key has lumens from before
+            supplier.press_there("#friendbot")
+        moved, text = supplier.move(shop, 10)
         check(f"name changed: backup alone moved money out ({kind})", moved == 10 * UNIT, text)
         supplier.mine = set()
         supplier.recover(f"{office.url}/recover.html?server={office.api}", kind, value)
-        _, added = supplier.act("#add-passkey", outside)
+        _, added = supplier.act("#add-passkey")
         supplier.recover(f"{office.url}/recover.html?server={office.api}", "passkey")
         moved, text = supplier.move(shop, 5)
         check(f"name changed: backup added a new passkey, and it spent ({kind})", moved == 5 * UNIT, f"{added} {text}")
@@ -600,7 +586,7 @@ def main():
             asha, bo, cora, dan = (Supplier(office, browser, account) for account in NAMES)
             asha_key = sign_up_with_key(office, browser, asha, shop.public_key)
             wrong_passkey(office, browser, asha, shop.public_key)
-            bo_key = sign_up_with_address(office, browser, bo)
+            bo_key = sign_up_again(office, browser, bo)
             sign_up_without_backup(office, browser, cora)
             used_and_crashed(office, browser, asha, dan)
             saved = Path(folder) / "saved-recover.html"  # what the supplier saved with the backup

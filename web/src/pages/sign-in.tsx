@@ -5,7 +5,7 @@ import { api, setToken, type Json } from "@/lib/server"
 export function SignIn({ about }: { about: Json }) {
   return (
     <div className="mx-auto max-w-sm">
-      <Task icon={LogInIcon} title={about.company} text="No supplier invoice gets paid twice by mistake, or paid to a thief.">
+      <Task icon={LogInIcon} title={about.company} text="Each invoice number is paid once, and only where the supplier said.">
         <Ask
           icon={LogInIcon}
           label="Sign in"

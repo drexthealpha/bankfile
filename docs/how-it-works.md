@@ -49,7 +49,9 @@ It may be a new supplier, a changed account, a lost one, or a thief. All go the 
 3. The page makes a link with a secret code, for the contact of the order. The contract learns the other half of the code.
 4. The supplier opens the link, chooses a wallet and signs. The contract accepts only an address that is signed with the code.
 
-An order that was added after the bill came, or after another unpaid bill with nearly the same name, may be the thief's own story, also when several colleagues repeat it. It opens no account. The server checks this rule. So does the colleague's own page: it remembers when it first showed each bill and each order, so a hacked server cannot hide it. The contract demands the rest: a colleague signs, and only the holder of the link says where to pay. The bill stays on hold, and an honest one is paid at the bank as before.
+An order that was added after the bill came, or after another unpaid bill with nearly the same name, may be the thief's own story, also when several colleagues repeat it. It opens no account. The server checks this rule. So does the colleague's own page: it remembers when it first showed each account and each order. When a hacked server hides that the account came first, the page still asks the colleague to confirm that you paid an earlier bill of this supplier at your bank. The contract demands the rest: a colleague signs, and only the holder of the link says where to pay. The bill stays on hold, and an honest one is paid at the bank as before.
+
+**From the second bill on, that supplier is paid here.** An approver says on the bill that you paid it at your bank. The colleague then adds the order, before the next bill comes, and the link goes out as usual. A thief gets no further: his first bill was not paid, so every order after it stays too late. The bill that your bank paid is not paid here again.
 
 **Suppliers you have already** come in with one press: on the page Orders, choose the supplier list or the open orders that your accounting system exports (CSV). With bank accounts in the list, every link is made at once, as a table for the mail merge of your mail program. Without them, one press makes the links when the bills come. A list needs no amounts.
 
@@ -75,6 +77,12 @@ A supplier with a fingerprint wallet that was paid in USDC presses **Send to my 
 
 The service here is Stellar's own test service, [testanchor.stellar.org](https://testanchor.stellar.org/.well-known/stellar.toml). It moves no real money and takes 1 to 10 at a time. The page speaks Stellar's standards for this (SEP-1, SEP-45, SEP-24), so a real service that speaks them can take its place in `server/bankfile/ledger/testnet.py`; none was tried. A supplier with an own Stellar wallet uses the services of that wallet, such as [cash at MoneyGram](https://stellar.org/usdc). `python tests/passkey/run.py CHROME DIR bank` plays it all: a paid invoice ends at the bank.
 
+## Taking your own money out
+
+Your company is let in like any supplier. A colleague adds an order from your own company, with its bank account and your treasurer's address. The treasurer opens the link and signs with the company's wallet. Then a payment to that account goes into a bank file with a number such as `OUT-1`, and two approvers release it. So one person alone cannot empty the account.
+
+On the test network [a company took all it had left](https://stellar.expert/explorer/testnet/tx/077ec6739318727806e18d7e083b13a4df2dc7c424ac62b982531998e8c2d7b1), after the contract had refused one approver alone. To play it again: [`contract/client/tests/lend_on_testnet.py`](../contract/client/tests/lend_on_testnet.py).
+
 ## Salaries
 
 A salary is refused, because everybody could read its amount on the ledger. The company pays it at its bank. The file marks it with the ISO purpose `SALA`, on the payment or on its whole block. Invoices in the same file are paid.
@@ -88,7 +96,7 @@ One file must never be lost: `server/data/company.json`. It holds the company's 
 ## What it cannot do
 
 - It cannot tell whether an invoice is honest, or whether a clerk typed the wrong number. The same invoice under a really different number looks new.
-- It cannot pay a new supplier when nobody added the order before the bill came. A thief's bill looks exactly like that. So that nobody has to remember it, bring in your whole supplier list as a file, as often as you like. A bill that still comes first is paid at your bank, and so are the next ones of that supplier.
+- It cannot pay a new supplier when nobody added the order before the bill came. A thief's bill looks exactly like that. So that nobody has to remember it, bring in your whole supplier list as a file, as often as you like. A bill that still comes first is paid at your bank. The next one can be [paid here](#an-account-that-nobody-here-has-paid-before).
 - A colleague who sends the link to a thief lets him in. See [SECURITY.md](../SECURITY.md).
 - It gives a statement, and not every accounting system can read one. Two that can, unchanged, are tested in [tests/accounting](../tests/accounting/README.md).
 

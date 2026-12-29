@@ -62,23 +62,7 @@ function Backup({ wallet, info, done }: { wallet: Json; info: Json; done: () => 
             Make a recovery key
           </Button>
         }
-      >
-        <details>
-          <summary className="cursor-pointer text-sm">Or use a Stellar wallet you have as the backup</summary>
-          <div className="mt-3">
-            <Ask
-              label="Use it as my backup"
-              icon={WalletIcon}
-              fields={[{ name: "backup", label: "Its address", hint: "One whose key only you hold, not an account at an exchange." }]}
-              send={async ({ backup }) => {
-                await wallet.open(info.wallet)
-                await wallet.backUpWithAddress(backup.trim())
-                await done()
-              }}
-            />
-          </div>
-        </details>
-      </Task>
+      />
     )
   return (
     <Task icon={KeyRoundIcon} title="Keep this on paper" text="It is shown once. Who has this key can take the money.">

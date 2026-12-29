@@ -54,7 +54,8 @@ def test_equal_lines_that_are_expected_or_parts_of_one_line_are_not_held(service
         (STEEL, "Steel", "9.00", "R-3"),
         msg="M2",
     )
-    service.releasing.clear_doubt(people.user("ben"), people.lines(rent)[1]["id"], "rent", expected=True)
+    service.releasing.clear_doubt(people.user("ben"), people.lines(rent)[1]["id"], "rent")
+    service.releasing.clear_doubt(people.user("ben"), people.lines(rent)[2]["id"], "rent")
     assert people.states(rent) == [("ready", None)] * 3
 
 

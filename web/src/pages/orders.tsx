@@ -141,7 +141,13 @@ function Send({ order, link = "", again }: { order: Json; link?: string; again: 
   )
 }
 
-type Work = { data: Json; currency: string; send: (order: Json, account: string) => Promise<void>; done: () => Promise<unknown> }
+type Work = {
+  data: Json
+  currency: string
+  early: (order: Json, account: string) => boolean
+  send: (order: Json, account: string, known?: boolean) => Promise<void>
+  done: () => Promise<unknown>
+}
 
 /** Orders this bill may be for. */
 const fitting = (data: Json, bill: Json): Json[] =>
@@ -183,7 +189,7 @@ function ManyLinks({ data, send, done }: Work) {
   )
 }
 
-function Bill({ bill, data, currency, send, done }: Work & { bill: Json }) {
+function Bill({ bill, data, currency, early, send, done }: Work & { bill: Json }) {
   const orders = fitting(data, bill)
   const choose = (order: Json) =>
     order.known.includes(bill.id) ? (
@@ -196,11 +202,11 @@ function Bill({ bill, data, currency, send, done }: Work & { bill: Json }) {
         icon={SendIcon}
         busy="Telling the contract"
         act={async () => {
-          await send(order, bill.id)
+          await send(order, bill.id, true)
           await done()
         }}
       >
-        Yes, this order
+        {early(order, bill.id) ? "Yes, and we paid an earlier bill of theirs at our bank" : "Yes, this order"}
       </Do>
     )
   return (
@@ -312,10 +318,11 @@ export function Orders(props: Props) {
     [links, set] = useState(kept(me.name).codes ?? {})
   useEffect(() => data?.bills?.forEach((bill: Json) => firstSeen(me.name, bill.id)), [data, me.name])
   const done = () => Promise.all([again(), reload()])
-  const send = async (order: Json, account: string) => {
+  const early = (order: Json, account: string) => firstSeen(me.name, orderText(order)) > firstSeen(me.name, account)
+  const send = async (order: Json, account: string, known = false) => {
     if (!(await isMyOrder(me.name, order)))
       throw new Error(`This is not what you wrote down in this browser. Do not use ${order.contact}. Write the order down again.`)
-    if (firstSeen(me.name, orderText(order)) > firstSeen(me.name, account))
+    if (!known && early(order, account))
       throw new Error("This page showed you the bill before you wrote this order down, so it does not count.")
     const { code } = await makeLink(me, order, account)
     const { token } = await api(`orders/${order.id}/link`, { account }),
@@ -329,7 +336,7 @@ export function Orders(props: Props) {
       { id, account } = await api("orders", { ...order, signature })
     if (account) await send({ ...order, id, signature }, account)
   }
-  const work = { data, currency, send, done }
+  const work = { data, currency, early, send, done }
   return (
     <>
       <Title icon={NotebookPenIcon}>Orders</Title>

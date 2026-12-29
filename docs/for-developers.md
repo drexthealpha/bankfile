@@ -30,7 +30,7 @@ python tests/passkey/approvers.py        # approvers and a supplier with a finge
 python3 docs/check_claims.py             # does README.md still tell the truth?
 ```
 
-The last three need the server's packages and `playwright`. After a change in `web/`: `cd web && npm ci && npm run build`, then `npm test` (after a first `./start.sh test`), which fetches a browser, plays the demo and opens every page.
+The four with `tests/passkey` and `tests/wallet` in their name need the server's packages and Playwright: `server/.venv/bin/pip install playwright && server/.venv/bin/playwright install chromium`, then use `server/.venv/bin/python`. `.github/workflows/network-tests.yml` runs them every Monday and at the press of a button. After a change in `web/`: `cd web && npm ci && npm run build`, then `npm test` (after a first `./start.sh test`), which fetches a browser, plays the demo and opens every page.
 
 With two real accounting systems, on testnet: [tests/accounting](../tests/accounting/README.md). Attacks: [tests/attack](../tests/attack/README.md).
 
@@ -87,7 +87,7 @@ sys.path.insert(0, "contract/testnet")
 import bankfile_client as bf
 from stellar_sdk import Keypair, scval
 
-CONTRACT = "CA6ZCHPNUB6Y2CU4A6M3UXKCIRPKYP6AERMQBLIIXDPR2ARSOP5Q6X4H"   # the one linked in README.md
+CONTRACT = "CCR525VYH6B3ISRGKVFDVWZ34SCW6UWMOPARTYVVEWNAIHVQX5RCTY7Q"   # the one linked in README.md
 net, me = bf.Testnet(), Keypair.random()
 net.fund(me)                                   # free test money, only to be allowed to ask
 

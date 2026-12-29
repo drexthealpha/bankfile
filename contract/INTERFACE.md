@@ -34,6 +34,7 @@ resume(approver: Address) -> bool                                           // t
 // Views (simulate, no signature)
 paid(key: BytesN<32>) -> Paid                                               // all zero when never paid
 payee(payee_hash: BytesN<32>) -> Option<Address>
+will_pay(batch_root: BytesN<32>, line: Line) -> Option<Address>             // where, while the line is approved and unpaid; else nothing
 batch(batch_root: BytesN<32>) -> Option<Batch>
 change(payee_hash: BytesN<32>) -> Option<Change>
 repeat(key: BytesN<32>) -> Option<Repeat>                                   // unused repeat approval
@@ -157,6 +158,7 @@ The server cannot use an approver's signature for another batch, or a second tim
 * **After a crash:** a key counts as paid at `seq` when `paid(key).last_seq >= seq`. Never decide from the server's own records. If every key of a line is paid, do not send the line. If only some are, another line paid them: hold it. Sending a paid line again is refused.
 * **A resource fee can pass 429 lumens**, the most a plain transaction can carry. Such a transaction must be sent inside a fee bump; `Testnet.send` in `testnet/bankfile_client.py` shows how.
 * **Signing with two keys:** testnet simulation returns credentials of type `ADDRESS_V2`. Read them from `credentials.address_v2`, not only `credentials.address`, or the entry goes out unsigned and fails with `Error(Auth, InvalidAction)`.
+* **`will_pay` is an answer for now.** An approver can still cancel the batch or pause the contract, and the approval ends at its date. A lender who needs more asks the company to promise it.
 * **Ask `paid`, never read the ledger entry yourself.** An archived record can look missing to a program that reads entries directly. The contract and its views always see it.
 * Unspent money leaves only as a payment. To take it back, let the company's own address in as a payee and pay it.
 
@@ -219,9 +221,9 @@ A refused call changes nothing, so it leaves no event: the error code is the rec
 | | |
 |---|---|
 | Network | Stellar testnet |
-| Contract | `CAWO34XQLDJP2SMIVIXM5OLQGRIX7LGMJFAIHO3TYNCZM2ZP3HLMRR3E` |
-| Token | Circle's test USDC, `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
-| Code | `wasm/bankfile.wasm`, 30,611 bytes, SHA-256 `44e9adc5669fc61129662ae7862084a502399b6551db25096b55fa3ede103101` |
+| Contract | `CCR525VYH6B3ISRGKVFDVWZ34SCW6UWMOPARTYVVEWNAIHVQX5RCTY7Q` |
+| Token | the demo's test euro, `CBNHEVTHNVR7W6WFRFH5REPHRBEXE4H3X6CFVWLGPI5WJCZVRM4XHDOB` |
+| Code | `wasm/bankfile.wasm`, 31,421 bytes, SHA-256 `afe935db011241bb358c9eb6926ea552bfdf713c37d29cdb81b282e409bf812f` |
 
 Its approvers were throwaway keys that no longer exist. Deploy your own copy to use it.
 

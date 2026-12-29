@@ -128,18 +128,16 @@ class Signatures:
             envelope = TransactionEnvelope.from_xdr(operation["envelope"], PASSPHRASE)
             envelope.signatures.append(DecoratedSignature(key.signature_hint(), signature))
             return operation | {"envelope": envelope.to_xdr(), "signed": [signer]}
-        value = scval.to_vec(
-            [
-                scval.to_map(
-                    {
-                        scval.to_symbol("public_key"): scval.to_bytes(key.raw_public_key()),
-                        scval.to_symbol("signature"): scval.to_bytes(signature),
-                    }
-                )
-            ]
-        )
+        value = self.plain_signature(key, signature)
         signed = auth.authorize_entry(operation["entries"][signer], lambda _: value, operation["until"], PASSPHRASE)
         return self._with_entry(operation, signer, signed.to_xdr())
+
+    @staticmethod
+    def plain_signature(key, signature):
+        said = scval.to_struct(
+            {"public_key": scval.to_bytes(key.raw_public_key()), "signature": scval.to_bytes(signature)}
+        )
+        return scval.to_vec([said])
 
     def _add_contract_signature(self, operation, signer, raw):
         """A contract wallet returns the whole signed entry in base64. Everything except the signature must be what we asked;

@@ -54,10 +54,9 @@ class Releasing(Part):
             self.store.note(who, f"named the invoices on file {line['file_id']}, line {line['number']}: {what}")
         self.judging.check_lines(line["file_id"])
 
-    def clear_doubt(self, user, line_id, reason, expected=False):
-        """An approver says why a line that looks like an earlier payment is another one. With `expected`, equal sums
-        to this supplier (rent, for example) no longer raise the doubt. When the number itself looks like a paid one, two
-        approvers must say so."""
+    def clear_doubt(self, user, line_id, reason):
+        """An approver says why a line that looks like an earlier payment is another one. When the number itself looks like
+        a paid one, two approvers must say so."""
         line, reason = self.held(line_id, "doubt"), " ".join(reason.split())[:200]
         if user["role"] != "approver":
             raise Problem("Only an approver can release this line.")
@@ -78,40 +77,31 @@ class Releasing(Part):
                 "UPDATE lines SET cleared=? WHERE id=?",
                 (json.dumps(json.loads(line["cleared"]) + cleared), line_id),
             )
-            if expected:
-                db.execute(
-                    "INSERT OR REPLACE INTO expected VALUES(?,?,?,?)",
-                    (supplier["id"], line["cents"], user["name"], reason),
-                )
             self.store.note(
-                user["name"],
-                f"released file {line['file_id']}, line {line['number']} ({line['reference']}): {reason}"
-                + (f". Equal payments of {rules.money(line['cents'])} are expected" if expected else ""),
+                user["name"], f"released file {line['file_id']}, line {line['number']} ({line['reference']}): {reason}"
             )
         self.judging.check_lines(line["file_id"])
-
-    def stop_expecting(self, user, supplier_id, cents):
-        if user["role"] != "approver":
-            raise Problem("Only an approver can change this.")
-        self.store.run("DELETE FROM expected WHERE supplier_id=? AND cents=?", supplier_id, cents)
-        self.store.note(
-            user["name"],
-            f"no longer expects equal payments of {rules.money(cents)} to {self.suppliers.get(supplier_id)['name']}",
-        )
 
     def try_again(self, who, line_id):
         line = self.held(line_id, "ledger")
         self.store.run("UPDATE lines SET hold=NULL, reason='' WHERE id=?", line_id)
         self.judging.check_lines(line["file_id"])
 
-    def reject(self, who, line_id):
+    def paid_at_bank(self, who, line_id):
+        """An approver says so of a new supplier's bill. An order that is written down now counts for that supplier's next
+        bill, and this one is not paid again."""
+        self.held(line_id, "supplier")
+        self.reject(who, line_id, "bank")
+
+    def reject(self, who, line_id, how=None):
         with self.store.change():
             line = self.store.one("SELECT * FROM lines WHERE id=?", line_id)
             if not line or line["state"] not in ("held", "ready"):
                 raise Problem("This line can no longer be rejected.")
             self.store.run(
-                "UPDATE lines SET state='refused', code='NARR', hold=NULL, reason=? WHERE id=?",
-                f"Rejected by {who}. {line['reason']}".strip(),
+                "UPDATE lines SET state='refused', code='NARR', hold=?, reason=? WHERE id=?",
+                how,
+                f"{who} says that you paid it at your bank." if how else f"Rejected by {who}. {line['reason']}".strip(),
                 line_id,
             )
             self.store.note(who, f"rejected file {line['file_id']}, line {line['number']}")

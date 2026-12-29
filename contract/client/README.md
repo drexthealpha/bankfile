@@ -11,7 +11,7 @@ bankfile-client = { path = "contract/client" }     # or git = "..." once this re
 
 ## Ten lines
 
-A lender pays a supplier early for an invoice. If the company paid it already, the loan is lost. The lender's contract asks ours first:
+A lender pays a supplier early for a bill. If the company has paid it already, or never approved it, the loan is lost. The lender's contract asks ours first:
 
 ```rust
 #[contract]
@@ -19,33 +19,34 @@ pub struct Lender;
 
 #[contractimpl]
 impl Lender {
-    /// Lends on an invoice, unless the company that owes it has paid it already.
+    /// Lends on a bill that the company approved and has not paid yet. Only its supplier gets the money.
     pub fn lend(
         env: Env,
         company: Address,
-        invoice: BytesN<32>,
+        batch: BytesN<32>,
+        bill: Line,
         token: Address,
-        to: Address,
         amount: i128,
     ) {
-        let paid = Client::new(&env, &company).paid(&invoice);
-        assert!(paid.count == 0, "this invoice was paid already");
-        TokenClient::new(&env, &token).transfer(&env.current_contract_address(), &to, &amount);
+        assert!(amount <= bill.amount, "more than the bill");
+        let supplier = Client::new(&env, &company).will_pay(&batch, &bill);
+        let supplier = supplier.expect("not approved, or paid already");
+        TokenClient::new(&env, &token).transfer(&env.current_contract_address(), &supplier, &amount);
     }
 }
 ```
 
-`invoice` is the code of the invoice (its key). Only the company can make it, so the supplier asks the company for it and passes it on. The lender learns whether that invoice was paid, and nothing about others. It does not learn that the invoice is genuine.
+The company gives the supplier the line and the root of the list that its approvers signed, and the supplier passes them on. A bill that somebody made up is in no such list. The lender sees codes and the amount, and learns nothing about other bills. The lender must know which contract is the company's, and an approver can still cancel after the loan.
 
-On the test network, on 29 December 2026, [this lender lent on a code that was never paid](https://stellar.expert/explorer/testnet/tx/0a9a12b0bcc77ecb459c35ce7a6cc1bc923d29c9e350e6b9e7357d988a3bf413) and [was refused on the paid invoice of the main README](https://stellar.expert/explorer/testnet/tx/c67487db356154fe8bd5bbb762f464bd45bfca9e1e4c20fb3a40638e72a1d21e). The unpaid code was made up for this run. To play it again: [`tests/lend_on_testnet.py`](tests/lend_on_testnet.py).
+On the test network, on 29 December 2026, [this lender lent on an approved bill](https://stellar.expert/explorer/testnet/tx/abbfe61e4cb24dfa4855b35885ad7aedf10fcbc01fd5232616da05bdbf56af63), [refused one that was made up](https://stellar.expert/explorer/testnet/tx/80eaad0097f07fd143feb685f31ec095e370d954281c2b92e7243eb86ddfa9d0), and [refused the first one](https://stellar.expert/explorer/testnet/tx/347ea01b4e4832e23d813c9f38bb03a2b7c919c25b269ee1cb93ab0ca414cb8e) after [the company had paid it](https://stellar.expert/explorer/testnet/tx/d8b8926846159ab37cade75a3453598115c5febc5da9a923ac185c22fb143297). To play it again: [`tests/lend_on_testnet.py`](tests/lend_on_testnet.py).
 
-[`tests/pay_once.rs`](tests/pay_once.rs) is this example with everything around it: set up the contract, let a supplier in, borrow on an invoice, approve twice, pay, and see a second payment and a second loan refused. Run it with `cargo test`.
+[`tests/pay_once.rs`](tests/pay_once.rs) is this example with everything around it: set up the contract, let a supplier in, approve twice, borrow on the bill, pay, and see a second payment and a second loan refused. Run it with `cargo test`.
 
 ## What is in it
 
 * `Client`, and every type and `Error` of the contract.
 * A refused `try_` call gives this contract's `Error`, so compare with `Error::AlreadyPaid`.
-* Your contract does not carry the payout contract inside it: the lender builds to 1353 bytes.
+* Your contract does not carry the payout contract inside it: the lender builds to 1862 bytes.
 * `WASM`, the built contract, for `env.register(WASM, (...))` in tests. The crate does not compile when the file is not the one whose SHA-256 is written in `src/lib.rs`.
 
 It is made for soroban-sdk 30 (tested with 30.0.0). Use version 30 in your own `Cargo.toml` too: with another one the two `Env` types do not match. Build your contract with `stellar contract build`, from version 30 or newer of the Stellar command line tool.

@@ -1,6 +1,6 @@
 # Security
 
-**This is test software. No outside expert has checked it. Do not use it with real money.**
+**This is test software. No outside expert has checked it. Do not use it with real money.** What has to happen first: [the way to real money](docs/real-money.md).
 
 ## Report a problem
 

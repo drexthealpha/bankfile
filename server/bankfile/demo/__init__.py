@@ -3,6 +3,7 @@
 It uses the real server, but the page says who it plays. So it is off unless asked for, runs only on this computer, and
 never touches the data of a real company."""
 
+import base64
 import json
 import os
 import sys
@@ -10,6 +11,7 @@ import threading
 from pathlib import Path
 
 from flask import abort, g, request
+from stellar_sdk import Keypair
 
 from ..api import download
 from ..core import Problem, ask_ledger
@@ -139,18 +141,34 @@ def add_demo(app, service, start_session, pages):
         return _refused(ledger.try_pay, root, line, batch_lines, sent, line.cents * 10)
 
     def lend():
-        """The lender holds only the code of the bill. Any contract can ask this too."""
-        key = _first_payment()[1].keys[0]
+        """The lender holds the approved bill. Any contract can ask this too."""
+        root, line, batch_lines, _ = _first_payment()
         if not ledger.practice:
             try:
-                return _refused(ledger.try_lend, key)
+                return _refused(ledger.try_lend, root, line, batch_lines)
             except Problem:
                 pass  # testnet is emptied a few times a year, the lender too. Then our contract answers alone.
-        paid = ask_ledger(ledger.paid, key)
+        paid = ask_ledger(ledger.paid, line.keys[0])
         if not paid.count:
             raise Problem("The contract does not know this bill.")
-        text = f"The contract answers for code {key.hex()[:16]}: paid, {paid.total / 100:.2f}. So the lender keeps its money"
+        text = f"The contract says that this bill is paid, {paid.total / 100:.2f}. So the lender keeps its money"
         return {"refusal": {"text": text}, "tx": ""}
+
+    def other_page():
+        """Carla's wallet signs on a thief's page, which has a key of its own."""
+        said, carla = request.get_json(), person("carla")
+        wallet, page = (base64.b64decode(said[k]) for k in ("signature", "page_signature"))
+        operation = service.signing.requests.take(said["id"], {carla["address"]: wallet})[1]
+        try:
+            ask_ledger(ledger.add_signature, operation, carla["page"], page)
+        except Problem:
+            key, tx = Keypair.from_public_key(said["key"]), ""
+            if not ledger.practice:
+                with service.shared.one_at_a_time:
+                    tx = ask_ledger(ledger.try_other_page, operation, carla["page"], key, page)
+            text = "Carla's own wallet signed, but the key of the company's page did not. So her signature is worth nothing"
+            return {"refusal": {"text": text}, "tx": ledger.explorer(tx)}
+        raise Problem("The contract did not refuse.")
 
     def approve_twice():
         try:
@@ -168,6 +186,7 @@ def add_demo(app, service, start_session, pages):
         "change-amount": change_amount,
         "let-in": lambda: _refused(ledger.try_let_in, bytes.fromhex(service.suppliers.get(SUPPLIER)["payee_hash"])),
         "lend": lend,
+        "other-page": other_page,
         "approve-twice": approve_twice,
     }
 

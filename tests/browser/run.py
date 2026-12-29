@@ -22,7 +22,14 @@ from helpers import pain  # noqa: E402
 
 PORT = 4387
 SITE = f"http://localhost:{PORT}"
-CHEATS = ("Pay an invoice again", "Change an amount", "Let a thief in", "Borrow on a paid bill", "Approve twice")
+CHEATS = (
+    "Sign on a thief's page",
+    "Pay an invoice again",
+    "Change an amount",
+    "Let a thief in",
+    "Borrow on a paid bill",
+    "Approve twice",
+)
 PAGES = {
     "ana": ("home", "file/1", "file/2", "orders", "suppliers", "statements", "people", "log"),
     "ben": ("approve", "home", "file/1", "orders", "suppliers", "people"),
@@ -94,7 +101,7 @@ def demo(page):
             sign.wait_for(state="detached")
         settle(page)
         page.locator("text=Now cheat").wait_for()
-    page.locator("text=/Refused: no money/").nth(4).wait_for()
+    page.locator("text=/Refused: no money/").nth(5).wait_for()
     return presses
 
 
@@ -177,7 +184,7 @@ def known_suppliers(page):
     assert "#/supplier/" in card.locator("#link").inner_text()
     print("an order with the bank account had its private link at once")
 
-    # A hacked server hides that an order was written after the bill came. Dora's own page saw both, and refuses.
+    # A hacked server hides that an order was written after the bill came. Dora's own page saw both, and says so.
     go("Dora", "orders")
     order("Older BV")
     go("Ana", "home")
@@ -201,10 +208,10 @@ def known_suppliers(page):
     page.reload()
     settle(page)
     bill = page.locator("[data-slot=card]").filter(has_text="AT611904300234573201")
-    bill.locator("tr").filter(has_text="Quick BV").get_by_role("button", name="Yes, this order").click()
-    page.locator("text=This page showed you the bill before you wrote this order down").wait_for(timeout=5_000)
+    asked = bill.locator("tr").filter(has_text="Quick BV").get_by_role("button").inner_text()
+    assert asked == "Yes, and we paid an earlier bill of theirs at our bank", asked
     page.unroute("**/api/orders")
-    print("the page refused an order that was written after the bill, although the server hid it")
+    print("the page saw that an order was written after the bill, although the server hid it")
 
 
 def orders(page):

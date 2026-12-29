@@ -46,11 +46,11 @@ Each person's page makes a key and keeps it. The contract wants that key next to
 | No invoice number, or text that is not exactly one number or a clean list | preparer types the number, or splits the line; the parts must add up exactly |
 | A list such as `G-1 - G-2` in which one invoice was already paid | preparer splits the line and rejects the paid part |
 | Invoice already paid | an approver signs for that amount; another approver must approve the batch first |
-| Same supplier and amount as another line of the file or a payment of the last 90 days | an approver, with a reason; equal payments such as rent can be marked as expected |
+| Same supplier and amount as another line of the file or a payment of the last 90 days | an approver, with a reason |
 | The number of another payment is in it, of the same supplier or of a similar one with another account or currency | two approvers, each with a reason |
 | The number lies inside a paid `INV-1 - INV-3`, which may have meant a range | an approver, with a reason |
 | Our records were lost less than 90 days ago, and the supplier is from before that | an approver, after checking that it was not paid |
-| Nobody here has paid the account before | who ordered sends the link, and the supplier signs. If nobody added the order before the bill came, pay it at your bank |
+| Nobody here has paid the account before | who ordered sends the link, and the supplier signs. If nobody added the order before the bill came, pay it at your bank, and an approver says so on the line: the supplier's next bill can then be paid here |
 | Supplier's fingerprint wallet has no backup, and more than 100.00 would be in it | releases itself when the supplier adds a backup |
 | Payment date in the future | releases itself on that day |
 

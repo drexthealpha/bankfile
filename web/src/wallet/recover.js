@@ -18,7 +18,6 @@ import {
   KNOWN_AUTH_DIGEST_SCHEMES,
   buildI128ScVal,
   computeEntryAuthDigest,
-  createDelegatedSigner,
   createEd25519Signer,
   createWebAuthnSigner,
   readTokenDecimals,
@@ -103,7 +102,7 @@ async function findRule(wanted) {
   return null
 }
 
-// ---- The three kinds of signer ----
+// ---- The two kinds of signer ----
 
 const same = (a, b) => a.toXdr("base64") === b.toXdr("base64")
 
@@ -116,12 +115,6 @@ function keySigner(secret) {
   }
   const value = signerToScVal(createEd25519Signer(settings.key_verifier, pair.rawPublicKey()))
   return { kind: "key", payer: pair.publicKey(), pair, matches: (s) => same(s, value), sign: (digest) => pair.sign(digest) }
-}
-
-function addressSigner(address) {
-  if (!StrKey.isValidEd25519PublicKey(address)) throw new Error("That is not a Stellar address.")
-  const value = signerToScVal(createDelegatedSigner(address))
-  return { kind: "address", payer: address, matches: (s) => same(s, value), sign: () => new Uint8Array() }
 }
 
 const toBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))
@@ -185,7 +178,7 @@ async function authorize(func) {
   })
   if (!entry || asked.result.auth.length !== 1) throw new Error("The network asked for an unexpected signature.")
   const until = asked.latestLedger + SIGN_LEDGERS
-  const { authDigest, delegatedAuthArgs } = computeEntryAuthDigest(passphrase, entry, until, [rule.id], scheme)
+  const { authDigest } = computeEntryAuthDigest(passphrase, entry, until, [rule.id], scheme)
   const signature = await signer.sign(authDigest)
   const v2 = !entry.credentials.address
   const old = entry.credentials.address ?? entry.credentials.addressV2
@@ -209,25 +202,6 @@ async function authorize(func) {
       rootInvocation: entry.rootInvocation,
     }),
   ]
-  if (signer.kind === "address") {
-    // The backup wallet pays the fee, so its ordinary transaction signature
-    // also counts as its yes to the wallet's question.
-    auth.push(
-      new xdr.SorobanAuthorizationEntry({
-        credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
-        rootInvocation: new xdr.SorobanAuthorizedInvocation({
-          function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
-            new xdr.InvokeContractArgs({
-              contractAddress: new Address(wallet).toScAddress(),
-              functionName: "__check_auth",
-              args: delegatedAuthArgs,
-            }),
-          ),
-          subInvocations: [],
-        }),
-      }),
-    )
-  }
   return auth
 }
 
@@ -250,13 +224,8 @@ async function act(func) {
   })
   const tx = transaction(source, func, auth)
   const ready = rpc.assembleTransaction(tx, await simulate(tx)).build()
-  if (signer.kind === "key") {
-    ready.sign(signer.pair)
-    return `Done. Receipt: ${await send(ready)}`
-  }
-  $("unsigned").value = ready.toXdr()
-  $("outside").hidden = false
-  return "Now sign in your Stellar wallet."
+  ready.sign(signer.pair)
+  return `Done. Receipt: ${await send(ready)}`
 }
 
 // ---- The page ----
@@ -281,7 +250,6 @@ document.querySelectorAll("[name=kind]").forEach(
   (radio) =>
     (radio.onchange = () => {
       $("for-key").hidden = radio.value !== "key"
-      $("for-address").hidden = radio.value !== "address"
       $("actions").hidden = true
     }),
 )
@@ -291,7 +259,7 @@ const on = (id, work, after = refresh) => {
 }
 
 on("check", async () => {
-  $("actions").hidden = $("outside").hidden = true
+  $("actions").hidden = true
   wallet = $("wallet").value.trim()
   token = $("token").value.trim()
   if (!StrKey.isValidContract(wallet) || !StrKey.isValidContract(token)) throw new Error("Check the wallet and token.")
@@ -300,9 +268,7 @@ on("check", async () => {
   ).val.contractData.val.instance.executable.wasmHash?.toBytes()
   scheme = KNOWN_AUTH_DIGEST_SCHEMES[Array.from(code ?? [], (b) => b.toString(16).padStart(2, "0")).join("")]
   if (!scheme) throw new Error("This is not a wallet this page knows.")
-  const kind = document.querySelector("[name=kind]:checked").value
-  signer =
-    kind === "key" ? keySigner($("key").value.trim()) : kind === "address" ? addressSigner($("address").value.trim()) : passkeySigner()
+  signer = document.querySelector("[name=kind]:checked").value === "key" ? keySigner($("key").value.trim()) : passkeySigner()
   await signer.choose?.()
   rule = await findRule(signer.matches)
   if (!rule) throw new Error("This cannot open that wallet.")
@@ -354,14 +320,6 @@ on("add-passkey", async () => {
       xdr.ScVal.scvMap([]),
     ),
   )
-})
-
-on("send-signed", async () => {
-  const tx = TransactionBuilder.fromXdr($("signed").value.trim(), passphrase)
-  if (!tx.signatures.length) throw new Error("That text is not signed.")
-  const receipt = await send(tx)
-  $("outside").hidden = true
-  return `Done. Receipt: ${receipt}`
 })
 
 if (settings.token) $("token").value = settings.token

@@ -3,6 +3,7 @@ import {
   Columns3Icon,
   DownloadIcon,
   FileTextIcon,
+  LandmarkIcon,
   RotateCcwIcon,
   SaveIcon,
   SendIcon,
@@ -13,7 +14,6 @@ import {
 import { useEffect, useState } from "react"
 import { day, Do, Ledger, money, Notice, plainAmount, Rows, Sign, State, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -66,8 +66,7 @@ function Name({ line, done }: { line: Json; done: () => Promise<void> }) {
 }
 
 function Doubt({ line, done }: { line: Json; done: () => Promise<void> }) {
-  const [reason, say] = useState(""),
-    [expected, expect] = useState(false)
+  const [reason, say] = useState("")
   return (
     <div className="space-y-2">
       <Input
@@ -76,13 +75,7 @@ function Doubt({ line, done }: { line: Json; done: () => Promise<void> }) {
         value={reason}
         onChange={(e) => say(e.target.value)}
       />
-      {line.reason.startsWith("Possible repeat") && (
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox checked={expected} onCheckedChange={(on) => expect(on === true)} />
-          Equal amounts are normal here, such as rent
-        </label>
-      )}
-      <Do size="sm" icon={UnlockIcon} act={post(`lines/${line.id}/clear`, done, { reason, expected })}>
+      <Do size="sm" icon={UnlockIcon} act={post(`lines/${line.id}/clear`, done, { reason })}>
         Release it
       </Do>
     </div>
@@ -112,6 +105,11 @@ function Held({ line, me, done }: { line: Json; me: Me; done: () => Promise<void
           label="Let it through"
           done={done}
         />
+      )}
+      {approver && line.hold === "supplier" && (
+        <Do size="sm" variant="outline" icon={LandmarkIcon} act={tell("bank")}>
+          We paid it at our bank
+        </Do>
       )}
       {clerk && line.hold === "ledger" && (
         <Do size="sm" variant="outline" icon={RotateCcwIcon} act={tell("again")}>

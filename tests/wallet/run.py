@@ -119,7 +119,7 @@ def play(people, clerk, dora, words, folder):
             "approve" in person.shown[-1],
             person.shown[-1][:160],
         )
-        person.page.wait_for_selector("text=/You approved this|Nothing to approve/", timeout=120_000)
+        person.page.wait_for_selector("text=/You approved|Nothing to approve/", timeout=120_000)
     clerk.wait_for_selector("text=See it on the ledger", timeout=90_000)
     check("Steel Ltd is paid", True, clerk.locator("a[href*='/tx/']").first.get_attribute("href"))
 

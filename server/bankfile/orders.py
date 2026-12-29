@@ -75,7 +75,8 @@ class Orders(Part):
     def written_later(self, order, account):
         """An order that was written down after the bill came may be the thief's story, so it opens no account. An older bill of the same name counts too: the thief may send a second one from elsewhere."""
         before = self.store.all(
-            "SELECT DISTINCT s.id, s.state, l.name FROM lines l JOIN suppliers s ON s.id=l.supplier_id WHERE l.file_id<=?",
+            "SELECT DISTINCT s.id, s.state, l.name FROM lines l JOIN suppliers s ON s.id=l.supplier_id "
+            "WHERE l.file_id<=? AND l.hold IS NOT 'bank'",
             order["last_file"],
         )
         return any(b["id"] == account or b["state"] != "linked" and alike(b["name"], order["supplier"]) for b in before)

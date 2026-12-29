@@ -80,15 +80,7 @@ def add_suppliers(app, service, needs, pages):
             supplier["accounts"] = [
                 a["account"] for a in store.all("SELECT account FROM accounts WHERE supplier_id=?", supplier["id"])
             ]
-            supplier["expected"] = rows(store.all("SELECT * FROM expected WHERE supplier_id=?", supplier["id"]))
         return {"rows": found}
-
-    @app.post("/api/suppliers/unexpect")
-    @needs("approver")
-    def unexpect():
-        body = request.get_json()
-        service.releasing.stop_expecting(g.user, str(body["supplier"]), int(body["cents"]))
-        return {}
 
     # The supplier's own page. The private link is the permission; there is no sign-in.
     @app.get("/api/supplier/<token>")

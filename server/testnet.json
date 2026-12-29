@@ -3,16 +3,17 @@
  "network": "Stellar testnet",
  "made_on": "2026-12-29",
  "explorer": "https://stellar.expert/explorer/testnet",
- "code_sha256": "44e9adc5669fc61129662ae7862084a502399b6551db25096b55fa3ede103101",
- "contract": "CA6ZCHPNUB6Y2CU4A6M3UXKCIRPKYP6AERMQBLIIXDPR2ARSOP5Q6X4H",
- "token": "CA6AP4Z675L62NIF57MQA4CNU4IFAJTAW7STA2FRJNUEO2LNDBKWL7T2",
- "supplier_wallet": "GAYICV37URNVKCNHBG3EKFBVPLNYONSG53JYGFDU2XXUR5GF7T66UOQU",
- "created": "f86e26f2da90366b9bb327c832ab91f7613ab09f73a9634c6fb587bd165614df",
- "paid": {"tx": "21fc08ccb44f2b97ae6d5d8f6faca66e838c0f26a252336689eeae924acf289e", "amounts": ["1250.0000000", "480.0000000"]},
- "customer_paid": {"tx": "ae2ed776725d4335c13e95516939b847efe96e94fef112dea702f706c233bb6d", "amount": "480.0000000", "reference": "RF8820260042"},
+ "code_sha256": "afe935db011241bb358c9eb6926ea552bfdf713c37d29cdb81b282e409bf812f",
+ "contract": "CCR525VYH6B3ISRGKVFDVWZ34SCW6UWMOPARTYVVEWNAIHVQX5RCTY7Q",
+ "token": "CBNHEVTHNVR7W6WFRFH5REPHRBEXE4H3X6CFVWLGPI5WJCZVRM4XHDOB",
+ "supplier_wallet": "GDHVCDBRG5W3SPSN44WCZTM7LBPFIP5OTODBFIRZTWD2DP47XG7DAWAL",
+ "created": "0c9696a58b2ffe8beee2a1e957a2ff8fb7f5f8a34ebddeca6f3ed1cf0e959b45",
+ "paid": {"tx": "1c015c1a552f0a01a9921e2b714bfb4e90cac610f7b13816258e563c7749cd07", "amounts": ["1250.0000000", "480.0000000"]},
+ "customer_paid": {"tx": "9d5f9391788ae2a45a6b0de9872945d4caee362bc5651b23bb4582dca1fd5396", "amount": "480.0000000", "reference": "RF8820260042"},
  "refused": {
-  "same invoice paid again": "2a90b103596f87da1f656c7f57f1c6236f50246c5375e2fc03440552ac2b69e9",
-  "amount changed after approval": "4f894438ce7a207995b11d6bd8c97f6407bdf3d688bae1cc7a202da0c507ce9f",
-  "a thief let in by the server": "a82e5371b3f852d0d33d437ef71f98b7423075be239df6c357cc41cf7b4bcbf3"
+  "a signature from a page of a thief": "8c5c0cc696ac38402a7c2e537c31ad066b606d8e1cf494a526548f146cd64d9a",
+  "same invoice paid again": "e2984d9096fae3af8aecf32fa202eb975516eca22ab02a48f117654418037102",
+  "amount changed after approval": "a4b2fe276c3bef21011bcec8f8747f97a9fea14d8cac1439deb7d29606270a0b",
+  "a thief let in by the server": "f26ba243ef095e2faf85ada7098e0b342ea1bdd6b83a0927f0a7350fb69c5739"
  }
 }

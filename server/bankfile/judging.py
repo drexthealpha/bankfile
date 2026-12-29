@@ -3,6 +3,7 @@
 import json
 import re
 import time
+from collections import namedtuple
 from datetime import datetime, timedelta, timezone
 
 from . import rules
@@ -12,6 +13,13 @@ from .store import now, record_paid
 
 SAME_AMOUNT_DAYS = 90
 SAME_NUMBER = ("ledger:", "same:")  # doubts about the invoice number itself: one person alone cannot end them
+
+EARLIER = (
+    "SELECT l.*, m.at FROM lines l LEFT JOIN movements m ON m.line_id=l.id WHERE l.supplier_id{}?"
+    " AND NOT (l.file_id=? AND l.number=?)"
+    " AND (l.state IN ('paid','batched','sending') OR (l.state='ready' AND l.id<?)) ORDER BY l.id DESC"
+)
+Case = namedtuple("Case", "line supplier keys paid address today risky doubts")
 
 
 def plain(numbers):
@@ -91,85 +99,99 @@ class Judging(Part):
         )
 
     def _hold(self, line, supplier, keys, paid, address, today, inside, risky):
-        """Why a line must wait, as (ISO code, kind, plain reason), or None when it is ready."""
-        if line["shape"] == "none":
-            return "NARR", "reference", "There is no invoice reference. Type it in to release this line."
-        doubts = self.doubts(line, supplier, inside)
-        known = " " + next(iter(doubts.values())) if doubts else ""
-        if line["shape"] == "many":
-            return (
-                "NARR",
+        """The first rule that stops this line, as (ISO code, kind, plain reason), or None when it is ready."""
+        case = Case(line, supplier, keys, paid, address, today, risky, self.doubts(line, supplier, inside))
+        # In this order: a sure repeat before a doubt, and both before the address, so that nobody is asked for a link
+        # because of a bill that was paid.
+        rules_in_order = (
+            self._unclear_number,
+            self._waits_elsewhere,
+            self._paid_before,
+            self._looks_paid,
+            self._unknown_account,
+            self._not_now,
+        )
+        return next((found for rule in rules_in_order if (found := rule(case))), None)
+
+    @staticmethod
+    def _unclear_number(case):
+        known = " " + next(iter(case.doubts.values())) if case.doubts else ""
+        said = {
+            "none": ("reference", "There is no invoice reference. Type it in to release this line."),
+            "many": (
                 "many",
-                (
-                    "The text may name more than one invoice. Split the line, one part for each invoice, "
-                    "or type the number if it is only one." + known
-                ),
-            )
-        if line["shape"] == "unclear":
-            return (
-                "NARR",
+                "The text may name more than one invoice. Split the line, one part for each invoice, "
+                "or type the number if it is only one." + known,
+            ),
+            "unclear": (
                 "unclear",
                 "The text is not exactly one invoice number. Type the number, or split the line." + known,
-            )
-        for key, name in keys.items():
+            ),
+        }.get(case.line["shape"])
+        return said and ("NARR", *said)
+
+    def _waits_elsewhere(self, case):
+        for key, name in case.keys.items():
             rival = self.store.one(
                 "SELECT l.* FROM lines l JOIN line_keys k ON k.line_id=l.id WHERE k.key=? AND l.id<>?"
-                " AND (l.state IN ('batched','sending') OR (l.state='ready' AND l.id<?)) ORDER BY l.id LIMIT 1",
+                " AND (l.state IN ('batched','sending') OR l.hold='bank' OR (l.state='ready' AND l.id<?)) ORDER BY l.id LIMIT 1",
                 key.hex(),
-                line["id"],
-                line["id"],
+                case.line["id"],
+                case.line["id"],
             )
             if rival:
                 return (
                     "AM05",
                     "busy",
-                    (
-                        f"Invoice {name} is already waiting in {self._file(rival)}, line "
-                        f"{rival['number']}. Finish or reject that line first."
-                    ),
+                    f"Invoice {name} {'was paid at your bank' if rival['hold'] else 'is already waiting'}: "
+                    f"{self._file(rival)}, line {rival['number']}. "
+                    "Finish or reject one of them first.",
                 )
+
+    def _paid_before(self, case):
+        keys, paid = case.keys, case.paid
         used = [f"{name} was already paid {self._times(paid[key])}" for key, name in keys.items() if paid[key].count]
         if used and len(keys) > 1:
             return (
                 "AM05",
                 "many",
-                (
-                    f"This line pays {len(keys)} invoices, but {' and '.join(used)}. "
-                    "Split the line, one part for each invoice, then reject the part that was paid."
-                ),
+                f"This line pays {len(keys)} invoices, but {' and '.join(used)}. "
+                "Split the line, one part for each invoice, then reject the part that was paid.",
             )
-        if used and not self._repeat_allowed(line, *paid.items()):
-            return (
-                "AM05",
-                "repeat",
-                self._already_paid(line, *paid.items()),
-            )
-        if doubts:
-            key, reason = next(iter(doubts.items()))
+        if used and not self._repeat_allowed(case.line, *paid.items()):
+            return "AM05", "repeat", self._already_paid(case.line, *paid.items())
+
+    def _looks_paid(self, case):
+        for key, reason in case.doubts.items():
             who = "An approver can release it with a reason."
             if key.startswith(SAME_NUMBER):
-                first = self.first_yes(line, key)
+                first = self.first_yes(case.line, key)
                 who = "Two approvers must each give a reason."
                 who = f"{first} gave a reason. A second approver must give one too." if first else who
             return "AM05", "doubt", f"{reason} {who}"
-        if not address:
-            if self.suppliers.is_asked(supplier["id"]):
-                return "AC01", "supplier", "Waiting for the supplier to say on its private link where to be paid."
-            return (
-                "AC01",
-                "supplier",
-                "We have never paid this account. The colleague who ordered must confirm it. No order "
-                "added before this bill came? Then pay it at your bank.",
-            )
+
+    def _unknown_account(self, case):
+        if case.address:
+            return None
+        if self.suppliers.is_asked(case.supplier["id"]):
+            return "AC01", "supplier", "Waiting for the supplier to say on its private link where to be paid."
+        return (
+            "AC01",
+            "supplier",
+            "We have never paid this account. The colleague who ordered must confirm it. No order "
+            "added before this bill came? Then pay it at your bank.",
+        )
+
+    def _not_now(self, case):
+        """Nothing is wrong with the bill, but it cannot be paid today."""
+        line, risky = case.line, case.risky
         if line["hold"] == "ledger" and line["reason"]:
             return "NARR", "ledger", line["reason"]
-        if line["date"] > today:
+        if line["date"] > case.today:
             return "DT01", "date", f"The file asks to pay on {line['date']}. The line becomes ready on that day."
-        if risky is not None and (
-            reason := self.wallets.held_reason(risky, line["cents"] + self._on_the_way(line, supplier))
-        ):
-            return "NARR", "backup", reason
-        return None
+        if risky is not None:
+            reason = self.wallets.held_reason(risky, line["cents"] + self._on_the_way(line, case.supplier))
+            return reason and ("NARR", "backup", reason)
 
     @staticmethod
     def first_yes(line, key):
@@ -240,62 +262,57 @@ class Judging(Part):
         own, hidden = self._own_references(line), set(self.hidden_in(line))
         if supplier["records_lost"] and self.store.get("records_lost_at") > time.time() - SAME_AMOUNT_DAYS * DAY:
             doubts["records"] = "Older records were lost, check this was not paid."
-        since = (datetime.now(timezone.utc) - timedelta(days=SAME_AMOUNT_DAYS)).strftime("%Y-%m-%dT%H:%M:%S")
-        expected = self.store.one(
-            "SELECT 1 FROM expected WHERE supplier_id=? AND cents=?", supplier["id"], line["cents"]
-        )
-        others = self.store.all(
-            "SELECT l.*, m.at FROM lines l LEFT JOIN movements m ON m.line_id=l.id WHERE l.supplier_id=?"
-            " AND NOT (l.file_id=? AND l.number=?)"
-            " AND (l.state IN ('paid','batched','sending') OR (l.state='ready' AND l.id<?)) ORDER BY l.id DESC",
-            supplier["id"],
-            line["file_id"],
-            line["number"],
-            line["id"],
-        )
-        numbers = rules.invoices_of(line["reference"], line["shape"])
-        for other in others:
-            name, theirs = other["reference"], self._own_references(other)
-            when = f"paid {other['at'][:10]}" if other["at"] else "not paid yet"
+        for other in self.store.all(EARLIER.format("="), *self._except(line, supplier["id"])):
+            theirs = self._own_references(other)
             if {rules.same_number(n) for n in theirs} & {rules.same_number(n) for n in own}:
                 continue  # the same key; the ledger's record decides
-            if (
-                any(rules.nearly(a, b) for a in numbers for b in rules.invoices_of(name, other["shape"]))
-                or plain(own) & plain(theirs)
-                or theirs & hidden
-                or own & rules.references_in(other["original_text"])
-            ):
+            if self._names_the_same(line, other, own, theirs, hidden):
                 for shared in theirs & hidden:
                     doubts.pop(f"ledger:{shared}", None)
-                doubts[f"same:{other['id']}"] = f"This text and the payment {name}, {when}, name the same number."
-            elif any(rules.inside_range(name, n) for n in own):
-                doubts[f"line:{other['id']}"] = (
-                    f"This invoice may be part of {name}, {when}, if that text means a range."
+                when = self._when(other)
+                doubts[f"same:{other['id']}"] = (
+                    f"This text and the payment {other['reference']}, {when}, name the same number."
                 )
-            elif any(rules.inside_range(line["reference"], n) for n in theirs):
-                doubts[f"line:{other['id']}"] = f"If this text means a range, it includes {name}, {when}."
-            elif (
-                own
-                and other["cents"] == line["cents"]
-                and not expected
-                and (not other["at"] or other["at"].replace(" ", "T") >= since)
-            ):
-                doubts[f"line:{other['id']}"] = (
-                    f"Possible repeat of {name}, {when}. The supplier and the amount are the same."
-                )
+            elif reason := self._range_or_amount(line, other, own, theirs):
+                doubts[f"line:{other['id']}"] = reason
         doubts |= self._paid_elsewhere(line, supplier, own, own | hidden)
         return {k: v for k, v in doubts.items() if k not in json.loads(line["cleared"])}
+
+    @staticmethod
+    def _except(line, supplier_id):
+        return supplier_id, line["file_id"], line["number"], line["id"]
+
+    @staticmethod
+    def _when(other):
+        return f"paid {other['at'][:10]}" if other["at"] else "not paid yet"
+
+    @staticmethod
+    def _names_the_same(line, other, own, theirs, hidden):
+        numbers = rules.invoices_of(line["reference"], line["shape"])
+        return (
+            any(rules.nearly(a, b) for a in numbers for b in rules.invoices_of(other["reference"], other["shape"]))
+            or plain(own) & plain(theirs)
+            or theirs & hidden
+            or own & rules.references_in(other["original_text"])
+        )
+
+    def _range_or_amount(self, line, other, own, theirs):
+        name, when = other["reference"], self._when(other)
+        if any(rules.inside_range(name, n) for n in own):
+            return f"This invoice may be part of {name}, {when}, if that text means a range."
+        if any(rules.inside_range(line["reference"], n) for n in theirs):
+            return f"If this text means a range, it includes {name}, {when}."
+        since = (datetime.now(timezone.utc) - timedelta(days=SAME_AMOUNT_DAYS)).strftime("%Y-%m-%dT%H:%M:%S")
+        recent = not other["at"] or other["at"].replace(" ", "T") >= since
+        if own and recent and other["cents"] == line["cents"]:
+            return f"Possible repeat of {name}, {when}. The supplier and the amount are the same."
 
     def _paid_elsewhere(self, line, supplier, own, numbers):
         """The same invoice number under another bank account, for a name that is alike or nearly the same amount. The
         contract cannot see it: there that is another supplier."""
         doubts = {}
-        ask = (
-            "SELECT l.*, m.at FROM lines l LEFT JOIN movements m ON m.line_id=l.id WHERE l.supplier_id<>?"
-            " AND NOT (l.file_id=? AND l.number=?)"
-            " AND (l.state IN ('paid','batched','sending') OR (l.state='ready' AND l.id<?)) ORDER BY l.id DESC"
-        )
-        found = self.store.all(ask, supplier["id"], line["file_id"], line["number"], line["id"])
+        ask = EARLIER.format("<>")
+        found = self.store.all(ask, *self._except(line, supplier["id"]))
         for store in self.beside:
             found += [{**other, "id": f"beside:{other['id']}"} for other in store.all(ask, "", 0, 0, 1 << 62)]
         for other in found:

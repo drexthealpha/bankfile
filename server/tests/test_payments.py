@@ -569,10 +569,10 @@ def test_a_number_that_only_looks_like_a_paid_one_needs_two_reasons(service, peo
     assert people.states(line) == [("ready", None)]
 
 
-def test_expected_equal_payments_such_as_rent_pass_for_that_supplier_and_amount(service, people):
+def test_equal_payments_such_as_rent_pass_with_a_reason_each_time(service, people):
     people.pay_file(pain([(STEEL, "Steel", "900.00", "RENT/11")]))
     second = service.files.upload("ana", "b.xml", pain([(STEEL, "Steel", "900.00", "RENT/12")], msg="M2"))
-    service.releasing.clear_doubt(people.user("ben"), people.lines(second)[0]["id"], "monthly rent", expected=True)
+    service.releasing.clear_doubt(people.user("ben"), people.lines(second)[0]["id"], "monthly rent")
     batch = service.batches.make("ana", second)
     for name in ("ben", "carla"):  # 1800.00 on one day is above the limit for one person
         people.signs(name, "approve", batch)
@@ -580,12 +580,9 @@ def test_expected_equal_payments_such_as_rent_pass_for_that_supplier_and_amount(
         "ana", "c.xml", pain([(STEEL, "Steel", "900.00", "RENT/1"), (STEEL, "Steel", "900.00", "RENT/12")], msg="M3")
     )
     assert people.states(third) == [
-        ("ready", None),
+        ("held", "doubt"),
         ("held", "repeat"),
-    ]  # the same invoice still needs a second approval
-    service.releasing.stop_expecting(people.user("ben"), STEEL, 90_000)
-    service.judging.check_lines(third)
-    assert people.states(third)[0] == ("held", "doubt")
+    ]  # the same invoice needs a second approval
 
 
 def test_statements_follow_each_other_and_old_ones_never_change(service, people):

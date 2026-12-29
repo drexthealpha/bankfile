@@ -292,3 +292,49 @@ fn window_many_small_batches_cannot_fill_the_list_and_block_approvals() {
     c.again(&root, &c.bob);
     c.contract.pay(&root, &lines);
 }
+
+// ---- What another contract can ask ----
+
+#[test]
+fn a_bill_will_be_paid_only_while_it_is_approved_and_open() {
+    let c = Company::new();
+    let supplier = Some(c.supplier(1));
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 1500), c.line(11, 1, 1, 7)]);
+    let asks = |line: &Line| c.contract.will_pay(&root, line);
+    let (bill, other) = (lines.get_unchecked(0), lines.get_unchecked(1));
+    assert_eq!(asks(&bill), None); // one of two approvals
+    c.contract
+        .approve(&root, &1507, &2, &EXPIRES, &c.bob, &c.later());
+    assert_eq!(asks(&bill), supplier);
+    let made_up = Line {
+        amount: 1501,
+        ..bill.clone()
+    };
+    assert_eq!(asks(&made_up), None);
+    assert_eq!(c.contract.will_pay(&c.hash(5), &bill), None);
+    c.contract.pay(&root, &vec![&c.env, bill.clone()]);
+    assert_eq!((asks(&bill), asks(&other)), (None, supplier.clone()));
+    c.contract.pause(&c.carol);
+    assert_eq!(asks(&other), None);
+    c.contract.resume(&c.alice);
+    c.contract.resume(&c.bob);
+    assert_eq!(asks(&other), supplier);
+    c.env.ledger().set_timestamp(EXPIRES);
+    assert_eq!(asks(&other), None);
+}
+
+#[test]
+fn a_cancelled_or_repeated_bill_is_nothing_to_lend_on() {
+    let c = Company::new();
+    c.supplier(1);
+    c.pay_one(c.line(10, 1, 1, 300));
+    let (again, twice) = c.approved(std::vec![c.line(10, 2, 1, 300)]);
+    assert_eq!(c.contract.will_pay(&again, &twice.get_unchecked(0)), None);
+    let (root, lines) = c.approved(std::vec![c.line(12, 1, 1, 100)]);
+    assert!(c
+        .contract
+        .will_pay(&root, &lines.get_unchecked(0))
+        .is_some());
+    c.contract.cancel(&root, &c.bob);
+    assert_eq!(c.contract.will_pay(&root, &lines.get_unchecked(0)), None);
+}

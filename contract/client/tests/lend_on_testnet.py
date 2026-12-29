@@ -1,57 +1,69 @@
-"""The lender of the README on Stellar's test network. It asks the company that the main README links to: it lends on a
-code that was never paid (made up here), and is refused on a paid invoice. Prints both transactions.
+"""The lender of the README on Stellar's test network, with a company of its own. It lends on a bill that two people
+approved, and is refused on one that somebody made up and on a paid one. Then the company takes the rest of its money
+out. Prints every transaction.
 
     pip install ./contract/testnet && python contract/client/tests/lend_on_testnet.py"""
 
-import json
 import os
 from pathlib import Path
 
-from bankfile_client import PASSPHRASE, Refused, Testnet, refusal
+from bankfile_client import PASSPHRASE, Testnet, line_value, refusal
+from payouts import Payouts, Refused
 from stellar_sdk import Asset, Keypair, scval, xdr
 
 HERE = Path(__file__).resolve().parent
-COMPANY = json.loads((HERE.parents[2] / "server/testnet.json").read_text())
-
-
-def paid_invoice(net):
-    """The code of the first invoice in the company's payment, as its event says it."""
-    found = net.ask(net.rpc.get_transaction, COMPANY["paid"]["tx"])
-    for events in xdr.TransactionMeta.from_xdr(found.result_meta_xdr).v4.operations:
-        for event in events.events:
-            if scval.to_native(event.body.v0.topics[0]) == "payment":
-                return scval.to_native(event.body.v0.data)["keys"][0]
-    raise SystemExit("The payment is not on the network any more. Testnet is emptied a few times a year.")
+LUMEN = 10**7
 
 
 def main():
-    net, supplier, owner = Testnet(), Keypair.random(), Keypair.random()
-    net.fund(owner, supplier)
+    net = Testnet()
+    ana, ben, carla, runner, supplier, owner, own = (Keypair.random() for _ in range(7))
+    net.fund(ana, ben, carla, runner, supplier, owner, own)
+    wasm = (HERE.parents[1] / "wasm/bankfile.wasm").read_bytes()
+    company = Payouts.create(wasm, "A company", os.urandom(32), runner, [ana, ben, carla])
+    print("company", company.contract)
+    company.fund(100 * LUMEN, runner)
+    company.link("supplier", supplier, carla)
     _, lender, _ = net.deploy(owner, (HERE / "lender/lender.wasm").read_bytes(), [])
+    print("lender", lender)
     lumens = Asset.native().contract_id(PASSPHRASE)
-    who = [scval.to_address(owner.public_key), scval.to_address(lender), scval.to_int128(100 * 10**7)]
+    who = [scval.to_address(owner.public_key), scval.to_address(lender), scval.to_int128(100 * LUMEN)]
     net.call(owner, lumens, "transfer", who)
 
-    def ask(invoice):
-        words = [scval.to_address(COMPANY["contract"]), scval.to_bytes(invoice), scval.to_address(lumens)]
-        return [*words, scval.to_address(supplier.public_key), scval.to_int128(10 * 10**7)]
+    def ask(plan, line):
+        words = [scval.to_address(company.contract), scval.to_bytes(plan.root), line_value(line)]
+        return [*words, scval.to_address(lumens), scval.to_int128(10 * LUMEN)]
 
-    paid, unpaid = paid_invoice(net), os.urandom(32)
-    lent = net.prepare(net.builder(owner).append_invoke_contract_function_op(lender, "lend", ask(unpaid)).build())
-    print("lender", lender)
-    print("lent on an unpaid code", net.send(lent, owner)[0])
+    plan = company.plan([("supplier", "INV-1", 40 * LUMEN)])
+    bill, made_up = plan.lines[0], plan.lines[0] | {"keys": [os.urandom(32)]}
+    company.approve(plan, ana)
+    company.approve(plan, ben)
+    lent = net.prepare(net.builder(owner).append_invoke_contract_function_op(lender, "lend", ask(plan, bill)).build())
+    print("lent on an approved bill", net.send(lent, owner)[0])
+
+    def refused(line):
+        # The network does not say what a call reads when it fails. It reads what the loan did, with the other code.
+        raw = lent.transaction.soroban_data.to_xdr_bytes()
+        reads = xdr.SorobanTransactionData.from_xdr_bytes(raw.replace(bill["keys"][0], line["keys"][0]))
+        call = net.builder(owner).append_invoke_contract_function_op(lender, "lend", ask(plan, line))
+        tx, result = net.send(call.set_soroban_data(reads).build(), owner)
+        return tx, result.status.value, refusal(result)
+
+    print("refused on a bill that somebody made up", *refused(made_up))
+    print("the company pays the bill", company.pay(plan))
+    print("refused on a paid bill", *refused(bill))
+
+    company.link("the company itself", own, carla)
+    rest = company.balance()
+    out = company.plan([("the company itself", "OUT-1", rest)])
+    company.approve(out, ana)
     try:
-        net.view(owner, lender, "lend", ask(paid))
-        raise SystemExit("The lender would lend on a paid invoice.")
-    except Refused:
-        pass
-    # The network does not say what a call reads when it fails. It reads what the loan did, with the other invoice.
-    reads = xdr.SorobanTransactionData.from_xdr_bytes(
-        lent.transaction.soroban_data.to_xdr_bytes().replace(unpaid, paid)
-    )
-    call = net.builder(owner).append_invoke_contract_function_op(lender, "lend", ask(paid)).set_soroban_data(reads)
-    refused, result = net.send(call.build(), owner)
-    print("refused on a paid invoice", refused, result.status.value, refusal(result))
+        company.pay(out)
+        raise SystemExit("One person took the money out alone.")
+    except Refused as no:
+        print("one approver alone:", no.name)
+    company.approve(out, ben)
+    print(f"the company takes its {rest / LUMEN:.2f} out", company.pay(out), "left:", company.balance())
 
 
 if __name__ == "__main__":
