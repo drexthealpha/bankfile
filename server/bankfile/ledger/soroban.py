@@ -1,7 +1,7 @@
 """The real ledger: the company's payment contract on Stellar testnet, reached through a public RPC server.
 
-The server owns one key, used to pay network fees and send transactions. That key can approve nothing: approvals are
-signed in the approvers' browsers and checked by the contract."""
+The server's one key pays network fees and sends transactions. It can approve nothing: that is signed in the approvers'
+browsers and checked by the contract."""
 
 import json
 import os

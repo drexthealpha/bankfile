@@ -113,7 +113,7 @@ function Backup({ wallet, info, done }: { wallet: Json; info: Json; done: () => 
   )
 }
 
-/** Coins become money at the supplier's own bank: a login, the service's page for the bank details, then a last look and a yes. */
+/** Coins become money at the supplier's own bank. */
 function ToBank({ wallet, info, done }: { wallet: Json; info: Json; done: () => Promise<unknown> }) {
   const [step, go] = useState<Json>({})
   const begin = async ({ amount }: Json) => {

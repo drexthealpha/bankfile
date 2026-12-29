@@ -315,8 +315,7 @@ class Judging(Part):
         return doubts
 
     def _recover_lost_record(self, line, supplier, paid):
-        """The ledger shows one payment of exactly this line that our records do not know: our records were lost.
-        Take the ledger's word and mark this line paid."""
+        """The ledger shows a payment of this line that our records lost: mark it paid."""
         for key, record in paid.items():
             known = self.store.one(
                 "SELECT 1 FROM movements m JOIN line_keys k ON k.line_id=m.line_id WHERE k.key=?", key.hex()

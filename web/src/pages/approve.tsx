@@ -1,4 +1,4 @@
-// The approver's page: who gets how much, and one button. The list is what this browser worked out, not what it was told.
+// The approver's page: who gets how much, and one button. This browser worked the list out.
 import { CheckCheckIcon, CoffeeIcon, FileTextIcon, XIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { checkedBy, Do, List, money, Notice, Rows, Sign, Task, Title, useServer, Waiting } from "@/components/parts"

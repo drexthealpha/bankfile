@@ -1,4 +1,4 @@
-"""Passkey wallets of suppliers and approvers: a fingerprint, face or screen lock, nothing to install.
+"""Passkey wallets of suppliers and approvers.
 
 The company pays the network fees, for a short list of calls only. It can never open a supplier's wallet."""
 
@@ -111,8 +111,8 @@ class Wallets(Part):
         }
 
     def lookup(self, passkey):
-        """Tells a new device which wallet its passkey opens, in the form that the wallet library asks an index server.
-        The library checks the answer against the chain and asks for the passkey before it trusts it."""
+        """Which wallet a passkey opens, in the form that the wallet library asks an index server. The library checks the
+        answer against the chain."""
         wallet, found = self._row(passkey), []
         if wallet and wallet["address"]:
             found = [

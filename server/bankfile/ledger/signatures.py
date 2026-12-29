@@ -1,4 +1,4 @@
-"""What people sign: drafted here, signed in their browser or wallet, and put together again here.
+"""What people sign: drafted here, signed in their browser, and put together here.
 
 An operation is a plain dict, because it waits in the database between those steps."""
 
@@ -142,8 +142,8 @@ class Signatures:
         return self._with_entry(operation, signer, signed.to_xdr())
 
     def _add_contract_signature(self, operation, signer, raw):
-        """A contract wallet has its own kind of signature, so it returns the whole signed entry in base64.
-        Everything except the signature must be what we asked; the wallet itself is checked by the simulation."""
+        """A contract wallet returns the whole signed entry in base64. Everything except the signature must be what we asked;
+        the simulation checks the wallet."""
 
         def without_signature(text):
             entry = X.SorobanAuthorizationEntry.from_xdr(text)

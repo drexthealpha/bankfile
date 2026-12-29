@@ -32,7 +32,7 @@ export const ThirdApprover = () => (
   </Notice>
 )
 
-/** What a person's own browser still needs. Shown on every page until it is done; null when nothing is missing. */
+/** What a person's own browser still needs, on every page until it is done. */
 export function MyKeys({ home, about, reload }: Omit<Props, "at">) {
   const me: Me = home.me,
     approver = me.role === "approver",

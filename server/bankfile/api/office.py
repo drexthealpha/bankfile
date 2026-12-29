@@ -63,8 +63,8 @@ def add_office(app, service, needs):
     @app.post("/api/key")
     @needs()
     def register_key():
-        """The key of this person's page, made there and kept there, and for an approver the address of the wallet. Nothing
-        has to prove that the wallet is his: two approvers let it in."""
+        """The key of this person's page and an approver's wallet. No proof is needed that it is his: two approvers
+        let it in."""
         body = request.get_json()
         page, address = str(body.get("page", "")), str(body.get("address", "")) or g.user["address"]
         try:

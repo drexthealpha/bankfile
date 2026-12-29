@@ -1,7 +1,6 @@
 """Setting up a company on the test network: free test lumens, the contract's code, the test token, the contract.
 
-The network puts unused code to sleep, is emptied now and then, and changes its storage prices. So each start looks first,
-and says what it does."""
+The network archives unused code, is emptied now and then, and changes its prices. So each start looks first."""
 
 import hashlib
 import math

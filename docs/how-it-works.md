@@ -44,7 +44,7 @@ What is in order goes to the approvers by itself. Before an approver signs, the 
 
 It may be a new supplier, a changed account, a lost one, or a thief. All go the same way:
 
-1. Whoever orders from a supplier for the first time adds the order: from whom, up to how much, and the e-mail address or telephone number that they ordered with.
+1. Whoever orders from a supplier for the first time adds the order: from whom, up to how much, and the e-mail address or telephone number that they ordered with. With the supplier's bank account in the order, the link of step 3 is made at once, and the first bill needs no second step.
 2. A bill asks for money to an unknown account. The colleague who ordered says for which of the own orders it is. Only a colleague with an order sees the bill.
 3. The page makes a link with a secret code, for the contact of the order. The contract learns the other half of the code.
 4. The supplier opens the link, chooses a wallet and signs. The contract accepts only an address that is signed with the code.

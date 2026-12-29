@@ -1,6 +1,6 @@
 """Practice ledger: a local file that follows the same payment rules as the contract. No network, no money.
 
-It exists for tests and for trying the screens. Every page says so when it is in use."""
+Every page says so when it is in use."""
 
 import base64
 import hashlib

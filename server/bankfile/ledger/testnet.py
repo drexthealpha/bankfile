@@ -27,5 +27,5 @@ CIRCLE = {
     "USDC": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
     "EURC": "EURC:GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO",
 }
-# Who pays out bank money for a coin: Stellar's own test service. It moves no real money, and takes 1 to 10 at a time.
+# Stellar's own test service for payouts to a bank. It takes 1 to 10 at a time.
 BANK_SERVICE = {"USDC": "testanchor.stellar.org"}

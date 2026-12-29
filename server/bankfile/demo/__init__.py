@@ -1,7 +1,7 @@
 """The guided demo: one person plays everybody on one page, with a fresh company each time.
 
-It is a way through the real server, not a copy of it. Only the sign-in is different: the page says who it plays. So it is
-off unless asked for, runs only on this computer, and never touches the data of a real company."""
+It uses the real server, but the page says who it plays. So it is off unless asked for, runs only on this computer, and
+never touches the data of a real company."""
 
 import json
 import os
@@ -143,6 +143,15 @@ def add_demo(app, service, start_session, pages):
     def let_in():
         return _refused(ledger.try_let_in, bytes.fromhex(service.suppliers.get(SUPPLIER)["payee_hash"]))
 
+    def lend():
+        """The lender holds only the code of the bill. Any contract can ask this too."""
+        key = _first_payment()[1].keys[0]
+        paid = ask_ledger(ledger.paid, key)
+        if not paid.count:
+            raise Problem("The contract does not know this bill.")
+        text = f"The contract answers for code {key.hex()[:16]}: paid, {paid.total / 100:.2f}. So the lender keeps its money"
+        return {"refusal": {"text": text}, "tx": ""}
+
     def approve_twice():
         try:
             service.signing.begin(person("ben"), "approve", str(int(request.get_json()["batch"])))
@@ -158,6 +167,7 @@ def add_demo(app, service, start_session, pages):
         "pay-again": pay_again,
         "change-amount": change_amount,
         "let-in": let_in,
+        "lend": lend,
         "approve-twice": approve_twice,
     }
 

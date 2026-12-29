@@ -1,4 +1,4 @@
-"""The payment core. Each part of the work is in its own file and gets what it needs; `Service` puts them together.
+"""The payment core. Each part is in its own file; `Service` puts them together.
 
 Two rules hold everywhere. A line is written down before anything is sent. What was paid is read from the ledger,
 never from our own records."""

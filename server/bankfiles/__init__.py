@@ -7,7 +7,7 @@ To add a reader, write a module here with two functions and add its name to READ
     recognises(data: bytes, filename: str) -> bool
     read(data: bytes, filename: str, currency: str) -> PaymentFile      # raises BadFile to refuse the whole file
 
-A reader reports what the file says. It does not decide about duplicates, suppliers or approval; whoever pays does.
+A reader reports what the file says and decides nothing.
 """
 
 import importlib

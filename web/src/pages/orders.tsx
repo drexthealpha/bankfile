@@ -1,4 +1,4 @@
-// The one check for an account that nobody here has paid before. Who ordered says so first, from what he wrote down when
+// The one check for an account that nobody here has paid before. Who ordered says so first, from what he noted when
 // he ordered, and the supplier's private link goes to the contact of that order.
 import { CircleHelpIcon, CopyIcon, LinkIcon, ListPlusIcon, MailIcon, NotebookPenIcon, SendIcon, TruckIcon } from "lucide-react"
 import { useEffect, useState } from "react"
@@ -23,7 +23,7 @@ export const linkFor = (token: string, code: string) =>
   `${location.href.split("#")[0]}#/supplier/${token}.${code}${window.bankfileAsk ? "" : `?server=${server}`}`
 
 const words = (name = "") => plain(name).toLowerCase()
-/** Rows of name, contact and amount, or by heading. */
+/** Rows of name, contact and amount, or by heading, then also with the bank account. */
 const readRows = (text: string) => {
   const rows = text
       .split("\n")
@@ -33,6 +33,7 @@ const readRows = (text: string) => {
         return [...(by + row).matchAll(RegExp(`${by}\\s*(?:"([^"]*)"|([^${by}]*))`, "g"))].map((m) => plain(m[1] ?? m[2]))
       }),
     at = [/supplier|vendor|name/i, /mail|phone/i, /amount|total/i].map((head) => rows[0].findIndex((c) => head.test(c))),
+    bank = rows[0].findIndex((c) => /iban|bank acc/i.test(c)),
     named = !at.includes(-1) && !rows[0].join().includes("@")
   return rows.slice(+named).map((all) => {
     const cells = named ? at.map((i) => all[i]) : all.filter(Boolean),
@@ -42,11 +43,11 @@ const readRows = (text: string) => {
       supplier = cells.find((c) => c !== contact && c !== sum)
     if (!supplier || !contact || !/^\d+(\.\d\d?)?$/.test(amount))
       throw new Error(`This row needs a name, a contact and an amount: ${all.join(" ")}`)
-    return { supplier, contact, amount }
+    return { supplier, contact, amount, account: named ? (all[bank] ?? "") : "" }
   })
 }
 
-function Several({ mine, write, done }: { mine: Json[]; write: (order: Json) => Promise<unknown>; done: () => Promise<unknown> }) {
+function Several({ mine, write, done }: Write & { mine: Json[] }) {
   const [text, set] = useState("")
   return (
     <Task
@@ -93,7 +94,7 @@ function Several({ mine, write, done }: { mine: Json[]; write: (order: Json) => 
 function Send({ order, link = "", again }: { order: Json; link?: string; again: () => Promise<unknown> }) {
   const [copied, copy] = useState(false),
     mail = order.contact.includes("@")
-  const text = `You sent us a bill. Open this link to say where we pay you: ${link}`
+  const text = `Open this link to say where we pay you: ${link}`
   return (
     <Task
       icon={SendIcon}
@@ -259,15 +260,9 @@ function LinksToSend({ links, data, send, done }: Work & { links: Record<string,
   )
 }
 
-function WriteDown({
-  currency,
-  write,
-  done,
-}: {
-  currency: string
-  write: (order: Json) => Promise<unknown>
-  done: () => Promise<unknown>
-}) {
+type Write = { write: (order: Json) => Promise<unknown>; done: () => Promise<unknown> }
+
+function WriteDown({ currency, write, done }: Write & { currency: string }) {
   return (
     <Task
       icon={NotebookPenIcon}
@@ -281,6 +276,11 @@ function WriteDown({
           { name: "supplier", label: "Supplier" },
           { name: "amount", label: `Highest amount, in ${currency}`, mode: "decimal" },
           { name: "contact", label: "Their e-mail address or telephone number", hint: "The one you used when you ordered." },
+          {
+            name: "account",
+            label: "Their bank account, if you know it",
+            hint: "Then their private link is ready at once.",
+          },
         ]}
         send={async (said) => {
           await write(said)
@@ -300,7 +300,7 @@ const Written = ({ orders }: { orders: Json[] }) => (
         money(o.cents),
         o.contact,
         <>
-          {day(o.at)} {o.account && <Badge variant="secondary">Matched to a bill</Badge>}
+          {day(o.at)} {o.account && <Badge variant="secondary">Link made</Badge>}
         </>,
       ])}
     />
@@ -328,7 +328,9 @@ export function Orders(props: Props) {
   }
   const write = async (said: Json) => {
     const order = { ...said, supplier: plain(said.supplier), contact: plain(said.contact) }
-    await api("orders", { ...order, signature: await signOrder(me.name, order) })
+    const signature = await signOrder(me.name, order),
+      { id, account } = await api("orders", { ...order, signature })
+    if (account) await send({ ...order, id, signature }, account)
   }
   const work = { data, currency, send, done }
   return (

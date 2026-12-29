@@ -123,7 +123,7 @@ export class SupplierWallet {
 }
 
 // ---- From the wallet to the supplier's bank account ----
-// A service takes the coins and pays bank money. It speaks Stellar's own standards (SEP-1, SEP-45, SEP-24), so any service
+// A service takes the coins and pays bank money. It speaks SEP-1, SEP-45 and SEP-24, so any service
 // that does can stand here. The bank details are typed on the service's page: they never reach this page or the company.
 
 async function ask(url, options) {
@@ -139,7 +139,7 @@ const post = (body, token) => ({
   body: JSON.stringify(body),
 })
 
-// The service sends a plain list of entries. The library reads such a list only inside a call, so an empty call goes before it.
+// The library reads a plain list of entries only inside a call, so an empty call goes before it.
 const CALL = "\0\0\0\x02\0\0\0\0"
 const read = (list) => [...xdr.InvokeHostFunctionOp.fromXdr(btoa(CALL + atob(list)), "base64").auth]
 const write = (list) => btoa(String.fromCharCode(0, 0, 0, list.length) + list.map(atob).join(""))

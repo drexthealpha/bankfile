@@ -22,7 +22,7 @@ from helpers import pain  # noqa: E402
 
 PORT = 4387
 SITE = f"http://localhost:{PORT}"
-CHEATS = ("Pay an invoice again", "Change an amount", "Let a thief in", "Approve twice")
+CHEATS = ("Pay an invoice again", "Change an amount", "Let a thief in", "Borrow on a paid bill", "Approve twice")
 PAGES = {
     "ana": ("home", "file/1", "file/2", "orders", "suppliers", "statements", "people", "log"),
     "ben": ("approve", "home", "file/1", "orders", "suppliers", "people"),
@@ -34,7 +34,7 @@ LABELS = {"Ready", "On hold", "Refused", "Waits for approval", "Being paid", "Pa
 LABELS |= {
     "Can sign",
     "Cannot sign yet",
-    "Matched to a bill",
+    "Link made",
     "Can be paid",
     "Waiting for their reply",
     "No order confirmed",
@@ -93,7 +93,7 @@ def demo(page):
             sign.click()
             sign.wait_for(state="detached")
         settle(page)
-    page.locator("text=/Refused: no money/").nth(3).wait_for()
+    page.locator("text=/Refused: no money/").nth(4).wait_for()
     return presses
 
 
@@ -154,6 +154,14 @@ def known_suppliers(page):
         for field, text in (("supplier", name), ("amount", "500.00"), ("contact", f"{name.split()[0]}@quick.example")):
             page.locator(f"[name={field}]").fill(text)
         press("Save the order")
+
+    # An order with the bank account: the private link is there before any bill.
+    go("Dora", "orders")
+    page.locator("[name=account]").fill("se45 5000 0000 0583 9825 7466")
+    order("Nordic AB")
+    card = page.locator("[data-slot=card]").filter(has_text="Send this to Nordic@quick.example")
+    assert "#/supplier/" in card.locator("#link").inner_text()
+    print("an order with the bank account had its private link at once")
 
     # A hacked server hides that an order was written after the bill came. Dora's own page saw both, and refuses.
     go("Dora", "orders")

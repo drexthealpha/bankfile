@@ -1,4 +1,4 @@
-// One file: what became of each line, and what the clerk or an approver can do about a line that is held.
+// One file: what became of each line, and what can be done about one that is held.
 import {
   Columns3Icon,
   DownloadIcon,

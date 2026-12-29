@@ -1,7 +1,7 @@
 """Who ordered what. The one check for an account that this company has not paid before.
 
-A colleague writes down an order and its contact. When a bill asks for money to an unknown account, a private link goes to
-that contact, never to one that came with the bill. Only who has it can say where to pay (contract: vouch and link_payee)."""
+The private link goes to the contact of the order, never to one that came with a bill. Only who has it can say where to
+pay (contract: vouch and link_payee)."""
 
 import re
 from difflib import SequenceMatcher
@@ -23,7 +23,7 @@ def contact_of(text):
 
 
 def alike(one, other):
-    """Whether two names may be of one company, such as "Steel Ltd" and "Stee1 Limited"."""
+    """Whether two names may be of one company, such as "Steel" and "Stee1 Ltd"."""
     a, b = ("".join(c for c in name.lower() if c.isalnum()) for name in (one, other))
     return SequenceMatcher(None, a, b).ratio() > 0.6 or a[:4] == b[:4]
 
@@ -48,6 +48,13 @@ class Orders(Part):
         self.store.note(user["name"], f"added an order from {supplier}, up to {rules.money(cents)}")
         return order
 
+    def expect_account(self, order_id, account):
+        """The supplier's account, known when ordering: its link can go out before the first bill. "" when it needs none."""
+        order, account = self._order(order_id), rules.normal_account(account)
+        if not account or self.suppliers.of_account(account, order["supplier"])["state"] != "new":
+            return ""
+        return "" if self.known(order, account) or self.written_later(order, account) else account
+
     def _order(self, order_id):
         order = self.store.one("SELECT * FROM orders WHERE id=?", order_id)
         if not order:
@@ -64,8 +71,7 @@ class Orders(Part):
         return [s for s in found if not self.suppliers.is_asked(s["id"])]
 
     def written_later(self, order, account):
-        """An order that was written down after the bill came may be the thief's story, told by a colleague in a hurry, so it
-        opens no account. An older bill of the same name counts too: the thief may send a second one from elsewhere."""
+        """An order that was written down after the bill came may be the thief's story, so it opens no account. An older bill of the same name counts too: the thief may send a second one from elsewhere."""
         before = self.store.all(
             "SELECT DISTINCT s.id, s.state, l.name FROM lines l JOIN suppliers s ON s.id=l.supplier_id WHERE l.file_id<=?",
             order["last_file"],
@@ -88,8 +94,8 @@ class Orders(Part):
         return order
 
     def new_supplier(self, user, order_id, account):
-        """A usable order from somebody whom the company does not pay yet. A supplier it pays already keeps one identity, so
-        the contract knows the invoices of all accounts of that supplier."""
+        """A usable order from somebody whom the company does not pay yet. A supplier it pays already keeps one identity for
+        all accounts."""
         order = self.usable(user, order_id, account)
         if self.known(order, account):
             raise Problem(

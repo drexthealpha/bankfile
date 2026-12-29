@@ -14,13 +14,15 @@ The guided demo opens on Stellar's test network and plays itself. No network? `.
 
 ## Who it is for
 
-Companies that pay suppliers from a list and want digital dollars or euros. They upload the usual file (pain.001, CSV, Excel). `BANKFILE_ASSET=USDC` or `EURC` uses Circle's coins.
+Whoever pays the suppliers of a company, from a list. New Haven's schools sent [$5.9 million](https://www.justice.gov/usao-ct/pr/asset-forfeiture-actions-result-more-228-million-returned-victims-2-business-email) to a thief who changed the bus company's bank details. Such e-mail fraud cost [almost $3.05 billion](https://cyberscoop.com/fbi-internet-crime-complaint-center-annual-cybercrime-report/) in 2025.
 
-Open orders come as one file (CSV). Approvers and suppliers install nothing: a fingerprint, face or screen lock signs. Suppliers send USDC to their bank through Stellar's test service (10 at most).
+They upload the usual file (pain.001, CSV, Excel) and pay in digital dollars or euros (`BANKFILE_ASSET=USDC` or `EURC`: Circle's coins).
+
+Open orders come as one file (CSV). With the bank account in it, a new supplier's private link is ready before the first bill. Approvers and suppliers install nothing: a fingerprint, face or screen lock signs.
 
 ## How it stops both
 
-**Paid twice.** The contract remembers every invoice of every supplier, not the file. Remade files and joined invoices cannot get one paid again unless another person agrees. Our server keeps a supplier's accounts together, and holds a known number when name or amount is close.
+**Paid twice.** The contract remembers every invoice of every supplier, not the file. Remade files and joined invoices cannot get one paid again unless another person agrees.
 
 **Paid to a thief.** An account never paid before? Who ordered names the order, which must be older than the bill. Its contact gets a private link; only that link says where to pay.
 
@@ -28,7 +30,7 @@ Open orders come as one file (CSV). Approvers and suppliers install nothing: a f
 
 ## What is new on Stellar
 
-**Every customer's invoice has its own address on the contract,** new on Stellar since November. **Every payment to a supplier carries its bill's number,** a code that only the supplier's own page explains.
+**Every customer's invoice has its own address on the contract,** new on Stellar since November. **Every payment to a supplier carries its bill's number.**
 
 Of 1008 projects in the [Stellar Ecosystem DB](https://github.com/lumenloop/stellar-ecosystem-db), 17 name invoices or suppliers. None names duplicates. Other contracts can [ask ours](contract/client/README.md): a lender [lent](https://stellar.expert/explorer/testnet/tx/0a9a12b0bcc77ecb459c35ce7a6cc1bc923d29c9e350e6b9e7357d988a3bf413) on an unpaid code, and [could not](https://stellar.expert/explorer/testnet/tx/c67487db356154fe8bd5bbb762f464bd45bfca9e1e4c20fb3a40638e72a1d21e) on a paid one.
 
@@ -36,7 +38,7 @@ Of 1008 projects in the [Stellar Ecosystem DB](https://github.com/lumenloop/stel
 |---|---|---|
 | [Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/overview) | says nothing about it | [asks for a code sent by phone and a birth date](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/making-your-wallet-sdp-ready) |
 | [Smart Treasury](https://smarttreasury.io/docs) on Stellar | keeps the invoice number as a private note | pays only addresses on the company's own list |
-| [Trustpair](https://trustpair.com/?p=2756) | detects duplicates | checks who owns the bank account |
+| [Trustpair](https://trustpair.com/?p=2756) | detects duplicates | checks who owns the bank account, for 600+ companies |
 
 ## Check it
 
@@ -49,7 +51,7 @@ Of 1008 projects in the [Stellar Ecosystem DB](https://github.com/lumenloop/stel
 | A paid invoice ends at the supplier's bank | `python tests/passkey/run.py CHROME DIR bank` ([more](docs/how-it-works.md#from-coins-to-cash-or-a-bank)) |
 | Fingerprints approve, a lost one is replaced, a thief's page gets none | `python tests/passkey/approvers.py` ([paid](https://stellar.expert/explorer/testnet/tx/a5a4dd8b5387b970e506aa40618c293361a414a03f82a06e702438dc720313fc), [paid after](https://stellar.expert/explorer/testnet/tx/7f63226e07e803f79832cff2ed55e6feebcb3f70f02003ec32b713f8f467b35c)) |
 | These links match this code | `python3 docs/check_claims.py --ledger` |
-| 372 server tests, 87 contract tests | `./start.sh test`, and `cd contract && cargo test` |
+| 376 server tests, 87 contract tests | `./start.sh test`, and `cd contract && cargo test` |
 | 82 attacks fail in practice mode, 27 also on the test network | [tests/attack](tests/attack/README.md) |
 | Two real accounting systems close their invoices | [tests/accounting](tests/accounting/README.md) |
 
@@ -60,9 +62,9 @@ Contract code: `44e9adc5669fc61129662ae7862084a502399b6551db25096b55fa3ede103101
 - Runs on Stellar's test network. [No outside audit](SECURITY.md).
 - One approver alone: up to 1000.00 in 24 hours.
 - A new supplier's bill with no older order must be [paid at your bank](docs/how-it-works.md#what-it-cannot-do).
-- Amounts and addresses are public, names and invoices are not. Salaries are refused.
+- Amounts and addresses are public, names and invoices are not.
 - Fingerprint wallet: tested with Chrome's test device.
-- Dollars and euros are [two accounts](server/README.md). Reads pain.001 versions 03 to 12.
+- Reads pain.001 versions 03 to 12.
 
 ## More
 

@@ -116,7 +116,7 @@ export default function Demo({ about }: { about: Json }) {
   useEffect(() => {
     if (at) now.current?.scrollIntoView({ block: "center", behavior: "smooth" })
   }, [at])
-  // Presses the button of the step for who only wants to watch, and stops at the cheats or when something did not work.
+  // For who only wants to watch. Stops at the cheats or when something did not work.
   useEffect(() => {
     if (!alone) return
     offer(false)
@@ -336,67 +336,55 @@ export default function Demo({ about }: { about: Json }) {
         }),
     },
   ]
-  const tries: { id: string; title: string; text: string; icon: LucideIcon; button: (label: string) => ReactNode }[] = [
-    { id: "pay-again", title: "Pay an invoice again", text: "The server sends the paid bill of 1250.00 once more.", icon: CopyIcon },
-    {
-      id: "change-amount",
-      title: "Change an amount",
-      text: "Two people approved 1250.00. The server asks to pay 12500.00.",
-      icon: SquarePenIcon,
-    },
-    {
-      id: "let-in",
-      title: "Let a thief in",
-      text: "The server says that Steel Ltd is now paid at the server's own account.",
-      icon: ShieldXIcon,
-    },
-  ].map((t) => ({
-    ...t,
-    button: (label) => (
-      <Do
-        size="sm"
-        variant="outline"
-        icon={t.icon}
-        busy="Asking the contract"
-        act={async () => {
-          const said = await act(t.id)
-          change({ tries: { ...memory.tries, [t.id]: said } })
-        }}
-      >
-        {label}
-      </Do>
-    ),
-  }))
+  const cheats: [string, string, string, LucideIcon][] = [
+    ["pay-again", "Pay an invoice again", "The server sends the paid bill of 1250.00 once more.", CopyIcon],
+    ["change-amount", "Change an amount", "Two people approved 1250.00. The server asks to pay 12500.00.", SquarePenIcon],
+    ["let-in", "Let a thief in", "The server says that Steel Ltd is now paid at the server's own account.", ShieldXIcon],
+    [
+      "lend",
+      "Borrow on a paid bill",
+      "Steel Ltd shows a lender the paid bill as if it were open. The lender asks the contract.",
+      HandCoinsIcon,
+    ],
+    ["approve-twice", "Approve twice", "1320.00 needs two people. Ben approves it, and then once more in Carla's place.", StampIcon],
+  ]
   const again = async () => {
     const said = await act("approve-twice", { batch: second.id })
     await refresh()
     change({ tries: { ...memory.tries, "approve-twice": said } })
   }
-  tries.push({
-    id: "approve-twice",
-    title: "Approve twice",
-    text: "1320.00 needs two people. Ben approves it, and then once more in Carla's place.",
-    icon: StampIcon,
-    button: (label) =>
-      second?.approved_by.includes("ben") ? (
-        <Do size="sm" variant="outline" icon={StampIcon} act={startAgain}>
-          {label}
-        </Do>
-      ) : (
-        <Sign
-          me={memory.me.ben}
-          as="ben"
-          size="sm"
-          variant="outline"
-          purpose="approve"
-          subject={second?.id}
-          icon={StampIcon}
-          title="Ben: approve this payment?"
-          label={label}
-          done={again}
-        />
-      ),
-  })
+  const press = (id: string, label: string, Icon: LucideIcon) =>
+    id !== "approve-twice" || second?.approved_by.includes("ben") ? (
+      <Do
+        size="sm"
+        variant="outline"
+        icon={Icon}
+        busy="Asking the contract"
+        act={
+          id === "approve-twice"
+            ? startAgain
+            : async () => {
+                const said = await act(id)
+                change({ tries: { ...memory.tries, [id]: said } })
+              }
+        }
+      >
+        {label}
+      </Do>
+    ) : (
+      <Sign
+        me={memory.me.ben}
+        as="ben"
+        size="sm"
+        variant="outline"
+        purpose="approve"
+        subject={second?.id}
+        icon={Icon}
+        title="Ben: approve this payment?"
+        label={label}
+        done={again}
+      />
+    )
 
   const file = state.files.at(-1)
   return (
@@ -502,10 +490,10 @@ export default function Demo({ about }: { about: Json }) {
         <div ref={now} className="space-y-4">
           <Title icon={ShieldXIcon}>Now cheat, as if this server were hacked</Title>
           <div className="grid gap-4 md:grid-cols-2">
-            {tries.map((t) => {
-              const said = memory.tries[t.id]
+            {cheats.map(([id, title, text, icon]) => {
+              const said = memory.tries[id]
               return (
-                <Task key={t.id} icon={t.icon} title={t.title} text={t.text} action={t.button(t.title)}>
+                <Task key={id} icon={icon} title={title} text={text} action={press(id, title, icon)}>
                   {said && (
                     <Notice kind="good" title="Refused: no money moved">
                       {said.refusal.text[0].toUpperCase() + said.refusal.text.slice(1).replace(/\.$/, "")}.{" "}

@@ -36,8 +36,11 @@ def add_suppliers(app, service, needs, pages):
     @app.post("/api/orders")
     @needs()
     def note_order():
-        said = [str(request.get_json().get(name, "")) for name in ("supplier", "amount", "contact", "signature")]
-        return {"id": service.orders.note(g.user, *said)}
+        *said, account = (
+            str(request.get_json().get(k) or "") for k in ("supplier", "amount", "contact", "signature", "account")
+        )
+        order = service.orders.note(g.user, *said)
+        return {"id": order, "account": service.orders.expect_account(order, account)}
 
     @app.post("/api/orders/<int:order_id>/link")
     @needs()

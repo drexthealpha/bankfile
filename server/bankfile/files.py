@@ -103,7 +103,7 @@ class Files(Part):
 
     def confirm_columns(self, who, file_id, columns, header_row, answers):
         """The clerk says what the columns mean. Kept for later files with the same header row.
-        Raises table.NeedsMapping, with what is still open, when an answer is missing."""
+        Raises table.NeedsMapping when an answer is missing."""
         file = self.store.one("SELECT * FROM files WHERE id=? AND state='columns'", file_id)
         if not file:
             raise Problem("This file does not wait for its columns.")
