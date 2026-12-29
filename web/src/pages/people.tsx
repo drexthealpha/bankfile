@@ -119,19 +119,19 @@ export function People(props: Props) {
                 ))}
                 <Task
                   icon={UsersIcon}
-                  title="Who takes part"
+                  title="Who works in BankFile"
                   text="Approvers sign with their wallet and with this page. Colleagues say from whom they ordered."
                 >
                   <Rows
-                    heads={["Name", "Work", "Signs with", ""]}
+                    heads={["Name", "Work", "Wallet", ""]}
                     rows={[
                       ...data.users.map((u: Json) => [
                         <b className="font-medium">{u.name}</b>,
                         u.role,
-                        own(u) ? <Address>{own(u)}</Address> : "not signed in yet",
+                        own(u) ? <Address>{own(u)}</Address> : "Not signed in yet",
                         counted(u) ? (
                           <>
-                            <Badge>Takes part</Badge>{" "}
+                            <Badge>Can sign</Badge>{" "}
                             {may && u.name !== me.name && (approvers > 2 || !u.address) && (
                               <Sign
                                 me={me}
@@ -158,7 +158,7 @@ export function People(props: Props) {
                             done={done}
                           />
                         ) : (
-                          <Badge variant="outline">Not let in yet</Badge>
+                          <Badge variant="outline">Cannot sign yet</Badge>
                         ),
                       ]),
                       ...gone.map((c: Json) => [

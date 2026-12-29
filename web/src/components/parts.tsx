@@ -213,7 +213,7 @@ export function Ask({
 const amber = "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
 const states: Record<string, [string, LucideIcon, React.ComponentProps<typeof Badge>["variant"], string?]> = {
   ready: ["Ready", CheckCircle2Icon, "secondary"],
-  held: ["Held", HandIcon, "outline", amber],
+  held: ["On hold", HandIcon, "outline", amber],
   refused: ["Refused", XCircleIcon, "outline", "text-destructive"],
   batched: ["Waits for approval", ClockIcon, "secondary"],
   sending: ["Being paid", LoaderIcon, "secondary"],
@@ -275,7 +275,7 @@ export const Address = ({ children }: { children: string }) => (
 export function List({ lines, currency = "" }: { lines: Json[]; currency?: string }) {
   return (
     <Rows
-      heads={["Supplier", "Invoice", `Amount ${currency}`, "Paid at"]}
+      heads={["Supplier", "Invoice", `Amount ${currency}`, "Wallet to pay"]}
       rows={lines.map((l) => [
         <>
           <b className="font-medium">{l.name}</b>

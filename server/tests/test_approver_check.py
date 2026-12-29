@@ -117,6 +117,24 @@ def test_a_new_browser_finds_the_paid_spelling_on_the_ledger_when_the_server_kee
     assert [bool(line.get("looks")) for line in lines] == [True, False, False]
 
 
+@pytest.mark.parametrize("bill", ["INV-2026-0417-2", "INV 417/2"])
+def test_a_bill_sent_again_with_a_number_behind_is_found_too(service, people, bill):
+    batch = service.batches.make(
+        "ana", service.files.upload("ana", "run.xml", pain([(STEEL, "Steel", "250.00", bill)]))
+    )
+    PAGES.update(service.ledger.people())
+    payees = {
+        s["payee_hash"]: service.ledger.payee(bytes.fromhex(s["payee_hash"]))
+        for s in service.store.all("SELECT * FROM suppliers")
+    }
+    known = [{"address": address, "page": page} for address, page in service.ledger.people().items()]
+    for paid, warned in (("INV-2026-0417", True), ("INV-2026-0416", False)):
+        key = rules.payment_key(service.company.salt, service.company.id, STEEL, paid).hex()
+        chain = {"people": known, "token": TOKEN, "payees": payees, "paid": [key]}
+        answer = browser(asked(people, subject=batch), "approve", people.keys["ben"].public_key, chain=chain)["ok"]
+        assert bool(answer["lines"][0].get("looks")) is warned
+
+
 def test_a_server_that_asks_to_sign_another_list_gets_no_signature(office):
     """The list on the screen is the true one, the request belongs to a batch with a larger payment."""
     people, batch, chain, me = office

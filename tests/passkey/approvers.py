@@ -90,8 +90,8 @@ def replace(chrome, words, folder, ana, ben, eli):
     signs(eli, "people", "Somebody who left leaves", "Agree")
     for _ in range(20):
         time.sleep(10)
-        on(ben, "people", "Who takes part")
-        ben.wait_for_selector("text=Signs with")
+        on(ben, "people", "Who works in BankFile")
+        ben.wait_for_selector("text=Wallet")
         if gone := not ben.get_by_text("Somebody who left").count():
             break
     check("the lost key counts no more", gone)
@@ -133,12 +133,12 @@ def play(chrome, words, folder):
     dora.reload()
     for field, said in {"supplier": "Steel Ltd", "amount": "2000", "contact": "office@steel.example"}.items():
         dora.fill(f"#{field}", said)
-    press(dora, "Write it down")
+    press(dora, "Save the order")
     dora.wait_for_selector("text=Your orders")
     send_bill(ana, folder, "WEEK-1")
     ana.wait_for_selector("text=Nobody here has paid this account before")
     dora.reload()
-    press(dora, "This one")
+    press(dora, "Yes, this order")
     steel.goto(dora.locator("#link").inner_text())
     press(steel, "Make my wallet")
     press(steel, "Pay me here")

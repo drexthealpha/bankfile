@@ -58,7 +58,7 @@ function Several({ mine, write, done }: { mine: Json[]; write: (order: Json) => 
             set("")
           }}
         >
-          Write them all down
+          Save all orders
         </Do>
       }
     >
@@ -172,7 +172,7 @@ function Bill({ bill, data, currency, send, done }: Work & { bill: Json }) {
   const choose = (order: Json) =>
     order.known.includes(bill.id) ? (
       <Do size="sm" icon={LinkIcon} act={post(`orders/${order.id}/same`, done, { account: bill.id })}>
-        You pay them already. Pay it there
+        Yes, and pay the same wallet as before
       </Do>
     ) : (
       <Do
@@ -184,7 +184,7 @@ function Bill({ bill, data, currency, send, done }: Work & { bill: Json }) {
           await done()
         }}
       >
-        This one
+        Yes, this order
       </Do>
     )
   return (
@@ -256,12 +256,12 @@ function WriteDown({
   return (
     <Task
       icon={NotebookPenIcon}
-      title="Write an order down"
+      title="Add an order"
       text="When you order somewhere for the first time, and before the bill comes. It takes a moment, and later nobody can pass off a bill or a new account as your supplier's."
     >
       <Ask
         icon={NotebookPenIcon}
-        label="Write it down"
+        label="Save the order"
         fields={[
           { name: "supplier", label: "From whom" },
           { name: "amount", label: `For how much at most, in ${currency}`, mode: "decimal" },
@@ -279,13 +279,13 @@ function WriteDown({
 const Written = ({ orders }: { orders: Json[] }) => (
   <Task icon={TruckIcon} title="Your orders">
     <Rows
-      heads={["From", "Up to", "Contact", "Written down"]}
+      heads={["From", "Up to", "Contact", "Added on"]}
       rows={orders.map((o) => [
         o.supplier,
         money(o.cents),
         o.contact,
         <>
-          {day(o.at)} {o.account && <Badge variant="secondary">Bill came</Badge>}
+          {day(o.at)} {o.account && <Badge variant="secondary">Matched to a bill</Badge>}
         </>,
       ])}
     />

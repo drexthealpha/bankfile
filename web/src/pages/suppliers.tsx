@@ -24,7 +24,7 @@ export function Suppliers({ home, reload }: Props) {
                 <>
                   {s.name}
                   <Badge variant={s.state === "linked" ? "default" : "outline"}>
-                    {s.state === "linked" ? "Is paid" : s.state === "invited" ? "Has the link" : "Needs a link"}
+                    {s.state === "linked" ? "Can be paid" : s.state === "invited" ? "Waiting for their reply" : "No order confirmed"}
                   </Badge>
                 </>
               }
@@ -32,7 +32,7 @@ export function Suppliers({ home, reload }: Props) {
               <Facts
                 of={[
                   ["Bank account", s.accounts.join(", ")],
-                  ["Paid at", s.address ? <Address>{s.address}</Address> : "nobody said yet"],
+                  ["Wallet to pay", s.address ? <Address>{s.address}</Address> : "Not given yet"],
                   ...(s.order ? [["Ordered by", `${s.order.who}, up to ${money(s.order.cents)}`] as [string, string]] : []),
                 ]}
               />

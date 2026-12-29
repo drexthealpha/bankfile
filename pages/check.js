@@ -1,8 +1,7 @@
-// What a person of the company signs is checked here, in that person's browser, without believing the server.
+// What a person signs is checked here, in that person's browser, without believing the server.
 //
-// The server sends a list and a request to sign. This file works out every code in the request from the list the
-// person sees (the formulas are in contract/INTERFACE.md) and asks the contract itself, over the public network, where
-// each supplier is paid. If anything differs it throws, and nothing is signed.
+// The server sends a list and a request to sign. This works out every code from the list the person sees (formulas:
+// contract/INTERFACE.md) and asks the contract itself where each supplier is paid. If anything differs it throws.
 "use strict";
 (function (root, make) {
   if (typeof module === "object") module.exports = make(require("./stellar-sdk-17.5.0.min.js"));
@@ -16,11 +15,10 @@
   const UNITS_PER_CENT = 100000n;
   const EMPTY = ["", "NOTPROVIDED", "NOTSPECIFIED", "NONE", "NA", "NULL", "UNKNOWN"];
 
-  // Words that some people write before the number and others leave out.
+  // Words that some leave out.
   const IN_FRONT = "^(?:INVOICE|INV|BILL|RECHNUNG|RG|FACTURE|FACTURA|FATTURA|FATURA|FACTUUR|FAKTUUR|FAKTURA|NUMBER|NUMMER|NUM|NO|NR|REF)+";
   const BEFORE_NUMBER = new RegExp(IN_FRONT + "(?=[0-9])"), BEFORE_LETTERS = new RegExp(IN_FRONT);
 
-  // ---- bytes ----
   const text = (s) => new TextEncoder().encode(s);
   const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   const unhex = (s) => Uint8Array.from(s.match(/../g) || [], (p) => parseInt(p, 16));
@@ -36,7 +34,7 @@
   };
   const sha256 = async (bytes) => new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
 
-  // ---- the published formulas ----
+  // ---- formulas ----
   const keyedHash = async (salt, ...fields) => {
     const key = await crypto.subtle.importKey("raw", unhex(salt), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     const body = fields.map(text).flatMap((raw) => [number(raw.length, 4), raw]);
@@ -55,7 +53,8 @@
       const short = rest.find((n) => [now, now - 1].includes(+n + 2000));
       if (short) [years, rest] = [[String(+short + 2000)], rest.filter((n) => n !== short)];
     }
-    if (rest.length !== 1) return [];
+    const first = invoice.replace(/([0-9])[-/ ][0-9]$/, "$1"); // 0417-2
+    if (rest.length !== 1) return first === invoice ? [] : [sameNumber(bare(first)), ...spellings(first)];
     const [n] = rest, all = new Set();
     for (let size = n.length; size <= Math.max(6, n.length); size++) for (const year of years.length ? years : [String(now), String(now - 1)])
       for (const front of new Set(["", letters, "SINV", "PINV", "SI", "FV", "FA", "RE"]))
@@ -89,7 +88,7 @@
     return hex(row[0]);
   };
 
-  // ---- reading the request itself ----
+  // ---- the request ----
   const stop = (why) => { throw new Error(`${why} Nothing was signed.`); };
   const FUNCTIONS = {
     approve: ["approve", "root", "total", "count", "expires", "by"], cancel: ["cancel", "root", "by"],
@@ -123,7 +122,7 @@
     return found;
   };
 
-  // ---- asking the contract over the network ----
+  // ---- the network ----
   const patient = async (ask, times = 3) => {
     try { return await ask(); } catch (error) {
       if (times === 1) stop("This browser cannot reach the network, so it cannot check the list.");

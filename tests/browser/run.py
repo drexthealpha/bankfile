@@ -30,8 +30,15 @@ PAGES = {
 }
 
 # A label may only be one of these, and a page may not use a word that needs an expert.
-LABELS = {"Ready", "Held", "Refused", "Waits for approval", "Being paid", "Paid", "Not here yet", "Takes part"}
-LABELS |= {"Not let in yet", "Bill came", "Is paid", "Has the link", "Needs a link", "Ana", "Ben", "Carla"}
+LABELS = {"Ready", "On hold", "Refused", "Waits for approval", "Being paid", "Paid", "Signed in", "Not signed in yet"}
+LABELS |= {
+    "Can sign",
+    "Cannot sign yet",
+    "Matched to a bill",
+    "Can be paid",
+    "Waiting for their reply",
+    "No order confirmed",
+}
 EXPERT = re.compile(
     r"\b(worst.case|likelihood|probabilit\w+|confidence|threshold|anomal\w+|outlier|payload|endpoint|undefined|NaN|"
     r"null|exception|timeout|nonce|hash|ABI|XDR|RPC|contract id|\d+ ?%)",
@@ -104,9 +111,9 @@ def known_suppliers(page):
     page.locator("#several").fill(
         "Van Dam BV\tpay@vandam.example\t900.00\n0612345678;J. Smit;250,00\nSteel Limited\toffice@steel.example\t500.00"
     )
-    press("Write them all down")
+    press("Save all orders")
     page.locator("#several").fill("Van Dam BV\tpay@vandam.example\t900.00\nNew BV\toffice@new.example\t50.00")
-    press("Write them all down")  # the list again, one row longer
+    press("Save all orders")  # the list again, one row longer
     page.locator("text=office@new.example").first.wait_for()
     assert page.locator("text=pay@vandam.example").count() == 1, "the same order was written down twice"
     go("Ana", "home")
@@ -124,7 +131,7 @@ def known_suppliers(page):
     press("Make 2 links")
     page.locator("text=2 links to send").wait_for()
     bill = page.locator("[data-slot=card]").filter(has_text="FR1420041010050500013M02606")
-    bill.get_by_role("button", name="You pay them already").click()
+    bill.get_by_role("button", name="Yes, and pay the same wallet as before").click()
     page.wait_for_timeout(150)
     settle(page)
     go("Ana", "suppliers")
@@ -133,7 +140,7 @@ def known_suppliers(page):
     def order(name):
         for field, text in (("supplier", name), ("amount", "500.00"), ("contact", f"{name.split()[0]}@quick.example")):
             page.locator(f"[name={field}]").fill(text)
-        press("Write it down")
+        press("Save the order")
 
     # A hacked server hides that an order was written after the bill came. Dora's own page saw both, and refuses.
     go("Dora", "orders")
@@ -159,7 +166,7 @@ def known_suppliers(page):
     page.reload()
     settle(page)
     bill = page.locator("[data-slot=card]").filter(has_text="AT611904300234573201")
-    bill.locator("tr").filter(has_text="Quick BV").get_by_role("button", name="This one").click()
+    bill.locator("tr").filter(has_text="Quick BV").get_by_role("button", name="Yes, this order").click()
     page.locator("text=This page showed you the bill before you wrote this order down").wait_for(timeout=5_000)
     page.unroute("**/api/orders")
     print("the page refused an order that was written after the bill, although the server hid it")
@@ -182,7 +189,7 @@ def orders(page):
     go("Dora", "orders", page)
     for field, text in (("supplier", "Oak BV"), ("amount", "1.500,00"), ("contact", "oak@oak.example")):
         page.locator(f"[name={field}]").fill(text)
-    page.get_by_role("button", name="Write it down").click()
+    page.get_by_role("button", name="Save the order").click()
     page.locator("tr", has_text="oak@oak.example").filter(has_text="1500.00").wait_for(timeout=5_000)
     real, false, other = "DE77100100100123456789", "LT576010100123456789", "NL39RABO0300065264"
     bills = [(real, "Oak BV", "50.00", "O-1"), (false, "Oak BV", "60.00", "O-2"), (other, "Steel Ltd", "70.00", "S-70")]
@@ -196,8 +203,10 @@ def orders(page):
     card(real).wait_for(timeout=25_000)  # it shows by itself
     assert not page.locator("text=/Make \\d links/").count(), "one order cannot be for two bills"
     assert not page.locator("text=does not count").count()
-    card(other).get_by_role("button", name="You pay them already").wait_for()  # its order was used before
-    card(real).locator("tr").filter(has_text="Oak BV").get_by_role("button", name="This one").click()
+    card(other).get_by_role(
+        "button", name="Yes, and pay the same wallet as before"
+    ).wait_for()  # its order was used before
+    card(real).locator("tr").filter(has_text="Oak BV").get_by_role("button", name="Yes, this order").click()
     link = page.locator("#link").filter(has_text="#/supplier/").first
     page.locator("text=Send this to oak@oak.example").wait_for()
     first = link.inner_text()

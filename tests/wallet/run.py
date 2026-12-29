@@ -65,7 +65,7 @@ def sign_in(page, name, word):
     page.fill("#name", name)
     page.fill("#password", word)
     press(page, "Sign in")
-    page.wait_for_selector("text=Who takes part")
+    page.wait_for_selector("text=Who works in BankFile")
 
 
 def play(people, clerk, dora, words, folder):
@@ -89,7 +89,7 @@ def play(people, clerk, dora, words, folder):
     dora.reload()
     for field, said in {"supplier": "Steel Ltd", "amount": "2000", "contact": "office@steel.example"}.items():
         dora.fill(f"#{field}", said)
-    press(dora, "Write it down")
+    press(dora, "Save the order")
     dora.wait_for_selector("text=Your orders")
     file = Path(folder) / "week.xml"
     file.write_bytes(pain([(STEEL, "Steel Ltd", "1250.00", "INV-2026-0417")]))
@@ -98,7 +98,7 @@ def play(people, clerk, dora, words, folder):
     clerk.set_input_files("[name=file]", file)
     clerk.wait_for_selector("text=Nobody here has paid this account before")
     dora.reload()
-    press(dora, "This one")
+    press(dora, "Yes, this order")
     link = dora.locator("#link").inner_text(timeout=120_000)
     check("Dora said which order the bill is for", "#/supplier/" in link)
 

@@ -131,7 +131,7 @@ function OpenAccount({ home, about, reload }: Omit<Props, "at">) {
       <MyKeys {...{ home, about, reload }} />
       <Task
         icon={UserCheckIcon}
-        title="Who takes part"
+        title="Who works in BankFile"
         text="Everybody signs in once, each in an own browser. Who joins later needs the word of two approvers."
         action={
           home.me.role === "approver" &&
@@ -147,7 +147,7 @@ function OpenAccount({ home, about, reload }: Omit<Props, "at">) {
           rows={home.people.map((p: Json) => [
             p.name,
             p.role,
-            <Badge variant={p.page ? "default" : "outline"}>{p.page ? "Ready" : "Not here yet"}</Badge>,
+            <Badge variant={p.page ? "default" : "outline"}>{p.page ? "Signed in" : "Not signed in yet"}</Badge>,
           ])}
         />
       </Task>
