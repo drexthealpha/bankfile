@@ -55,8 +55,7 @@ class Releasing(Part):
         self.judging.check_lines(line["file_id"])
 
     def clear_doubt(self, user, line_id, reason):
-        """An approver says why a line that looks like an earlier payment is another one. When the number itself looks like
-        a paid one, two approvers must say so."""
+        """An approver says why a line is no repeat. When the number itself looks like a paid one, two must say so."""
         line, reason = self.held(line_id, "doubt"), " ".join(reason.split())[:200]
         if user["role"] != "approver":
             raise Problem("Only an approver can release this line.")
@@ -88,8 +87,7 @@ class Releasing(Part):
         self.judging.check_lines(line["file_id"])
 
     def paid_at_bank(self, who, line_id):
-        """An approver says so of a new supplier's bill. An order that is written down now counts for that supplier's next
-        bill, and this one is not paid again."""
+        """An approver says so of a new supplier's bill. It is not paid again, and its order counts for the next one."""
         self.held(line_id, "supplier")
         self.reject(who, line_id, "bank")
 

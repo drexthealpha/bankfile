@@ -1,6 +1,6 @@
-"""What the pages ask, one module for each part of the work. Each has a function that adds its answers to the web server.
+"""What the pages ask, one module for each part of the work.
 
-`needs` is the check that an answer asks for: a signed-in person, with one of the named roles."""
+`needs`: only a signed-in person with one of these roles."""
 
 import base64
 import binascii

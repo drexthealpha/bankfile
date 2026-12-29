@@ -41,6 +41,7 @@ type Memory = {
   order?: Json
   token?: string
   code?: string
+  steel?: string
 }
 const SLOT = "bankfile-demo"
 
@@ -103,20 +104,15 @@ export default function Demo({ about }: { about: Json }) {
     await api("demo/again", {})
     for (;;) {
       await new Promise((next) => setTimeout(next, 500))
-      if (
-        await api("about").then(
-          (now) => now.id !== about.id,
-          () => false,
-        )
-      )
-        return location.reload()
+      const now = await api("about").catch(() => about)
+      if (now.id !== about.id) return location.reload()
     }
   }
   const at = memory.done.length
   useEffect(() => {
     if (at) now.current?.scrollIntoView({ block: "center", behavior: "smooth" })
   }, [at])
-  // For who only wants to watch. Stops at the cheats or when something did not work.
+  // Only watch: stops at the cheats, or when something did not work.
   useEffect(() => {
     if (!alone) return
     offer(false)
@@ -134,7 +130,6 @@ export default function Demo({ about }: { about: Json }) {
     change({ ...more, done: [...memory.done, { text, links }] })
   }
   if (!state || state.failed) return <Waiting data={state} />
-  // This company was made in another browser, and its keys are there.
   if (state.begun && !kept("ben").own)
     return (
       <Task
@@ -192,9 +187,11 @@ export default function Demo({ about }: { about: Json }) {
     const info = await api(`supplier/${memory.token}`),
       secret = newSecret()
     const hash = await sayWhere(memory.token!, info, memory.code!, publicOf(secret), secret)
-    await done("Steel Ltd opened its link and signed. Nobody else can say where it is paid, not even this server.", [
-      ["The transaction", hash],
-    ])
+    await done(
+      "Steel Ltd opened its link and signed. Nobody else can say where it is paid, not even this server.",
+      [["The transaction", hash]],
+      { steel: secret },
+    )
   }
   // A browser asks for a finger only right after a press, so making the wallet and signing are two.
   const touched = async () => {
@@ -349,7 +346,19 @@ export default function Demo({ about }: { about: Json }) {
     ["pay-again", "Pay an invoice again", "The server sends the paid bill of 1250.00 once more.", CopyIcon],
     ["change-amount", "Change an amount", "Two people approved 1250.00. The server asks to pay 12500.00.", SquarePenIcon],
     ["let-in", "Let a thief in", "The server says that Steel Ltd is now paid at the server's own account.", ShieldXIcon],
-    ["lend", "Borrow on a paid bill", "Steel Ltd signs the paid bill over to a lender, to get money for it a second time.", HandCoinsIcon],
+    memory.steel
+      ? [
+          "lend-twice",
+          "Borrow twice on one bill",
+          "Ben approves 100.00. Steel Ltd borrows it from one lender, and then from another.",
+          HandCoinsIcon,
+        ]
+      : [
+          "lend",
+          "Borrow on a paid bill",
+          "Steel Ltd signs the paid bill over to a lender, to get money for it a second time.",
+          HandCoinsIcon,
+        ],
     ["approve-twice", "Approve twice", "1320.00 needs two people. Ben approves it, and then once more in Carla's place.", StampIcon],
   ]
   // What a thief's page gets: the real request, signed by Carla's wallet and by a key that the thief made.
@@ -364,7 +373,13 @@ export default function Demo({ about }: { about: Json }) {
     }
   }
   const cheat = async (id: string) => {
-    const said = await act(id, id === "other-page" ? await phished() : { batch: second?.id })
+    let said = await act(id, id === "other-page" ? await phished() : id === "lend-twice" ? {} : { batch: second?.id })
+    while (said.sign) {
+      const signed: Json = {}
+      for (const key of [kept("ben").page!, kept("ben").own!, memory.steel!])
+        if (said.sign[publicOf(key)]) signed[publicOf(key)] = await signBytes(key, said.sign[publicOf(key)])
+      said = await act(id, { signed })
+    }
     await refresh()
     change({ tries: { ...memory.tries, [id]: said } })
   }

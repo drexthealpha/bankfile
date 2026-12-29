@@ -14,12 +14,19 @@ from ..ledger.testnet import PASSPHRASE
 class DemoLedger(SorobanLedger):
     """The real ledger with the demo's tricks."""
 
-    def try_lend(self, root, line, batch):
-        """A supplier signs a paid bill over to a lender."""
+    def _arguments(self, action, signers, a):
+        return ("assign", a["words"]) if action == "assign" else super()._arguments(action, signers, a)
+
+    def sign_over(self, root, line, batch, lender):
+        """For the supplier to sign."""
         root, lines = self._pay_arguments(root, [line], batch)
-        bill, lender = lines.vec.sc_vec[0], scval.to_address(self._key("sender").public_key)
-        seen = self._simulate("will_pay", [root, bill]).transaction_data
-        return self._try("assign", [root, bill, lender], X.SorobanTransactionData.from_xdr(seen))
+        return self.draft("assign", [line.address], words=[root, lines.vec.sc_vec[0], scval.to_address(lender)])
+
+    def try_lend(self, root, line, batch):
+        root, lines = self._pay_arguments(root, [line], batch)
+        words = [root, lines.vec.sc_vec[0]]
+        seen = X.SorobanTransactionData.from_xdr(self._simulate("will_pay", words).transaction_data)
+        return self._try("assign", [*words, scval.to_address(self._key("sender").public_key)], seen)
 
     def try_other_page(self, operation, page, key, signature):
         """An approval with the wallet's own signature and that of a thief's page, `key`, in place of our page's."""
@@ -58,7 +65,7 @@ class DemoLedger(SorobanLedger):
         return self._refusal(error), self._send_wrong(self._invoke(function, arguments), like)
 
     def _send_wrong(self, call, like):
-        """Sends a call that must fail, so that the refusal is on the ledger. `like` lends the list of ledger entries."""
+        """Sends a call that must fail, so that the ledger shows it. `like` lends the list of ledger entries."""
         like.resources.instructions = X.Uint32(50_000_000)
         like.resource_fee = X.Int64(max(like.resource_fee.int64, 50_000_000))
         prepared = self._sign_plain(self._key("sender"), lambda builder: call(builder).set_soroban_data(like))

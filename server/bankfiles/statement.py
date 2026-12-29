@@ -152,8 +152,7 @@ def _entry(statement, move, currency, network):
 
 
 def _received(detail, move, amount, currency):
-    """Who paid and what for. A sound creditor reference goes into its own field and into the free text: some accounting
-    systems read only one of the two."""
+    """Who paid and what for. A sound creditor reference goes in twice: some systems read only one of the two places."""
     _add(detail, "Refs/EndToEndId", "NOTPROVIDED")
     _add(detail, "AmtDtls/TxAmt/Amt", amount, Ccy=currency)
     if move["payer"]:

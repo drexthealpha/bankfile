@@ -1,7 +1,7 @@
 // What a person signs is checked here, in that person's browser, without believing the server.
 //
-// The server sends a list and a request to sign. This works out every code from the list the person sees (formulas:
-// contract/INTERFACE.md) and asks the contract itself where each supplier is paid. If anything differs it throws.
+// This works out every code from the list on the screen (formulas: contract/INTERFACE.md) and asks the contract where
+// each supplier is paid. If anything differs it throws.
 "use strict";
 (function (root, make) {
   if (typeof module === "object") module.exports = make(require("./stellar-sdk-17.5.0.min.js"));

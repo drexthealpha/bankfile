@@ -52,7 +52,7 @@ class Judging(Part):
             for line, supplier, keys, hidden in prepared:
                 address = linked[bytes.fromhex(supplier["payee_hash"])]
                 if address and (supplier["address"], supplier["state"]) != (address, "linked"):
-                    # Linked without us knowing how: this supplier is from the time before our records were lost.
+                    # From before our records were lost.
                     lost = supplier["state"] in ("new", "invited") and self.store.get("records_lost_at") is not None
                     self.store.run(
                         "UPDATE suppliers SET address=?, state='linked', records_lost=? WHERE id=?",
@@ -101,8 +101,7 @@ class Judging(Part):
     def _hold(self, line, supplier, keys, paid, address, today, inside, risky):
         """The first rule that stops this line, as (ISO code, kind, plain reason), or None when it is ready."""
         case = Case(line, supplier, keys, paid, address, today, risky, self.doubts(line, supplier, inside))
-        # In this order: a sure repeat before a doubt, and both before the address, so that nobody is asked for a link
-        # because of a bill that was paid.
+        # A repeat comes before the address, so that nobody is asked for a link because of a paid bill.
         rules_in_order = (
             self._unclear_number,
             self._waits_elsewhere,

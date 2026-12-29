@@ -1,7 +1,6 @@
 """The real ledger: the company's payment contract on Stellar testnet, reached through a public RPC server.
 
-The server's one key pays network fees and sends transactions. It can approve nothing: that is signed in the approvers'
-browsers and checked by the contract."""
+The server's one key pays network fees and sends transactions. It can approve nothing."""
 
 import json
 import os
@@ -197,7 +196,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Ledger):
         return lambda b: b.append_invoke_contract_function_op(contract, function, arguments, entries)
 
     def send(self, prepared):
-        # The answer to a send is not final. `outcome` decides, so an odd answer here is not treated as a failure.
+        # An odd answer here is no failure: `outcome` decides.
         answer = self._call(self.rpc.send_transaction, prepared.body)
         if answer.error_result_xdr and "INSUFFICIENT_BALANCE" in str(
             X.TransactionResult.from_xdr(answer.error_result_xdr).result.code

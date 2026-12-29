@@ -140,8 +140,7 @@ class Signatures:
         return scval.to_vec([said])
 
     def _add_contract_signature(self, operation, signer, raw):
-        """A contract wallet returns the whole signed entry in base64. Everything except the signature must be what we asked;
-        the simulation checks the wallet."""
+        """A contract wallet returns the whole signed entry in base64. Only the signature may differ from what we asked."""
 
         def without_signature(text):
             entry = X.SorobanAuthorizationEntry.from_xdr(text)

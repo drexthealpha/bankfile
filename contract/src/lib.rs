@@ -91,10 +91,9 @@ impl BankFile {
     }
 
     /// Says where a supplier is paid.
-    // The address signs, which shows that it works. `signature` is made with
-    // the code, so only who received it can choose the address. A supplier who
-    // has an address already lost it: then the new one waits, and can be
-    // stopped by the old one or by an approver.
+    // The address signs, which shows that it works. Only who has the code can
+    // make `signature`. When there is an address already, the new one waits,
+    // and the old one or an approver can stop it.
     pub fn link_payee(
         env: Env,
         payee_hash: BytesN<32>,
@@ -191,13 +190,12 @@ impl BankFile {
 
     // ---- People ----
 
-    // These calls also work while paused. Otherwise a stolen key could keep
-    // the contract paused and so prevent its own removal.
+    // These calls also work while paused, or a stolen key could prevent its
+    // own removal.
 
     /// Asks to remove a person, add one, or replace one by another.
-    // Two approvers must each make the same request. The wait starts with the
-    // second. Requests for different people wait side by side, so nobody can
-    // block one with another.
+    // Two approvers make the same request. The wait starts with the second.
+    // Requests for different people wait side by side: none blocks another.
     pub fn request_approver_change(
         env: Env,
         remove: Option<Address>,
@@ -290,10 +288,9 @@ impl BankFile {
     /// Approves a batch.
     // The first call opens it and decides whether one person is enough. A
     // second approver repeats the same numbers. A batch that is expired,
-    // cancelled, or approved only by people who were removed starts again from
-    // no approvals, and keeps its record of what was already paid.
-    // With the approval that completes it, `lines` can be paid in the same
-    // step. Nobody signs for `lines`: as in `pay`, the approvals fix them.
+    // cancelled, or approved only by people who left starts from no approvals,
+    // and keeps its record of what was paid. The approval that completes it can
+    // pay `lines`. Nobody signs for them: as in `pay`, the approvals fix them.
     pub fn approve(
         env: Env,
         batch_root: BytesN<32>,
@@ -409,9 +406,8 @@ impl BankFile {
 
     /// Pays lines of an approved batch.
     // Either every line is paid or none is.
-    // Anyone may call: the approvals already fix every payment, so the
-    // caller can only decide when an approved line is paid. This lets any
-    // server finish the work after a crash.
+    // Anyone may call, so any server can finish the work after a crash: the
+    // approvals fix every payment, and the caller only decides when.
     pub fn pay(env: Env, batch_root: BytesN<32>, lines: Vec<Line>) -> Result<(), Error> {
         let config = store::config_if_running(&env)?;
         let key = DataKey::Batch(batch_root.clone());

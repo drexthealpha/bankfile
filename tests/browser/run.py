@@ -27,7 +27,7 @@ CHEATS = (
     "Pay an invoice again",
     "Change an amount",
     "Let a thief in",
-    "Borrow on a paid bill",
+    "Borrow twice on one bill",
     "Approve twice",
 )
 PAGES = {

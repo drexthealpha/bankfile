@@ -1,7 +1,7 @@
 // What a person signs with: the wallet that he has, and the key of this page.
 //
-// The page's key is made here and stays here, under this address. The contract wants it next to the wallet. So a
-// signature that a wallet gives on any other page, also one on the company's own server, is worth nothing.
+// The page's key is made here and stays here. The contract wants it next to the wallet. So a signature that a wallet
+// gives on any other page is worth nothing.
 import { api, play, server, type Json } from "./server"
 
 declare const StellarSdk: Json, BankfileCheck: Json, freighterApi: Json

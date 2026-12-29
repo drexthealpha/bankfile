@@ -140,7 +140,7 @@ class Opening:
                 raise LedgerDown("The service that gives free test lumens (friendbot) did not answer.") from None
 
     def top_up(self, address, stroops):
-        """Collects at least this much. A new account gets 10000 free test lumens, so several are emptied into this one."""
+        """Collects at least this much. A new account gets 10000 free test lumens, so several are emptied."""
         count = max(1, math.ceil(stroops / FREE))
         if count > MOST_ACCOUNTS:
             raise LedgerDown(

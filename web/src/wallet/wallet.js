@@ -112,8 +112,7 @@ export class SupplierWallet {
 }
 
 // ---- From the wallet to the supplier's bank account ----
-// A service takes the coins and pays bank money. It speaks SEP-1, SEP-45 and SEP-24, so any service
-// that does can stand here. The bank details are typed on the service's page: they never reach this page or the company.
+// A service that speaks SEP-1, SEP-45 and SEP-24 takes the coins and pays bank money. The bank details are typed on the service's page: they never reach this page or the company.
 
 async function ask(url, options) {
   const reply = await fetch(url, options),

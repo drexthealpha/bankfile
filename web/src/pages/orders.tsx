@@ -1,5 +1,4 @@
-// The one check for an account that nobody here has paid before. Who ordered says so first, and the supplier's private link
-// goes to the contact of that order.
+// The one check for an account that nobody here has paid before: who ordered says so, and the link goes to the order's contact.
 import { CircleHelpIcon, CopyIcon, LinkIcon, ListPlusIcon, MailIcon, NotebookPenIcon, SendIcon, TruckIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Ask, day, Do, money, Notice, plainAmount, Rows, Task, Title, upTo, useServer, Waiting } from "@/components/parts"

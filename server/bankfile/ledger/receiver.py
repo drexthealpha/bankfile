@@ -15,7 +15,7 @@ class Receiver:
         return self.state["asset"]
 
     def play_customer(self, cents, address):
-        """For the demo and tests: a new wallet gets our test euro, or buys Circle's coins with free test lumens, and pays."""
+        """For the demo and tests: a new wallet gets our test euro, or buys Circle's coins, and pays."""
         customer, issuer, asset = Keypair.random(), self._key("test_token_issuer"), Asset(*self.asset.split(":"))
         ours, who = asset.issuer == issuer.public_key, customer.public_key
 

@@ -109,7 +109,7 @@ class Batches(Part):
             return batch
         view = ask_ledger(self.ledger.batch, bytes.fromhex(batch["root"]))
         live = view.approvers if view and view.live else ()
-        # How many must approve is fixed by the first approval. Until then it depends on what one person approved lately.
+        # The first approval fixes how many must approve. Until then it depends on what one person approved lately.
         needed = view.needs_two if live else batch["total"] > ask_ledger(self.ledger.left_for_one)
         linkers = ask_ledger(
             self.ledger.for_each, self.ledger.linked_by, {p.payee for p in self.lines(batch_id).values()}
@@ -152,7 +152,7 @@ class Batches(Part):
         self.store.run("UPDATE batches SET state=? WHERE id=?", state, batch_id)
 
     def withdraw(self, who, batch_id):
-        """Take back a batch that nobody has approved yet. After an approval, an approver must cancel it on the ledger."""
+        """Take back a batch that nobody approved yet. Later an approver must cancel it on the ledger."""
         batch = self.read(batch_id)
         if batch["state"] != "waiting" or self.store.one("SELECT 1 FROM approvals WHERE batch_id=?", batch_id):
             raise Problem("These payments have an approval. An approver can cancel them.")

@@ -258,7 +258,7 @@ def confirm(data: bytes, columns: dict, who: str, header_row: int | None, **answ
 
 
 def remember(store, mapping: Mapping):
-    """Keep a confirmed mapping. `store` has put(name, value) and get(name). A file without headers is never remembered."""
+    """Keep a confirmed mapping, in `store.put(name, value)`. A file without headers is never remembered."""
     if mapping.header_row is not None:
         store.put(f"table:{mapping.signature}", asdict(mapping))
 

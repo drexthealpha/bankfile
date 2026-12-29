@@ -57,8 +57,7 @@ def add_suppliers(app, service, needs, pages):
     @app.post("/api/orders/<int:order_id>/same")
     @needs()
     def same(order_id):
-        """This account is one more of a supplier whom the company pays already. The money goes where that supplier said, so
-        it does not matter when the order was written down."""
+        """One more account of a supplier who is paid already. The money goes where that supplier said."""
         account = str(request.get_json().get("account", ""))
         known = service.orders.known(service.orders.own(g.user, order_id), account)
         if not known:

@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 
 from flask import abort, g, request
@@ -15,6 +16,7 @@ from stellar_sdk import Keypair
 
 from ..api import download
 from ..core import Problem, ask_ledger
+from ..ledger import PayLine
 
 HERE = Path(__file__).resolve().parent
 WITHOUT_NETWORK = f"To see the same screens without the network: sh {HERE.parents[1] / 'start.sh'} practice"
@@ -27,6 +29,7 @@ PEOPLE = ("ana", "ben", "carla", "dora")
 def add_demo(app, service, start_session, pages):
     """Adds the steps of the demo to the web server."""
     store, ledger = service.store, service.ledger
+    loan = {}  # the bill that is lent on, and what was asked to be signed last
 
     def person(name):
         return store.one("SELECT * FROM users WHERE name=?", name if name in PEOPLE else "ana")
@@ -43,7 +46,7 @@ def add_demo(app, service, start_session, pages):
 
     @app.post("/api/demo/again")
     def again():
-        """A new demo company, for a browser that does not hold the keys of this one. The program starts itself again."""
+        """A new demo company, when the keys of this one are in another browser. The program starts itself again."""
         if not g.session:
             abort(401)
         threading.Timer(0.3, os.execve, [sys.executable, sys.orig_argv, os.environ | {"BANKFILE_OPEN": "0"}]).start()
@@ -140,6 +143,24 @@ def add_demo(app, service, start_session, pages):
         root, line, batch_lines, sent = _first_payment()
         return _refused(ledger.try_pay, root, line, batch_lines, sent, line.cents * 10)
 
+    def lend_twice():
+        """Ben approves 100.00 alone. Steel Ltd signs that bill over to one lender, and then to another."""
+        for address, signature in request.get_json().get("signed", {}).items():
+            loan["asked"] = ask_ledger(ledger.add_signature, loan["asked"], address, base64.b64decode(signature))
+        if loan and request.get_json():
+            service.sending.send_and_wait(loan["asked"])
+            if loan["asked"]["action"] == "assign":
+                return _refused(ledger.try_lend, *loan["bill"])
+            asked = ask_ledger(ledger.sign_over, *loan["bill"], Keypair.random().public_key)
+        else:
+            ben, payee = person("ben"), bytes.fromhex(service.suppliers.get(SUPPLIER)["payee_hash"])
+            line = PayLine((os.urandom(32),), 1, payee, 10_000, ask_ledger(ledger.payee, payee))
+            loan["bill"] = root, _, _ = ledger.batch_root([line]), line, [line]
+            sealed = {"root": root, "total": line.cents, "count": 1, "expires": int(time.time()) + 3600}
+            asked = ask_ledger(ledger.draft, "approve", [ben["page"], ben["address"]], **sealed)
+        loan["asked"] = asked
+        return {"sign": {who: base64.b64encode(ledger.payload(asked, who)).decode() for who in asked["signers"]}}
+
     def other_page():
         """Carla's wallet signs on a thief's page, which has a key of its own."""
         said, carla = request.get_json(), person("carla")
@@ -171,6 +192,7 @@ def add_demo(app, service, start_session, pages):
         "pay-again": lambda: _refused(ledger.try_pay, *_first_payment()),
         "change-amount": change_amount,
         "let-in": lambda: _refused(ledger.try_let_in, bytes.fromhex(service.suppliers.get(SUPPLIER)["payee_hash"])),
+        "lend-twice": lend_twice,
         "lend": lambda: _refused(ledger.try_lend, *_first_payment()[:3]),
         "other-page": other_page,
         "approve-twice": approve_twice,

@@ -51,7 +51,7 @@ class Orders(Part):
         return order
 
     def expect_account(self, order_id, account):
-        """The supplier's account, known when ordering: its link can go out before the first bill. "" when it needs none."""
+        """The supplier's account, if its link can go out before the first bill."""
         order, account = self._order(order_id), rules.normal_account(account)
         if not account or self.suppliers.of_account(account, order["supplier"])["state"] != "new":
             return ""
@@ -97,8 +97,7 @@ class Orders(Part):
         return order
 
     def new_supplier(self, user, order_id, account):
-        """A usable order from somebody whom the company does not pay yet. A supplier it pays already keeps one identity for
-        all accounts."""
+        """A usable order from somebody whom the company does not pay yet."""
         order = self.usable(user, order_id, account)
         if self.known(order, account):
             raise Problem(

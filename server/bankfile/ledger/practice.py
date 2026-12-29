@@ -182,9 +182,12 @@ class PracticeLedger(Ledger):
     def try_pay(self, root, line, batch, sent, changed_cents=None):
         return self._refusal(self.prepare_pay, root, [replace(line, cents=changed_cents or line.cents)], batch)
 
+    def sign_over(self, root, line, batch, lender):
+        lines, batch = self._rows([line]), self._rows(batch)
+        return self.draft("assign", [line.address], root=root, lines=lines, batch=batch, address=lender)
+
     def try_lend(self, root, line, batch):
-        args = {"root": root.hex(), "lines": self._rows([line]), "batch": self._rows(batch), "address": TOKEN}
-        return self._refusal(self._unsigned, "assign", args)
+        return self._refusal(self.sign_over, root, line, batch, TOKEN)
 
     def _refusal(self, call, *args, **kwargs):
         try:

@@ -111,8 +111,7 @@ class Wallets(Part):
         }
 
     def lookup(self, passkey):
-        """Which wallet a passkey opens, in the form that the wallet library asks an index server. The library checks the
-        answer against the chain."""
+        """Which wallet a passkey opens, as the wallet library asks it. The library checks the answer against the chain."""
         wallet, found = self._row(passkey), []
         if wallet and wallet["address"]:
             found = [
