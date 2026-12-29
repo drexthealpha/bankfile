@@ -10,25 +10,25 @@
 2. **Environment variables:** none. Optional: `BANKFILE_PORT` (4310), `BANKFILE_OPEN=0` (no browser), `BANKFILE_DATA`.
 3. **Start:** `./start.sh`
 
-The guided demo opens on Stellar's test network and can play by itself. No network? `./start.sh practice`. [online/](online/README.md) makes a page without install.
+The guided demo opens on Stellar's test network and plays itself. No network? `./start.sh practice`. [online/](online/README.md) makes a page without install.
 
 ## Who it is for
 
 Companies that pay suppliers from a list and want digital dollars or euros. They upload the usual file (pain.001, CSV, Excel). `BANKFILE_ASSET=USDC` or `EURC` uses Circle's coins.
 
-Approvers and suppliers install nothing: a fingerprint signs. Suppliers send USDC to their bank through Stellar's test service (10 at most).
+Open orders come as one file (CSV). Approvers and suppliers install nothing: a fingerprint signs. Suppliers send USDC to their bank through Stellar's test service (10 at most).
 
 ## How it stops both
 
 **Paid twice.** The contract remembers every invoice of every supplier, not the file. Remade files and joined invoices cannot get one paid again unless another person agrees. Our server keeps a supplier's accounts together, and holds a known number when name or amount is close.
 
-**Paid to a thief.** An account never paid before? Who ordered says which order the bill is for. It must be older than the bill (server and page check). Its contact gets a private link, and only the link says where to pay.
+**Paid to a thief.** An account never paid before? Who ordered says which order the bill is for. It must be older than the bill. Its contact gets a private link, and only the link says where to pay.
 
 **A hacked server.** Approvers sign with a fingerprint or Varial. A fingerprint works only on the company's own page, so a thief's page gets nothing. The contract also wants the key of that page, which is not on the server.
 
 ## What is new on Stellar
 
-**Every customer's invoice has its own address on the contract,** new on Stellar since November. No memo. **Every payment to a supplier carries its bill's number,** a code that only the supplier's own page explains.
+**Every customer's invoice has its own address on the contract,** new on Stellar since November. **Every payment to a supplier carries its bill's number,** a code that only the supplier's own page explains.
 
 Of 1008 projects in the [Stellar Ecosystem DB](https://github.com/lumenloop/stellar-ecosystem-db), 17 name invoices or suppliers. None names duplicates. Other contracts can [ask ours](contract/client/README.md): a lender [lent](https://stellar.expert/explorer/testnet/tx/0a9a12b0bcc77ecb459c35ce7a6cc1bc923d29c9e350e6b9e7357d988a3bf413) on an unpaid code, and [could not](https://stellar.expert/explorer/testnet/tx/c67487db356154fe8bd5bbb762f464bd45bfca9e1e4c20fb3a40638e72a1d21e) on a paid one.
 
@@ -49,7 +49,7 @@ Of 1008 projects in the [Stellar Ecosystem DB](https://github.com/lumenloop/stel
 | A paid invoice ends at the supplier's bank | `python tests/passkey/run.py CHROME DIR bank` ([more](docs/how-it-works.md#from-coins-to-cash-or-a-bank)) |
 | Fingerprints approve, a lost one is replaced, a thief's page gets none | `python tests/passkey/approvers.py` ([paid](https://stellar.expert/explorer/testnet/tx/a5a4dd8b5387b970e506aa40618c293361a414a03f82a06e702438dc720313fc), [paid after](https://stellar.expert/explorer/testnet/tx/7f63226e07e803f79832cff2ed55e6feebcb3f70f02003ec32b713f8f467b35c)) |
 | These links match this code | `python3 docs/check_claims.py --ledger` |
-| 369 server tests, 87 contract tests | `./start.sh test`, and `cd contract && cargo test` |
+| 372 server tests, 87 contract tests | `./start.sh test`, and `cd contract && cargo test` |
 | 82 attacks fail in practice mode, 27 of them also on the test network | [tests/attack](tests/attack/README.md) |
 | Two real accounting systems close their invoices | [tests/accounting](tests/accounting/README.md) |
 
@@ -59,7 +59,7 @@ Contract code: `44e9adc5669fc61129662ae7862084a502399b6551db25096b55fa3ede103101
 
 - Runs on Stellar's test network. [No outside audit](SECURITY.md).
 - One approver alone: up to 1000.00 in 24 hours.
-- A new supplier's bill without an older order is [not paid](docs/how-it-works.md#what-it-cannot-do).
+- A new supplier's bill with no older order must be [paid at your bank](docs/how-it-works.md#what-it-cannot-do).
 - Amounts and addresses are public, names and invoices are not. Salaries are refused.
 - Fingerprint wallet: tested without a real finger.
 - Dollars and euros are [two accounts](server/README.md). Reads pain.001 versions 03 to 12.
