@@ -70,7 +70,7 @@ class Files(Part):
                 )
         except table.NeedsMapping as e:
             self.store.run("UPDATE files SET version=? WHERE id=?", e.version, file_id)
-            self.store.note(who, f"uploaded file {file_id}, waiting for its columns to be confirmed")
+            self.store.note(who, f"uploaded {filename}, its columns must be confirmed")
             return
         except bankfiles.BadFile as e:
             self.store.run(
@@ -81,7 +81,7 @@ class Files(Part):
                 e.reason,
                 file_id,
             )
-            self.store.note(who, f"uploaded file {file_id}, refused: {e.reason}")
+            self.store.note(who, f"uploaded {filename}, refused: {e.reason}")
             return
         with self.store.change() as db:
             if self.store.one("SELECT state FROM files WHERE id=?", file_id)["state"] != "columns":
@@ -98,7 +98,7 @@ class Files(Part):
             )
             for line in parsed.lines:
                 self._insert_line(db, file_id, line)
-            self.store.note(who, f"uploaded file {file_id} with {len(parsed.lines)} lines")
+            self.store.note(who, f"uploaded {filename}, bills: {len(parsed.lines)}")
         self.judging.check_lines(file_id)
 
     def confirm_columns(self, who, file_id, columns, header_row, answers):

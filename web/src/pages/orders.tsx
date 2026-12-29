@@ -328,7 +328,10 @@ export function Orders(props: Props) {
               <Bill key={bill.id} bill={bill} {...work} />
             ))}
             {data.waiting > 0 && !data.bills.length && (
-              <Notice kind="todo" title={`${data.waiting} ${data.waiting === 1 ? "bill waits" : "bills wait"} for who ordered`}>
+              <Notice
+                kind="todo"
+                title={`${data.waiting} ${data.waiting === 1 ? "bill waits" : "bills wait"} for the colleague who ordered`}
+              >
                 Who wrote the order down before the bill came sees the bill here. If nobody did, BankFile does not pay it.
               </Notice>
             )}

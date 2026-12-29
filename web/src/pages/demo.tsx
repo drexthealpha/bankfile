@@ -336,7 +336,7 @@ export default function Demo({ about }: { about: Json }) {
     },
   ]
   const tries: { id: string; title: string; text: string; icon: LucideIcon; button: (label: string) => ReactNode }[] = [
-    { id: "pay-again", title: "Pay an invoice again", text: "The server sends the paid line of 1250.00 once more.", icon: CopyIcon },
+    { id: "pay-again", title: "Pay an invoice again", text: "The server sends the paid bill of 1250.00 once more.", icon: CopyIcon },
     {
       id: "change-amount",
       title: "Change an amount",

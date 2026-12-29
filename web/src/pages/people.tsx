@@ -164,7 +164,7 @@ export function People(props: Props) {
                       ...gone.map((c: Json) => [
                         "Somebody who left",
                         c.address === c.page ? "colleague" : "approver",
-                        <Address>{c.address}</Address>,
+                        <Address short>{c.address}</Address>,
                         may && (
                           <Sign
                             me={me}

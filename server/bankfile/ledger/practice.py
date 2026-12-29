@@ -253,9 +253,9 @@ class PracticeLedger(Ledger):
         names = [a for a in json.loads(row[3]) if a in self.approvers()] if row else []
         if row and (row[4] or row[2] <= time.time() or not names):
             row, names = None, []  # cancelled, expired, or approved only by people who left: starts from zero
-        _refuse(row and row[:3] != (total, count, expires), "This batch was approved with other numbers.")
-        _refuse(len(names) > 1, "Two people have approved this batch already.")
-        _refuse(who in names, "This person has already approved this batch. Another approver is needed.", "SamePerson")
+        _refuse(row and row[:3] != (total, count, expires), "These payments were approved with other numbers.")
+        _refuse(len(names) > 1, "Two people have approved this already.")
+        _refuse(who in names, "This person has approved it already. Another approver is needed.", "SamePerson")
         if row:
             self.db.execute("UPDATE batch SET approvers=? WHERE root=?", (_json(names + [who]), root))
             return
@@ -275,7 +275,7 @@ class PracticeLedger(Ledger):
         self._approver(op)
         _refuse(
             not self.db.execute("UPDATE batch SET cancelled=1 WHERE root=? AND NOT cancelled", (root,)).rowcount,
-            "This batch is not approved.",
+            "These payments are not approved.",
             "BatchNotFound",
         )
 
@@ -414,10 +414,10 @@ class PracticeLedger(Ledger):
 
     def _do_pay(self, op, tx, root, lines, batch):
         row = self._one("SELECT total, count, expires, approvers, cancelled, needs_two FROM batch WHERE root=?", root)
-        _refuse(not row or row[4], "This batch is not approved.", "BatchNotFound")
+        _refuse(not row or row[4], "These payments are not approved.", "BatchNotFound")
         _refuse(row[2] <= time.time(), "The approval has expired.", "BatchExpired")
         approvers = [a for a in json.loads(row[3]) if a in self.approvers()]
-        _refuse(len(approvers) < (2 if row[5] else 1), "This batch needs a second approver.", "SecondApprovalNeeded")
+        _refuse(len(approvers) < (2 if row[5] else 1), "This needs a second approver.", "SecondApprovalNeeded")
         frozen = [
             PayLine(tuple(_raw(k) for k in keys), seq, _raw(payee), cents, address)
             for keys, seq, payee, cents, address in batch
@@ -430,7 +430,7 @@ class PracticeLedger(Ledger):
         for keys, seq, payee, cents, address in lines:
             _refuse(
                 self.payee(_raw(payee)) != address,
-                "The supplier's address changed after approval. Make a new batch.",
+                "The supplier's address changed after approval. Approve it again.",
             )
             _refuse(
                 approvers == [self.linked_by(_raw(payee))],

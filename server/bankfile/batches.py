@@ -70,7 +70,7 @@ class Batches(Part):
                         ]
                     ),
                 )
-            self.store.note(who, f"sent batch {batch_id} for approval, {rules.money(total)} in all")
+            self.store.note(who, f"sent payment list {batch_id} for approval, {rules.money(total)} in all")
         self.read(batch_id)
         return batch_id
 
@@ -156,8 +156,8 @@ class Batches(Part):
         """Take back a batch that nobody has approved yet. After an approval, an approver must cancel it on the ledger."""
         batch = self.read(batch_id)
         if batch["state"] != "waiting" or self.store.one("SELECT 1 FROM approvals WHERE batch_id=?", batch_id):
-            raise Problem("This batch already has an approval. An approver can cancel it.")
+            raise Problem("These payments have an approval. An approver can cancel them.")
         with self.store.change():
             self._close(batch_id, "cancelled")
-            self.store.note(who, f"took back batch {batch_id}")
+            self.store.note(who, f"took back payment list {batch_id}")
         self.judging.check_lines(batch["file_id"])

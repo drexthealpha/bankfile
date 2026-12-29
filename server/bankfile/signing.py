@@ -11,8 +11,8 @@ from .core import Part, Problem, ask_ledger
 
 SIGNING_SECONDS = 15 * 60
 SAID = {
-    "approve": "approved batch",
-    "cancel": "cancelled batch",
+    "approve": "approved payment list",
+    "cancel": "cancelled payment list",
     "vouch": "confirmed the order from supplier",
     "repeat": "let a bill be paid again, line",
     "pause": "stopped all payments",
@@ -24,7 +24,7 @@ SAID = {
 }
 OWN_PAGE_IS_ENOUGH = ("vouch", "approver_apply")  # what a colleague without a wallet may sign
 LINKED = (
-    "You ordered from a supplier in this batch, so another approver must sign too."  # else one could pay an own wallet
+    "You ordered from a supplier in this list, so another approver must sign too."  # else one could pay an own wallet
 )
 
 
@@ -167,11 +167,11 @@ class Signing(Part):
         if purpose == "approve":
             batch = self.batches.read(int(subject))
             if batch["state"] != "waiting":
-                raise Problem("This batch does not need an approval now.")
+                raise Problem("These payments need no approval now.")
             first = not self.store.one("SELECT 1 FROM approvals WHERE batch_id=?", batch["id"])
             if first and self.store.one("SELECT 1 FROM lines WHERE batch_id=? AND repeat_by=?", batch["id"], address):
                 raise Problem(
-                    "You released a repeated payment in this batch, so another approver must approve it first."
+                    "You released a repeated payment in this list, so another approver must approve it first."
                 )
             return self.ledger.draft(
                 "approve",
@@ -214,7 +214,10 @@ class Signing(Part):
             if purpose == "approve"
             else self.sending.send_and_wait(operation)
         )
-        self.store.note(user["name"], f"{SAID.get(purpose, purpose)} {subject.split('|')[0]}, transaction {tx[:12]}")
+        about = subject.split("|")[0]
+        if purpose in ("vouch", "cancel_change"):
+            about = self.suppliers.get(subject.split("|")[purpose == "vouch"])["name"]
+        self.store.note(user["name"], f"{SAID.get(purpose, purpose)} {about}, transaction {tx[:12]}")
         if purpose == "approve":
             self.store.run(
                 "INSERT OR IGNORE INTO approvals VALUES(?,?,?,?)", int(subject), user["address"], user["name"], tx

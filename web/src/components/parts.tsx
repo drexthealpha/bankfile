@@ -267,8 +267,10 @@ export function Rows({ heads, rows }: { heads: string[]; rows: ReactNode[][] }) 
   )
 }
 
-export const Address = ({ children }: { children: string }) => (
-  <span className="font-mono text-xs [overflow-wrap:anywhere]">{children}</span>
+export const Address = ({ children, short }: { children: string; short?: boolean }) => (
+  <span className="font-mono text-xs [overflow-wrap:anywhere]" title={children}>
+    {short ? children.replace(/^(.{4}).*(.{4})$/, "$1...$2") : children}
+  </span>
 )
 
 /** Who gets how much, as this browser worked it out. */

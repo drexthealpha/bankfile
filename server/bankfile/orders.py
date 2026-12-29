@@ -46,7 +46,7 @@ class Orders(Part):
             " VALUES(?,?,?,?,?,?,(SELECT COALESCE(MAX(id), 0) FROM files))",
             *(user["name"], supplier, cents, contact, signature, now()),
         ).lastrowid
-        self.store.note(user["name"], f"wrote down an order from {supplier}, up to {rules.money(cents)}")
+        self.store.note(user["name"], f"added an order from {supplier}, up to {rules.money(cents)}")
         return order
 
     def _order(self, order_id):

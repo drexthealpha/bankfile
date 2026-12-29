@@ -32,7 +32,7 @@ export function Suppliers({ home, reload }: Props) {
               <Facts
                 of={[
                   ["Bank account", s.accounts.join(", ")],
-                  ["Wallet to pay", s.address ? <Address>{s.address}</Address> : "Not given yet"],
+                  ["Wallet to pay", s.address ? <Address short>{s.address}</Address> : "Not given yet"],
                   ...(s.order ? [["Ordered by", `${s.order.who}, up to ${money(s.order.cents)}`] as [string, string]] : []),
                 ]}
               />

@@ -152,7 +152,7 @@ def test_withdraw_cancel_and_expiry_give_lines_back(service, people, monkeypatch
     service.batches.withdraw("ana", service.batches.make("ana", file_id))
     batch = service.batches.make("ana", file_id)
     people.signs("ben", "approve", batch)
-    with pytest.raises(Problem, match="already has an approval"):
+    with pytest.raises(Problem, match="have an approval"):
         service.batches.withdraw("ana", batch)
     people.signs("carla", "cancel", batch)
     assert people.states(file_id) == [("ready", None)]
