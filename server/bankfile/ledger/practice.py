@@ -359,7 +359,7 @@ class PracticeLedger(Ledger):
     def _do_link(self, op, tx, payee, address, code):
         """`code`: what the holder of the private link signed with the code in it."""
         vouch = self.vouched(_raw(payee))
-        _refuse(not vouch, "Nobody of the company said that they ordered from this supplier.", "NotVouched")
+        _refuse(not vouch, "Nobody in the company said that they ordered from this supplier.", "NotVouched")
         _refuse(vouch.by not in self.people(), "Who ordered from this supplier has left.", "NotApprover")
         try:
             key = Keypair.from_raw_ed25519_public_key(_raw(vouch.code))
@@ -424,7 +424,7 @@ class PracticeLedger(Ledger):
         ]
         _refuse(
             self.batch_root(frozen).hex() != root or any(line not in batch for line in lines),
-            "A line was changed after approval.",
+            "The amount was changed after approval.",
             "LineNotInBatch",
         )
         for keys, seq, payee, cents, address in lines:

@@ -183,7 +183,7 @@ export default function Demo({ about }: { about: Json }) {
     const { code } = await makeLink(memory.me.dora, order, STEEL, "dora"),
       { token } = await as("dora", `orders/${order.id}/link`, { account: STEEL })
     await done(
-      `Dora sent a private link to ${ORDER.contact}, the contact of her order. The third bill, with another account for "Steel Limited", is not hers. A thief could write that, so it stays held.`,
+      `Dora sent a private link to ${ORDER.contact}, the contact of her order. The third bill, from "Steel Limited" with another account, is not for her order. It may be a thief's, so it stays on hold.`,
       [],
       { token, code },
     )
@@ -219,7 +219,7 @@ export default function Demo({ about }: { about: Json }) {
       const { lines, batch } = (await refresh()).files[0]
       if (name === "ben") return done("Ben approved. It is above 1000.00, so nothing is paid yet.", [["Ben's approval", tx(hash)]])
       if (lines[0].state === "paid")
-        return done("Steel Ltd is paid: 1730.00 for three invoices. Carla's approval and the payment were one transaction.", [
+        return done("Steel Ltd is paid: 1730.00 for three invoices. The money left as soon as Carla approved.", [
           ["The payment", lines[0].tx],
         ])
       if (tries > 90) throw new Error(batch.problem || "The payment is not confirmed yet.")
@@ -303,10 +303,9 @@ export default function Demo({ about }: { about: Json }) {
       button: () =>
         simple("Ana uploads the next file", FileUpIcon, "Checking every line", async () => {
           await act("upload", { file: 2 })
-          await done(
-            "Two lines are stopped. INV-2026-0417 was paid, although it is written differently now. INV-0422 was paid inside the joined line.",
-            [["The file", "demo/files/bank-file-2.xml"]],
-          )
+          await done("Two bills are stopped, because both were paid last week. One has its number written in another way this time.", [
+            ["The file", "demo/files/bank-file-2.xml"],
+          ])
         }),
     },
     {
@@ -316,7 +315,7 @@ export default function Demo({ about }: { about: Json }) {
       button: () =>
         simple("Mill BV pays invoice 2026-0042", BanknoteIcon, "The customer's wallet pays", async () => {
           const paid = await act("customer-pays")
-          await done("Mill BV paid 480.00, and its wallet sent the invoice's reference along.", [
+          await done("Mill BV paid 480.00, and the invoice number came with the money.", [
             ["The payment page", paid.page],
             ["The payment", paid.tx],
           ])
@@ -330,7 +329,7 @@ export default function Demo({ about }: { about: Json }) {
         simple("Ana makes the statement", ReceiptTextIcon, "Comparing with the contract", async () => {
           const made = await act("statement")
           await done(
-            `It opens with ${money(made.opening)} and closes with ${money(made.closing)}, as the contract does. The accounting system can close the paid bills and the customer's invoice.`,
+            `It opens with ${money(made.opening)} and closes with ${money(made.closing)}. The accounting system reads it and marks the bills as paid.`,
             [["The statement (camt.053)", made.file]],
           )
         }),
@@ -406,10 +405,9 @@ export default function Demo({ about }: { about: Json }) {
           No supplier invoice gets paid twice by mistake, or paid to a thief
         </h1>
         <p className="text-lg text-muted-foreground">
-          Two bank files, 2729.00 in the first. In them hide a thief's bill for 999.00 and two invoices that were paid already. Play nine
-          steps
-          {about.practice ? " without a network" : ", every payment on Stellar's test network"}, and see which ones get money. Then try to
-          cheat.
+          Play a company that pays its suppliers, in nine steps
+          {about.practice ? "" : " on Stellar's test network"}. One bill is from a thief, and two were already paid. See which ones get
+          money, and then try to cheat.
         </p>
         {at < steps.length && (
           <Button variant="outline" onClick={() => playAlone(!alone)}>
@@ -504,12 +502,9 @@ export default function Demo({ about }: { about: Json }) {
               return (
                 <Task key={t.id} icon={t.icon} title={t.title} text={t.text} action={t.button(t.title)}>
                   {said && (
-                    <Notice
-                      kind="good"
-                      title={`The ${about.practice ? "practice ledger" : "contract"} refused: ${said.refusal.name || "not allowed"}`}
-                    >
+                    <Notice kind="good" title="Refused: no money moved">
                       {said.refusal.text[0].toUpperCase() + said.refusal.text.slice(1).replace(/\.$/, "")}.{" "}
-                      {said.tx ? <Ledger href={said.tx}>The refused transaction</Ledger> : "It was refused before it was sent."}
+                      {said.tx ? <Ledger href={said.tx}>The refused transaction</Ledger> : null}
                     </Notice>
                   )}
                 </Task>

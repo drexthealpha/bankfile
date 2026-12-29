@@ -15,7 +15,7 @@ ERRORS = {
     16: ("BatchCancelled", "this batch was cancelled"),
     18: ("BatchMismatch", "the approved numbers differ from this batch"),
     19: ("SecondApprovalNeeded", "this batch needs a second approver"),
-    20: ("LineNotInBatch", "the line or the supplier's address changed after approval; make a new batch"),
+    20: ("LineNotInBatch", "the amount or the supplier's address changed after approval; make a new batch"),
     21: ("AlreadyPaid", "this invoice was already paid"),
     22: ("RepeatNotApproved", "paying this invoice again was not approved by a second person"),
     23: ("BadSequence", "this payment is not the next one for the invoice"),
@@ -29,5 +29,5 @@ ERRORS = {
         "OnlyLinkerApproved",
         "who ordered from this supplier cannot pay it alone; another approver must approve too",
     ),
-    32: ("NotVouched", "nobody of the company said that they ordered from this supplier"),
+    32: ("NotVouched", "nobody in the company said that they ordered from this supplier"),
 }

@@ -46,13 +46,20 @@ EXPERT = re.compile(
 )
 
 
+# A name out of the program, such as NotVouched. Names of products are written like that too.
+CODE_NAME = re.compile(r"(?<![\w/.-])(?!BankFile|QuickBooks)[A-Z][a-z]+(?:[A-Z][a-z]+)+(?![\w/-])")
+
+
 def unclear(page):
     """The texts that a reader would have to ask about: unlisted labels, expert words, sentences of over 30 words."""
     states = page.locator("span[data-variant]").all_inner_texts()
     text = page.locator("body").inner_text()
     long = [s for s in re.split(r"(?<=[.!?:])\s|\n", text) if len(s.split()) > 30]
     return [f"label {s!r}" for s in states if s.strip() not in LABELS] + [
-        *(f"word {m[0]!r} in {text[max(0, m.start() - 40) : m.end() + 20]!r}" for m in EXPERT.finditer(text)),
+        *(
+            f"word {m[0]!r} in {text[max(0, m.start() - 40) : m.end() + 20]!r}"
+            for m in [*EXPERT.finditer(text), *CODE_NAME.finditer(text)]
+        ),
         *(f"long sentence {s!r}" for s in long),
     ]
 
@@ -86,7 +93,7 @@ def demo(page):
             sign.click()
             sign.wait_for(state="detached")
         settle(page)
-    page.locator("text=/refused:/").nth(3).wait_for()
+    page.locator("text=/Refused: no money/").nth(3).wait_for()
     return presses
 
 

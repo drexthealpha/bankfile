@@ -121,9 +121,7 @@ function App() {
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-4 sm:px-6">
       <p className="text-center text-xs text-muted-foreground">
         <BanknoteArrowDownIcon className="mr-1 inline size-4" aria-hidden />
-        {about?.practice
-          ? "Practice. No ledger and no money: payments here are pretended."
-          : "Stellar's test network. The money is test money."}
+        {about?.practice ? "Practice: no real money moves here." : "Stellar's test network. The money is test money."}
       </p>
       <main className="space-y-6">
         <Waiting data={about}>
