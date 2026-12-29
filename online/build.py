@@ -23,7 +23,7 @@ LOCK_SHA256 = "5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010"
 CORE_SHA256 = "9a52704e0ae5b07aaacb8e4fed9f1658e8024694a078695ea45ac79dee4cefcb"
 PACKAGES = ("lxml", "pynacl", "cffi")  # in parts/, because PyPI does not have them for browsers
 # With the versions of server/requirements.txt where it names one.
-FROM_PYPI = ("flask", "stellar-sdk", "segno", "requests", "pydantic==2.14.4", "pydantic-core==2.50.5")
+FROM_PYPI = ("flask", "stellar-sdk", "requests", "pydantic==2.14.4", "pydantic-core==2.50.5")
 NEEDED = """annotated-types blinker certifi charset-normalizer click idna itsdangerous jinja2 mnemonic pycparser
 requests-sse typing-extensions typing-inspection urllib3 werkzeug xdrlib3""".split()
 FOR = [f"--platform={one}" for one in ("pyemscripten_2026_0_wasm32", "any")]

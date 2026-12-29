@@ -1,6 +1,5 @@
 """The public page where customers pay, and the bank statements."""
 
-import segno
 from flask import abort, g, request
 
 from .. import rules
@@ -19,13 +18,11 @@ def add_money(app, service, needs, pages):
         reference, cents, address = service.receiving.payment_request(
             request.args.get("reference", ""), request.args.get("amount", "")
         )
-        code = segno.make(address, error="m", micro=False).matrix
         return {
             "address": address,
             "asset": ledger.asset,
             "reference": reference,
             "amount": rules.money(cents),
-            "code": ["".join("1" if dark else "0" for dark in row) for row in code],
             "sure": bool(rules.creditor_reference(reference)),
         }
 

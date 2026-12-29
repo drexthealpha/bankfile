@@ -260,7 +260,7 @@ export function Home(props: Props) {
         ) : (
           <Empty>
             <EmptyHeader>
-              <EmptyMedia variant="icon">
+              <EmptyMedia>
                 <InboxIcon />
               </EmptyMedia>
               <EmptyTitle>No files yet</EmptyTitle>

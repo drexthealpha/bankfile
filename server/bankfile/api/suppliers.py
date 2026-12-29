@@ -93,7 +93,7 @@ def add_suppliers(app, service, needs, pages):
         if (paid := service.suppliers.paid_bills(token)) is not None:
             bills = [
                 {k: b[k] for k in ("reference", "cents", "at")}
-                # the number that the contract sends with the money: the start of the bill's first key
+                # as the contract sends it
                 | {"number": str(int(json.loads(b["keys"])[0][:16], 16)), "link": ledger.explorer(b["tx"])}
                 for b in paid
             ]

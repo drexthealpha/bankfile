@@ -15,27 +15,18 @@ class Receiver:
         return self.state["asset"]
 
     def play_customer(self, cents, address):
-        """For the demo and tests: a new wallet gets test money and pays like any wallet that was given the address.
-        We make our own test euro. Circle's coins are bought with free test lumens on the network's exchange."""
+        """For the demo and tests: a new wallet gets our test euro, or buys Circle's coins with free test lumens, and pays."""
         customer, issuer, asset = Keypair.random(), self._key("test_token_issuer"), Asset(*self.asset.split(":"))
-        self._confirmed(
-            self._sign_plain(
-                issuer,
-                lambda b: (
-                    b.append_create_account_op(customer.public_key, "5")
-                    .append_change_trust_op(asset, source=customer.public_key)
-                    .append_payment_op(customer.public_key, asset, money(cents))
-                    if asset.issuer == issuer.public_key
-                    else b.append_create_account_op(customer.public_key, "5")
-                    .append_change_trust_op(asset, source=customer.public_key)
-                    .append_path_payment_strict_receive_op(
-                        customer.public_key, Asset.native(), "5000", asset, money(cents), []
-                    )
-                ),
-                customer,
-            )
-        )
-        to = [scval.to_address(customer.public_key), scval.to_address(address), scval.to_int128(cents * UNITS_PER_CENT)]
+        ours, who = asset.issuer == issuer.public_key, customer.public_key
+
+        def fill(b):
+            b.append_create_account_op(who, "5").append_change_trust_op(asset, source=who)
+            if ours:
+                return b.append_payment_op(who, asset, money(cents))
+            return b.append_path_payment_strict_receive_op(who, Asset.native(), "5000", asset, money(cents), [])
+
+        self._confirmed(self._sign_plain(issuer, fill, customer))
+        to = [scval.to_address(who), scval.to_address(address), scval.to_int128(cents * UNITS_PER_CENT)]
         return self._confirmed(
             self._sign(
                 customer,

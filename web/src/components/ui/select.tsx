@@ -2,9 +2,7 @@ import { cn } from "cn"
 import { CheckIcon, ChevronDownIcon } from "lucide-react"
 import * as SelectPrimitive from "@radix-ui/react-select"
 
-function Select({ ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root {...props} />
-}
+const Select = SelectPrimitive.Root
 
 function SelectValue({ ...props }: React.ComponentProps<typeof SelectPrimitive.Value>) {
   return <SelectPrimitive.Value data-slot="select-value" {...props} />

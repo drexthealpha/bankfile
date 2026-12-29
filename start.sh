@@ -37,7 +37,7 @@ if [ ! -f "$BANKFILE_VENV/ready" ]; then
     "$python" -c 'import ensurepip, venv' 2>/dev/null ||
         stop "$python is here, but its venv part is missing." \
             "On Debian or Ubuntu: sudo apt install python3-venv. Then run ./start.sh again."
-    echo "First start: getting five Python packages, under a minute..."
+    echo "First start: getting four Python packages, under a minute..."
     "$python" -m venv "$BANKFILE_VENV" ||
         stop "Python could not make the folder $BANKFILE_VENV." "Check the message above and the free disk space."
     "$BANKFILE_VENV/bin/pip" install --quiet --disable-pip-version-check -r server/requirements.txt ||

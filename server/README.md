@@ -65,7 +65,7 @@ A salary is refused, because everybody could read its amount on the ledger. The 
 ## Customers pay you
 
 1. Print two things on your invoices: the payment reference that your accounting system makes, and the address of the payment page, which the page Statements shows. A payment term is a good place for the address.
-2. The customer opens the page, types reference and amount, and gets the address of this one invoice, as text and as a code to scan. The page needs no sign-in, and does not say whether an invoice exists.
+2. The customer opens the page, types reference and amount, and gets the address of this one invoice. The page needs no sign-in, and does not say whether an invoice exists.
 3. The payment appears under Statements within a minute, and on the next statement as a credit with the payer's address and the reference. The accounting system closes the invoice when it imports that statement.
 
 **Each invoice has its own address on the contract.** Since November 2026 (Protocol 30) one Stellar contract can have a separate address for every number of 64 bits, written W... The number is the payment reference itself, packed by `bankfile/references.py`: up to 12 letters, digits, - and /, or up to 18 digits, and RF with its check digits does not count. So nothing has to be stored, the customer types no memo, and the money is in the contract from the first second. **The server has no key that could move it.** The customer's wallet must know these addresses; Varial does.

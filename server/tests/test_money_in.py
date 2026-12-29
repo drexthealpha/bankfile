@@ -117,7 +117,7 @@ def test_the_payment_page_needs_no_sign_in_and_catches_typing_mistakes(people):
     assert (page["amount"], page["asset"]) == ("1250.00", ledger.asset)
     ledger.play_customer(125_000, page["address"])
     assert credits(people.service)[0][:3] == ("1250.00", RF, RF)
-    assert page["sure"] and len(page["code"]) == len(page["code"][0]) > 20
+    assert page["sure"]
     for reference, amount, words in (
         (RF[:-1] + "5", "1", "typing mistake"),
         (RF, "1.005", "at most two"),

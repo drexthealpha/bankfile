@@ -1,14 +1,5 @@
 // The bank statement, and the public page where customers pay.
-import {
-  ArrowDownLeftIcon,
-  ArrowUpRightIcon,
-  CopyIcon,
-  DownloadIcon,
-  FileTextIcon,
-  QrCodeIcon,
-  ReceiptTextIcon,
-  WalletIcon,
-} from "lucide-react"
+import { ArrowDownLeftIcon, ArrowUpRightIcon, CopyIcon, DownloadIcon, FileTextIcon, ReceiptTextIcon, WalletIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Address, Ask, day, Do, Facts, Ledger, money, Notice, Rows, Task, Title, useServer, Waiting } from "@/components/parts"
 import { api, save, type Json } from "@/lib/server"
@@ -95,24 +86,6 @@ export function Statements({ about }: Props) {
 
 const get = (id: number) => save(`statements/${id}.xml`, `statement-${id}.camt.053.xml`)
 
-/** The squares of a payment code, dark on light in both colour schemes. */
-function Code({ rows }: { rows: string[] }) {
-  const size = rows.length + 8
-  return (
-    <svg
-      viewBox={`0 0 ${size} ${size}`}
-      className="w-full max-w-64 rounded-md bg-white"
-      role="img"
-      aria-label="The address as a code to scan"
-    >
-      <path
-        fill="#000"
-        d={rows.flatMap((row, y) => [...row].map((dark, x) => (dark === "1" ? `M${x + 4} ${y + 4}h1v1h-1z` : ""))).join("")}
-      />
-    </svg>
-  )
-}
-
 export function Pay({ about, query }: { about: Json; query: URLSearchParams }) {
   const [asked, set] = useState<Json>(),
     given = { reference: query.get("reference") ?? "", amount: query.get("amount") ?? "" }
@@ -125,7 +98,7 @@ export function Pay({ about, query }: { about: Json; query: URLSearchParams }) {
       <Title icon={WalletIcon}>Pay {about.company}</Title>
       <Task icon={ReceiptTextIcon} title="What does the invoice say?">
         <Ask
-          icon={QrCodeIcon}
+          icon={WalletIcon}
           label="Show the address"
           send={ask}
           fields={[
@@ -137,7 +110,7 @@ export function Pay({ about, query }: { about: Json; query: URLSearchParams }) {
       {asked && !asked.address && <Notice kind="bad" title="This company cannot be paid here yet" />}
       {asked?.address && (
         <Task
-          icon={QrCodeIcon}
+          icon={WalletIcon}
           title={`Send ${asked.amount} ${asked.asset.split(":")[0]} to this address`}
           text="It is made for this invoice only, so you need no memo. What you send goes straight into the company's account."
           action={
@@ -147,7 +120,6 @@ export function Pay({ about, query }: { about: Json; query: URLSearchParams }) {
           }
         >
           <p className="font-mono text-sm break-all">{asked.address}</p>
-          <Code rows={asked.code} />
           <Facts
             of={[
               ["Invoice", asked.reference],

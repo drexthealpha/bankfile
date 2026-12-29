@@ -21,7 +21,6 @@ Our own code is under [Apache-2.0](LICENSE). What is listed here keeps its own l
 | Server | Flask, lxml | BSD-3-Clause |
 | | stellar-sdk | Apache-2.0 |
 | | waitress | ZPL-2.1 |
-| | segno | BSD-3-Clause |
 | | what these need in turn | MIT, BSD, Apache-2.0, PSF-2.0, MIT-0; certifi is MPL-2.0 |
 | Contract | soroban-sdk, and ed25519-dalek for tests | Apache-2.0; BSD-3-Clause |
 | | what these need in turn | MIT, Apache-2.0, BSD-3-Clause; one also Unicode-3.0 |

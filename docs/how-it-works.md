@@ -59,7 +59,7 @@ An order that was added after the bill came, or after another unpaid bill with n
 
 ## Money that comes in
 
-A customer opens the payment page, types the reference and the amount from the invoice, and gets an address that belongs to this invoice alone, to copy or to scan. The reference is inside the address, so there is no memo to forget. The money goes straight into the contract, and the server has no key that could move it. The next statement lists it with its reference, and the accounting system closes the invoice. A reference with check digits (RF...) is checked twice for typing mistakes.
+A customer opens the payment page, types the reference and the amount from the invoice, and gets an address that belongs to this invoice alone. The reference is inside the address, so there is no memo to forget. The money goes straight into the contract, and the server has no key that could move it. The next statement lists it with its reference, and the accounting system closes the invoice. A reference with check digits (RF...) is checked twice for typing mistakes.
 
 What customers pay in can go straight out to suppliers: it is the same account. A company can also add money from its bank: [Circle](https://www.circle.com/circle-mint) changes it into USDC or EURC for companies it has checked.
 

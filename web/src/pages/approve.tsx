@@ -120,7 +120,7 @@ export function Approve(props: Props) {
       {!home.waiting.length && !doubts.length && (
         <Empty>
           <EmptyHeader>
-            <EmptyMedia variant="icon">
+            <EmptyMedia>
               <CoffeeIcon />
             </EmptyMedia>
             <EmptyTitle>Nothing to approve</EmptyTitle>
