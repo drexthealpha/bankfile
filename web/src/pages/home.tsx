@@ -29,7 +29,7 @@ export type Props = { home: Json; about: Json; reload: () => Promise<void>; at: 
 /** A third approver costs a sign-in before the account is open, and three signatures after it. */
 export const ThirdApprover = () => (
   <Notice kind="todo" title="Have three approvers, best before the account is open">
-    With two, nobody can replace one who loses the wallet or the browser. On the server: <code>./start.sh person NAME approver</code>
+    With two, nobody can replace one who loses the wallet or the browser. Let the third one sign in too.
   </Notice>
 )
 
@@ -156,7 +156,7 @@ function OpenAccount({ home, about, reload }: Omit<Props, "at">) {
           ])}
         />
       </Task>
-      {home.people.filter((p: Json) => p.role === "approver").length < 3 && <ThirdApprover />}
+      {home.people.filter((p: Json) => p.role === "approver" && p.page).length < 3 && <ThirdApprover />}
     </>
   )
 }

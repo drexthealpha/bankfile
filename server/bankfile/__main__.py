@@ -28,7 +28,7 @@ from .store import Store
 from .web import create_app, create_pages, hash_password
 
 HERE = Path(__file__).resolve().parent.parent
-FIRST_USERS = (("ana", "preparer"), ("ben", "approver"), ("carla", "approver"), ("dora", "colleague"))
+FIRST_USERS = (("ana", "preparer"), ("ben", "approver"), ("carla", "approver"), ("dora", "colleague"), ("eli", "approver"))
 
 
 def load_company(folder: Path) -> Company:

@@ -1,4 +1,4 @@
-"""Nobody installs a wallet: two approvers and a supplier use a fingerprint, in the real pages of the real server, on
+"""Nobody installs a wallet: three approvers and a supplier use a fingerprint, in the real pages of the real server, on
 Stellar's test network. Then the same bill comes again, and a page at another address asks for a signature.
 
     server/.venv/bin/python tests/passkey/approvers.py        about 3 minutes
@@ -56,17 +56,25 @@ def send_bill(page, folder, message):
 
 
 def play(chrome, words, folder):
-    ana, dora, ben, carla, steel = (person(chrome) for _ in range(5))
-    for name, page in {"ana": ana, "dora": dora, "ben": ben, "carla": carla}.items():
+    ana, dora, ben, carla, eli, steel = (person(chrome) for _ in range(6))
+    for name, page in {"ana": ana, "dora": dora, "ben": ben, "carla": carla, "eli": eli}.items():
         sign_in(page, name, words[name])
     for page in (ben, carla):
         press(page, "Approve with my fingerprint")
         page.get_by_text("How do you approve?").wait_for(state="detached")
     ben.reload()
     ben.wait_for_selector("text=Have three approvers")
+    press(eli, "Approve with my fingerprint")
+    eli.get_by_text("How do you approve?").wait_for(state="detached")
+    ben.reload()
+    ben.wait_for_selector("text=Open the account")
+    check(
+        "the third approver came in from the page, and the reminder is gone",
+        not ben.get_by_text("Have three approvers").count(),
+    )
     press(ben, "Open the account")
     ben.wait_for_selector("text=Nothing to approve", timeout=300_000)
-    check("Ben and Carla opened the account with their fingerprints", True)
+    check("three approvers with fingerprints opened the account", True)
     kept = ben.evaluate("JSON.stringify(localStorage)")
     check("the page keeps no key of the fingerprint wallet", '\\"finger\\"' in kept and '\\"own\\"' not in kept)
 
@@ -86,7 +94,7 @@ def play(chrome, words, folder):
     steel.wait_for_selector("text=Open this wallet again at")
     check("Steel Ltd said with a fingerprint where it is paid", True)
 
-    for page in (ben, carla):
+    for page in (ben, eli):  # Carla lost her laptop: two of three are enough
         page.goto(f"{SITE}/#/approve")
         page.reload()
         page.wait_for_selector("text=INV-2026-0417")
