@@ -10,7 +10,7 @@ from stellar_sdk.decorated_signature import DecoratedSignature
 from stellar_sdk.exceptions import BadSignatureError
 
 from . import LedgerRefused, Prepared, signed_digest
-from .testnet import BASE_FEE, LEDGERS_PER_DAY, PASSPHRASE, SEND_SECONDS, UNITS_PER_CENT
+from .testnet import BASE_FEE, LEDGERS_PER_DAY, PASSPHRASE, UNITS_PER_CENT
 
 SIGNATURE_LEDGERS = 8 * LEDGERS_PER_DAY  # a supplier's signature waits for the approver
 
@@ -32,11 +32,7 @@ class Signatures:
         if action == "approver_apply":
             list(self._pool.map(self._fund, {args["add"], args["page"]}))  # accounts must exist before they can sign
         function, arguments = self._arguments(action, signers, args)
-        builder = TransactionBuilder(
-            self._call(self.rpc.load_account, self._key("sender").public_key), PASSPHRASE, BASE_FEE
-        )
-        self._invoke(function, arguments)(builder)
-        answer = self._call(self.rpc.simulate_transaction, builder.set_timeout(SEND_SECONDS).build())
+        answer = self._simulate(function, arguments)
         if answer.error:
             raise self._refusal(answer.error)
         until = answer.latest_ledger + SIGNATURE_LEDGERS

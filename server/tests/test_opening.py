@@ -76,3 +76,21 @@ def test_the_fee_account_is_refilled_before_it_is_empty(service, people, capsys)
     ledger.refill = closed
     service.recover()  # payments go on, and the warning is plain
     assert "WARNING: only 1000 lumens are left for network fees" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "said, asked",
+    [
+        ([None], 1),
+        (["HostError: Error(Contract, #7)", None], 1),  # the contract's own no counts at once
+        (["HostError: Error(Storage, MissingValue)", None], 2),  # a node that is behind: ask again
+        (["HostError: Error(Auth, InvalidAction)"] * 2, 2),
+    ],
+)
+def test_a_no_without_the_contracts_reason_is_asked_twice(ledger, monkeypatch, said, asked):
+    monkeypatch.setattr("bankfile.ledger.soroban.time.sleep", lambda seconds: None)
+    answers = iter([SimpleNamespace(error=error) for error in said])
+    heard = []
+    ledger._call = lambda *_: heard.append(next(answers)) or heard[-1]
+    assert ledger._try_out("envelope").error == said[asked - 1]
+    assert len(heard) == asked

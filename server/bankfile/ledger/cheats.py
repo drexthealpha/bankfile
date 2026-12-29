@@ -25,21 +25,13 @@ class Cheats:
         """The server alone says where a supplier is paid: at the server's own account. Nobody has the code for that."""
         own = scval.to_address(self._key("sender").public_key)
         arguments = [scval.to_bytes(payee), own, scval.to_bytes(bytes(64))]
-        return self._try("link_payee", arguments, self._simulate("payee", [scval.to_bytes(payee)])[1])
-
-    def _simulate(self, function, arguments):
-        """(error text, what the call reads and writes) of a call from the server's own account."""
-        builder = TransactionBuilder(
-            self._call(self.rpc.load_account, self._key("sender").public_key), PASSPHRASE, BASE_FEE
-        )
-        self._invoke(function, arguments)(builder)
-        answer = self._call(self.rpc.simulate_transaction, builder.set_timeout(SEND_SECONDS).build())
-        return answer.error, answer.transaction_data and X.SorobanTransactionData.from_xdr(answer.transaction_data)
+        seen = self._simulate("payee", [scval.to_bytes(payee)]).transaction_data
+        return self._try("link_payee", arguments, X.SorobanTransactionData.from_xdr(seen))
 
     def _try(self, function, arguments, like):
         """Normally a call that would fail is never sent. Here it is sent anyway, so that the refusal is on the ledger.
         `like` lends the list of ledger entries, which the network cannot work out for a call that fails."""
-        error, _ = self._simulate(function, arguments)
+        error = self._simulate(function, arguments).error
         if not error:
             raise LedgerDown("The contract would accept this call, so it was not sent.")
         refusal = self._refusal(error)

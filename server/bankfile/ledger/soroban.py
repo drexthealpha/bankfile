@@ -132,13 +132,27 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Cheats, Ledger):
     def refill(self):
         self.top_up(self._key("sender").public_key, 1)
 
+    def _try_out(self, envelope):
+        """What the network says to it; nothing is sent. A no without the contract's reason is asked again: that node may be behind."""
+        answer = self._call(self.rpc.simulate_transaction, envelope)
+        if answer.error and "Error(Contract" not in answer.error:
+            time.sleep(5)
+            answer = self._call(self.rpc.simulate_transaction, envelope)
+        return answer
+
+    def _simulate(self, function, arguments):
+        builder = TransactionBuilder(self._account(self._key("sender").public_key)[0], PASSPHRASE, BASE_FEE)
+        self._invoke(function, arguments)(builder)
+        return self._try_out(builder.set_timeout(SEND_SECONDS).build())
+
     def _sign(self, key, build, ours=True, max_fee=None, tell=None):
         """Build, simulate and sign. `ours`: the call goes to our contract, so its error numbers have a meaning here."""
         source, held = self._account(key.public_key)
         builder = TransactionBuilder(source, PASSPHRASE, BASE_FEE).set_timeout(SEND_SECONDS)
         build(builder)
         try:
-            envelope = self._call(self.rpc.prepare_transaction, builder.build())
+            built = builder.build()
+            envelope = self._call(self.rpc.prepare_transaction, built, self._try_out(built))
         except PrepareTransactionException as e:
             raise self._refusal(e.simulate_transaction_response.error, ours) from None
         until, fee = envelope.transaction.preconditions.time_bounds.max_time, envelope.transaction.fee
@@ -261,7 +275,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Cheats, Ledger):
         source = Keypair.from_raw_ed25519_public_key(bytes(32)).public_key  # reading needs no account of ours
         builder = TransactionBuilder(Account(source, 0), PASSPHRASE, BASE_FEE).set_timeout(SEND_SECONDS)
         builder.append_invoke_contract_function_op(contract, function, list(arguments))
-        answer = self._call(self.rpc.simulate_transaction, builder.build())
+        answer = self._try_out(builder.build())
         if answer.error:
             raise self._refusal(answer.error, contract == self.state["contract"])
         return scval.to_native(X.SCVal.from_xdr(answer.results[0].xdr))
