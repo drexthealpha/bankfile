@@ -116,7 +116,8 @@ approvers_only("cancel", numbers[0], root=root, then=("stopped", lambda: c.view(
 first = c.line(0, "SMALL", UNIT)
 root, sealed = c.batch([first], people=[carol])
 over = [scval.to_bytes(root), bf.line_value(sealed[0]), address(stranger), scval.to_int128(UNIT)]
-not_yet("assign", over, NO_SIGNATURE, "the supplier did not sign", root=root, lines=sealed, auth=[])
+for name in ("assign", "assign_waiting"):
+    not_yet(name, over, NO_SIGNATURE, "the supplier did not sign", root=root, lines=sealed, auth=[])
 tx, _ = c.net.call(stranger, c.contract, "pay", c.pay_args(root, sealed))
 c.note("pay as stranger, approved: goes to the supplier and nowhere else", c.balance(c.suppliers[0]) == UNIT, tx)
 pay_all("already paid", "AlreadyPaid", root, sealed)
@@ -135,6 +136,7 @@ c.call(
     address(owner),
     scval.to_int128(UNIT // 10),
 )
+not_yet("lock", [scval.to_bytes(root), bf.line_value(sealed[0])], "NothingToAssign", "locked", root=root, lines=sealed)
 not_yet("pass_on", hand_on, NO_SIGNATURE, "the owner of the part did not sign", lines=sealed, auth=[])
 not_yet("pay_part", [keys, address(owner)], "TooEarly", "before its day", lines=sealed)
 

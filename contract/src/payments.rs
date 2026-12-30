@@ -45,14 +45,10 @@ impl BankFile {
         let (paid_total, paid_count) = old
             .as_ref()
             .map_or((0, 0), |batch| (batch.paid_total, batch.paid_count));
-        if old.as_ref().is_some_and(|b| b.cancelled && b.signed_over) {
-            return Err(Error::BatchCancelled); // its new owner relies on these approvals
-        }
         // Smaller totals would stop a bill that paid somebody.
-        if old
-            .as_ref()
-            .is_some_and(|b| b.signed_over && (b.total, b.count) != (total, count))
-        {
+        let signed_over = old.as_ref().is_some_and(|b| b.signed_over && !b.cancelled);
+        let same = |b: &Batch| (b.total, b.count) == (total, count);
+        if signed_over && !old.as_ref().is_some_and(same) {
             return Err(Error::BatchMismatch);
         }
         let batch = match old {
@@ -87,7 +83,7 @@ impl BankFile {
                 paid_total,
                 paid_count,
                 cancelled: false,
-                signed_over: old.is_some_and(|batch| batch.signed_over),
+                signed_over,
             },
         };
         store::set(&env, &key, &batch);
@@ -158,7 +154,8 @@ impl BankFile {
         pay_lines(&env, &config, batch_root, batch, lines)
     }
 
-    /// Stops the unpaid rest of a batch, except bills that were signed over.
+    /// Stops everything of a batch that is unpaid. Only money that is locked
+    /// for others already still goes to them: see `pay_part`.
     // Any one approver may do it, also while paused.
     pub fn cancel(env: Env, batch_root: BytesN<32>, approver: Address) -> Result<(), Error> {
         approvers::require(&store::config(&env), &approver)?;
@@ -186,6 +183,9 @@ pub fn pay_lines(
     mut batch: Batch,
     lines: Vec<Line>,
 ) -> Result<(), Error> {
+    if batch.cancelled {
+        return Err(Error::BatchCancelled);
+    }
     let now = env.ledger().timestamp();
     // The approvals of a bill that paid somebody stay good.
     let unagreed = |line| parts::agreed(env, &batch_root, &line).is_none();
@@ -201,14 +201,12 @@ pub fn pay_lines(
     let mut rest = 0i128;
     for line in lines.iter() {
         check_line(env, config, &batch_root, &people, &line)?;
-        let passed = parts::passed_on(env, &line)?;
-        if batch.cancelled && passed.is_none() {
-            return Err(Error::BatchCancelled);
-        }
+        let passed = parts::passed_on(env, &batch_root, &line)?;
         if now < line.due {
             return Err(Error::TooEarly);
         }
-        let used = passed.map_or(0, |passed| passed.used());
+        let locked = passed.filter(|passed| passed.locked);
+        let used = locked.map_or(0, |passed| passed.used());
         if used > line.amount {
             return Err(Error::BadAmount); // approved again, for less than was promised
         }
@@ -216,10 +214,10 @@ pub fn pay_lines(
         add_to_batch(&mut batch, line.amount)?;
         rest += line.amount - used; // within the total of the batch
     }
-    store::set(env, &DataKey::Batch(batch_root), &batch);
+    store::set(env, &DataKey::Batch(batch_root.clone()), &batch);
     store::cover(env, &config.token, rest)?;
     for line in lines.iter() {
-        send(env, config, line)?;
+        send(env, config, &batch_root, line)?;
     }
     Ok(())
 }
@@ -356,8 +354,8 @@ pub fn next_seq(paid: &Paid) -> Result<u32, Error> {
 
 /// Moves the money of a line, which is recorded as paid: first the parts that
 /// the supplier paid with, then the rest to where the supplier is paid now.
-pub fn send(env: &Env, config: &Config, line: Line) -> Result<(), Error> {
-    let rest = parts::send_parts(env, config, &line)?;
+pub fn send(env: &Env, config: &Config, batch_root: &BytesN<32>, line: Line) -> Result<(), Error> {
+    let rest = parts::send_parts(env, config, batch_root, &line)?;
     if rest > 0 {
         let supplier = linked_payee(env, &line.payee_hash)?.address;
         TokenClient::new(env, &config.token).transfer(

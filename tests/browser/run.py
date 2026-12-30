@@ -8,6 +8,7 @@ words that a person in accounts would have to ask about."""
 import os
 import re
 import signal
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -18,9 +19,10 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "server"), str(ROOT / "server/tests")]
-from helpers import pain  # noqa: E402
+import helpers  # noqa: E402
 
 PORT = 4387
+STEEL = "6200000000000000123"
 SITE = f"http://localhost:{PORT}"
 CHEATS = (
     "Sign on a thief's page",
@@ -69,6 +71,13 @@ def unclear(page):
         ),
         *(f"long sentence {s!r}" for s in long),
     ]
+
+
+def pain(*bills, **what):
+    """A payment file in dollars. The demo's supplier in China has a plain account number."""
+    plain = b"<Othr><Id>%s</Id></Othr>" % STEEL.encode()
+    file = helpers.pain(*bills, **what).replace(b'Ccy="EUR"', b'Ccy="USD"')
+    return file.replace(b"<IBAN>%s</IBAN>" % STEEL.encode(), plain)
 
 
 def settle(page):
@@ -156,7 +165,7 @@ def known_suppliers(page):
     page.wait_for_timeout(150)
     settle(page)
     go("Ana", "suppliers")
-    page.locator("text=DE89370400440532013000, FR1420041010050500013M02606").wait_for(timeout=5_000)  # one supplier
+    page.locator("text=6200000000000000123, FR1420041010050500013M02606").wait_for(timeout=5_000)  # one supplier
 
     def order(name):
         for field, text in (("supplier", name), ("amount", "500.00"), ("contact", f"{name.split()[0]}@quick.example")):
@@ -265,7 +274,9 @@ def lists(page):
     page.goto(f"{SITE}/#/demo")
     page.get_by_role("button", name="As Ana").click()
     page.wait_for_selector("nav")
-    rows = "Lieferant;IBAN;Rechnungsnummer;Betrag\nSteel Ltd;DE89370400440532013000;L-1;1.250,00\nMüller;DE00;L-2;5,00"
+    rows = (
+        "Lieferant;Kontonummer;Rechnungsnummer;Betrag\nSteel Ltd;6200000000000000123;L-1;1.250,00\nMüller;DE00;L-2;5,00"
+    )
     page.locator("input[type=file]").set_input_files(
         {"name": "week.csv", "mimeType": "text/csv", "buffer": rows.encode("cp1252")}
     )
@@ -276,8 +287,7 @@ def lists(page):
 
 def approvers(page):
     """What waits for an approver stands on the page Approve, with a warning when a bill is above its order."""
-    known = "DE89370400440532013000"
-    bills = [(known, "Steel Ltd", "900.00", "INV-9500"), (known, "Steel Ltd", "9.00", "inv 0417")]
+    bills = [(STEEL, "Steel Ltd", "900.00", "INV-9500"), (STEEL, "Steel Ltd", "9.00", "inv 0417")]
 
     def go(who, place):
         page.goto(f"{SITE}/#/demo")
@@ -299,7 +309,7 @@ def approvers(page):
     assert not page.locator("text=such as rent").count(), "this doubt is about a number, not about an amount"
     page.go_back()
     page.locator("[data-slot=card]", has_text="900.00").get_by_role("button", name="Approve", exact=True).click()
-    page.locator("text=You approved EUR 900.00").wait_for(timeout=5_000)
+    page.locator("text=You approved USD 900.00").wait_for(timeout=5_000)
     print("the page Approve named everything that waits for an approver")
     go("Ana", "statements")
     page.locator("text=INV-9500").wait_for(timeout=25_000)
@@ -323,13 +333,13 @@ def approvers(page):
 def pays_on(page, own, other):
     """Ore Ltd pays Mine Co once more, on its own page behind the link."""
     page.goto(f"{SITE}/{own}")
-    page.wait_for_selector("text=200.00 EUR is set aside for you")
+    page.wait_for_selector("text=200.00 USD is set aside for you")
     page.get_by_label("Your supplier's address on Stellar").fill(other.split("/")[-1])
     page.get_by_label("How much you owe it").fill("50.00")
     page.get_by_role("button", name="Pay with this bill").click()
-    page.locator("text=You paid with 50.00 EUR of it").wait_for(timeout=5_000)
+    page.locator("text=You paid with 50.00 USD of it").wait_for(timeout=5_000)
     page.get_by_role("link", name="what it sees").click()
-    page.wait_for_selector("text=350.00 EUR is set aside for you")
+    page.wait_for_selector("text=350.00 USD is set aside for you")
     print("a company paid on with its part of a bill, on its own page")
 
 
@@ -365,6 +375,10 @@ def main(folder=""):
                     known_suppliers(page)
                     orders(page)
                     lists(page)
+                    with sqlite3.connect(next(Path(data).rglob("practice-ledger.db"))) as ledger:  # a customer pays
+                        ledger.execute(
+                            "INSERT INTO received(units, tx, payer, memo) VALUES(20000000000, 'more', '', '')"
+                        )
                     approvers(page)
                     kept = page.evaluate("[JSON.stringify(localStorage), sessionStorage.getItem('bankfile-token')]")
                 else:  # the same company in another size, with the keys that the demo made
@@ -376,7 +390,7 @@ def main(folder=""):
                     page.wait_for_selector("text=Look at the normal pages")
                     look("demo")
                 page.goto(f"{SITE}/{part}")  # what Ore Ltd sees, who gets a part of the bill
-                page.wait_for_selector("text=150.00 EUR is set aside for you")
+                page.wait_for_selector("text=150.00 USD is set aside for you")
                 look("part")
                 for name, places in PAGES.items():
                     page.goto(f"{SITE}/#/demo")
@@ -387,7 +401,7 @@ def main(folder=""):
                         page.wait_for_timeout(250)
                         settle(page)
                         look(f"{name}-{place}")
-                page.goto(f"{SITE}/#/pay?reference=RF88%202026%200042&amount=480.00")
+                page.goto(f"{SITE}/#/pay?reference=RF88%202026%200042&amount=1480.00")
                 page.wait_for_selector("text=Copy the address")
                 look("pay")
         finally:

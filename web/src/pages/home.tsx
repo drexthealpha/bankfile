@@ -16,7 +16,7 @@ import {
   WalletIcon,
 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { day, Do, Facts, money, Notice, Rows, Sign, Task, Title } from "@/components/parts"
+import { day, dayOnly, Do, Facts, money, Notice, Rows, Sign, Task, Title } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
@@ -191,13 +191,15 @@ function SetAside({ home, about, reload }: Omit<Props, "at">) {
     [much, say] = useState(money(asked?.cents ?? most)),
     cents = Math.round(Number(much) * 100)
   const me: Me = home.me,
-    may = me.role === "approver" && me.known
+    may = me.role === "approver" && me.known,
+    bills: Json[] = home.aside.bills,
+    all = bills.reduce((sum, b) => sum + b.cents, 0)
   if (!may && !most && !now) return null
   return (
     <Task
       icon={HandshakeIcon}
       title={most || now ? `${about.currency} ${money(now)} is set aside for bills` : "Let suppliers pay with your bills"}
-      text="A supplier can pay its own suppliers with a bill that you approved, before its day. Why allow it: a supplier that cannot buy material stops your order. The cost: that money is set aside, and you cannot use it for anything else until the bill's day. So you say how much it may be, all together. To allow more, two approvers sign the same amount. One can lower it."
+      text="A supplier can pay its own suppliers with a bill that you approved, before its day. Why allow it: a supplier that cannot buy material stops your order. The cost: you cannot use that money for anything else until the bill's day. When you do not hold it yet, the supplier's part waits, and your next customer's payment covers it. You say how much it may be, all together. To allow more, two approvers sign the same amount. One can lower it."
       action={
         may && (
           <Sign
@@ -220,6 +222,21 @@ function SetAside({ home, about, reload }: Omit<Props, "at">) {
         ]}
       />
       {may && <Input aria-label="The most that may be set aside" inputMode="decimal" value={much} onChange={(e) => say(e.target.value)} />}
+      {bills.length > 0 && (
+        <>
+          <p>
+            With {money(cents >= 0 ? cents : 0)}, at most <b className="font-medium">{money(Math.min(cents >= 0 ? cents : 0, all))}</b>{" "}
+            could be locked now, for up to {Math.max(...bills.map((b) => b.days))} days. These are the bills:
+          </p>
+          <Rows
+            heads={["Supplier", "Bill", "Amount", "Locked until", "Days", "Locked now"]}
+            rows={bills.map((b) => [b.name, b.reference, money(b.cents), dayOnly(b.date), `${b.days}`, money(b.locked)])}
+          />
+        </>
+      )}
+      {!bills.length && may && (
+        <p className="text-muted-foreground">No approved bill has a later day now, so nothing could be locked today.</p>
+      )}
     </Task>
   )
 }

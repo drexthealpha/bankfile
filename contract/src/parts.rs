@@ -52,52 +52,43 @@ impl BankFile {
         to: Address,
         amount: i128,
     ) -> Result<Address, Error> {
+        give_part(&env, batch_root, line, to, amount, false)
+    }
+
+    /// Like `assign`. But when the contract does not hold the money yet, the
+    /// parts of the bill wait for it: see `lock`.
+    // It has its own name, so that nobody takes a part that waits for money
+    // that is there.
+    pub fn assign_waiting(
+        env: Env,
+        batch_root: BytesN<32>,
+        line: Line,
+        to: Address,
+        amount: i128,
+    ) -> Result<Address, Error> {
+        give_part(&env, batch_root, line, to, amount, true)
+    }
+
+    /// Sets the money aside for the parts of a bill that wait for it. Anyone
+    /// may call, such as right after a customer paid the company.
+    // Until then nothing is promised: a cancel still stops the whole bill.
+    pub fn lock(env: Env, batch_root: BytesN<32>, line: Line) -> Result<(), Error> {
         let config = store::config(&env);
-        not_here(&env, &to)?;
-        let (supplier, passed) = owed(&env, &batch_root, &line).ok_or(Error::NothingToAssign)?;
-        supplier.require_auth();
-        let mut passed = passed.unwrap_or(PassedOn {
-            batch_root: batch_root.clone(),
-            from: supplier.clone(),
-            joined: line.keys.len(),
-            due: line.due,
-            least: (line.amount + MOST_PARTS - 1) / MOST_PARTS,
-            sent: 0,
-            parts: Vec::new(&env),
-        });
-        let left = line.amount - passed.used();
-        if left == 0 {
-            return Err(Error::NothingToAssign);
-        }
-        if amount <= 0 || amount > left {
-            return Err(Error::BadAmount);
-        }
-        accepts(&env, &config, &to);
-        passed.give(&to, amount)?;
-        store::cover(&env, &config.token, amount)?;
-        if store::add_aside(&env, amount)? > config.most_aside {
-            return Err(Error::OverAsideLimit);
-        }
-        let batch = DataKey::Batch(batch_root);
-        let open: Batch = store::get(&env, &batch).ok_or(Error::BatchNotFound)?;
-        let signed_over = true;
-        store::set(
-            &env,
-            &batch,
-            &Batch {
-                signed_over,
-                ..open
-            },
-        );
+        let (_, passed) = owed(&env, &batch_root, &line).ok_or(Error::NothingToAssign)?;
+        let waiting = passed.filter(|passed| !passed.locked);
+        let mut passed = waiting.ok_or(Error::NothingToAssign)?;
+        let amount = passed.used();
+        passed.lock(&env, &config, amount)?;
         save(&env, &line.keys, &passed);
         let keys = line.keys;
-        Assigned { to, keys, amount }.publish(&env);
-        Ok(supplier)
+        Locked { keys, amount }.publish(&env);
+        Ok(())
     }
 
     /// Whoever got a part of a bill pays `to` with `amount` of it, at full
     /// value. `from` signs. `keys` are all invoices of the bill.
-    // The money is set aside already, so this needs nobody of the company.
+    // The company agreed already, so this needs nobody of it. A part that waits
+    // for its money moves too, and still waits.
     pub fn pass_on(
         env: Env,
         keys: Vec<BytesN<32>>,
@@ -107,8 +98,11 @@ impl BankFile {
     ) -> Result<(), Error> {
         let config = store::config(&env);
         not_here(&env, &to)?;
-        let mut passed = of_bill(&env, &keys)?.ok_or(Error::NothingToAssign)?;
+        let mut passed = of_bill(&env, &keys, None)?.ok_or(Error::NothingToAssign)?;
         may_move(&env, &config, &passed)?;
+        if !passed.locked && !may_wait(&env, &keys, &passed) {
+            return Err(Error::NothingToAssign);
+        }
         from.require_auth();
         let has = passed.take(&from).ok_or(Error::NothingToAssign)?;
         if amount <= 0 || amount > has {
@@ -123,17 +117,26 @@ impl BankFile {
         }
         passed.give(&to, amount)?;
         save(&env, &keys, &passed);
-        Assigned { to, keys, amount }.publish(&env);
+        Assigned {
+            to,
+            keys,
+            amount,
+            locked: passed.locked,
+        }
+        .publish(&env);
         Ok(())
     }
 
     /// Pays `to` its part of a bill from the bill's day on, also when nothing
-    /// else of the bill can be paid. Anyone may call.
+    /// else of the bill can be paid, such as after a cancel. Anyone may call.
     // A pause delays it until 7 days after that day at most.
     pub fn pay_part(env: Env, keys: Vec<BytesN<32>>, to: Address) -> Result<(), Error> {
         let config = store::config(&env);
-        let mut passed = of_bill(&env, &keys)?.ok_or(Error::NothingToAssign)?;
+        let mut passed = of_bill(&env, &keys, None)?.ok_or(Error::NothingToAssign)?;
         may_move(&env, &config, &passed)?;
+        if !passed.locked {
+            return Err(Error::NotCovered); // `pay` pays it with the whole bill
+        }
         if env.ledger().timestamp() < passed.due {
             return Err(Error::TooEarly);
         }
@@ -151,10 +154,73 @@ impl BankFile {
     }
 }
 
+fn give_part(
+    env: &Env,
+    batch_root: BytesN<32>,
+    line: Line,
+    to: Address,
+    amount: i128,
+    waits: bool,
+) -> Result<Address, Error> {
+    let config = store::config(env);
+    not_here(env, &to)?;
+    let (supplier, passed) = owed(env, &batch_root, &line).ok_or(Error::NothingToAssign)?;
+    supplier.require_auth();
+    let mut passed = passed.unwrap_or(PassedOn {
+        batch_root,
+        from: supplier.clone(),
+        joined: line.keys.len(),
+        due: line.due,
+        least: (line.amount + MOST_PARTS - 1) / MOST_PARTS,
+        locked: false,
+        sent: 0,
+        parts: Vec::new(env),
+    });
+    let left = line.amount - passed.used();
+    if left == 0 {
+        return Err(Error::NothingToAssign);
+    }
+    if amount <= 0 || amount > left {
+        return Err(Error::BadAmount);
+    }
+    accepts(env, &config, &to);
+    passed.give(&to, amount)?;
+    let more = if passed.locked { amount } else { passed.used() };
+    match passed.lock(env, &config, more) {
+        Err(Error::NotCovered) if waits && !passed.locked => {}
+        done => done?,
+    }
+    save(env, &line.keys, &passed);
+    Assigned {
+        to,
+        keys: line.keys,
+        amount,
+        locked: passed.locked,
+    }
+    .publish(env);
+    Ok(supplier)
+}
+
 impl PassedOn {
     /// What the supplier paid with already.
     pub fn used(&self) -> i128 {
         self.sent + self.parts.iter().map(|part| part.amount).sum::<i128>()
+    }
+
+    /// Sets `more` aside for the parts, if the company holds and allows it.
+    fn lock(&mut self, env: &Env, config: &Config, more: i128) -> Result<(), Error> {
+        let all = store::aside(env).checked_add(more).ok_or(Error::Overflow)?;
+        if all > config.most_aside {
+            return Err(Error::OverAsideLimit);
+        }
+        store::cover(env, &config.token, more)?;
+        store::add_aside(env, more)?;
+        self.locked = true;
+        let key = DataKey::Batch(self.batch_root.clone());
+        let mut batch: Batch = store::get(env, &key).ok_or(Error::BatchNotFound)?;
+        batch.signed_over = true;
+        store::set(env, &key, &batch);
+        Ok(())
     }
 
     /// Everybody has one part at most, and none is too small. Otherwise one who
@@ -204,13 +270,29 @@ fn may_move(env: &Env, config: &Config, passed: &PassedOn) -> Result<(), Error> 
     Ok(())
 }
 
+/// Whether the bill of parts that wait for their money can still be paid.
+fn may_wait(env: &Env, keys: &Vec<BytesN<32>>, passed: &PassedOn) -> bool {
+    let batch = store::get::<Batch>(env, &DataKey::Batch(passed.batch_root.clone()));
+    batch.is_some_and(|b| !b.cancelled && env.ledger().timestamp() < b.expires)
+        && keys.iter().all(|key| paid_record(env, &key).count == 0)
+}
+
 /// Sends every part of a bill that is being paid. A part whose wallet refuses
 /// the money now stays set aside, and stops nobody else: see `pay_part`.
-pub fn send_parts(env: &Env, config: &Config, line: &Line) -> Result<i128, Error> {
-    let Some(mut passed) = passed_on(env, line)? else {
+pub fn send_parts(
+    env: &Env,
+    config: &Config,
+    batch_root: &BytesN<32>,
+    line: &Line,
+) -> Result<i128, Error> {
+    let Some(mut passed) = passed_on(env, batch_root, line)? else {
         return Ok(line.amount);
     };
     let used = passed.used();
+    if !passed.locked {
+        store::add_aside(env, used)?; // for whoever does not take it now
+        passed.locked = true;
+    }
     let here = env.current_contract_address();
     let token = TokenClient::new(env, &config.token);
     let mut refused = Vec::new(env);
@@ -229,7 +311,7 @@ pub fn send_parts(env: &Env, config: &Config, line: &Line) -> Result<i128, Error
 }
 
 /// Who is owed what is left of an approved, unpaid bill, and the parts that the
-/// supplier paid with already. Those were agreed, so nothing later stops them.
+/// supplier paid with already.
 pub fn owed(
     env: &Env,
     batch_root: &BytesN<32>,
@@ -238,17 +320,16 @@ pub fn owed(
     let config = store::config_if_running(env).ok()?;
     let batch: Batch = store::get(env, &DataKey::Batch(batch_root.clone()))?;
     let unpaid = |key: BytesN<32>| paid_record(env, &key).count == 0;
-    if line.seq != 1 || !line.keys.iter().all(unpaid) {
+    if batch.cancelled || line.seq != 1 || !line.keys.iter().all(unpaid) {
         return None;
     }
-    let passed = passed_on(env, line).ok()?;
+    let passed = passed_on(env, batch_root, line).ok()?;
     let people = approvers::of_batch(&config, &batch);
     let supplier = check_line(env, &config, batch_root, &people, line).ok()?;
-    if passed.is_none() {
-        let good = !batch.cancelled
-            && env.ledger().timestamp() < batch.expires
-            && approvers::are_enough(&config, &batch);
-        return good.then_some((supplier, None));
+    if !passed.as_ref().is_some_and(|passed| passed.locked) {
+        let good =
+            env.ledger().timestamp() < batch.expires && approvers::are_enough(&config, &batch);
+        return good.then_some((supplier, passed));
     }
     let here = agreed(env, batch_root, line).is_some();
     let now = linked_payee(env, &line.payee_hash).ok()?.address;
@@ -256,15 +337,25 @@ pub fn owed(
 }
 
 /// The parts of a bill that its supplier paid with, if any.
-pub fn passed_on(env: &Env, line: &Line) -> Result<Option<PassedOn>, Error> {
+pub fn passed_on(
+    env: &Env,
+    batch_root: &BytesN<32>,
+    line: &Line,
+) -> Result<Option<PassedOn>, Error> {
     if line.seq != 1 {
         return Ok(None); // a second payment is not passed on
     }
-    of_bill(env, &line.keys)
+    of_bill(env, &line.keys, Some(batch_root))
 }
 
-fn of_bill(env: &Env, keys: &Vec<BytesN<32>>) -> Result<Option<PassedOn>, Error> {
-    let of = |key| store::get::<PassedOn>(env, &DataKey::Assigned(key));
+/// `batch_root`: parts that wait for their money count in their own batch only.
+fn of_bill(
+    env: &Env,
+    keys: &Vec<BytesN<32>>,
+    batch_root: Option<&BytesN<32>>,
+) -> Result<Option<PassedOn>, Error> {
+    let counts = |p: &PassedOn| p.locked || batch_root.is_none_or(|root| p.batch_root == *root);
+    let of = |key| store::get::<PassedOn>(env, &DataKey::Assigned(key)).filter(counts);
     let first = of(keys.first().ok_or(Error::NoReference)?);
     let other_invoices = first.iter().any(|p| p.joined != keys.len());
     if other_invoices || keys.iter().any(|key| of(key) != first) {
@@ -273,9 +364,12 @@ fn of_bill(env: &Env, keys: &Vec<BytesN<32>>) -> Result<Option<PassedOn>, Error>
     Ok(first)
 }
 
-/// Where the supplier was paid when it paid with this line, if that was done in
-/// this batch. The approvals of that moment then stay good for the line.
+/// Where the supplier was paid when it paid with this line, if money is locked
+/// for that in this batch. The approvals of that moment then stay good for the
+/// line, until somebody cancels.
 pub fn agreed(env: &Env, batch_root: &BytesN<32>, line: &Line) -> Option<Address> {
     let passed: PassedOn = store::get(env, &DataKey::Assigned(line.keys.first()?))?;
-    (line.seq == 1 && passed.batch_root == *batch_root).then_some(passed.from)
+    let batch: Batch = store::get(env, &DataKey::Batch(batch_root.clone()))?;
+    let here = passed.locked && passed.batch_root == *batch_root && batch.signed_over;
+    (line.seq == 1 && here).then_some(passed.from)
 }

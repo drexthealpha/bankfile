@@ -32,7 +32,7 @@ export default function Part({ bill, to, about }: { bill: string; to: string; ab
     sum = `${money(cents || got)} ${about.currency}`
   const told = passed && (
     <Notice kind="good" title={`You paid with ${money(passed.cents)} ${about.currency} of it`}>
-      Send this link to the company that you paid. It shows what is set aside for it:{" "}
+      Send this link to the company that you paid. It shows what is there for it:{" "}
       <a className="underline" href={`#/part/${bill}/${passed.to}`}>
         what it sees
       </a>
@@ -46,11 +46,13 @@ export default function Part({ bill, to, about }: { bill: string; to: string; ab
       {told}
       <Task
         icon={HandCoinsIcon}
-        title={cents ? `${sum} is set aside for you` : `${sum} was paid to you`}
+        title={!cents ? `${sum} was paid to you` : found.locked ? `${sum} is set aside for you` : `${sum} waits for the money`}
         text={
-          cents
-            ? `It comes on ${dayOnly(found.date)}. The contract of ${found.company} holds it for you: no other payment can use it, and a cancel does not stop it. It is paid to you alone, also when ${found.company} lacks money for the rest of the bill. If ${found.company} stops its account, it comes 7 days after that day at the latest.`
-            : ""
+          cents && !found.locked
+            ? `${found.company} approved this bill for ${dayOnly(found.date)}, but does not hold the money yet. When a customer pays it enough, its contract sets the money aside for you. Until then ${found.company} can still cancel, so do not count on it.`
+            : cents
+              ? `It comes on ${dayOnly(found.date)}. The contract of ${found.company} holds it for you: no other payment can use it, and a cancel does not stop it. It is paid to you alone, also when ${found.company} lacks money for the rest of the bill. If ${found.company} stops its account, it comes 7 days after that day at the latest.`
+              : ""
         }
         action={
           <Button
@@ -71,7 +73,9 @@ export default function Part({ bill, to, about }: { bill: string; to: string; ab
             ["Paid by", found.company],
           ]}
         />
-        <Ledger href={cents ? found.contract : paid[0].link}>{cents ? "The contract that holds it" : "The payment"}</Ledger>
+        <Ledger href={cents ? found.contract : paid[0].link}>
+          {!cents ? "The payment" : found.locked ? "The contract that holds it" : "The contract"}
+        </Ledger>
       </Task>
       {cents > 0 && (
         <Task icon={ForwardIcon} title="Pay your own supplier with it, today" text="It counts in full, and nobody lends you money.">

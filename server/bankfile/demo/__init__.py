@@ -21,8 +21,9 @@ from ..ledger import PayLine
 HERE = Path(__file__).resolve().parent
 WITHOUT_NETWORK = f"To see the same screens without the network: sh {HERE.parents[1] / 'start.sh'} practice"
 FILES = ("bank-file-1.xml", "bank-file-2.xml")
-SUPPLIER = "DE89370400440532013000"  # Steel Ltd in both sample files
-CUSTOMER_REFERENCE, CUSTOMER_AMOUNT = "RF88 2026 0042", "480.00"  # as printed on invoice 2026-0042
+SUPPLIER = "6200000000000000123"  # Steel Ltd in both sample files
+DEMO_COIN, DEMO_OPENING = "USD", 2000_00  # a test dollar of our own, and too few of them for the later bills
+CUSTOMER_REFERENCE, CUSTOMER_AMOUNT = "RF88 2026 0042", "1480.00"  # as printed on invoice 2026-0042
 PEOPLE = ("ana", "ben", "carla", "dora")
 
 
@@ -117,8 +118,10 @@ def add_demo(app, service, start_session, pages):
         reference, cents, address = service.receiving.payment_request(CUSTOMER_REFERENCE, CUSTOMER_AMOUNT)
         with service.shared.one_at_a_time:
             tx = ask_ledger(ledger.play_customer, cents, address)
+            locked = service.paying.lock_parts()
         return {
             "tx": ledger.explorer(tx),
+            "locked": [ledger.explorer(tx) for tx in locked],
             "address": address,
             "page": f"{pages}/#/pay?reference={reference}&amount={CUSTOMER_AMOUNT}",
         }
@@ -170,7 +173,7 @@ def add_demo(app, service, start_session, pages):
         return {"sign": {who: base64.b64encode(ledger.payload(asked, who)).decode() for who in asked["signers"]}}
 
     def wallets():
-        """Of Ore Ltd, whose key the page made and which signs that it accepts the money, of Truck BV and of Mine Co."""
+        """Of Ore Ltd, whose key the page made and which signs that it accepts the money, of Truck Co and of Mine Co."""
         said = request.get_json()
         if "address" in said:
             passed["wallet"] = ask_ledger(ledger.draft, "accept_token", [said["address"]], address=said["address"])

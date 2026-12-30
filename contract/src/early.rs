@@ -61,13 +61,13 @@ impl BankFile {
             return Err(Error::NothingToAssign);
         }
         store::remove(&env, &offer);
-        let root = DataKey::Batch(batch_root);
+        let root = DataKey::Batch(batch_root.clone());
         let mut batch: Batch = store::get(&env, &root).ok_or(Error::BatchNotFound)?;
         add_to_batch(&mut batch, line.amount)?;
         store::set(&env, &root, &batch);
         let less = Line { amount, ..line };
         record_payment(&env, &config, &batch, &less)?;
         store::cover(&env, &config.token, amount)?;
-        send(&env, &config, less)
+        send(&env, &config, &batch_root, less)
     }
 }

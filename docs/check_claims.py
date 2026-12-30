@@ -67,6 +67,17 @@ def check_files(readme, evidence):
     scored = sum(code[0] != "K" for code, *_ in CASES)
     check("every page gives the true number of attacks", set(said) == {str(scored)}, (scored, said))
 
+    minutes = [
+        stated(r"start.sh check`, (\d+) minutes", readme),
+        *(
+            stated(r"about (\d+) minutes", text(page))
+            for page in ("start.sh", "docs/check_all.py", "docs/for-developers.md")
+        ),
+    ]
+    check("every page gives the same time for the whole check", len(set(minutes)) == 1 and minutes[0], minutes)
+    costs = [stated(r"cost ([\d.]+) (?:test )?lumens", text(page)) for page in ("README.md", "docs/real-money.md")]
+    check("every page gives the same cost of the payment", costs[0] and costs[0] == costs[1], costs)
+
     first, end = map(
         int, re.search(r"ISO_VERSIONS = .*range\((\d+), (\d+)\)", text("server/bankfiles/pain001.py")).groups()
     )

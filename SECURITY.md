@@ -19,7 +19,7 @@ If that button is missing, open an issue that says only "please contact me about
 | Two approvers together | Everything | Nothing. Choose them with care |
 | A colleague who orders | Let a wrong supplier in, by sending the link to a thief | The contact is saved with the order, before the bill comes. A later order lets nobody in. A colleague who still sends the link to somebody else lets that one in, and approvers see who it was |
 | Whoever sets the company up | Name wrong people | Before you put money in, compare the page People with everybody |
-| A supplier | Choose where their own money goes. Pay others with an approved bill, which locks that money in the account until the bill's day, up to the limit that two approvers set (nothing at the start). Come back with a second account, contact and name, and send a paid invoice again | A colleague must have ordered from that second one too. The server holds a known invoice number when the name or the amount is close. If all differ, it looks new |
+| A supplier | Choose where their own money goes. Pay others with an approved bill, which locks that money in the account until the bill's day, up to the limit that two approvers set (nothing at the start). A cancel stops the rest of the bill and every new part. It does not take back a part that is locked already. Come back with a second account, contact and name, and send a paid invoice again | A colleague must have ordered from that second one too. The server holds a known invoice number when the name or the amount is close. If all differ, it looks new |
 
 Have three approvers. With two, a lost wallet or browser cannot be replaced.
 

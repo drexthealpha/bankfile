@@ -1,12 +1,13 @@
 """Batches that wait for approval."""
 
+import calendar
 import json
 import time
 
 from . import rules
 from .core import DAY, Part, Problem, ask_ledger
 from .judging import due
-from .ledger import PayLine
+from .ledger import Aside, PayLine
 
 APPROVAL_DAYS = 7
 
@@ -46,6 +47,8 @@ class Batches(Part):
                 if seen and seen.live
                 else max(int(time.time()), *(p.due for p in pay_lines)) + APPROVAL_DAYS * DAY
             )
+            if seen and not seen.live and expires == seen.expires:
+                expires += 1  # or this list would look like the cancelled one
             batch_id = self.store.run(
                 "INSERT INTO batches(file_id, root, total, count, expires, approvals_needed, created_by, state)"
                 " VALUES(?,?,?,?,?,?,?,'waiting')",
@@ -127,7 +130,8 @@ class Batches(Part):
         return 0 if self.passed_on(line_id) else self.store.get(f"offer {line_id}", 0)
 
     def passed_on(self, line_id):
-        """Who is paid with this bill: [{"to": address, "cents": how much, "tx": the payment, "" before it}]."""
+        """Who is paid with this bill: [{"to": address, "cents": how much, "tx": the payment, "" before it, "locked": whether
+        the contract keeps the money for it}]."""
         return self.store.get(f"passed on {line_id}", [])
 
     def of_key(self, key):
@@ -138,26 +142,48 @@ class Batches(Part):
     def read_parts(self, line_id, tx=""):
         """Copy from the ledger who gets a part of a bill. `tx`: the payment of those that were just paid."""
         line = self.store.one("SELECT * FROM lines WHERE id=?", line_id)
-        aside = ask_ledger(self.ledger.set_aside, bytes.fromhex(line["key"]))
+        aside = ask_ledger(self.ledger.set_aside, bytes.fromhex(line["key"])) or Aside(0, {})
+        batch = self.store.one("SELECT root FROM batches WHERE id=?", line["batch_id"])
+        if not aside.locked and (not batch or batch["root"] != aside.root):
+            aside = Aside(0, {})  # it waited for its money when the company cancelled
         known = self.passed_on(line_id)
         paid = [part for part in known if part["tx"]]
         if aside.sent > sum(part["cents"] for part in paid):
             tx = tx or (line["state"] == "paid" and line["tx"]) or "asked for by somebody else"
             paid += [part | {"tx": tx} for part in known if not part["tx"] and part["to"] not in aside.parts]
         self.store.put(
-            f"passed on {line_id}", paid + [{"to": to, "cents": cents, "tx": ""} for to, cents in aside.parts.items()]
+            f"passed on {line_id}",
+            paid + [{"to": to, "cents": cents, "tx": "", "locked": aside.locked} for to, cents in aside.parts.items()],
         )
         return line, aside
 
     def room(self):
         """Cents that suppliers can still pay others with, for all bills together."""
         now, most = ask_ledger(self.ledger.all_aside)
-        return max(0, min(most, ask_ledger(self.ledger.balance)) - now)
+        return max(0, most - now)
+
+    def free(self):
+        """Cents that the account holds now, besides what is set aside."""
+        return max(0, ask_ledger(self.ledger.balance) - ask_ledger(self.ledger.all_aside)[0])
 
     def promised(self, batch_id):
-        """Unpaid bills of a batch that a supplier paid with. They are paid whatever happens to the batch."""
+        """Unpaid bills of a batch that money is locked for. They are paid also when their approval ends."""
         rows = self.store.all("SELECT id FROM lines WHERE batch_id=? AND state='batched'", batch_id)
-        return [row["id"] for row in rows if self.passed_on(row["id"])]
+        return [row["id"] for row in rows if any(part.get("locked") for part in self.passed_on(row["id"]))]
+
+    def to_lock(self):
+        """The approved bills with a later day: what the company's suppliers could lock, and for how long. The company sees
+        this before it signs how much may be locked."""
+        today, bills = int(time.time()) // DAY, []
+        for line in self.store.all(
+            "SELECT l.id, l.name, l.reference, l.cents, l.date FROM lines l JOIN batches b ON b.id=l.batch_id"
+            " WHERE l.state='batched' AND b.state='approved' AND l.date IS NOT NULL ORDER BY l.date, l.id"
+        ):
+            days = calendar.timegm(time.strptime(line["date"], "%Y-%m-%d")) // DAY - today
+            if days > 0:
+                locked = sum(p["cents"] for p in self.passed_on(line["id"]) if p.get("locked") and not p["tx"])
+                bills.append(dict(line) | {"days": days, "locked": locked})
+        return bills
 
     def get(self, batch_id):
         batch = self.store.one("SELECT * FROM batches WHERE id=?", batch_id)
@@ -195,11 +221,15 @@ class Batches(Part):
                     (batch_id, address, user["name"] if user else address),
                 )
             if view and not view.live and view.expires == batch["expires"]:
-                self._close(batch_id, "expired" if view.expires <= time.time() else "cancelled")
+                self._close(batch_id, "cancelled" if view.cancelled else "expired")
             elif batch["expires"] <= time.time():
                 self._close(batch_id, "expired")
             elif len(live) >= batch["approvals_needed"]:
                 db.execute("UPDATE batches SET state='approved' WHERE id=? AND state='waiting'", (batch_id,))
+                if batch["state"] == "waiting":  # approved again after a cancel, its old parts may count again
+                    for line_id in self.lines(batch_id):
+                        if self.store.get(f"passed on {line_id}") is not None:
+                            self.read_parts(line_id)
             elif gone:  # someone who approved it is no longer an approver, so another person must
                 db.execute("UPDATE batches SET state='waiting', problem=NULL WHERE id=?", (batch_id,))
         return self.get(batch_id)
@@ -208,7 +238,10 @@ class Batches(Part):
         """End a batch. Lines that were not sent go back to be judged again."""
         if self.store.one("SELECT 1 FROM lines WHERE batch_id=? AND state='sending'", batch_id):
             return
-        kept = self.promised(batch_id)
+        kept = self.promised(batch_id) if state == "expired" else []
+        for row in self.store.all("SELECT id FROM lines WHERE batch_id=? AND state='batched'", batch_id):
+            if parts := self.passed_on(row["id"]):  # those that wait for their money end with the approval
+                self.store.put(f"passed on {row['id']}", [p for p in parts if p["tx"] or p["locked"]])
         self.store.run(
             "UPDATE lines SET state='held', hold=NULL, reason='', batch_id=NULL WHERE batch_id=? AND state='batched'"
             " AND id NOT IN (SELECT value FROM json_each(?))",

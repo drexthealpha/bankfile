@@ -31,7 +31,7 @@ import { makeLink } from "@/pages/orders"
 import { passOn } from "@/pages/part"
 import { aboutBill, sayWhere } from "@/pages/supplier"
 
-const STEEL = "DE89370400440532013000"
+const STEEL = "6200000000000000123"
 const ORDER = { supplier: "Steel Ltd", amount: "2000.00", contact: "office@steel.example" }
 type Done = { text: string; links?: [string, string][] }
 type Memory = {
@@ -44,7 +44,7 @@ type Memory = {
   code?: string
   steel?: string
   allowed?: boolean
-  wallets?: string[] // of Ore Ltd, Truck BV and Mine Co
+  wallets?: string[] // of Ore Ltd, Truck Co and Mine Co
   ore?: string
   truck?: string
 }
@@ -163,7 +163,7 @@ export default function Demo({ about }: { about: Json }) {
     if (!(await api("demo/state")).open) await act("open")
     const { contract } = await refresh()
     await done(
-      "A new contract holds 10000.00 test euro. Ben and Carla are its approvers, and above 1000.00 a day both must agree.",
+      "A new contract holds 2000.00 test dollars, worth nothing. Ben and Carla are its approvers, and above 1000.00 a day both must agree.",
       contract ? [["The contract", `${site}/contract/${contract}`]] : [],
       { me, order: { ...ORDER, id } },
     )
@@ -227,7 +227,7 @@ export default function Demo({ about }: { about: Json }) {
   const steps: { who: string; title: string; icon: LucideIcon; text?: string; button: () => ReactNode }[] = [
     {
       who: "Ben",
-      title: "A company opens its account",
+      title: "An importer opens its account",
       icon: Building2Icon,
       button: () => simple("Make the company", Building2Icon, state.progress || "Making it on Stellar's test network", open),
     },
@@ -238,7 +238,10 @@ export default function Demo({ about }: { about: Json }) {
       button: () =>
         simple("Ana uploads the file", FileUpIcon, "Checking every line", async () => {
           await act("upload", { file: 1 })
-          await done("All bills are on hold: we have never paid these accounts.", [["The file", "demo/files/bank-file-1.xml"]])
+          await done(
+            "Four bills are from Steel Ltd in Ningbo, China, with a plain account number. All are on hold: we have never paid these accounts.",
+            [["The file", "demo/files/bank-file-1.xml"]],
+          )
         }),
     },
     {
@@ -249,7 +252,7 @@ export default function Demo({ about }: { about: Json }) {
       button: () => simple("Dora says: that bill is for my order", NotebookPenIcon, "Telling the contract", ask),
     },
     {
-      who: "Steel Ltd, supplier",
+      who: "Steel Ltd, supplier in China",
       title: "The supplier says where to be paid",
       icon: WalletIcon,
       button: () => simple("Steel Ltd signs with a test wallet", WalletIcon, "Signing", answer),
@@ -258,16 +261,17 @@ export default function Demo({ about }: { about: Json }) {
     { who: "Carla, approver", title: "Second approval, and payment", icon: BanknoteIcon, button: () => approve("carla", "Carla") },
     {
       who: "Steel Ltd, supplier",
-      title: "One bill pays three companies in a row",
+      title: "One bill pays three companies in a row, before the money is there",
       icon: LinkIcon,
-      text: "The bill of 800.00 is approved for a day in two months. Steel Ltd owes Ore Ltd 500.00 and Truck BV 200.00 today. Ore Ltd owes Mine Co 300.00. All are paid with this one bill, and nobody lends them money.",
+      text: "The bill of 800.00 is approved for a day in two months. Steel Ltd owes Ore Ltd 500.00 and Truck Co 200.00 today. Ore Ltd owes Mine Co 300.00. All pay with this one bill, and nobody lends them money. The importer holds only 270.00 now, so the parts wait for its next customer.",
       button: () => {
         const bill = state.files[0].lines[4],
           wallets = memory.wallets ?? []
         const pays = async (to: string, cents: number) =>
-          (await aboutBill(memory.token!, await api(`supplier/${memory.token}`), bill.id, { cents, to }, memory.steel)) || "done"
+          (await aboutBill(memory.token!, await api(`supplier/${memory.token}`), bill.id, { cents, to, waits: true }, memory.steel)) ||
+          "done"
         if (!memory.allowed)
-          return simple("Ben and Carla let suppliers use up to 1000.00", CheckCheckIcon, "Signing twice", async () => {
+          return simple("Ben and Carla allow up to 1000.00, for 60 days at most", CheckCheckIcon, "Signing twice", async () => {
             for (const name of ["ben", "carla"]) await (await prepare(memory.me[name], "allow", 100000, "", name)).send()
             change({ allowed: true })
           })
@@ -280,24 +284,42 @@ export default function Demo({ about }: { about: Json }) {
             change({ wallets, ore: await pays(wallets[0], 50000) })
           })
         if (!memory.truck)
-          return simple("Steel Ltd pays Truck BV 200.00 with it", LinkIcon, "Signing", async () =>
+          return simple("Steel Ltd pays Truck Co 200.00 with it", LinkIcon, "Signing", async () =>
             change({ truck: await pays(wallets[1], 20000) }),
           )
         return simple("Ore Ltd pays Mine Co 300.00 with its part", LinkIcon, "Signing", async () => {
           const { address } = await api(`part/${bill.key}`),
             paid = await passOn(bill.key, address, wallets[0], wallets[2], 30000)
           await done(
-            "The contract keeps 200.00 for Ore Ltd, 300.00 for Mine Co and 200.00 for Truck BV until the bill's day. 100.00 then goes to Steel Ltd. The company cannot use that money for anything else.",
+            "200.00 waits for Ore Ltd, 300.00 for Mine Co and 200.00 for Truck Co. None of the importer's money is locked yet, and it can still cancel.",
             [
               ["What Ore Ltd sees", `#/part/${bill.key}/${wallets[0]}`],
               ["What Mine Co sees", `#/part/${bill.key}/${wallets[2]}`],
               ["Ore Ltd's part", site && memory.ore!],
-              ["Truck BV's part", site && memory.truck!],
+              ["Truck Co's part", site && memory.truck!],
               ["Mine Co's part", paid],
             ],
           )
         })
       },
+    },
+    {
+      who: "Mill BV, customer",
+      title: "One customer payment locks the money for the whole chain",
+      icon: HandCoinsIcon,
+      button: () =>
+        simple("Mill BV pays invoice 2026-0042", BanknoteIcon, "The customer's wallet pays", async () => {
+          const paid = await act("customer-pays")
+          await done(
+            `Mill BV paid 1480.00 to an address that exists for this invoice alone. The contract then locked 700.00 at once for Ore Ltd, Mine Co and Truck Co. The importer cannot use that money for anything else, and a cancel no longer stops it.`,
+            [
+              ["The payment page", paid.page],
+              ["The payment", paid.tx],
+              ["The lock", paid.locked[0]],
+              ["What Mine Co sees now", `#/part/${state.files[0].lines[4].key}/${memory.wallets?.[2]}`],
+            ],
+          )
+        }),
     },
     {
       who: "Steel Ltd, supplier",
@@ -326,22 +348,6 @@ export default function Demo({ about }: { about: Json }) {
           await done("Two bills are stopped, because both were paid last week. One has its number written in another way this time.", [
             ["The file", "demo/files/bank-file-2.xml"],
           ])
-        }),
-    },
-    {
-      who: "Mill BV, customer",
-      title: "A customer pays the company",
-      icon: HandCoinsIcon,
-      button: () =>
-        simple("Mill BV pays invoice 2026-0042", BanknoteIcon, "The customer's wallet pays", async () => {
-          const paid = await act("customer-pays")
-          await done(
-            `Mill BV paid 480.00 to ${paid.address.slice(0, 5)}...${paid.address.slice(-5)}, an address that exists for this invoice alone. So the money says which invoice it pays.`,
-            [
-              ["The payment page", paid.page],
-              ["The payment", paid.tx],
-            ],
-          )
         }),
     },
     {
@@ -428,7 +434,7 @@ export default function Demo({ about }: { about: Json }) {
           Approve one bill, and it pays a whole chain of companies
         </h1>
         <p className="text-lg text-muted-foreground">
-          Play a company that pays its suppliers, in eleven steps
+          Play an importer that pays a supplier in China in digital dollars, in eleven steps
           {about.practice ? "" : " on Stellar's test network"}. One bill is from a thief, and two were already paid. See which ones get
           money, and then try to cheat.
         </p>

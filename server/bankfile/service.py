@@ -65,6 +65,7 @@ class Service:
                 print(f"Will look for received money again: {e}", flush=True)
             for batch in self.store.all("SELECT id FROM batches WHERE state IN ('waiting','approved') ORDER BY id"):
                 self.paying.pay(batch["id"])
+            self.paying.lock_parts()
             self.paying.pay_parts()
             self.supplier_page.finish_changes()
             self.people.finish_changes()

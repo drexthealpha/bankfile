@@ -101,9 +101,8 @@ def test_the_supplier_pays_its_own_supplier_with_the_bill_at_full_value(service,
     with pytest.raises(Problem, match="At most 1000.00"):
         service.supplier_page.about_bill(token, line, 1000_01, to=own)
     assert pass_on(service, token, key, line, own) == own
-    assert service.batches.passed_on(line) == [{"to": own, "cents": 1000_00, "tx": ""}] and not service.batches.offered(
-        line
-    )
+    assert service.batches.passed_on(line) == [{"to": own, "cents": 1000_00, "tx": "", "locked": True}]
+    assert not service.batches.offered(line)
     with pytest.raises(Problem, match="used up already"):  # all of it is used
         service.supplier_page.about_bill(token, line, to=own)
     with pytest.raises(Problem):
@@ -121,7 +120,6 @@ def test_the_supplier_pays_two_of_its_own_suppliers_with_one_bill_and_keeps_the_
     first = pass_on(service, token, key, line, cents=600_00)
     with pytest.raises(Problem, match="At most 400.00"):
         pass_on(service, token, key, line, cents=400_01)
-    people.signs("ben", "cancel", service.store.one("SELECT * FROM batches")["id"])  # too late: it is agreed
     second = pass_on(service, token, key, line, cents=250_00)
     assert {part["to"]: part["cents"] for part in service.batches.passed_on(line)} == {first: 600_00, second: 250_00}
     # The two see it on a page of their own, and the company cannot use that money for another bill.
@@ -232,23 +230,21 @@ def test_two_approvers_say_how_much_may_be_set_aside(service, people):
     assert service.batches.room() == 0 and service.ledger.all_aside() == (300_00, 0)
 
 
-def pass_on(service, token, key, line, own="", cents=0):
+def pass_on(service, token, key, line, own="", cents=0, waits=False):
     own = own or Keypair.random().public_key
     service.ledger._do_accept_token(None, "", own)
-    request = service.supplier_page.about_bill(token, line, cents, to=own)
+    request = service.supplier_page.about_bill(token, line, cents, own, waits)
     service.supplier_page.signed_bill(token, request["id"], key.public_key, sign(key, request))
     return own
 
 
-@pytest.mark.parametrize("what", ["the supplier moves", "an approver cancels", "an approver leaves"])
+@pytest.mark.parametrize("what", ["the supplier moves", "an approver leaves"])
 def test_whoever_took_the_bill_is_paid_whatever_happens_after(service, people, monkeypatch, what):
     file_id, token, key = bill(service, people)
     own = pass_on(service, token, key, people.lines(file_id)[0]["id"])
-    batch, db = service.store.one("SELECT * FROM batches"), service.ledger.db
+    db = service.ledger.db
     if what == "the supplier moves":
         db.execute("UPDATE payee SET address=? WHERE address=?", (Keypair.random().public_key, key.public_key))
-    elif what == "an approver cancels":
-        people.signs("ben", "cancel", batch["id"])
     else:
         monkeypatch.setattr(service.ledger, "approvers", lambda: ())
     service.recover()
@@ -258,3 +254,70 @@ def test_whoever_took_the_bill_is_paid_whatever_happens_after(service, people, m
     service.recover()
     assert people.states(file_id) == [("paid", None)]
     assert (service.ledger.holds(own), service.ledger.holds(key.public_key)) == (1000_00, 0)
+
+
+@pytest.mark.parametrize("again", [False, True])
+def test_after_a_cancel_only_the_locked_part_is_paid(service, people, monkeypatch, again):
+    file_id, token, key = bill(service, people)
+    line = people.lines(file_id)[0]
+    own = pass_on(service, token, key, line["id"], cents=250_00)
+    people.signs("ben", "cancel", service.store.one("SELECT * FROM batches")["id"])
+    assert people.lines(file_id)[0]["state"] == "ready"  # it can be approved again, or not
+    with pytest.raises(Problem, match="does not wait"):
+        pass_on(service, token, key, line["id"], cents=100_00)
+    if again:
+        service.batches.send_ready()
+        for who in ("ben", "carla"):
+            batch = service.store.one("SELECT * FROM batches ORDER BY id DESC")
+            if batch["state"] == "waiting":
+                people.signs(who, "approve", batch["id"])
+    later = time.time() + 60 * DAY
+    monkeypatch.setattr(time, "time", lambda: later)
+    service.recover()
+    assert (service.ledger.holds(own), service.ledger.holds(key.public_key)) == (250_00, 750_00 * again)
+    opening, moves = service.books.book_balance()
+    assert opening - sum(move["cents"] for move in moves) == service.ledger.balance()
+
+
+def spend_all_but(service, cents):
+    units = "UPDATE received SET units=units-? WHERE id=1"
+    service.ledger.db.execute(units, ((service.ledger.balance() - cents) * 100_000,))
+
+
+def test_a_part_waits_until_a_customer_pays_and_the_whole_chain_is_locked_then(service, people, monkeypatch):
+    file_id, token, key = bill(service, people)
+    line, ore, mine = people.lines(file_id)[0], wallet(service), wallet(service)
+    spend_all_but(service, 100_00)
+    with pytest.raises(Problem, match="not enough money"):
+        pass_on(service, token, key, line["id"], ore.public_key, 600_00)
+    pass_on(service, token, key, line["id"], ore.public_key, 600_00, waits=True)
+    hand_on(service, line, ore, mine.public_key, 250_00)
+    client = create_app(service).test_client()
+    page = f"/api/part/{line['key']}"
+    seen = client.get(page).json
+    assert seen["aside"] == {ore.public_key: 350_00, mine.public_key: 250_00} and not seen["locked"]
+    service.recover()
+    assert service.ledger.all_aside()[0] == 0 and not service.batches.promised(line["batch_id"])
+    (known,) = service.batches.to_lock()
+    assert (known["days"], known["cents"], known["locked"]) == (60, 1000_00, 0)
+    service.ledger.deposit(500_00)
+    service.recover()
+    assert service.ledger.all_aside()[0] == 600_00 and client.get(page).json["locked"]
+    assert service.batches.to_lock()[0]["locked"] == 600_00
+    later = time.time() + 60 * DAY
+    monkeypatch.setattr(time, "time", lambda: later)
+    service.recover()  # there is no money for the supplier's own 400.00
+    has = [service.ledger.holds(who.public_key) for who in (ore, mine, key)]
+    assert has == [350_00, 250_00, 0]
+
+
+def test_a_part_that_waits_ends_with_the_approval(service, people):
+    file_id, token, key = bill(service, people)
+    line = people.lines(file_id)[0]
+    spend_all_but(service, 100_00)
+    pass_on(service, token, key, line["id"], cents=600_00, waits=True)
+    people.signs("ben", "cancel", service.store.one("SELECT * FROM batches")["id"])
+    assert service.batches.passed_on(line["id"]) == []
+    service.ledger.deposit(5000_00)
+    service.recover()
+    assert service.ledger.all_aside()[0] == 0

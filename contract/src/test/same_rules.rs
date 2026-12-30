@@ -146,6 +146,21 @@ impl Story {
                     .try_assign(root, &lines.get_unchecked(0), self.who(11), &n[1].into())
                     .is_ok()
             }
+            "promise" => {
+                let (root, lines, _) = &self.batches[n[0] as usize];
+                contract
+                    .try_assign_waiting(root, &lines.get_unchecked(0), self.who(11), &n[1].into())
+                    .is_ok()
+            }
+            "earn" => {
+                let token = StellarAssetClient::new(env, &self.company.token.address);
+                token.mint(&contract.address, &n[0].into());
+                true
+            }
+            "lock" => {
+                let (root, lines, _) = &self.batches[n[0] as usize];
+                contract.try_lock(root, &lines.get_unchecked(0)).is_ok()
+            }
             "offer" => {
                 let (root, lines, _) = &self.batches[n[0] as usize];
                 contract

@@ -32,9 +32,11 @@ class Opening:
         return self.state["opening_cents"]
 
     def own_asset(self):
-        """What the account holds: the asset it was opened with, else the one asked for, else our own test euro."""
+        """What the account holds: the asset it was opened with, else the one asked for, else our own test money."""
         code, issuer = (
-            self.state.get("asset") or CIRCLE.get(self.wanted) or f"EUR:{self._key('test_token_issuer').public_key}"
+            self.state.get("asset")
+            or CIRCLE.get(self.wanted)
+            or f"{self.wanted or 'EUR'}:{self._key('test_token_issuer').public_key}"
         ).split(":")
         return Asset(code, issuer)
 
@@ -88,7 +90,7 @@ class Opening:
                     [
                         scval.to_address(issuer.public_key),
                         scval.to_address(self.state["contract"]),
-                        scval.to_int128(OPENING_CENTS * UNITS_PER_CENT),
+                        scval.to_int128(self.opening * UNITS_PER_CENT),
                     ],
                 ),
             )

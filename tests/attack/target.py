@@ -49,6 +49,7 @@ for _name in (
         "hand_on "  # (bill, iban, other, amount, by="owner") who got a part pays the other with it; "thief": without its key -> Reply
         "allow "  # (amount, who) an approver says how much may be set aside for bills -> Reply
         "pay_early "  # (bill, who, claimed=None) an approver pays what was offered, or what a changed server claims -> Reply
+        "cancel_bill "  # (bill) B cancels it
         "approve_again "  # (bill, xml) B cancels the bill, and B alone approves the same invoice as this file has it -> its number
         "statement "  # () -> camt.053 bytes, or None when nothing is new
         "cut_network restore_network"  # the server cannot reach the ledger

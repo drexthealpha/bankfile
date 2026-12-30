@@ -39,7 +39,7 @@ from . import (
     merkle,
 )
 from .errors import ERRORS
-from .opening import Opening
+from .opening import OPENING_CENTS, Opening
 from .receiver import Receiver
 from .signatures import Signatures, optional, person
 from .testnet import (
@@ -63,10 +63,13 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
     explorer_site = "https://stellar.expert/explorer/testnet"
     network = RPC  # approvers' browsers ask it directly
 
-    def __init__(self, folder: Path, wasm: Path, change_wait=300, window=86_400, asset=""):
+    def __init__(self, folder: Path, wasm: Path, change_wait=300, window=86_400, asset="", opening=OPENING_CENTS):
         self.file, self.key_file, self.wasm = folder / "stellar.json", folder / "server-keys.json", wasm
         self.change_wait, self.window = change_wait, window  # seconds; set for good when the account is opened
-        self.wanted = asset  # "USDC", "EURC" or "" for our own test euro; also set for good then
+        self.wanted = (
+            asset  # "USDC", "EURC", or "" and "USD" for a test euro or dollar of our own; also set for good then
+        )
+        self.opening = opening  # cents that a new account gets of our own test money
         self.state = json.loads(self.file.read_text()) if self.file.exists() else {}
         self._local = threading.local()
         self._pool = ThreadPoolExecutor(8)
@@ -269,6 +272,10 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
                 raise LedgerRefused("the supplier's wallet does not accept this token yet") from None
             raise refusal
 
+    def prepare_lock(self, root, line, batch):
+        root, lines = self._pay_arguments(root, [line], batch)
+        return self._sign(self._key("sender"), self._invoke("lock", [root, lines.vec.sc_vec[0]]))
+
     def prepare_pay_part(self, keys, to):
         arguments = [scval.to_vec([scval.to_bytes(k) for k in keys]), scval.to_address(to)]
         return self._sign(self._key("sender"), self._invoke("pay_part", arguments))
@@ -300,7 +307,10 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
 
     def set_aside(self, key):
         found = self._own_view("set_aside", scval.to_bytes(key))
-        return found and Aside(_cents(found["sent"]), {p["to"].address: _cents(p["amount"]) for p in found["parts"]})
+        if not found:
+            return None
+        parts = {p["to"].address: _cents(p["amount"]) for p in found["parts"]}
+        return Aside(_cents(found["sent"]), parts, found["locked"], found["batch_root"].hex())
 
     def all_aside(self):
         return _cents(self._own_view("all_set_aside")), _cents(self._own_view("config")["most_aside"])
@@ -330,6 +340,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
             approvers,
             not b["cancelled"] and b["expires"] > time.time(),
             b["needs_two"],
+            b["cancelled"],
         )
 
     def vouched(self, payee):

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs the guided demo in your browser: ./start.sh
 #   ./start.sh practice   the same demo without a network, for when the test network is down
-#   ./start.sh check      checks everything that README.md says, about 8 minutes
+#   ./start.sh check      checks everything that README.md says, about 10 minutes
 #   ./start.sh test       the server's tests, without network
 # It installs Python packages into server/.venv and nothing anywhere else.
 # Normal use, with a sign-in for each person: server/README.md.

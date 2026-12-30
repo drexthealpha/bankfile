@@ -27,6 +27,8 @@ approve_repeat(key: BytesN<32>, seq: u32, amount: i128, payee_hash: BytesN<32>, 
 pay(batch_root: BytesN<32>, lines: Vec<Line>)                               // anyone; all lines are paid or none
 cancel(batch_root: BytesN<32>, approver: Address)
 assign(batch_root: BytesN<32>, line: Line, to: Address, amount: i128) -> Address          // signed by the supplier; sets money aside for `to`. Returns the supplier
+assign_waiting(batch_root: BytesN<32>, line: Line, to: Address, amount: i128) -> Address  // the same, but without enough money all parts of the bill wait
+lock(batch_root: BytesN<32>, line: Line)                                    // anyone: sets the money aside for the parts that wait, once it is there
 pass_on(keys: Vec<BytesN<32>>, from: Address, to: Address, amount: i128)    // signed by `from`, who has a part of the bill and pays `to` with it. `keys`: all of the bill
 pay_part(keys: Vec<BytesN<32>>, to: Address)                                // anyone, from the bill's day on: pays the part of `to` alone
 allow_set_aside(most: i128, approver: Address) -> bool                      // the most that may be set aside for all bills, 0 at first; two approvers to raise it, one to lower it
@@ -54,7 +56,7 @@ config() -> Config
 line_hash(line: Line) -> BytesN<32>                                         // the hash the contract expects
 
 struct Line   { keys: Vec<BytesN<32>>, seq: u32, payee_hash: BytesN<32>, amount: i128, due: u64, proof: Vec<BytesN<32>> }   // 1 to 20 keys; not paid before `due`
-struct PassedOn { batch_root: BytesN<32>, from: Address, joined: u32, due: u64, least: i128, sent: i128, parts: Vec<Part> }     // from: the supplier's address then; joined: invoices of the bill; sent: paid parts
+struct PassedOn { batch_root: BytesN<32>, from: Address, joined: u32, due: u64, least: i128, locked: bool, sent: i128, parts: Vec<Part> }     // from: the supplier's address then; joined: invoices of the bill; locked: the money is set aside; sent: paid parts
 struct Part   { to: Address, amount: i128 }
 struct Paid   { total: i128, count: u32, last_seq: u32, joined: u32 }       // joined: invoices in the first payment
 struct Batch  { total: i128, count: u32, expires: u64, first: Address, second: Option<Address>, needs_two: bool,
@@ -148,8 +150,9 @@ Tried on testnet as a stranger, the server, one approver and a removed approver:
 | `cancel_change`, `cancel_approver_change`, `cancel`, `pause` | refused (the supplier's present address may use the first) | works; not against one's own removal |
 | `approve` | refused | enough only within what is left of the limit |
 | `approve_repeat` | refused | only for a batch whose first approver is someone else |
-| `assign` | refused; only the supplier's present address may | refused |
+| `assign`, `assign_waiting` | refused; only the supplier's present address may | refused |
 | `pass_on` | refused; only who has a part of the bill may | refused |
+| `lock` | works for a bill whose parts wait, when the contract holds enough | the same |
 | `pay_part` | works from the bill's day on, and pays only who has the part | the same |
 | `allow_set_aside` | refused | lowers it; first of two to raise it |
 | `offer` | refused; only the supplier's present address may | refused |
@@ -166,7 +169,7 @@ The server cannot use an approver's signature for another batch, or a second tim
 * First payment on every key of a line: `seq = 1`. Later ones: `seq = paid(key).last_seq + 1`, after `approve_repeat` for that exact key, seq, amount and payee, by someone other than the batch's `first` approver. A new `approve_repeat` replaces the old one.
 * `approve` is one call per person. The second call must repeat the same total, count and expires.
 * `expires` must be in the future and at most 180 days ahead. `pay` works while `now < expires`, for a line from its `due` on.
-* An expired or cancelled root can be approved again; approvals start from zero, lines already paid stay paid. Not when a supplier paid with a line of a cancelled root: whoever got a part relies on these approvals.
+* An expired or cancelled root can be approved again; approvals start from zero, lines already paid stay paid. After a cancel a bill needs all its approvals again, also when a supplier paid with it, and the parts that were locked count as paid from it.
 * A batch may be paid in several `pay` calls. The sum and number of lines can never pass the approved total and count, and must match them when the last line is paid.
 * While paused only `resume`, `cancel`, `cancel_change`, `pause`, the three calls that change people, `allow_set_aside`, and views work. `pass_on` and `pay_part` work again for a bill 7 days after its day.
 * The money goes to the payee's address with a number inside (muxed): the first 8 bytes of the line's first key. The token's transfer event shows it as `to_muxed_id`.
@@ -174,8 +177,9 @@ The server cannot use an approver's signature for another batch, or a second tim
 * **After a crash:** a key counts as paid at `seq` when `paid(key).last_seq >= seq`. Never decide from the server's own records. If every key of a line is paid, do not send the line. If only some are, another line paid them: hold it. Sending a paid line again is refused.
 * **A resource fee can pass 429 lumens**, the most a plain transaction can carry. Such a transaction must be sent inside a fee bump; `Testnet.send` in `testnet/bankfile_client.py` shows how.
 * **Signing with two keys:** testnet simulation returns credentials of type `ADDRESS_V2`. Read them from `credentials.address_v2`, not only `credentials.address`, or the entry goes out unsigned and fails with `Error(Auth, InvalidAction)`.
-* **With `assign` a supplier pays others with its bill, each with a part, at full value.** The supplier signs. All parts together are never more than the bill, none is smaller than one twentieth of the bill, so 20 fit at most, and none can be taken back. **The contract sets the money aside in the same call.** If it does not hold enough beyond what is set aside already, `assign` is refused (`NotCovered`). If two approvers have not allowed so much, it is refused too (`OverAsideLimit`): one supplier could otherwise lock the company's cash for months. From then on every other payment that would touch that money is refused the same way, also one that all approvers signed, to the company itself. When the bill is paid, `pay` sends every part where it was promised, and the rest to the supplier's present address. The contract keeps the root and the address that the bill was approved with. So `pay` pays it under that root also when the approval ends or is cancelled, an approver who gave it leaves, or the supplier moves.
-* **Whoever has a part pays on with it: `pass_on`.** At full value, as often as it likes, and that one can do the same. Two parts of one bill for the same address become one part. Nobody of the company signs, because the money is set aside already.
+* **With `assign` a supplier pays others with its bill, each with a part, at full value.** The supplier signs. All parts together are never more than the bill, none is smaller than one twentieth of the bill, so 20 fit at most, and none can be taken back. **The contract sets the money aside in the same call.** If it does not hold enough beyond what is set aside already, `assign` is refused (`NotCovered`). If two approvers have not allowed so much, it is refused too (`OverAsideLimit`): one supplier could otherwise lock the company's cash for months. From then on every other payment that would touch that money is refused the same way, also one that all approvers signed, to the company itself. When the bill is paid, `pay` sends every part where it was promised, and the rest to the supplier's present address. The contract keeps the root and the address that the bill was approved with. So `pay` pays it under that root also when the approval ends, an approver who gave it leaves, or the supplier moves. **A cancel stops the bill:** `pay` and `assign` refuse it, and each part that is locked already is paid alone, with `pay_part`.
+* **With `assign_waiting` the money may come later.** If the contract does not hold enough for all parts of the bill, they wait: `set_aside(key).locked` is false, and nothing is promised. They can be passed on like others. `lock` sets the money aside for all of them at once. Anyone may call it, such as a server right after a customer paid, and it needs what `pay` needs: enough approvals, not expired, not cancelled, not paused, and the limit. If nobody calls it before the bill's day, `pay` pays them with the bill. When the approval ends, they end too. In a bill with locked parts, a further part must be covered at once.
+* **Whoever has a part pays on with it: `pass_on`.** At full value, as often as it likes, and that one can do the same. Two parts of one bill for the same address become one part. Nobody of the company signs, because it agreed to the bill already.
 * **Each part is paid alone too: `pay_part`,** from the bill's day on. So nobody waits for the rest of the bill. A part whose wallet refuses the token stays set aside while `pay` pays everybody else.
 * **The parts stay with the invoices.** If the company approves the same invoices again in another batch, for less than the parts, paid ones included, its payment is refused (`BadAmount`). Approved together with other invoices it is refused (`AssignedApart`), because nobody could say who gets what. A second payment that two people allow (`approve_repeat`) goes to the supplier.
 * **`will_pay` is an answer for now.** An approver can still cancel after it. What is set aside for somebody can only be held up by a pause, until 7 days after the bill's day at most, or by that one's own wallet. `set_aside` names every part, so whoever gets one can look.
@@ -232,7 +236,7 @@ First topic is the name; `*` marks further topics; the rest is a map. A field wi
 `payment(payee_hash*, keys, seq, amount)`, `batch_approved(batch_root*, approver, total, count, expires, ready)`,
 `batch_cancelled(batch_root*, approver)`, `repeat_approved(key*, seq, amount, payee_hash, approver)`,
 `vouched(payee_hash*, by)`, `payee_linked(payee_hash*, address, by)`, `change_requested(payee_hash*, new, by, ready_at)`,
-`assigned(to*, keys, amount)` for `assign` and `pass_on`, `part_paid(to*, keys, amount)`, `aside_allowed(most, approver)`, `offered(key*, amount)`, `change_applied(payee_hash*, address)`, `change_cancelled(payee_hash*, by)`,
+`assigned(to*, keys, amount, locked)` for `assign`, `assign_waiting` and `pass_on`, `locked(keys, amount)`, `part_paid(to*, keys, amount)`, `aside_allowed(most, approver)`, `offered(key*, amount)`, `change_applied(payee_hash*, address)`, `change_cancelled(payee_hash*, by)`,
 `approver_change_requested(remove, add, by, ready_at)`, `approver_change_applied(remove, add)`, `approver_change_cancelled(remove, add, by)`, `pause_changed(paused, approver)`.
 
 A refused call changes nothing, so it leaves no event: the error code is the record. RPC servers keep events for a limited time; use `paid` for the truth.
@@ -248,9 +252,9 @@ A refused call changes nothing, so it leaves no event: the error code is the rec
 | | |
 |---|---|
 | Network | Stellar testnet |
-| Contract | `CCI2DM42BCP5GJR7UYM4Y5KXGXZEIAZIGGWTDCMBKQAFPE3QPGKAT6DQ` |
-| Token | the demo's test euro, `CDV266OWT36LQSB6POB23QDQDPSEM6KAERVL7FKGOHZBTUVQO5GB7XNY` |
-| Code | `wasm/bankfile.wasm`, 45,359 bytes, SHA-256 `01161b342c636a3febc4d894a63cd06c9dca5a40a7dd983b6e73a2706e37440a` |
+| Contract | `CBB6RRYNRXHJ72YT3L5S4QDON7HRG5NCDVFY3WSEPGY66DCKSE3SDJGA` |
+| Token | the demo's test euro, `CDQ2JLUFVZUAEPPPBY6I5T5XFTYK7BAD3VVQ5QR2NSAOCIH6OEZ3MTY7` |
+| Code | `wasm/bankfile.wasm`, 47,671 bytes, SHA-256 `9b0a62d473981137701cae88e89a084381f22a4b4c46c260b96d039399609e4d` |
 
 Its approvers were throwaway keys that no longer exist. Deploy your own copy to use it.
 
@@ -267,9 +271,9 @@ Nearly all of a payment's cost is rent for the new paid record. The contract pay
 
 | Invoices per line | Most lines in one transaction | What stops it | Cost of that transaction |
 |---|---|---|---|
-| 1 | 30 | the budget of a transaction | 0.154 lumens |
-| 2 | 28 | the budget of a transaction | 0.273 lumens |
-| 20 | 9 | more than 400 ledger entries | 0.844 lumens |
+| 1 | 30 | the budget of a transaction | 0.164 lumens |
+| 2 | 28 | the budget of a transaction | 0.292 lumens |
+| 20 | 9 | more than 400 ledger entries | 0.899 lumens |
 
 The table is of 30 December, with the contract above; the costs below are of 27 December. Each line went to a different supplier with a normal account. Use at most 25 lines per call, and fewer when lines carry many invoices: a call that must also restore archived suppliers writes more entries.
 
@@ -281,7 +285,7 @@ The table is of 30 December, with the contract above; the costs below are of 27 
 ## Build and test
 
 ```
-cargo test                                   # 114 tests
+cargo test                                   # 118 tests
 ./build.sh                                   # writes wasm/, needs stellar-cli 30.0.1
 pip install -r testnet/requirements.txt
 python testnet/run_testnet.py result.json    # every rule, about 20 minutes, makes its own keys

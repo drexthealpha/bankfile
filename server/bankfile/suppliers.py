@@ -134,9 +134,9 @@ class SupplierPage(Part):
         self.judging.check_lines()
         return "done", tx
 
-    def about_bill(self, token, line_id, cents=0, to=""):
+    def about_bill(self, token, line_id, cents=0, to="", waits=False):
         """What the supplier does with an approved bill before its day, for it to sign: take `cents` for it now, or pay
-        its own supplier `to` with `cents` of it, 0 for all that is left."""
+        its own supplier `to` with `cents` of it, 0 for all that is left. `waits`: that part may wait for the money."""
         if line_id not in [bill["id"] for bill in self.suppliers.waiting_bills(token)]:
             raise Problem("This bill does not wait for its day any more.")
         action, what, said = "offer", {"cents": cents}, cents
@@ -154,13 +154,15 @@ class SupplierPage(Part):
                 raise Problem(
                     f"{self.company.name} lets its suppliers use at most {rules.money(room)} of its bills now."
                 )
-            action, said = "assign", f"{to} {cents or left}"
+            action, said = "assign_waiting" if waits else "assign", f"{to} {cents or left}"
             what = {"address": to, "cents": cents or left}
         operation = self.batches.draft_bill(action, None, line_id, **what)
         return self.requests.make(action, f"{_hash(token)}|{line_id}|{said}", operation, operation["signers"][0])
 
     def signed_bill(self, token, signing_id, address, signature):
-        asked = self.store.one("SELECT * FROM signings WHERE id=? AND purpose IN ('offer','assign')", signing_id)
+        asked = self.store.one(
+            "SELECT * FROM signings WHERE id=? AND purpose IN ('offer','assign','assign_waiting')", signing_id
+        )
         link, line_id, said = asked["subject"].split("|") if asked else ("", 0, 0)
         if link != _hash(token):
             raise Problem("This request is too old. Start again.")

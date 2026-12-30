@@ -71,7 +71,9 @@ class Aside:
     """What a supplier paid others with one bill."""
 
     sent: int  # cents that they got already
-    parts: dict  # {address: cents} that the contract keeps for them
+    parts: dict  # {address: cents} that they still get
+    locked: bool = True  # the contract keeps that money for them; if not, they wait until the company has it
+    root: str = ""  # of the batch in which the supplier paid with it
 
 
 @dataclass(frozen=True)
@@ -82,6 +84,7 @@ class BatchView:
     approvers: tuple  # only those who are still approvers; other approvals no longer count
     live: bool  # neither cancelled nor expired
     needs_two: bool  # fixed at the first approval
+    cancelled: bool = False
 
 
 @dataclass(frozen=True)
@@ -140,7 +143,7 @@ class Ledger:
     # People sign: approve, repeat, cancel, pause, resume, vouch, cancel_change, approver_request, approver_cancel, and
     # approver_apply (signed by the new person). They sign with two keys: their own, and the one of their page.
     # `allow` says how much money may be set aside for bills; two approvers sign to raise it.
-    # Suppliers sign: accept_token, link, request_change, offer, assign. Whoever got a part of a bill signs: pass_on.
+    # Suppliers sign: accept_token, link, request_change, offer, assign, assign_waiting. Whoever got a part of a bill signs: pass_on.
     def draft(self, action, signers, **args) -> dict:
         raise NotImplementedError
 
@@ -159,7 +162,7 @@ class Ledger:
 
     def draft_bill(self, action, signers, root, line, batch, **what) -> dict:
         """About an approved bill. `offer`: the supplier takes `cents` for it now. `early`: an approver pays that.
-        `assign`: the supplier pays `address` with `cents` of it."""
+        `assign`: the supplier pays `address` with `cents` of it. `assign_waiting`: the same, and it may wait for the money."""
         raise NotImplementedError
 
     # The server sends: nobody signs, the contract checks the approval
@@ -168,6 +171,9 @@ class Ledger:
 
     def prepare_pay(self, root, lines, batch) -> Prepared:
         raise NotImplementedError
+
+    def prepare_lock(self, root, line, batch) -> Prepared:
+        raise NotImplementedError  # sets the money aside for the parts of this bill that wait for it
 
     def prepare_pay_part(self, keys, to) -> Prepared:
         raise NotImplementedError  # pays `to` its part of a bill, whatever happens to the rest of the bill

@@ -392,11 +392,25 @@ note("that one pays a third company with its part", c.view("all_set_aside") == U
 refuse("the same part once more", "BadAmount", "pass_on", hand_on(UNIT // 2), new_owner, **touched)
 c.call(alice, "cancel", scval.to_bytes(root), address(alice))
 refuse_pay("cancelled", "BatchCancelled", root, sealed[2:])
-tx, _ = pay(root, sealed[1:2])
+refuse_pay("cancelled, also the bill that paid somebody", "BatchCancelled", root, sealed[1:2])
+more = assign(third, UNIT // 4)
+refuse(
+    "the supplier uses more of the cancelled bill",
+    "NothingToAssign",
+    "assign",
+    more,
+    suppliers[5],
+    **said,
+    touches=touched["touches"],
+    auth=[bf.signed_by_source(c.contract, "assign", more)],
+)
+for who in (new_owner, third):
+    keys = scval.to_vec([scval.to_bytes(k) for k in sealed[1]["keys"]])
+    tx, _ = c.call(c.runner, "pay_part", keys, address(who))
 note(
-    "a cancel does not stop a bill that paid somebody: two have their parts, and the supplier the rest",
-    (balance(new_owner), balance(third), balance(suppliers[5]))
-    == (had + UNIT // 4, had_third + UNIT // 2, rest + UNIT // 4),
+    "after a cancel two have their locked parts, and the supplier nothing",
+    (balance(new_owner), balance(third), balance(suppliers[5]), c.view("all_set_aside"))
+    == (had + UNIT // 4, had_third + UNIT // 2, rest, 0),
     tx,
 )
 
@@ -493,4 +507,28 @@ payable = [i for i in range(SUPPLIERS) if i != 4]
 most_lines("1 invoice each", [line(i, f"MAX-{i}", UNIT // 100) for i in payable[:40]], 35)
 most_lines("2 invoices each", [line(i, [f"TWO-{i}", f"TWO-B{i}"], UNIT // 100) for i in payable[:36]], 33)
 most_lines("20 invoices each", [line(i, [f"M{n}-{i}" for n in range(20)], UNIT // 100) for i in payable[:12]], 10)
+
+# ---- Parts wait for money, and one customer payment locks them ----
+
+holds, customer = c.balance(c.contract), suppliers[1]
+for who in (alice, bob):
+    c.call(who, "allow_set_aside", scval.to_int128(holds + 3 * UNIT), address(who))
+root, sealed = batch([line(5, "WAITING", holds + 2 * UNIT) | {"due": c.time() + 3600}])
+asked = [scval.to_bytes(root), bf.line_value(sealed[0]), address(third), scval.to_int128(holds + UNIT)]
+touched = {"root": root, "lines": sealed, "touches": [bf.balance_key(c.token, USDC, third.public_key)]}
+now = [bf.signed_by_source(c.contract, "assign", asked)]
+refuse("a part that the company has no money for", "NotCovered", "assign", asked, suppliers[5], auth=now, **touched)
+tx, _ = c.call(suppliers[5], "assign_waiting", *asked)
+key = scval.to_bytes(sealed[0]["keys"][0])
+note(
+    "it waits, and nothing is set aside",
+    (c.view("set_aside", key)["locked"], c.view("all_set_aside")) == (False, 0),
+    tx,
+)
+refuse("locked before the money is there", "NotCovered", "lock", asked[:2], **touched)
+tx, _ = c.net.call(customer, c.token, "transfer", [address(customer), address(c.contract), scval.to_int128(UNIT)])
+note("a customer pays the company", c.balance(c.contract) == holds + UNIT, tx)
+tx, _ = c.call(c.runner, "lock", *asked[:2])
+note("then anyone locks it", (c.view("set_aside", key)["locked"], c.view("all_set_aside")) == (True, holds + UNIT), tx)
+refuse("locked twice", "NothingToAssign", "lock", asked[:2], **touched)
 c.finish()

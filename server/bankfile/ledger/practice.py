@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS repeat(key TEXT, seq INTEGER, cents INTEGER, payee TE
 CREATE TABLE IF NOT EXISTS payment(key TEXT, seq INTEGER, cents INTEGER, payee TEXT, tx TEXT, joined INTEGER, first INTEGER,
   rest INTEGER, PRIMARY KEY(key, seq));
 CREATE TABLE IF NOT EXISTS assigned(key TEXT PRIMARY KEY, root TEXT, joined INTEGER, first INTEGER, due INTEGER,
-  least INTEGER, sent TEXT DEFAULT '{}', parts TEXT DEFAULT '{}');
+  least INTEGER, sent TEXT DEFAULT '{}', parts TEXT DEFAULT '{}', locked INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS offer(key TEXT PRIMARY KEY, root TEXT, cents INTEGER);
 CREATE TABLE IF NOT EXISTS received(id INTEGER PRIMARY KEY, units INTEGER, tx TEXT, payer TEXT, memo TEXT);
 CREATE TABLE IF NOT EXISTS tx(hash TEXT PRIMARY KEY, ok INTEGER);
@@ -76,10 +76,11 @@ def _refuse(wrong, why):
 class PracticeLedger(Ledger):
     label = "PRACTICE (no ledger, no money)"
     practice = True
-    asset = "EUR:" + StrKey.encode_ed25519_public_key(hashlib.sha256(b"practice euro").digest())
     address = TOKEN  # one address stands for the contract and for its token
 
-    def __init__(self, path, change_wait=60, window=86_400):
+    def __init__(self, path, change_wait=60, window=86_400, coin="EUR", opening=OPENING_CENTS):
+        issuer = StrKey.encode_ed25519_public_key(hashlib.sha256(b"practice " + coin.encode()).digest())
+        self.asset, self.opening = f"{coin}:{issuer}", opening
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self.db.executescript(TABLES)
         self.lock = threading.RLock()
@@ -111,10 +112,10 @@ class PracticeLedger(Ledger):
         _refuse(self.is_open(), "The account is already open.")
         self._set("people", people)
         self._set("limit", limit_cents)
-        self.deposit(OPENING_CENTS)
+        self.deposit(self.opening)
 
     def opening_cents(self):
-        return OPENING_CENTS
+        return self.opening
 
     def deposit(self, cents, payer="", memo="", parts=0):
         """`parts` are units below a cent, which a stranger can send."""
@@ -185,11 +186,14 @@ class PracticeLedger(Ledger):
         self._apply(prepared, dry=True)  # as a simulation: a refusal is known before anything is sent
         return prepared
 
+    def prepare_lock(self, root, line, batch):
+        return self._unsigned("lock", {"root": root.hex(), "lines": self._rows([line]), "batch": self._rows(batch)})
+
     def try_pay(self, root, line, batch, sent, changed_cents=None):
         return self._refusal(self.prepare_pay, root, [replace(line, cents=changed_cents or line.cents)], batch)
 
     def draft_bill(self, action, signers, root, line, batch, **what):
-        if action != "assign":
+        if not action.startswith("assign"):
             what["key"] = line.keys[0]
         return self.draft(action, signers, root=root, lines=self._rows([line]), batch=self._rows(batch), **what)
 
@@ -263,9 +267,8 @@ class PracticeLedger(Ledger):
         who = self._approver(op)
         _refuse(expires <= time.time(), "BatchExpired")
         row = self._one("SELECT total, count, expires, approvers, cancelled, signed_over FROM batch WHERE root=?", root)
-        _refuse(row and row[4] and row[5], "BatchCancelled")
-        _refuse(row and row[5] and row[:2] != (total, count), "BatchMismatch")
-        passed_on = row and row[5]
+        passed_on = row and row[5] and not row[4]
+        _refuse(passed_on and row[:2] != (total, count), "BatchMismatch")
         names = [a for a in json.loads(row[3]) if a in self.approvers()] if row else []
         if row and (row[4] or row[2] <= time.time() or not names):
             row, names = None, []  # cancelled, expired, or approved only by people who left: starts from zero
@@ -425,7 +428,8 @@ class PracticeLedger(Ledger):
     def _approved(self, root, lines, batch):
         """Who approved exactly these lines."""
         row = self._one("SELECT total, count, expires, approvers, cancelled, needs_two FROM batch WHERE root=?", root)
-        _refuse(not row or row[4] and not all(self._parts(seq, keys) for keys, seq, *_ in lines), "BatchNotFound")
+        _refuse(not row, "BatchNotFound")
+        _refuse(row[4], "BatchCancelled")
         approvers = [a for a in json.loads(row[3]) if a in self.approvers()]
         changed = [line for line in lines if not self._agreed(root, *line[:2])]
         _refuse(changed and row[2] <= time.time(), "BatchExpired")
@@ -450,15 +454,20 @@ class PracticeLedger(Ledger):
         return approvers
 
     def _agreed(self, root, keys, seq):
-        """The line was passed on in this batch, so what was approved then stays good for it."""
-        return seq == 1 and self._one("SELECT 1 FROM assigned WHERE key=? AND root=?", keys[0], root)
+        """Money is locked for parts of the line in this batch, so what was approved then stays good for it."""
+        locked = "SELECT 1 FROM assigned a JOIN batch b USING(root) WHERE key=? AND root=? AND locked AND signed_over"
+        return seq == 1 and self._one(locked, keys[0], root)
 
-    def _parts(self, seq, keys):
-        """What the supplier paid with this bill already: (root, due, {address: cents paid}, {address: cents unpaid})."""
-        sql = "SELECT root, joined, due, sent, parts FROM assigned WHERE key=? AND ?=1"
-        first, *others = [self._one(sql, key, seq) for key in keys]
+    def _parts(self, seq, keys, root=None):
+        """What the supplier paid with this bill already: (root, due, {address: cents paid}, {address: cents unpaid},
+        locked). Parts that wait for their money count in their own batch only, when `root` says which one it is."""
+        sql = (
+            "SELECT root, joined, due, sent, parts, locked FROM assigned WHERE key=? AND ?=1"
+            " AND (locked OR root=COALESCE(?, root))"
+        )
+        first, *others = [self._one(sql, key, seq, root) for key in keys]
         _refuse(any(o != first for o in others) or first and first[1] != len(keys), "AssignedApart")
-        return first and (first[0], first[2], json.loads(first[3]), json.loads(first[4]))
+        return first and (first[0], first[2], json.loads(first[3]), json.loads(first[4]), first[5])
 
     @staticmethod
     def _used(parts):
@@ -485,8 +494,7 @@ class PracticeLedger(Ledger):
         """An approved line that can still be signed over or offered for less: (keys, payee, cents, address)."""
         self._approved(root, lines, batch)
         ((keys, seq, payee, cents, supplier, _),) = lines
-        over = self._parts(seq, keys) or self._one("SELECT cancelled FROM batch WHERE root=?", root)[0]
-        _refuse(over or seq != 1 or self.paid(_raw(keys[0])).count, "NothingToAssign")
+        _refuse(self._parts(seq, keys, root) or seq != 1 or self.paid(_raw(keys[0])).count, "NothingToAssign")
         return keys, payee, cents, supplier
 
     def _do_offer(self, op, tx, key, cents, root, lines, batch):
@@ -501,18 +509,19 @@ class PracticeLedger(Ledger):
         _refuse(offer != (root, cents), "NoOffer")  # an offer counts for the approval that it was made for
         keys, payee, _, _ = self._unpaid_bill(root, lines, batch)
         self.db.execute("DELETE FROM offer WHERE key=?", (key,))
-        self._record(tx, keys, 1, cents, payee)
+        self._record(tx, keys, 1, cents, payee, root)
 
-    def _record(self, tx, keys, seq, cents, payee):
-        rest = cents - self._used(parts := self._parts(seq, keys))
+    def _record(self, tx, keys, seq, cents, payee, root):
+        rest = cents - self._used(parts := self._parts(seq, keys, root))
         _refuse(rest < 0, "BadAmount")
-        self._cover(rest)
+        self._cover(rest if parts and parts[4] else cents)
         self.db.executemany(
             "INSERT INTO payment VALUES(?,?,?,?,?,?,?,?)",
             [(k, seq, cents, payee, tx, len(keys), k == keys[0], rest) for k in keys],
         )
         if parts:
-            _, _, sent, unpaid = parts
+            _, _, sent, unpaid, _ = parts
+            self.db.executemany("UPDATE assigned SET locked=1 WHERE key=?", [(key,) for key in keys])
             self._save_parts(keys, {who: sent.get(who, 0) + unpaid.get(who, 0) for who in {**sent, **unpaid}}, {})
 
     def _do_allow(self, op, tx, cents):
@@ -526,11 +535,14 @@ class PracticeLedger(Ledger):
         self._set("aside_vote", None)
         self._set("most_aside", cents)
 
-    def _do_assign(self, op, tx, root, lines, batch, address, cents):
+    def _do_assign_waiting(self, *args, **kwargs):
+        self._do_assign(*args, **kwargs, waits=True)
+
+    def _do_assign(self, op, tx, root, lines, batch, address, cents, waits=False):
         _refuse(address == TOKEN, "BadAddress")
         self._approved(root, lines, batch)
         ((keys, seq, payee, most, supplier, due),) = lines
-        if parts := self._parts(seq, keys):  # what is left is the supplier's, wherever it is paid now
+        if parts := self._parts(seq, keys, root):  # what is left is the supplier's, wherever it is paid now
             paid = any(self.paid(_raw(key)).count for key in keys)
             _refuse(paid or parts[0] != root or most == self._used(parts), "NothingToAssign")
             supplier, most = self.payee(_raw(payee)), most - self._used(parts)
@@ -539,30 +551,53 @@ class PracticeLedger(Ledger):
         _refuse(op["signers"] != [supplier], "The supplier did not sign.")
         _refuse(not 0 < cents <= most, "BadAmount")
         _refuse(self.needs_token(address), "That wallet does not accept this token yet.")
-        self._cover(cents)
-        now, allowed = self.all_aside()
-        _refuse(now + cents > allowed, "OverAsideLimit")
+        for key in keys:  # what waited in a batch that ended does not count any more
+            self.db.execute("DELETE FROM assigned WHERE key=? AND NOT locked AND root<>?", (key, root))
         rows = [(key, root, len(keys), key == keys[0], due, -(-lines[0][3] // MOST_PARTS)) for key in keys]
         fields = "INSERT OR IGNORE INTO assigned(key, root, joined, first, due, least) VALUES(?,?,?,?,?,?)"
         self.db.executemany(fields, rows)
-        _, _, sent, unpaid = self._parts(seq, keys)
+        _, _, sent, unpaid, locked = self._parts(seq, keys, root)
         self._give(unpaid, address, cents, self._least(keys))
+        try:
+            self._lock(root, keys, cents if locked else sum(unpaid.values()))
+        except LedgerRefused as refusal:
+            if locked or not waits or refusal.name != "NotCovered":
+                raise
         self._save_parts(keys, sent, unpaid)
+
+    def _lock(self, root, keys, cents):
+        """Sets the money aside for the parts of a bill, if the company holds and allows so much."""
+        now, allowed = self.all_aside()
+        _refuse(now + cents > allowed, "OverAsideLimit")
+        self._cover(cents)
+        self.db.executemany("UPDATE assigned SET locked=1 WHERE key=?", [(key,) for key in keys])
         self.db.execute("UPDATE batch SET signed_over=1 WHERE root=?", (root,))
 
+    def _do_lock(self, op, tx, root, lines, batch):
+        self._approved(root, lines, batch)
+        ((keys, seq, *_),) = lines
+        parts = self._parts(seq, keys, root)
+        paid = any(self.paid(_raw(key)).count for key in keys)
+        _refuse(paid or not parts or parts[4], "NothingToAssign")
+        self._lock(root, keys, self._used(parts))
+
     def _unpaid_part(self, keys, address):
-        """(cents, due, paid parts, the other unpaid parts) of a part that may move now."""
+        """(cents, due, paid parts, the other unpaid parts, locked) of a part that may move now."""
         parts = self._parts(1, keys)
         _refuse(not parts or address not in parts[3], "NothingToAssign")
-        _, due, sent, unpaid = parts
+        root, due, sent, unpaid, locked = parts
         _refuse(self.paused() and time.time() < due + MAX_PAUSE, "Paused")
-        return unpaid.pop(address), due, sent, unpaid
+        if not locked:
+            expires, cancelled = self._one("SELECT expires, cancelled FROM batch WHERE root=?", root)
+            over = cancelled or expires <= time.time() or any(self.paid(_raw(key)).count for key in keys)
+            _refuse(over, "NothingToAssign")
+        return unpaid.pop(address), due, sent, unpaid, locked
 
     def _do_pass_on(self, op, tx, keys, address, cents):
         _refuse(address == TOKEN, "BadAddress")
         _refuse(self.needs_token(address), "That wallet does not accept this token yet.")
         (owner,) = op["signers"]
-        has, _, sent, unpaid = self._unpaid_part(keys, owner)
+        has, _, sent, unpaid, _ = self._unpaid_part(keys, owner)
         _refuse(not 0 < cents <= has, "BadAmount")
         _refuse(owner == address, "BadAddress")
         if cents < has:
@@ -571,7 +606,8 @@ class PracticeLedger(Ledger):
         self._save_parts(keys, sent, unpaid)
 
     def _do_pay_part(self, op, tx, keys, address):
-        cents, due, sent, unpaid = self._unpaid_part(keys, address)
+        cents, due, sent, unpaid, locked = self._unpaid_part(keys, address)
+        _refuse(not locked, "NotCovered")
         _refuse(due > time.time(), "TooEarly")
         self._save_parts(keys, sent | {address: sent.get(address, 0) + cents}, unpaid)
 
@@ -592,7 +628,7 @@ class PracticeLedger(Ledger):
                 & {*self.approvers()} - {approvers[0]},
                 "RepeatNotApproved",
             )
-            self._record(tx, keys, seq, cents, payee)
+            self._record(tx, keys, seq, cents, payee, root)
 
     # reading
     def paid(self, key):
@@ -605,12 +641,12 @@ class PracticeLedger(Ledger):
         )
 
     def set_aside(self, key):
-        row = self._one("SELECT sent, parts FROM assigned WHERE key=?", key.hex())
-        return row and Aside(sum(json.loads(row[0]).values()), json.loads(row[1]))
+        row = self._one("SELECT sent, parts, locked, root FROM assigned WHERE key=?", key.hex())
+        return row and Aside(sum(json.loads(row[0]).values()), json.loads(row[1]), bool(row[2]), row[3])
 
     def _all_parts(self, column):
-        """The paid ("sent") or unpaid ("parts") ones of all bills: [(address, cents)]."""
-        rows = self.db.execute(f"SELECT {column} FROM assigned WHERE first=1").fetchall()
+        """The paid ("sent") or unpaid ("parts") ones that money is locked for: [(address, cents)]."""
+        rows = self.db.execute(f"SELECT {column} FROM assigned WHERE first=1 AND locked").fetchall()
         return [part for (row,) in rows for part in json.loads(row).items()]
 
     def all_aside(self):
@@ -633,6 +669,7 @@ class PracticeLedger(Ledger):
             tuple(a for a in json.loads(row[3]) if a in self.approvers()),
             not row[4] and row[2] > time.time(),
             bool(row[5]),
+            bool(row[4]),
         )
 
     def people(self):

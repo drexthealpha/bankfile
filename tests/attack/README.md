@@ -1,6 +1,6 @@
 # Attacks on the whole system
 
-91 attempts to make the server and the contract pay wrongly, driven over HTTP the way people use it. They were written from the payment rules, before the code was read.
+92 attempts to make the server and the contract pay wrongly, driven over HTTP the way people use it. They were written from the payment rules, before the code was read.
 
 ```
 python3 run.py self-check        # checks the tests themselves, some seconds, no server
@@ -18,18 +18,18 @@ python3 run.py testnet B P T C   # the real contract, about 1 hour for these fou
 | M | several invoices in one text | 12 |
 | R | possible repeats with another reference | 7 |
 | S | bank statements | 4 |
-| B | approved bills used before their day: twice, by a stranger, with parts that are more than the bill, paid on by who has no part, set aside by one approver alone, paid early without an offer, or for an offer from a cancelled approval | 9 |
+| B | approved bills used before their day: twice, by a stranger, with parts that are more than the bill, paid on by who has no part, set aside by one approver alone, paid early without an offer, for an offer from a cancelled approval, or used on after a cancel | 10 |
 | T | thieves: a false bill, a changed account, a page of the thief, and people who do not look | 5 |
 | K | questions about the rules themselves, listed apart | 13 |
 
 A case passes only if the ledger shows exactly the payments that the rules allow, and in most cases a fresh good invoice must still be paid afterwards, so that a dead server cannot pass by paying nothing. On testnet the ledger is asked, never the server.
 
-`self-check` runs every case against an honest model in memory, and then against 56 deliberately broken copies of it. Each broken copy must be caught.
+`self-check` runs every case against an honest model in memory, and then against 57 deliberately broken copies of it. Each broken copy must be caught.
 
 ## Results, 30 December 2026
 
 | | Passed |
 |---|---|
-| Practice ledger, all eight scored groups | 91 of 91 |
-| Stellar testnet, groups B, P, T and C | 36 of 36 |
+| Practice ledger, all eight scored groups | 92 of 92 |
+| Stellar testnet, groups B, P, T and C | 37 of 37 |
 | Questions (K), practice ledger | 13 of 13 |

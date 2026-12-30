@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 from waitress import serve
 
 from . import rules
-from .demo import WITHOUT_NETWORK
+from .demo import DEMO_COIN, DEMO_OPENING, WITHOUT_NETWORK
 from .ledger import LedgerDown
 from .service import Company, Problem, Service
 from .store import Store
@@ -30,11 +30,13 @@ HERE = Path(__file__).resolve().parent.parent
 FIRST_USERS = {"preparer": ("ana",), "approver": ("ben", "carla", "eli"), "colleague": ("dora",)}
 
 
-def load_company(folder: Path) -> Company:
+def load_company(folder: Path, demo=False) -> Company:
     """The company file holds the secret salt. If it is lost, old invoices look new, so back it up."""
     path = folder / "company.json"
     if not path.exists():
-        currency = {"": "EUR", "EURC": "EUR", "USDC": "USD"}.get(os.environ.get("BANKFILE_ASSET", ""))
+        currency = {"": "USD" if demo else "EUR", "EURC": "EUR", "USDC": "USD"}.get(
+            os.environ.get("BANKFILE_ASSET", "")
+        )
         account = rules.normal_account(os.environ.get("BANKFILE_ACCOUNT", "NL91ABNA0417164300"))
         limit = rules.to_cents(os.environ.get("BANKFILE_LIMIT", "1000.00"))
         if not rules.iban_ok(account) or limit is None:
@@ -43,7 +45,7 @@ def load_company(folder: Path) -> Company:
             sys.exit("BANKFILE_ASSET must be USDC, EURC or both. Without it the account holds our own test euro.")
         values = {
             "id": secrets.token_hex(8),
-            "name": os.environ.get("BANKFILE_COMPANY", "Demo Company"),
+            "name": os.environ.get("BANKFILE_COMPANY", "Demo Importer" if demo else "Demo Company"),
             "account": account,
             "currency": currency,
             "limit_cents": limit,
@@ -67,7 +69,8 @@ def load_ledger(folder: Path, demo=False):
         if asset:
             sys.exit("The practice ledger holds only its own test euro. Leave BANKFILE_ASSET out.")
 
-        return PracticeLedger(folder / "practice-ledger.db", wait, window)
+        own = {"coin": DEMO_COIN, "opening": DEMO_OPENING} if demo else {}
+        return PracticeLedger(folder / "practice-ledger.db", wait, window, **own)
     if kind != "testnet":
         sys.exit("BANKFILE_LEDGER must be testnet or practice.")
     from .demo.cheats import DemoLedger
@@ -78,7 +81,7 @@ def load_ledger(folder: Path, demo=False):
         Path(os.environ.get("BANKFILE_WASM", HERE.parent / "contract" / "wasm" / "bankfile.wasm")),
         wait,
         window,
-        asset,
+        *((DEMO_COIN, DEMO_OPENING) if demo else (asset,)),
     )
 
 
@@ -161,7 +164,7 @@ def start_demo(service, host, port):
     if host not in ("127.0.0.1", "localhost"):
         sys.exit("The guided demo has no sign-in, so it runs only on this computer. Leave BANKFILE_HOST out.")
     if os.environ.get("BANKFILE_ASSET"):
-        sys.exit("The guided demo makes its own test euro. Leave BANKFILE_ASSET out, or start without the demo.")
+        sys.exit("The guided demo makes its own test dollar. Leave BANKFILE_ASSET out, or start without the demo.")
     try:
         service.ledger.check()
     except LedgerDown as e:
@@ -225,7 +228,7 @@ def main():
         folder = folder / "demo" / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     store = Store(folder / "bankfile.db")
-    service = Service(store, load_ledger(folder, demo), load_company(folder), wait_seconds=75)
+    service = Service(store, load_ledger(folder, demo), load_company(folder, demo), wait_seconds=75)
     if beside := os.environ.get("BANKFILE_BESIDE"):
         other = Path(beside)
         other.mkdir(mode=0o700, parents=True, exist_ok=True)

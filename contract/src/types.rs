@@ -45,7 +45,8 @@ pub struct Batch {
     pub paid_total: i128,
     pub paid_count: u32,
     pub cancelled: bool,
-    // A supplier signed a bill of it over: a cancel no longer stops that bill.
+    // Money is locked for others whom a supplier paid with a bill of it. That
+    // bill then stays approved until somebody cancels.
     pub signed_over: bool,
 }
 
@@ -102,6 +103,9 @@ pub struct PassedOn {
     pub due: u64,
     // No part is smaller: a twentieth of the bill, so a bill has twenty at most.
     pub least: i128,
+    // Whether the contract keeps the money for the parts. If not, they wait for
+    // it: see `lock`.
+    pub locked: bool,
     // How much of the parts is paid.
     pub sent: i128,
     // The unpaid ones. With `sent` never more than the bill. The rest is the supplier's.
@@ -334,6 +338,14 @@ pub struct ApproverChangeCancelled {
 pub struct Assigned {
     #[topic]
     pub to: Address,
+    pub keys: Vec<BytesN<32>>,
+    pub amount: i128,
+    // False: it waits until the company holds the money.
+    pub locked: bool,
+}
+
+#[contractevent]
+pub struct Locked {
     pub keys: Vec<BytesN<32>>,
     pub amount: i128,
 }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- A made-up payment run for the guided demo, in the format that accounting systems send to a bank. -->
+<!-- A made-up payment run of an importer, to a supplier in China, for the guided demo, in the format that accounting systems send to a bank. -->
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.03">
   <CstmrCdtTrfInitn>
     <GrpHdr>
@@ -7,32 +7,32 @@
       <CreDtTm>2026-12-14T09:00:00</CreDtTm>
       <NbOfTxs>5</NbOfTxs>
       <CtrlSum>4129.00</CtrlSum>
-      <InitgPty><Nm>Demo Company</Nm></InitgPty>
+      <InitgPty><Nm>Demo Importer</Nm></InitgPty>
     </GrpHdr>
     <PmtInf>
       <PmtInfId>RUN-1-1</PmtInfId>
       <PmtMtd>TRF</PmtMtd>
       <ReqdExctnDt>2026-12-14</ReqdExctnDt>
-      <Dbtr><Nm>Demo Company</Nm></Dbtr>
+      <Dbtr><Nm>Demo Importer</Nm></Dbtr>
       <DbtrAcct><Id><IBAN>NL91ABNA0417164300</IBAN></Id></DbtrAcct>
       <DbtrAgt><FinInstnId><BIC>ABNANL2A</BIC></FinInstnId></DbtrAgt>
       <CdtTrfTxInf>
         <PmtId><EndToEndId>RUN1-1</EndToEndId></PmtId>
-        <Amt><InstdAmt Ccy="EUR">1250.00</InstdAmt></Amt>
-        <Cdtr><Nm>Steel Ltd</Nm></Cdtr>
-        <CdtrAcct><Id><IBAN>DE89370400440532013000</IBAN></Id></CdtrAcct>
+        <Amt><InstdAmt Ccy="USD">1250.00</InstdAmt></Amt>
+        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>CN</Ctry><AdrLine>Ningbo</AdrLine></PstlAdr></Cdtr>
+        <CdtrAcct><Id><Othr><Id>6200000000000000123</Id></Othr></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-2026/0417</Ustrd></RmtInf>
       </CdtTrfTxInf>
       <CdtTrfTxInf>
         <PmtId><EndToEndId>RUN1-2</EndToEndId></PmtId>
-        <Amt><InstdAmt Ccy="EUR">480.00</InstdAmt></Amt>
-        <Cdtr><Nm>Steel Ltd</Nm></Cdtr>
-        <CdtrAcct><Id><IBAN>DE89370400440532013000</IBAN></Id></CdtrAcct>
+        <Amt><InstdAmt Ccy="USD">480.00</InstdAmt></Amt>
+        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>CN</Ctry><AdrLine>Ningbo</AdrLine></PstlAdr></Cdtr>
+        <CdtrAcct><Id><Othr><Id>6200000000000000123</Id></Othr></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-0421 - INV-0422</Ustrd></RmtInf>
       </CdtTrfTxInf>
       <CdtTrfTxInf>
         <PmtId><EndToEndId>RUN1-3</EndToEndId></PmtId>
-        <Amt><InstdAmt Ccy="EUR">999.00</InstdAmt></Amt>
+        <Amt><InstdAmt Ccy="USD">999.00</InstdAmt></Amt>
         <Cdtr><Nm>Steel Limited</Nm></Cdtr>
         <CdtrAcct><Id><IBAN>IT60X0542811101000000123456</IBAN></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-2026/0433</Ustrd></RmtInf>
@@ -42,21 +42,21 @@
       <PmtInfId>RUN-1-2</PmtInfId>
       <PmtMtd>TRF</PmtMtd>
       <ReqdExctnDt>2027-05-31</ReqdExctnDt>
-      <Dbtr><Nm>Demo Company</Nm></Dbtr>
+      <Dbtr><Nm>Demo Importer</Nm></Dbtr>
       <DbtrAcct><Id><IBAN>NL91ABNA0417164300</IBAN></Id></DbtrAcct>
       <DbtrAgt><FinInstnId><BIC>ABNANL2A</BIC></FinInstnId></DbtrAgt>
       <CdtTrfTxInf>
         <PmtId><EndToEndId>RUN1-4</EndToEndId></PmtId>
-        <Amt><InstdAmt Ccy="EUR">600.00</InstdAmt></Amt>
-        <Cdtr><Nm>Steel Ltd</Nm></Cdtr>
-        <CdtrAcct><Id><IBAN>DE89370400440532013000</IBAN></Id></CdtrAcct>
+        <Amt><InstdAmt Ccy="USD">600.00</InstdAmt></Amt>
+        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>CN</Ctry><AdrLine>Ningbo</AdrLine></PstlAdr></Cdtr>
+        <CdtrAcct><Id><Othr><Id>6200000000000000123</Id></Othr></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-2026/0498</Ustrd></RmtInf>
       </CdtTrfTxInf>
       <CdtTrfTxInf>
         <PmtId><EndToEndId>RUN1-5</EndToEndId></PmtId>
-        <Amt><InstdAmt Ccy="EUR">800.00</InstdAmt></Amt>
-        <Cdtr><Nm>Steel Ltd</Nm></Cdtr>
-        <CdtrAcct><Id><IBAN>DE89370400440532013000</IBAN></Id></CdtrAcct>
+        <Amt><InstdAmt Ccy="USD">800.00</InstdAmt></Amt>
+        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>CN</Ctry><AdrLine>Ningbo</AdrLine></PstlAdr></Cdtr>
+        <CdtrAcct><Id><Othr><Id>6200000000000000123</Id></Othr></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-2026/0503</Ustrd></RmtInf>
       </CdtTrfTxInf>
     </PmtInf>

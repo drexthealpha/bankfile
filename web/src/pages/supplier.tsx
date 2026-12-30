@@ -43,12 +43,15 @@ export async function aboutBill(
   token: string,
   info: Json,
   line: number,
-  what: { cents: number; to?: string },
+  what: { cents: number; to?: string; waits?: boolean },
   secret = kept(`link ${token}`).own,
 ) {
   const request = await api(`supplier/${token}/bill`, { line, ...what }),
     { address } = request
-  sureOf(request, info.address, what.to ? "assign" : "offer", [...(what.to ? [what.to] : []), `${what.cents}00000`])
+  sureOf(request, info.address, what.waits ? "assign_waiting" : what.to ? "assign" : "offer", [
+    ...(what.to ? [what.to] : []),
+    `${what.cents}00000`,
+  ])
   const signature = secret ? await signBytes(secret, request.payload) : await walletSigns(request.payload, address)
   return (await api(`supplier/${token}/bill-signed`, { id: request.id, address, signature })).tx as string
 }
@@ -154,13 +157,17 @@ function ToBank({ token, service }: { token: string; service: Service }) {
   )
 }
 
+/** Whether these parts of a bill would wait: the company does not hold money for all of them now. */
+const mustWait = (bill: Json, cents: number, free: number) =>
+  bill.parts.reduce((all: number, part: Json) => all + (part.tx || part.locked ? 0 : part.cents), cents) > free
+
 const left = (bill: Json) => bill.parts.reduce((rest: number, part: Json) => rest - part.cents, bill.cents)
 
 /** Whom a supplier paid with a bill. */
 export const Parts = ({ of, bill }: { of: Json[]; bill?: string }) =>
   of.map((part, i) => (
     <p key={i} className="text-muted-foreground">
-      {money(part.cents)} for <Address short>{part.to}</Address>
+      {money(part.cents)} {part.tx || part.locked ? "for" : "waits for the money, for"} <Address short>{part.to}</Address>
       {bill && (
         <>
           {". "}
@@ -182,7 +189,11 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
         title={`${money(b.cents)} ${currency} for ${b.reference} comes on ${dayOnly(b.date)}`}
         text={
           b.parts.length
-            ? `${left(b) ? `${money(left(b))} of it is still yours.` : "You used all of it."} ${info.company} pays each part where you said.`
+            ? `${left(b) ? `${money(left(b))} of it is still yours.` : "You used all of it."} ${
+                b.parts.some((part: Json) => !part.tx && !part.locked)
+                  ? `The parts wait until a customer pays ${info.company}. Until then it can still cancel.`
+                  : `${info.company} pays each part where you said.`
+              }`
             : b.offer
               ? `You offered to take ${money(b.offer)} now. ${info.company} pays it when an approver agrees.`
               : `${info.company} approved it. Until then you can ask for it now${info.room > 0 ? ", or pay your own supplier with it" : ""}.`
@@ -224,11 +235,12 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
                     label: "How much you owe it",
                     mode: "decimal",
                     value: money(Math.min(left(b), info.room)),
-                    hint: `At least ${money(Math.ceil(b.cents / 20))}. It counts in full, and you cannot take it back. It can pay others with it too. Until ${info.company} pays, you still owe your supplier.`,
+                    hint: `${info.company} holds ${money(info.free)} for this now. A part that needs more waits for its next customer. At least ${money(Math.ceil(b.cents / 20))}. It counts in full, and you cannot take it back. It can pay others with it too. Until ${info.company} pays, you still owe your supplier.`,
                   },
                 ]}
                 send={async (said) => {
-                  await aboutBill(token, info, b.id, { to: said[`to${b.id}`].trim(), cents: Math.round(Number(said[`part${b.id}`]) * 100) })
+                  const cents = Math.round(Number(said[`part${b.id}`]) * 100)
+                  await aboutBill(token, info, b.id, { to: said[`to${b.id}`].trim(), cents, waits: mustWait(b, cents, info.free) })
                   await again()
                 }}
               />

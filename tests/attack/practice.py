@@ -373,9 +373,13 @@ class Practice(Target):
             self.change("INSERT OR REPLACE INTO settings VALUES(?,?)", f"offer {bill}", cents)
         return self.sign(who, "early", bill)
 
-    def approve_again(self, bill, xml):
+    def cancel_bill(self, bill):
         batch = self.row("SELECT batch_id FROM lines WHERE id=?", bill)[0]
         assert self.cancel(batch, "B").ok, "one approver could not cancel"
+        return batch
+
+    def approve_again(self, bill, xml):
+        batch = self.cancel_bill(bill)
         number = self.row("SELECT file_id FROM batches WHERE id=?", batch)[0]
         self.reject_all(number)
         batch = self.upload(xml).batch

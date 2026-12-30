@@ -7,34 +7,34 @@
       <CreDtTm>2026-12-21T09:00:00</CreDtTm>
       <NbOfTxs>3</NbOfTxs>
       <CtrlSum>2750.00</CtrlSum>
-      <InitgPty><Nm>Demo Company</Nm></InitgPty>
+      <InitgPty><Nm>Demo Importer</Nm></InitgPty>
     </GrpHdr>
     <PmtInf>
       <PmtInfId>RUN-2-1</PmtInfId>
       <PmtMtd>TRF</PmtMtd>
       <ReqdExctnDt>2026-12-21</ReqdExctnDt>
-      <Dbtr><Nm>Demo Company</Nm></Dbtr>
+      <Dbtr><Nm>Demo Importer</Nm></Dbtr>
       <DbtrAcct><Id><IBAN>NL91ABNA0417164300</IBAN></Id></DbtrAcct>
       <DbtrAgt><FinInstnId><BIC>ABNANL2A</BIC></FinInstnId></DbtrAgt>
       <CdtTrfTxInf>
         <PmtId><EndToEndId>RUN2-1</EndToEndId></PmtId>
-        <Amt><InstdAmt Ccy="EUR">1250.00</InstdAmt></Amt>
-        <Cdtr><Nm>Steel Ltd</Nm></Cdtr>
-        <CdtrAcct><Id><IBAN>DE89370400440532013000</IBAN></Id></CdtrAcct>
+        <Amt><InstdAmt Ccy="USD">1250.00</InstdAmt></Amt>
+        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>CN</Ctry><AdrLine>Ningbo</AdrLine></PstlAdr></Cdtr>
+        <CdtrAcct><Id><Othr><Id>6200000000000000123</Id></Othr></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-2026-0417</Ustrd></RmtInf>
       </CdtTrfTxInf>
       <CdtTrfTxInf>
         <PmtId><EndToEndId>RUN2-2</EndToEndId></PmtId>
-        <Amt><InstdAmt Ccy="EUR">180.00</InstdAmt></Amt>
-        <Cdtr><Nm>Steel Ltd</Nm></Cdtr>
-        <CdtrAcct><Id><IBAN>DE89370400440532013000</IBAN></Id></CdtrAcct>
+        <Amt><InstdAmt Ccy="USD">180.00</InstdAmt></Amt>
+        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>CN</Ctry><AdrLine>Ningbo</AdrLine></PstlAdr></Cdtr>
+        <CdtrAcct><Id><Othr><Id>6200000000000000123</Id></Othr></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-0422</Ustrd></RmtInf>
       </CdtTrfTxInf>
       <CdtTrfTxInf>
         <PmtId><EndToEndId>RUN2-3</EndToEndId></PmtId>
-        <Amt><InstdAmt Ccy="EUR">1320.00</InstdAmt></Amt>
-        <Cdtr><Nm>Steel Ltd</Nm></Cdtr>
-        <CdtrAcct><Id><IBAN>DE89370400440532013000</IBAN></Id></CdtrAcct>
+        <Amt><InstdAmt Ccy="USD">1320.00</InstdAmt></Amt>
+        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>CN</Ctry><AdrLine>Ningbo</AdrLine></PstlAdr></Cdtr>
+        <CdtrAcct><Id><Othr><Id>6200000000000000123</Id></Othr></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-0430</Ustrd></RmtInf>
       </CdtTrfTxInf>
     </PmtInf>

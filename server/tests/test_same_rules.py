@@ -106,12 +106,27 @@ class Company:
         lines = self.ledger._rows(self.batches[batch][0])
         self.do("pay", [], root=self.ledger.batch_root(self.batches[batch][0]).hex(), lines=lines, batch=lines)
 
-    def pass_on(self, batch, cents):
+    def promise(self, batch, cents):
+        """The same, and it may wait for the money."""
+        self.pass_on(batch, cents, "assign_waiting")
+
+    def pass_on(self, batch, cents, action="assign"):
         """The supplier of the first line pays with a part of it, or all."""
         lines = self.batches[batch][0]
         root, first = self.ledger.batch_root(lines).hex(), lines[0]
         args = {"lines": self.ledger._rows([first]), "batch": self.ledger._rows(lines), "address": self.keys[11]}
-        self.do("assign", [self.ledger.payee(first.payee)], root=root, cents=cents, **args)
+        self.do(action, [self.ledger.payee(first.payee)], root=root, cents=cents, **args)
+
+    def earn(self, cents):
+        self.earned = getattr(self, "earned", 0) + cents
+        self.ledger.db.execute(
+            "UPDATE received SET units=? WHERE id=1", ((self.money + self.earned) * merkle.UNITS_PER_CENT,)
+        )
+
+    def lock(self, batch):
+        args = self._of_first(batch)
+        del args["key"]
+        self.do("lock", [], **args)
 
     def _of_first(self, batch):
         lines = self.batches[batch][0]
@@ -234,14 +249,20 @@ class Story:
     def chaining(self):
         """A new bill that pays others all the way down, and one of them alone."""
         invoices = [20 + len(self.company.batches)] + ([100 + len(self.company.batches)] if self.often(0.3) else [])
-        whole = self.pick(100, 300, 700)
+        whole = self.pick(100, 300, 700, 4000, 4000)  # the last ones wait for a customer when money is short
         batch = self.batch([self.line(invoices, 1, self.pick(1, 2), whole)], 3600)
         for who in self.company.ledger.approvers()[:2]:
             self.step("approve", batch, self.company.keys.index(who))
         for _ in range(self.pick(1, 2)):
-            self.step("pass_on", batch, self.pick(whole // 2, whole // 3, whole))
+            how = self.pick("pass_on", "promise", "promise")
+            self.step(how, batch, whole if whole == 4000 else self.pick(whole // 2, whole // 3, whole))
+        if self.often(0.1):
+            self.step("cancel", batch, self.person())
         for owner, to in ((11, 12), (self.pick(11, 12), self.pick(11, 12))):
             self.step("hand_on", batch, owner, to, self.pick(whole // 2, whole // 3, whole // 6))
+        if whole == 4000 or self.often(0.1):
+            self.step("earn", self.pick(100, whole, whole))
+        self.step("lock", batch)
         if self.often(0.3):
             self.step("pause", self.person())
         if self.often(0.4):
@@ -343,7 +364,7 @@ class Story:
             parts = (
                 [self.paying] * 8
                 + [self.repeating] * 3
-                + [self.chaining] * 3
+                + [self.chaining] * 5
                 + [self.hurrying] * 3
                 + [self.moving] * 3
                 + [self.people] * 3

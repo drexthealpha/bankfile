@@ -44,13 +44,12 @@ fn a_supplier_pays_several_debts_with_parts_of_one_bill() {
     let early = c.contract.try_pay_early(&root, &bill, &800, &c.bob);
     assert_eq!(early, Err(Ok(Error::NothingToAssign)));
     assert_eq!(pay_with(&paint, 601), Err(Ok(Error::BadAmount)));
-    // The supplier moves and the company cancels. The bill is agreed, so what is left still counts, for
-    // the supplier's new address, which signs from now on.
+    // The supplier moves. The bill is agreed, so what is left still counts, for the supplier's new address,
+    // which signs from now on.
     c.contract.request_change(&c.hash(1), &new);
     let now = c.env.ledger().timestamp();
     c.env.ledger().set_timestamp(now + WAIT);
     c.contract.apply_change(&c.hash(1));
-    c.contract.cancel(&root, &c.bob);
     assert_eq!(pay_with(&paint, 250), Ok(Ok(new.clone())));
     assert_eq!(c.env.auths()[0].0, new);
     c.contract.pay(&root, &vec![&c.env, bill.clone()]);
@@ -111,6 +110,8 @@ fn parts_of_a_joined_bill_are_paid_once_and_only_together() {
     let (alone, one) = c.approved(std::vec![c.line(10, 1, 1, 250)]);
     let paid = c.contract.try_pay(&alone, &one);
     assert_eq!(paid, Err(Ok(Error::AssignedApart)));
+    c.again(&root, &c.bob);
+    c.again(&root, &c.carol);
     c.contract.pay(&root, &lines);
     assert_eq!(c.balance(&owner), 200);
 }
@@ -182,7 +183,7 @@ fn the_company_cannot_take_out_what_is_set_aside() {
 }
 
 #[test]
-fn nobody_pays_with_a_bill_that_the_company_has_no_money_for() {
+fn a_locked_bill_takes_no_part_that_the_company_has_no_money_for() {
     let c = Company::with(100);
     c.supplier(1);
     let owner = Address::generate(&c.env);
@@ -193,7 +194,115 @@ fn nobody_pays_with_a_bill_that_the_company_has_no_money_for() {
     };
     assert!(pay_with(0, 60).is_ok());
     assert_eq!(pay_with(1, 41), Err(Ok(Error::NotCovered)));
-    assert!(pay_with(1, 40).is_ok());
+    assert!(pay_with(1, 30).is_ok());
+    let bill = lines.get_unchecked(1);
+    let waits = c.contract.try_assign_waiting(&root, &bill, &owner, &11);
+    assert_eq!(waits, Err(Ok(Error::NotCovered)));
+    assert_eq!(pay_with(1, 11), Err(Ok(Error::NotCovered)));
+    assert!(pay_with(1, 10).is_ok());
+    assert_eq!(c.contract.all_set_aside(), 100);
+}
+
+#[test]
+fn one_customer_payment_locks_the_whole_chain_that_waited_for_it() {
+    let c = Company::with(100);
+    let supplier = c.supplier(1);
+    let [ore, truck, mine] = [(); 3].map(|_| Address::generate(&c.env));
+    let due = START + 500;
+    let (root, bill) = part_of(&c, 900, due, &ore, 600);
+    c.contract.assign_waiting(&root, &bill, &truck, &200);
+    // Who wants money that is there is told that it is not.
+    let now = c.contract.try_assign(&root, &bill, &truck, &50);
+    assert_eq!(now, Err(Ok(Error::NotCovered)));
+    c.contract.pass_on(&bill.keys, &ore, &mine, &250);
+    let locked = || c.contract.set_aside(&c.hash(10)).unwrap().locked;
+    let lock = || c.contract.try_lock(&root, &bill);
+    assert!(!locked());
+    assert_eq!(c.contract.all_set_aside(), 0);
+    assert_eq!(lock(), Err(Ok(Error::NotCovered)));
+    // The customer pays 700. Then anyone locks all 800 at once.
+    let token = StellarAssetClient::new(&c.env, &c.token.address);
+    token.mint(&c.contract.address, &700);
+    assert_eq!(lock(), Ok(Ok(())));
+    assert!(c.env.auths().is_empty());
+    assert!(locked());
+    assert_eq!(c.contract.all_set_aside(), 800);
+    assert_eq!(lock(), Err(Ok(Error::NothingToAssign)));
+    c.contract.cancel(&root, &c.bob);
+    c.env.ledger().set_timestamp(due);
+    for to in [&ore, &truck, &mine] {
+        c.contract.pay_part(&bill.keys, to);
+    }
+    let has = [&ore, &truck, &mine, &supplier, &c.contract.address].map(|who| c.balance(who));
+    assert_eq!(has, [350, 200, 250, 0, 0]);
+}
+
+#[test]
+fn a_cancel_ends_parts_that_still_wait_for_their_money() {
+    let c = Company::with(10);
+    let supplier = c.supplier(1);
+    let [owner, next] = [(); 2].map(|_| Address::generate(&c.env));
+    let (root, bill) = part_of(&c, 100, 0, &owner, 60);
+    let part = c.contract.try_pay_part(&bill.keys, &owner);
+    assert_eq!(part, Err(Ok(Error::NotCovered)));
+    c.contract.cancel(&root, &c.bob);
+    StellarAssetClient::new(&c.env, &c.token.address).mint(&c.contract.address, &200);
+    let refused = Err(Ok(Error::NothingToAssign));
+    assert_eq!(c.contract.try_lock(&root, &bill), refused);
+    let pass = c.contract.try_pass_on(&bill.keys, &owner, &next, &60);
+    assert_eq!(pass, refused);
+    // The same invoice in another batch pays its supplier alone, also joined with another one.
+    c.pay_one(c.joined_line(&[10, 11], 1, 150));
+    let has = [&owner, &supplier].map(|who| c.balance(who));
+    assert_eq!((has, c.contract.all_set_aside()), ([0, 150], 0));
+}
+
+#[test]
+fn parts_that_wait_are_paid_with_the_bill_and_kept_for_who_does_not_take_them() {
+    let c = Company::with(10);
+    let supplier = c.supplier(1);
+    let [closed, owner] = [(); 2].map(|_| Address::generate(&c.env));
+    let (root, bill) = part_of(&c, 100, 0, &closed, 60);
+    c.contract.assign_waiting(&root, &bill, &owner, &10);
+    let pay = || c.contract.try_pay(&root, &vec![&c.env, bill.clone()]);
+    let token = StellarAssetClient::new(&c.env, &c.token.address);
+    token.mint(&c.contract.address, &89);
+    assert_eq!(pay(), Err(Ok(Error::NotCovered)));
+    token.mint(&c.contract.address, &1);
+    token.set_authorized(&closed, &false);
+    assert_eq!(pay(), Ok(Ok(())));
+    let has = [&closed, &owner, &supplier].map(|who| c.balance(who));
+    assert_eq!((has, c.contract.all_set_aside()), ([0, 10, 30], 60));
+    token.set_authorized(&closed, &true);
+    c.contract.pay_part(&bill.keys, &closed);
+    assert_eq!((c.balance(&closed), c.contract.all_set_aside()), (60, 0));
+}
+
+#[test]
+fn parts_that_wait_need_every_approval_until_they_are_locked() {
+    let c = Company::with(10);
+    c.supplier(1);
+    let owner = Address::generate(&c.env);
+    let (root, bill) = part_of(&c, 1500, EXPIRES + 10, &owner, 600);
+    StellarAssetClient::new(&c.env, &c.token.address).mint(&c.contract.address, &2000);
+    let lock = || c.contract.try_lock(&root, &bill);
+    c.contract.pause(&c.carol);
+    assert_eq!(lock(), Err(Ok(Error::NothingToAssign)));
+    c.contract.resume(&c.carol);
+    c.contract.resume(&c.bob);
+    c.contract.allow_set_aside(&599, &c.bob);
+    assert_eq!(lock(), Err(Ok(Error::OverAsideLimit)));
+    for by in [&c.alice, &c.bob] {
+        c.contract.allow_set_aside(&600, by);
+    }
+    c.env.ledger().set_timestamp(EXPIRES);
+    assert_eq!(lock(), Err(Ok(Error::NothingToAssign)));
+    c.contract
+        .approve(&root, &1500, &1, &(EXPIRES + 100), &c.bob, &c.later());
+    assert_eq!(lock(), Err(Ok(Error::NothingToAssign))); // one of two
+    c.contract
+        .approve(&root, &1500, &1, &(EXPIRES + 100), &c.carol, &c.later());
+    assert_eq!(lock(), Ok(Ok(())));
 }
 
 #[test]
@@ -273,24 +382,35 @@ fn a_passed_on_bill_is_paid_after_its_supplier_moves_and_an_approver_leaves() {
 }
 
 #[test]
-fn a_cancel_does_not_stop_a_bill_that_was_signed_over() {
+fn after_a_cancel_only_the_locked_parts_are_paid() {
     let c = Company::new();
     let supplier = c.supplier(1);
-    let owner = Address::generate(&c.env);
-    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 100), c.line(11, 1, 1, 7)]);
+    let [owner, late] = [(); 2].map(|_| Address::generate(&c.env));
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 1500), c.line(11, 1, 1, 7)]);
     c.again(&root, &c.bob);
-    let (passed, rest) = (lines.get_unchecked(0), lines.get_unchecked(1));
-    c.contract.assign(&root, &passed, &owner, &passed.amount);
+    let bill = lines.get_unchecked(0);
+    c.contract.assign(&root, &bill, &owner, &75);
     c.contract.cancel(&root, &c.bob);
-    // One person alone cannot start the approvals from zero either.
-    let restart = c
-        .contract
-        .try_approve(&root, &107, &2, &EXPIRES, &c.bob, &c.later());
-    assert_eq!(restart, Err(Ok(Error::BatchCancelled)));
+    // The supplier gives nobody a new part, and gets nothing itself.
+    let more = c.contract.try_assign(&root, &bill, &late, &100);
+    assert_eq!(more, Err(Ok(Error::NothingToAssign)));
     let pay = |line: &Line| c.contract.try_pay(&root, &vec![&c.env, line.clone()]);
-    assert_eq!(pay(&rest), Err(Ok(Error::BatchCancelled)));
-    assert_eq!(pay(&passed), Ok(Ok(())));
-    assert_eq!((c.balance(&owner), c.balance(&supplier)), (100, 0));
+    for line in lines.iter() {
+        assert_eq!(pay(&line), Err(Ok(Error::BatchCancelled)));
+    }
+    assert_eq!(c.contract.all_set_aside(), 75);
+    c.contract.pay_part(&bill.keys, &owner);
+    assert_eq!((c.balance(&owner), c.balance(&supplier)), (75, 0));
+    // Approved again it needs both people again, and what was paid counts.
+    let again = |by: &Address| {
+        c.contract
+            .approve(&root, &1507, &2, &EXPIRES, by, &c.later())
+    };
+    again(&c.bob);
+    assert_eq!(pay(&bill), Err(Ok(Error::SecondApprovalNeeded)));
+    again(&c.carol);
+    assert_eq!(pay(&bill), Ok(Ok(())));
+    assert_eq!((c.balance(&owner), c.balance(&supplier)), (75, 1425));
 }
 
 /// A bill of `amount` that is due at `due`, approved by two people. Its supplier paid `owner` with `part`.
@@ -304,7 +424,7 @@ fn part_of(c: &Company, amount: i128, due: u64, owner: &Address, part: i128) -> 
         c.again(&root, &c.bob);
     }
     let bill = lines.get_unchecked(0);
-    c.contract.assign(&root, &bill, owner, &part);
+    c.contract.assign_waiting(&root, &bill, owner, &part);
     (root, bill)
 }
 

@@ -68,6 +68,7 @@ MUTANTS = {
     "offer_outlives": "B03",
     "offer_for_any_approval": "B09",
     "early_without_offer": "B04",
+    "cancelled_bill_used": "B10",
     "early_not_remembered": "B05",
     "statement_repeats": "S01",
     "opening_fixed": "S01",
@@ -290,7 +291,12 @@ class Model(Target):
         self.bills[self.n] = {"line": self.read(xml)[0][0], "used": Decimal(0), "offer": None, "parts": {}}
         return self.n
 
+    def cancel_bill(self, bill):
+        self.bills[bill]["off"] = self.bug != "cancelled_bill_used"
+
     def _signs(self, bill, by):
+        if self.bills[bill].get("off"):
+            return False
         return by == "supplier" or self.bug == "anyone_passes_on"
 
     def pass_on(self, bill, iban, amount=None, by="supplier"):

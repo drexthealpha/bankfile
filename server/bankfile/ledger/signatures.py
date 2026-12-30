@@ -77,7 +77,7 @@ class Signatures:
         if action in ("offer", "early"):
             name, what = {"offer": ("offer", []), "early": ("pay_early", [who])}[action]
             return name, [b32(a["root"]), a["line"], scval.to_int128(a["cents"] * UNITS_PER_CENT), *what]
-        if action == "assign":
+        if action in ("assign", "assign_waiting"):
             much = scval.to_int128(a["cents"] * UNITS_PER_CENT)
             return action, [b32(a["root"]), a["line"], scval.to_address(a["address"]), much]
         if action == "pass_on":

@@ -100,3 +100,13 @@ def _(t):
     w.is_()
     assert t.offer(small, "4").ok and t.pay_early(small, "B").ok, "a new offer for the small bill was not paid"
     w.is_((STEEL, "4")), still_works(t)
+
+
+@case("B10", "4", "a supplier uses more of a bill after the company cancelled it")
+def _(t):
+    w, (bill, amount, _) = Watch(t), approved(t)
+    assert t.pass_on(bill, BOLT, str(amount // 10)).ok, "a part of an approved bill was not taken"
+    t.cancel_bill(bill)
+    assert not t.pass_on(bill, STEEL, str(amount // 10)).ok, "a part of a cancelled bill was taken"
+    assert not t.offer(bill, "5").ok and not t.pay_early(bill, "A").ok, "a cancelled bill was paid early"
+    w.is_(), still_works(t)

@@ -105,6 +105,7 @@ def add_suppliers(app, service, needs, pages):
                 "bills": bills,
                 "waiting": waiting,
                 "room": service.batches.room() if waiting else 0,
+                "free": service.batches.free() if waiting else 0,
                 "address": ledger.address,
                 "bank": ledger.bank,
             }
@@ -121,13 +122,15 @@ def add_suppliers(app, service, needs, pages):
     def part_of_a_bill(key):
         """What the one sees who is paid with a bill. The key is on the ledger, and names no supplier."""
         line = service.batches.of_key(key) or abort(404)
+        _, aside = service.batches.read_parts(line["id"])
         return {
             "company": service.company.name,
             "address": ledger.address,
             "paid": [p | {"link": ledger.explorer(p["tx"])} for p in service.batches.passed_on(line["id"]) if p["tx"]],
             "date": line["date"],
             "least": -(-line["cents"] // 20),
-            "aside": ask_ledger(ledger.set_aside, bytes.fromhex(key)).parts,
+            "aside": aside.parts,
+            "locked": aside.locked,
             "contract": f"{ledger.explorer_site}/contract/{ledger.address}" if ledger.explorer_site else "",
         }
 
@@ -151,7 +154,7 @@ def add_suppliers(app, service, needs, pages):
             return service.supplier_page.next(token, address, signature_in(body, "code"), bool(body.get("lost")))
         if step == "bill":
             cents, to = int(body.get("cents", 0)), str(body.get("to", ""))
-            return service.supplier_page.about_bill(token, int(body["line"]), cents, to)
+            return service.supplier_page.about_bill(token, int(body["line"]), cents, to, bool(body.get("waits")))
         if step == "bill-signed":
             tx = service.supplier_page.signed_bill(token, str(body.get("id", "")), address, signature_in(body))
             return {"tx": ledger.explorer(tx)}

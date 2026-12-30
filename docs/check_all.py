@@ -1,6 +1,6 @@
 """Checks everything that README.md says, and prints one line for each: ./start.sh check
 
-No account, no wallet and no browser. It needs internet for the linked transactions, and about 8 minutes,
+No account, no wallet and no browser. It needs internet for the linked transactions, and about 10 minutes,
 most of them for the attacks. What this computer cannot do is named as SKIP, never as ok."""
 
 import os
@@ -75,7 +75,7 @@ def main():
         ("What README.md says, and its transactions on Stellar's test network", claims),
         ("The server", server_tests),
         ("The contract", contract_tests),
-        ("91 attacks on the whole system, driven like people drive it. About 7 minutes", attacks),
+        ("92 attacks on the whole system, driven like people drive it. About 7 minutes", attacks),
     ):
         print(f"\n{title}", flush=True)
         part()

@@ -8,7 +8,7 @@ from .core import Part, Problem, ask_ledger
 from .ledger import LedgerDown, LedgerRefused, Prepared
 from .store import record_paid, record_part
 
-LINES_PER_PAYMENT = 25  # measured on testnet: 33 lines fit with one invoice each, 31 with two, 9 with twenty
+LINES_PER_PAYMENT = 25  # measured on testnet: 30 lines fit with one invoice each, 28 with two, 9 with twenty
 KEYS_PER_PAYMENT = 60
 # Errors that concern the whole batch, not one line. Trying the lines one by one would not help.
 BATCH_ERRORS = {
@@ -127,6 +127,28 @@ class Paying(Part):
                 return prepared.tx
             return self.sending.send_and_wait(operation)
 
+    def lock_parts(self):
+        """Set the money aside for the parts of bills that wait for it, as soon as a customer paid enough. The bills with
+        the first day come first. Returns the transactions."""
+        done = []
+        rows = self.store.all(
+            "SELECT l.*, b.root FROM settings s JOIN lines l ON s.name='passed on ' || l.id JOIN batches b ON b.id=l.batch_id"
+            " WHERE l.state='batched' AND b.state='approved' ORDER BY l.date, l.id"
+        )
+        for line in rows:
+            if all(part["tx"] or part["locked"] for part in self.batches.passed_on(line["id"])):
+                continue
+            frozen = self.batches.lines(line["batch_id"])
+            call = bytes.fromhex(line["root"]), frozen[line["id"]], list(frozen.values())
+            try:
+                tx = self.sending.send_and_wait(prepared=self.ledger.prepare_lock(*call), what="payment")
+            except (LedgerRefused, LedgerDown, Problem):
+                continue  # not enough money yet
+            self.batches.read_parts(line["id"])
+            self.store.note("server", f"locked the money for the parts of {line['reference']}, transaction {tx[:12]}")
+            done.append(tx)
+        return done
+
     def pay_parts(self):
         """Pay each part of a bill whose day has come and that is not paid as a whole, one by one: also when there is no
         money for the rest, or when a pause lasts. What the ledger refuses is asked again in the next round."""
@@ -135,7 +157,7 @@ class Paying(Part):
             if all(part["tx"] for part in json.loads(row["value"])):
                 continue
             line, aside = self.batches.read_parts(int(row["name"].split()[-1]))
-            if line["state"] != "sending" and (line["date"] or "") <= today:
+            if aside.locked and line["state"] != "sending" and (line["date"] or "") <= today:
                 self._record_parts(line, aside)  # what somebody else asked the contract to pay
                 for to in aside.parts:
                     self._pay_part(line, to)
