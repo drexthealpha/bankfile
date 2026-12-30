@@ -70,7 +70,7 @@ fn an_invoice_is_paid_once_and_passed_on_once() {
     payouts.approve(&root, &400, &1, &expires, &ana, &vec![&env]);
     assert_eq!(
         payouts.try_pay(&root, &lines),
-        Err(Ok(Error::SecondApprovalNeeded.into()))
+        Err(Ok(Error::SecondApprovalNeeded))
     );
     let bill = lines.get_unchecked(0);
     let takes = |bill: &Line, amount: i128| {
@@ -106,7 +106,7 @@ fn an_invoice_is_paid_once_and_passed_on_once() {
     assert!(!takes(&bill, 1)); // paid: worth nothing any more
     assert_eq!(
         payouts.try_pay(&root, &lines),
-        Err(Ok(Error::AlreadyPaid.into()))
+        Err(Ok(Error::AlreadyPaid))
     );
     // The same invoice again with another sum and a new approval of two people: still refused. Another one is paid.
     for (number, amount, refused) in [(1u8, 390i128, true), (3, 400, false)] {
@@ -120,7 +120,7 @@ fn an_invoice_is_paid_once_and_passed_on_once() {
             payouts.approve(&root, &amount, &1, &expires, who, &vec![&env]);
         }
         let paid = payouts.try_pay(&root, &vec![&env, line]);
-        assert_eq!(paid == Err(Ok(Error::AlreadyPaid.into())), refused);
+        assert_eq!(paid == Err(Ok(Error::AlreadyPaid)), refused);
     }
     assert_eq!(money.balance(&supplier), 440);
 }

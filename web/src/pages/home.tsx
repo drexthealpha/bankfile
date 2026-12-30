@@ -197,7 +197,7 @@ function SetAside({ home, about, reload }: Omit<Props, "at">) {
     <Task
       icon={HandshakeIcon}
       title={most || now ? `${about.currency} ${money(now)} is set aside for bills` : "Let suppliers pay with your bills"}
-      text="A supplier can pay its own suppliers with a bill that you approved, before its day. The money is then set aside for them, and you cannot use it for anything else. So you say how much that may be, all together. To allow more, two approvers sign the same amount. One can lower it."
+      text="A supplier can pay its own suppliers with a bill that you approved, before its day. Why allow it: a supplier that cannot buy material stops your order. The cost: that money is set aside, and you cannot use it for anything else until the bill's day. So you say how much it may be, all together. To allow more, two approvers sign the same amount. One can lower it."
       action={
         may && (
           <Sign

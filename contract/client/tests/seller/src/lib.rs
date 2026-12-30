@@ -1,5 +1,5 @@
 //! A seller that takes an approved bill as payment. The example of the README, in ten lines.
-#![no_std]
+#![cfg_attr(target_family = "wasm", no_std)]
 use bankfile_client::{Client, Line};
 use soroban_sdk::{contract, contractimpl, Address, BytesN, Env};
 

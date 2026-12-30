@@ -1,8 +1,8 @@
 # BankFile
 
-**Approve one bill, and it pays a whole chain.** Your supplier pays its own suppliers with parts of the bill that you approved, they pay theirs, and the money is set aside at once.
+**Approve one bill, and it pays a whole chain.** Your supplier pays its own suppliers with parts of the approved bill, they pay theirs, and the money is set aside at once.
 
-BankFile pays your accounting system's bank file on Stellar and gives back a bank statement. A bill is paid twice only if a second person agrees, and only at the address that the supplier signed for, even when our server is hacked.
+BankFile pays your accounting system's bank file on Stellar and gives back a bank statement. An invoice number is paid twice only if a second person agrees, and only at the address that the supplier signed for, even when our server is hacked.
 
 ![Six ways to cheat, each refused: no money moved](docs/demo.png)
 
@@ -20,17 +20,19 @@ The guided demo opens on Stellar's test network. Press **Only watch**. Offline: 
 
 **An approved bill is money, and it goes on down the chain.** With a bill of 40 a supplier paid [25 to one company](https://stellar.expert/explorer/testnet/tx/8eb5548bd8f43bd856f8527b1ffdd2d8fa7bba13350093d1a47f2b48fbc5dcf5) and [10 to another](https://stellar.expert/explorer/testnet/tx/297643c31afe02b726efc99ab712fd5e1b6345a188f5a8d5f85f4060d10d4f24). The first paid [15 to a third](https://stellar.expert/explorer/testnet/tx/c23fd08d869b7a896ebd407a797e07b4419bf82da7726991d0206f5985c7a98f) with its part. [16, where 15 was left](https://stellar.expert/explorer/testnet/tx/85d21fab336eb72f6dd0d0803a494a9fdf0f6ac53f57ead174b28fa6e200d6b2), was refused. The third was paid [alone](https://stellar.expert/explorer/testnet/tx/630a1c45a05323a333d3a23364b8ca31f103f8f4f45f7cb37888440b56a69fe2), then the company [paid the rest](https://stellar.expert/explorer/testnet/tx/d26092bef7545bbe6fc2dd211c0bb4c21dc866789f655ca5365cd3df141e9d54). [Your contract can take bills too](contract/client/README.md).
 
-In China [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pay on with a buyer's bill too, through more than seven levels of suppliers. There it is a claim on the buyer. **Here the money is locked in a contract**, up to a limit that two approvers set, and the company [cannot take it out](https://stellar.expert/explorer/testnet/tx/8d1822f89f54a3bc4f698ee15acdee8d626eca4343ff965f91baa6d7bd7e01b4). Parts count in full, and nobody lends.
+In China [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pay on with a buyer's bill too. There it is a claim on the buyer. **Here the money is locked in a contract**, up to a limit that two approvers set, and the company [cannot take it out](https://stellar.expert/explorer/testnet/tx/8d1822f89f54a3bc4f698ee15acdee8d626eca4343ff965f91baa6d7bd7e01b4). Parts count in full, and nobody lends.
+
+**Why lock it?** A supplier that cannot buy material stops your order. The cost: you cannot use that money before the bill's day.
 
 On Stellar, a supplier can sell its bill for 2% less in [Mai Shago Pay](https://github.com/Sireadell/Mai-shago-pay), and investors pay it early in [Payper](https://github.com/cansarihan/payper), [LiquiFact](https://github.com/Liquifact) and [StellarSettle](https://github.com/StellarState). [Airswift](https://github.com/airswiftio/scf) splits it, but sets nothing aside before the buyer pays in. [Mandate](https://github.com/Chima30/mandate) limits who is paid and how much.
 
-**A signature given on a thief's page pays nothing.** An approval needs the approver's wallet and the key of the company's own page. [Here](https://stellar.expert/explorer/testnet/tx/62c624385379ccac113acc155d54544e50b52027524ea5b5c1e88db13ea39b37) an approver signed on another page: refused.
+**A signature given on a thief's page pays nothing.** An approval needs the approver's wallet and the key of the company's own page. [Signed on another page](https://stellar.expert/explorer/testnet/tx/62c624385379ccac113acc155d54544e50b52027524ea5b5c1e88db13ea39b37): refused.
 
 ## Who it is for
 
-**Importers and exporters that pay suppliers abroad in digital dollars.** Companies paid [an estimated $226 billion](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) this way in 2025.
+**Importers and exporters that pay suppliers abroad in digital dollars.** Companies paid each other [an estimated $226 billion](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins in 2025, at home and abroad.
 
-In April [a valve maker in Pune](https://the420.in/pune-cyber-fraud-chinese-vendor-email-spoofing-money-recovery/) paid 5.6 million rupees to a thief after a false email with new bank details for its supplier in China. The police got it back. [Richmond](https://rva.gov/sites/default/files/2026-05/OCA%202026-09%20Continuous%20Monitoring%20-%20Duplicate%20Payments%205.11.26.pdf) paid 50 invoices twice, $5.76 million, and has got $5.62 million back. [BankFile holds these bills](server/tests/test_real_cases.py).
+[A valve maker in Pune](https://the420.in/pune-cyber-fraud-chinese-vendor-email-spoofing-money-recovery/) paid 5.6 million rupees to a thief after a false email with new bank details. [Richmond](https://rva.gov/sites/default/files/2026-05/OCA%202026-09%20Continuous%20Monitoring%20-%20Duplicate%20Payments%205.11.26.pdf) paid 50 invoices twice, $5.76 million. [BankFile holds these bills](server/tests/test_real_cases.py).
 
 - **The clerk** uploads the usual file (pain.001, CSV, Excel) and pays in digital dollars or euros (`BANKFILE_ASSET=USDC` or `EURC`). [Three invoices](https://stellar.expert/explorer/testnet/tx/4033951a38a39b041f431e521367b1b2e89e6a73a400bfb3adee3ceeb3689a28) cost 0.018 test lumens.
 - **Approvers and suppliers** need no app: a key in the browser is enough ([paid](https://stellar.expert/explorer/testnet/tx/9e9d1d1b796e8949a41b2a502ada3144b2ba97fd37e9cfd523b4e90e9e1ed135), [paid after one was lost](https://stellar.expert/explorer/testnet/tx/979bc0181703b3adc8583b9569c1ad37357b00d83fa48a186d9e88d8b4de4861)).

@@ -15,6 +15,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "server/bankfile"))
+sys.path.insert(0, str(ROOT / "tests/attack"))
+from cases import CASES
 from references import unpack
 
 LEDGER = "https://horizon-testnet.stellar.org/transactions/"
@@ -55,6 +57,15 @@ def check_files(readme, evidence):
         == (limit, hours),
         (limit, hours),
     )
+
+    said = [
+        stated(r"(\d+) attacks on the whole system", readme),
+        stated(r"(\d+) attempts to make", text("docs/for-developers.md")),
+        stated(r"done: (\d+) in practice mode", text("docs/real-money.md")),
+        stated(r"(\d+) attempts to make", text("tests/attack/README.md")),
+    ]
+    scored = sum(code[0] != "K" for code, *_ in CASES)
+    check("every page gives the true number of attacks", set(said) == {str(scored)}, (scored, said))
 
     first, end = map(
         int, re.search(r"ISO_VERSIONS = .*range\((\d+), (\d+)\)", text("server/bankfiles/pain001.py")).groups()
