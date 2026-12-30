@@ -66,6 +66,7 @@ MUTANTS = {
     "part_used_twice": "B07",
     "one_allows": "B08",
     "offer_outlives": "B03",
+    "offer_for_any_approval": "B09",
     "early_without_offer": "B04",
     "early_not_remembered": "B05",
     "statement_repeats": "S01",
@@ -328,8 +329,14 @@ class Model(Target):
             self.bills[bill]["offer"] = Decimal(amount)
         return Reply(ok, "")
 
-    def pay_early(self, bill, who):
+    def approve_again(self, bill, xml):
+        self.old_offer = self.bills[bill]["offer"]
+        return self.bill(xml)
+
+    def pay_early(self, bill, who, claimed=None):
         b = self.bills[bill]
+        if claimed and self.bug == "offer_for_any_approval" and Decimal(claimed) == self.old_offer:
+            b["offer"] = self.old_offer
         iban, amount, ref, _ = b["line"]
         key = self.key(b["line"], None)
         less = b["offer"] or (self.bug == "early_without_offer" and amount)

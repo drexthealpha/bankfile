@@ -113,6 +113,19 @@ class Company:
         args = {"lines": self.ledger._rows([first]), "batch": self.ledger._rows(lines), "address": self.keys[11]}
         self.do("assign", [self.ledger.payee(first.payee)], root=root, cents=cents, **args)
 
+    def _of_first(self, batch):
+        lines = self.batches[batch][0]
+        root, rows = self.ledger.batch_root(lines).hex(), self.ledger._rows(lines)
+        return {"root": root, "lines": rows[:1], "batch": rows, "key": lines[0].keys[0].hex()}
+
+    def offer(self, batch, cents):
+        """The supplier of the first line takes less for it now."""
+        supplier = self.ledger.payee(self.batches[batch][0][0].payee)
+        self.do("offer", [supplier], cents=cents, **self._of_first(batch))
+
+    def early(self, batch, cents, by):
+        self.do("early", self.by(by), cents=cents, **self._of_first(batch))
+
     def allow(self, cents, by):
         self.do("allow", self.by(by), cents=cents)
 
@@ -240,6 +253,31 @@ class Story:
         if self.often(0.7):
             self.step("pay", batch)
 
+    def hurrying(self):
+        """A supplier offers to take a bill now. Often the approval ends, and the same invoice is approved again."""
+        invoices = [60 + len(self.company.batches)]
+        supplier, whole = self.pick(1, 2), self.pick(700, 1500, 9000)
+        batch = self.batch([self.line(invoices, 1, supplier, whole)], 3600)
+        people = [self.company.keys.index(who) for who in self.company.ledger.approvers()]
+        for who in people[:2]:
+            self.step("approve", batch, who)
+        said = self.pick(whole, whole, whole // 2, whole + 1, 0)
+        self.step("offer", batch, said)
+        if self.often(0.3):
+            self.step("pass_on", batch, self.pick(whole, whole // 3, whole // 30))
+        if self.often(0.6):
+            self.step("cancel", batch, self.person())
+            again = self.batch([self.line(invoices, 1, supplier, self.pick(whole, 100, 300))], 3600)
+            self.step("approve", again, self.pick(*people))
+            self.step("early", again, said, self.person())
+            if self.often(0.4):
+                self.step("offer", again, self.pick(said, 100, 90))
+                self.step("early", again, self.pick(said, 100, 90), self.person())
+        if self.often(0.2):
+            self.step("offer", batch, whole // 3)
+        self.step("early", batch, said, self.person())
+        self.step("pay", batch)
+
     def repeating(self):
         used = [n for n in range(1, 11) if self.last_seq(n)] or [1]
         invoice, supplier, cents = self.pick(*used), self.pick(1, 2), self.pick(100, 300, 700)
@@ -306,6 +344,7 @@ class Story:
                 [self.paying] * 8
                 + [self.repeating] * 3
                 + [self.chaining] * 3
+                + [self.hurrying] * 3
                 + [self.moving] * 3
                 + [self.people] * 3
                 + [self.stopping, self.stopping, self.waiting, self.allowing]

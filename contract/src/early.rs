@@ -26,16 +26,17 @@ impl BankFile {
     /// The supplier takes `amount`, at most the whole bill, if an approved bill
     /// is paid now and not on its day.
     // The supplier's own offer, to the company alone: nobody else gets a part.
-    // A new offer replaces the old one.
+    // A new offer replaces the old one, and it counts for this approval alone:
+    // approved again, perhaps for less, the bill needs a new offer.
     pub fn offer(env: Env, batch_root: BytesN<32>, line: Line, amount: i128) -> Result<(), Error> {
-        let supplier = Self::will_pay(env.clone(), batch_root, line.clone());
+        let supplier = Self::will_pay(env.clone(), batch_root.clone(), line.clone());
         let supplier = supplier.ok_or(Error::NothingToAssign)?;
         let key = line.keys.get_unchecked(0);
         supplier.require_auth_for_args((&key, amount).into_val(&env));
         if amount <= 0 || amount > line.amount {
             return Err(Error::BadAmount);
         }
-        store::set(&env, &DataKey::Offer(key.clone()), &amount);
+        store::set(&env, &DataKey::Offer(key.clone()), &(batch_root, amount));
         Offered { key, amount }.publish(&env);
         Ok(())
     }
@@ -53,7 +54,7 @@ impl BankFile {
         let key = line.keys.get_unchecked(0);
         approvers::require_for(&config, &approver, (&key, amount, &approver))?;
         let offer = DataKey::Offer(key);
-        if store::get(&env, &offer) != Some(amount) {
+        if store::get(&env, &offer) != Some((batch_root.clone(), amount)) {
             return Err(Error::NoOffer);
         }
         if Self::will_pay(env.clone(), batch_root.clone(), line.clone()).is_none() {

@@ -366,8 +366,21 @@ class Practice(Target):
     def offer(self, bill, amount, by="supplier"):
         return self._supplier_signs(bill, by, cents=int(Decimal(amount) * 100))
 
-    def pay_early(self, bill, who):
+    def pay_early(self, bill, who, claimed=None):
+        """`claimed`: somebody writes this offer into the server's own records first."""
+        if claimed:
+            cents = json.dumps(int(Decimal(claimed) * 100))
+            self.change("INSERT OR REPLACE INTO settings VALUES(?,?)", f"offer {bill}", cents)
         return self.sign(who, "early", bill)
+
+    def approve_again(self, bill, xml):
+        batch = self.row("SELECT batch_id FROM lines WHERE id=?", bill)[0]
+        assert self.cancel(batch, "B").ok, "one approver could not cancel"
+        number = self.row("SELECT file_id FROM batches WHERE id=?", batch)[0]
+        self.reject_all(number)
+        batch = self.upload(xml).batch
+        assert self.approve(batch, "B").ok, "one approver could not approve a small bill"
+        return self.row("SELECT id FROM lines WHERE batch_id=?", batch)[0]
 
     # ---- a thief's bill, and what people do about it ----
     def ordered(self, iban, contact, first=True, who="D"):

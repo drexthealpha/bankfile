@@ -36,7 +36,7 @@ pub const MAX_APPROVAL_TIME: u64 = 180 * 24 * 60 * 60;
 /// Most invoices one payment line may cover.
 pub const MAX_KEYS: u32 = 20;
 /// The most unpaid parts that one bill can have.
-pub const MAX_PARTS: u32 = 20;
+pub const MOST_PARTS: i128 = 20;
 /// Longest that a pause holds back a part of a bill after its day, in seconds
 /// (7 days): it is not the company's money any more.
 pub const MAX_PAUSE: u64 = 7 * 24 * 60 * 60;

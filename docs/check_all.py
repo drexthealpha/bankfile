@@ -75,7 +75,7 @@ def main():
         ("What README.md says, and its transactions on Stellar's test network", claims),
         ("The server", server_tests),
         ("The contract", contract_tests),
-        ("90 attacks on the whole system, driven like people drive it. About 7 minutes", attacks),
+        ("91 attacks on the whole system, driven like people drive it. About 7 minutes", attacks),
     ):
         print(f"\n{title}", flush=True)
         part()

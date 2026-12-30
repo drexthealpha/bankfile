@@ -88,3 +88,15 @@ def _(t):
     assert not t.pass_on(bill, BOLT, "6").ok, "one approver allowed it alone"
     assert t.allow("9000", "B").ok and t.pass_on(bill, BOLT, "6").ok, "two approvers could not allow it"
     w.is_(), still_works(t)
+
+
+@case("B09", "5", "an offer from a cancelled approval, used when one approver approves the same invoice for less")
+def _(t):
+    w, amount, ref = Watch(t), over(t), "LATER-" + fresh()
+    bill = t.bill(on_day(make([Line(STEEL, amount, ref)]), 30))
+    assert t.offer(bill, amount).ok, "the supplier could not offer to take it now"
+    small = t.approve_again(bill, on_day(make([Line(STEEL, "5", ref)]), 30))
+    assert not t.pay_early(small, "B", claimed=amount).ok, "one approver paid more than one alone may"
+    w.is_()
+    assert t.offer(small, "4").ok and t.pay_early(small, "B").ok, "a new offer for the small bill was not paid"
+    w.is_((STEEL, "4")), still_works(t)

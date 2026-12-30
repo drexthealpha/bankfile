@@ -189,7 +189,7 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
         }
       >
         <Parts of={b.parts} bill={b.key} />
-        {left(b) > 0 && b.parts.length < 20 && (
+        {left(b) > 0 && left(b) * 20 >= b.cents && (
           <div className="grid gap-8 md:grid-cols-2">
             {!b.parts.length && (
               <Ask
@@ -224,7 +224,7 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
                     label: "How much you owe it",
                     mode: "decimal",
                     value: money(Math.min(left(b), info.room)),
-                    hint: `It counts in full, and you cannot take it back. It can pay others with it too. Until ${info.company} pays, you still owe your supplier.`,
+                    hint: `At least ${money(Math.ceil(b.cents / 20))}. It counts in full, and you cannot take it back. It can pay others with it too. Until ${info.company} pays, you still owe your supplier.`,
                   },
                 ]}
                 send={async (said) => {

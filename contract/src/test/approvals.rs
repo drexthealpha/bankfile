@@ -432,3 +432,24 @@ fn an_offer_ends_when_the_bill_is_cancelled_or_signed_over() {
     c.contract.cancel(&root, &c.bob);
     assert_eq!(pay(1), Err(Ok(Error::NothingToAssign)));
 }
+
+#[test]
+fn an_offer_counts_for_one_approval_alone() {
+    // One approver can pay 1000 alone. Two approved 90000, the supplier offered
+    // to take it now, and then somebody approves the same invoice for 5.
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let (large, bills) = c.approved(std::vec![c.line(10, 1, 1, 90_000)]);
+    c.again(&large, &c.bob);
+    c.contract.offer(&large, &bills.get_unchecked(0), &90_000);
+    c.contract.cancel(&large, &c.bob);
+    let (small, bills) = c.approved(std::vec![c.line(10, 1, 1, 5)]);
+    let bill = bills.get_unchecked(0);
+    let pay = |amount: i128| c.contract.try_pay_early(&small, &bill, &amount, &c.bob);
+    assert_eq!(pay(90_000), Err(Ok(Error::NoOffer)));
+    assert_eq!(c.balance(&supplier), 0);
+    c.contract.offer(&small, &bill, &4);
+    assert_eq!(pay(90_000), Err(Ok(Error::NoOffer)));
+    assert_eq!(pay(4), Ok(Ok(())));
+    assert_eq!(c.balance(&supplier), 4);
+}

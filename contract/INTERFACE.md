@@ -54,7 +54,7 @@ config() -> Config
 line_hash(line: Line) -> BytesN<32>                                         // the hash the contract expects
 
 struct Line   { keys: Vec<BytesN<32>>, seq: u32, payee_hash: BytesN<32>, amount: i128, due: u64, proof: Vec<BytesN<32>> }   // 1 to 20 keys; not paid before `due`
-struct PassedOn { batch_root: BytesN<32>, from: Address, joined: u32, due: u64, sent: i128, parts: Vec<Part> }     // from: the supplier's address then; joined: invoices of the bill; sent: paid parts
+struct PassedOn { batch_root: BytesN<32>, from: Address, joined: u32, due: u64, least: i128, sent: i128, parts: Vec<Part> }     // from: the supplier's address then; joined: invoices of the bill; sent: paid parts
 struct Part   { to: Address, amount: i128 }
 struct Paid   { total: i128, count: u32, last_seq: u32, joined: u32 }       // joined: invoices in the first payment
 struct Batch  { total: i128, count: u32, expires: u64, first: Address, second: Option<Address>, needs_two: bool,
@@ -174,12 +174,12 @@ The server cannot use an approver's signature for another batch, or a second tim
 * **After a crash:** a key counts as paid at `seq` when `paid(key).last_seq >= seq`. Never decide from the server's own records. If every key of a line is paid, do not send the line. If only some are, another line paid them: hold it. Sending a paid line again is refused.
 * **A resource fee can pass 429 lumens**, the most a plain transaction can carry. Such a transaction must be sent inside a fee bump; `Testnet.send` in `testnet/bankfile_client.py` shows how.
 * **Signing with two keys:** testnet simulation returns credentials of type `ADDRESS_V2`. Read them from `credentials.address_v2`, not only `credentials.address`, or the entry goes out unsigned and fails with `Error(Auth, InvalidAction)`.
-* **With `assign` a supplier pays others with its bill, each with a part, at full value.** The supplier signs. All parts together are never more than the bill, there are 20 unpaid ones at most, and none can be taken back. **The contract sets the money aside in the same call.** If it does not hold enough beyond what is set aside already, `assign` is refused (`NotCovered`). If two approvers have not allowed so much, it is refused too (`OverAsideLimit`): one supplier could otherwise lock the company's cash for months. From then on every other payment that would touch that money is refused the same way, also one that all approvers signed, to the company itself. When the bill is paid, `pay` sends every part where it was promised, and the rest to the supplier's present address. The contract keeps the root and the address that the bill was approved with. So `pay` pays it under that root also when the approval ends or is cancelled, an approver who gave it leaves, or the supplier moves.
+* **With `assign` a supplier pays others with its bill, each with a part, at full value.** The supplier signs. All parts together are never more than the bill, none is smaller than one twentieth of the bill, so 20 fit at most, and none can be taken back. **The contract sets the money aside in the same call.** If it does not hold enough beyond what is set aside already, `assign` is refused (`NotCovered`). If two approvers have not allowed so much, it is refused too (`OverAsideLimit`): one supplier could otherwise lock the company's cash for months. From then on every other payment that would touch that money is refused the same way, also one that all approvers signed, to the company itself. When the bill is paid, `pay` sends every part where it was promised, and the rest to the supplier's present address. The contract keeps the root and the address that the bill was approved with. So `pay` pays it under that root also when the approval ends or is cancelled, an approver who gave it leaves, or the supplier moves.
 * **Whoever has a part pays on with it: `pass_on`.** At full value, as often as it likes, and that one can do the same. Two parts of one bill for the same address become one part. Nobody of the company signs, because the money is set aside already.
 * **Each part is paid alone too: `pay_part`,** from the bill's day on. So nobody waits for the rest of the bill. A part whose wallet refuses the token stays set aside while `pay` pays everybody else.
 * **The parts stay with the invoices.** If the company approves the same invoices again in another batch, for less than the parts, paid ones included, its payment is refused (`BadAmount`). Approved together with other invoices it is refused (`AssignedApart`), because nobody could say who gets what. A second payment that two people allow (`approve_repeat`) goes to the supplier.
 * **`will_pay` is an answer for now.** An approver can still cancel after it. What is set aside for somebody can only be held up by a pause, until 7 days after the bill's day at most, or by that one's own wallet. `set_aside` names every part, so whoever gets one can look.
-* **A bill can be paid before its day, for less.** The supplier signs `offer`, for that bill and that sum. An approver signs `pay_early` with the same sum. The bill is then paid for good, and `payment` and `paid` show what was really paid. A new offer replaces the old one. The company and the supplier are alone in it: nobody else gets a part.
+* **A bill can be paid before its day, for less.** The supplier signs `offer`, for that bill and that sum. An approver signs `pay_early` with the same sum. The bill is then paid for good, and `payment` and `paid` show what was really paid. A new offer replaces the old one, and an offer counts only for the `batch_root` that it was made for. The company and the supplier are alone in it: nobody else gets a part.
 * **Ask `paid`, never read the ledger entry yourself.** An archived record can look missing to a program that reads entries directly. The contract and its views always see it.
 * Unspent money leaves only as a payment. To take it back, let the company's own address in as a payee and pay it.
 
@@ -220,10 +220,10 @@ The server cannot use an approver's signature for another batch, or a second tim
 | 32 | NotVouched | nobody said that they ordered from this supplier, or the code is used |
 | 33 | NothingToAssign | that address has no part of the bill; or the bill is paid, not approved, cancelled, expired (when nobody was paid with it yet) or used up, or payments are paused |
 | 34 | AssignedApart | a supplier paid with these invoices together with others, or apart: pay them the way they were approved then |
-| 35 | NoOffer | the supplier did not offer this sum, or offers another one now |
+| 35 | NoOffer | the supplier did not offer this sum for this approval, or offers another one now |
 | 36 | NotCovered | the contract does not hold enough beyond what is set aside for parts of bills |
 | 37 | OverAsideLimit | two approvers have not allowed so much to be set aside |
-| 38 | TooManyParts | the bill has 20 unpaid parts |
+| 38 | PartTooSmall | a part, or what would stay of one, is less than one twentieth of the bill |
 
 ## Events
 
@@ -248,9 +248,9 @@ A refused call changes nothing, so it leaves no event: the error code is the rec
 | | |
 |---|---|
 | Network | Stellar testnet |
-| Contract | `CDENFZTEZN7XIR3YITYKX47ZFF3BTWW3UZEKITN7YBUAXTPALHA36BIE` |
-| Token | the demo's test euro, `CD3R2YUEUDSE6PCLNTG5MJLTXQQIB6WVBJ35R252O3VWFHNH2MFCV2VY` |
-| Code | `wasm/bankfile.wasm`, 44,771 bytes, SHA-256 `90ea27a929a57c23f55feea70861175765fdc6f61ee4268e7a5042044fea1b93` |
+| Contract | `CCI2DM42BCP5GJR7UYM4Y5KXGXZEIAZIGGWTDCMBKQAFPE3QPGKAT6DQ` |
+| Token | the demo's test euro, `CDV266OWT36LQSB6POB23QDQDPSEM6KAERVL7FKGOHZBTUVQO5GB7XNY` |
+| Code | `wasm/bankfile.wasm`, 45,359 bytes, SHA-256 `01161b342c636a3febc4d894a63cd06c9dca5a40a7dd983b6e73a2706e37440a` |
 
 Its approvers were throwaway keys that no longer exist. Deploy your own copy to use it.
 
@@ -281,7 +281,7 @@ The table is of 30 December, with the contract above; the costs below are of 27 
 ## Build and test
 
 ```
-cargo test                                   # 113 tests
+cargo test                                   # 114 tests
 ./build.sh                                   # writes wasm/, needs stellar-cli 30.0.1
 pip install -r testnet/requirements.txt
 python testnet/run_testnet.py result.json    # every rule, about 20 minutes, makes its own keys

@@ -367,6 +367,16 @@ refuse(
     **said,
     auth=[bf.signed_by_source(c.contract, "assign", too_much)],
 )
+refuse(
+    "a part so small that others would not fit",
+    "PartTooSmall",
+    "assign",
+    assign(suppliers[8], UNIT // 25),
+    suppliers[5],
+    **said,
+    touches=[bf.balance_key(c.token, USDC, suppliers[8].public_key)],
+    auth=[bf.signed_by_source(c.contract, "assign", assign(suppliers[8], UNIT // 25))],
+)
 third, had_third = suppliers[8], balance(suppliers[8])
 
 
@@ -390,11 +400,21 @@ note(
     tx,
 )
 
+# ---- An offer ends with the approval that it was made for ----
+
+root, sealed = batch([line(5, "OFFERED", UNIT) | {"due": c.time() + 3600}])
+c.call(suppliers[5], "offer", scval.to_bytes(root), bf.line_value(sealed[0]), scval.to_int128(UNIT))
+c.call(alice, "cancel", scval.to_bytes(root), address(alice))
+root, sealed = batch([line(5, "OFFERED", UNIT // 10) | {"due": c.time() + 3600}])
+old = [scval.to_bytes(root), bf.line_value(sealed[0]), scval.to_int128(UNIT), address(bob)]
+refuse("an offer from an approval that was cancelled", "NoOffer", "pay_early", old, bob, root=root, lines=sealed)
+
 # ---- A part is paid alone when there is no money for the rest of the bill ----
 
 holds, day = c.balance(c.contract), c.time() + 45
+piece = (holds + UNIT) // 10
 root, sealed = batch([line(5, "LARGE", holds + UNIT) | {"due": day}])
-alone = [scval.to_bytes(root), bf.line_value(sealed[0]), address(third), scval.to_int128(UNIT)]
+alone = [scval.to_bytes(root), bf.line_value(sealed[0]), address(third), scval.to_int128(piece)]
 c.call(suppliers[5], "assign", *alone)
 part = [scval.to_vec([scval.to_bytes(k) for k in sealed[0]["keys"]]), address(third)]
 touched = {"lines": sealed, "touches": [bf.balance_key(c.token, USDC, third.public_key)]}
@@ -403,7 +423,7 @@ c.wait_until(day + 5)
 refuse_pay("the bill, with less money than it needs", "NotCovered", root, sealed)
 had_third = balance(third)
 tx, _ = c.call(c.runner, "pay_part", *part)
-note("its part is paid alone", balance(third) == had_third + UNIT, tx)
+note("its part is paid alone", balance(third) == had_third + piece, tx)
 refuse("the part once more", "NothingToAssign", "pay_part", part, **touched)
 c.call(alice, "allow_set_aside", scval.to_int128(0), address(alice))
 refuse(

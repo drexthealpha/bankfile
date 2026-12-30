@@ -8,13 +8,13 @@
 | `server/bankfiles/` | reads payment files and writes the answers; [works without the rest](../server/bankfiles/README.md) | Python |
 | `contract/client/` | the contract for use in [your own contract](../contract/client/README.md) | Rust |
 | [`online/`](../online/README.md) | the whole demo in one web page, without a server | JavaScript, Python |
-| [`tests/attack/`](../tests/attack/README.md) | 90 attempts to make the whole system pay wrongly | Python |
+| [`tests/attack/`](../tests/attack/README.md) | 91 attempts to make the whole system pay wrongly | Python |
 | [`tests/accounting/`](../tests/accounting/README.md) | the proof with two real accounting systems, downloaded unedited | Python |
 | [`tests/files/`](../tests/files/SOURCES.md) | 20 public payment files with their sources, read by our server and by a second reader | Python |
 
 Read [how-it-works.md](how-it-works.md) first.
 
-Practice mode has the payment rules a second time, in `server/bankfile/ledger/practice.py`. `server/tests/test_same_rules.py` and `contract/src/test/same_rules.rs` do the same 1900 random steps with both, and every answer must be the same. The codes that people sign are made in three places on purpose, because the browser does not trust the server: `server/tests/test_same_codes.py` gives all three the same lists, and the codes must be the same.
+Practice mode has the payment rules a second time, in `server/bankfile/ledger/practice.py`. `server/tests/test_same_rules.py` and `contract/src/test/same_rules.rs` do the same 3000 random steps with both, and every answer must be the same. The codes that people sign are made in three places on purpose, because the browser does not trust the server: `server/tests/test_same_codes.py` gives all three the same lists, and the codes must be the same.
 
 ## Run the tests
 
@@ -87,7 +87,7 @@ sys.path.insert(0, "contract/testnet")
 import bankfile_client as bf
 from stellar_sdk import Keypair, scval
 
-CONTRACT = "CDENFZTEZN7XIR3YITYKX47ZFF3BTWW3UZEKITN7YBUAXTPALHA36BIE"   # the one linked in README.md
+CONTRACT = "CCI2DM42BCP5GJR7UYM4Y5KXGXZEIAZIGGWTDCMBKQAFPE3QPGKAT6DQ"   # the one linked in README.md
 net, me = bf.Testnet(), Keypair.random()
 net.fund(me)                                   # free test money, only to be allowed to ask
 

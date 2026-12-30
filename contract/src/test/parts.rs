@@ -62,28 +62,40 @@ fn a_supplier_pays_several_debts_with_parts_of_one_bill() {
 }
 
 #[test]
-fn a_bill_has_twenty_parts_at_most_and_all_of_them_are_paid() {
+fn a_part_is_a_twentieth_of_the_bill_at_least_so_twenty_always_fit() {
     let c = Company::new();
     let supplier = c.supplier(1);
-    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 200)]);
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 199)]);
     let bill = lines.get_unchecked(0);
-    let most = MAX_PARTS as usize;
+    let most = MOST_PARTS as usize;
     let owners: StdVec<_> = (0..=most).map(|_| Address::generate(&c.env)).collect();
-    for owner in &owners[..most] {
-        c.contract.assign(&root, &bill, owner, &9);
+    let give = |n: usize, amount| {
+        let done = c.contract.try_assign(&root, &bill, &owners[n], &amount);
+        done.map(|_| ())
+    };
+    let small = Err(Ok(Error::PartTooSmall));
+    assert_eq!(give(0, 9), small);
+    assert!(give(0, 20).is_ok());
+    // Nobody can cut a part into so many that the supplier cannot use the rest.
+    let split = |amount| {
+        let done = c
+            .contract
+            .try_pass_on(&bill.keys, &owners[0], &owners[1], &amount);
+        done.map(|_| ())
+    };
+    assert_eq!(split(1), small);
+    assert_eq!(split(19), small); // 1 would stay
+    assert!(split(10).is_ok());
+    for n in 2..most - 1 {
+        assert!(give(n, 10).is_ok());
     }
-    let keys = &bill.keys;
-    let one_more = c.contract.try_assign(&root, &bill, &owners[most], &1);
-    assert_eq!(one_more, Err(Ok(Error::TooManyParts)));
-    let split = c.contract.try_pass_on(keys, &owners[0], &owners[most], &1);
-    assert_eq!(split, Err(Ok(Error::TooManyParts)));
-    // All of a part can still go on, and so can money for somebody who has a part.
-    c.contract.pass_on(keys, &owners[0], &owners[most], &9);
-    c.contract.assign(&root, &bill, &owners[most], &1);
+    assert_eq!(give(most, 9), small); // this 9 stays the supplier's
+    assert!(give(0, 9).is_ok()); // more for one who has a part
     c.contract.pay(&root, &lines);
-    assert!(owners[1..most].iter().all(|owner| c.balance(owner) == 9));
-    assert_eq!((c.balance(&owners[0]), c.balance(&owners[most])), (0, 10));
-    assert_eq!(c.balance(&supplier), 19);
+    assert!(owners[1..most - 1]
+        .iter()
+        .all(|owner| c.balance(owner) == 10));
+    assert_eq!((c.balance(&owners[0]), c.balance(&supplier)), (19, 0));
 }
 
 #[test]
@@ -474,13 +486,13 @@ fn nothing_is_set_aside_before_two_people_allow_it() {
     let bill = lines.get_unchecked(0);
     let assign = |amount: i128| c.contract.try_assign(&root, &bill, &owner, &amount).is_ok();
     let allow = |most: i128, who: &Address| c.contract.try_allow_set_aside(&most, who);
-    let first = c.contract.try_assign(&root, &bill, &owner, &1);
+    let first = c.contract.try_assign(&root, &bill, &owner, &5);
     assert_eq!(first, Err(Ok(Error::OverAsideLimit)));
     assert_eq!(allow(50, &c.alice), Ok(Ok(false)));
     assert_eq!(allow(50, &c.alice), Err(Ok(Error::SamePerson)));
     assert_eq!(allow(-1, &c.bob), Err(Ok(Error::BadAmount)));
     assert_eq!(allow(50, &owner), Err(Ok(Error::NotApprover)));
-    assert!(!assign(1));
+    assert!(!assign(5));
     // Another amount is a new question.
     assert_eq!(allow(60, &c.bob), Ok(Ok(false)));
     assert_eq!(allow(60, &c.alice), Ok(Ok(true)));

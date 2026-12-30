@@ -85,7 +85,7 @@ export default function Part({ bill, to, about }: { bill: string; to: string; ab
                 label: "How much you owe it",
                 mode: "decimal",
                 value: money(cents),
-                hint: "You cannot take it back. What is left stays yours. Until the money comes, you still owe your supplier.",
+                hint: `All of it, or a part so that both parts are at least ${money(found.least)}. You cannot take it back. Until the money comes, you still owe your supplier.`,
               },
             ]}
             send={async (said) => {

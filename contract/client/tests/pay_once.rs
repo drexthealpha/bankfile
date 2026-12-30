@@ -104,10 +104,7 @@ fn an_invoice_is_paid_once_and_passed_on_once() {
         [100, 60, 200, 40]
     ); // the company paid each its part, and the supplier the rest
     assert!(!takes(&bill, 1)); // paid: worth nothing any more
-    assert_eq!(
-        payouts.try_pay(&root, &lines),
-        Err(Ok(Error::AlreadyPaid))
-    );
+    assert_eq!(payouts.try_pay(&root, &lines), Err(Ok(Error::AlreadyPaid)));
     // The same invoice again with another sum and a new approval of two people: still refused. Another one is paid.
     for (number, amount, refused) in [(1u8, 390i128, true), (3, 400, false)] {
         let line = Line {

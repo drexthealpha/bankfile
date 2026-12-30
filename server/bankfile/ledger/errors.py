@@ -35,5 +35,5 @@ ERRORS = {
     35: ("NoOffer", "the supplier did not offer this amount, or offers another one now"),
     36: ("NotCovered", "there is not enough money in the account, besides what is set aside for bills"),
     37: ("OverAsideLimit", "the company does not allow so much to be set aside for bills"),
-    38: ("TooManyParts", "this bill has 20 parts already"),
+    38: ("PartTooSmall", "each part must be at least one twentieth of the bill"),
 }

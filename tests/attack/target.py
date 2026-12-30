@@ -48,7 +48,8 @@ for _name in (
         "pass_on offer "  # (bill, iban, amount=all that is left / amount, by="supplier") the supplier, or a thief who read the link, signs -> Reply
         "hand_on "  # (bill, iban, other, amount, by="owner") who got a part pays the other with it; "thief": without its key -> Reply
         "allow "  # (amount, who) an approver says how much may be set aside for bills -> Reply
-        "pay_early "  # (bill, who) an approver pays what was offered -> Reply
+        "pay_early "  # (bill, who, claimed=None) an approver pays what was offered, or what a changed server claims -> Reply
+        "approve_again "  # (bill, xml) B cancels the bill, and B alone approves the same invoice as this file has it -> its number
         "statement "  # () -> camt.053 bytes, or None when nothing is new
         "cut_network restore_network"  # the server cannot reach the ledger
     ).split()

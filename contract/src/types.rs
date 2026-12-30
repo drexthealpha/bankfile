@@ -100,6 +100,8 @@ pub struct PassedOn {
     pub joined: u32,
     // The day of the bill. Each part can be paid from then on.
     pub due: u64,
+    // No part is smaller: a twentieth of the bill, so a bill has twenty at most.
+    pub least: i128,
     // How much of the parts is paid.
     pub sent: i128,
     // The unpaid ones. With `sent` never more than the bill. The rest is the supplier's.
@@ -222,7 +224,7 @@ pub enum Error {
     NoOffer = 35,
     NotCovered = 36,
     OverAsideLimit = 37,
-    TooManyParts = 38,
+    PartTooSmall = 38,
 }
 
 #[contractevent]

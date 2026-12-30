@@ -146,6 +146,18 @@ impl Story {
                     .try_assign(root, &lines.get_unchecked(0), self.who(11), &n[1].into())
                     .is_ok()
             }
+            "offer" => {
+                let (root, lines, _) = &self.batches[n[0] as usize];
+                contract
+                    .try_offer(root, &lines.get_unchecked(0), &n[1].into())
+                    .is_ok()
+            }
+            "early" => {
+                let (root, lines, _) = &self.batches[n[0] as usize];
+                contract
+                    .try_pay_early(root, &lines.get_unchecked(0), &n[1].into(), self.who(n[2]))
+                    .is_ok()
+            }
             "allow" => contract
                 .try_allow_set_aside(&n[0].into(), self.who(n[1]))
                 .is_ok(),
@@ -220,5 +232,5 @@ fn the_practice_ledger_gives_the_same_answers() {
             }
         }
     }
-    assert!(steps > 1500, "only {steps} steps");
+    assert!(steps > 2900, "only {steps} steps");
 }

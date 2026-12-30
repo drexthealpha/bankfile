@@ -126,6 +126,7 @@ def add_suppliers(app, service, needs, pages):
             "address": ledger.address,
             "paid": [p | {"link": ledger.explorer(p["tx"])} for p in service.batches.passed_on(line["id"]) if p["tx"]],
             "date": line["date"],
+            "least": -(-line["cents"] // 20),
             "aside": ask_ledger(ledger.set_aside, bytes.fromhex(key)).parts,
             "contract": f"{ledger.explorer_site}/contract/{ledger.address}" if ledger.explorer_site else "",
         }

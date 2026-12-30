@@ -47,13 +47,13 @@ CREATE TABLE IF NOT EXISTS repeat(key TEXT, seq INTEGER, cents INTEGER, payee TE
 CREATE TABLE IF NOT EXISTS payment(key TEXT, seq INTEGER, cents INTEGER, payee TEXT, tx TEXT, joined INTEGER, first INTEGER,
   rest INTEGER, PRIMARY KEY(key, seq));
 CREATE TABLE IF NOT EXISTS assigned(key TEXT PRIMARY KEY, root TEXT, joined INTEGER, first INTEGER, due INTEGER,
-  sent TEXT DEFAULT '{}', parts TEXT DEFAULT '{}');
-CREATE TABLE IF NOT EXISTS offer(key TEXT PRIMARY KEY, cents INTEGER);
+  least INTEGER, sent TEXT DEFAULT '{}', parts TEXT DEFAULT '{}');
+CREATE TABLE IF NOT EXISTS offer(key TEXT PRIMARY KEY, root TEXT, cents INTEGER);
 CREATE TABLE IF NOT EXISTS received(id INTEGER PRIMARY KEY, units INTEGER, tx TEXT, payer TEXT, memo TEXT);
 CREATE TABLE IF NOT EXISTS tx(hash TEXT PRIMARY KEY, ok INTEGER);
 """
 OPENING_CENTS = 1_000_000
-MAX_PARTS = 20  # of one bill
+MOST_PARTS = 20  # of one bill
 MAX_PAUSE = 7 * 86_400  # that a pause holds back a part after its day
 TOKEN = StrKey.encode_contract(bytes(32))  # stands for the token in the batch code
 WHILE_PAUSED = "resume cancel cancel_change pause accept_token approver_request approver_cancel approver_apply".split()
@@ -469,9 +469,13 @@ class PracticeLedger(Ledger):
             self.db.execute("UPDATE assigned SET sent=?, parts=? WHERE key=?", (_json(sent), _json(parts), key))
 
     @staticmethod
-    def _give(parts, address, cents):
-        _refuse(address not in parts and len(parts) == MAX_PARTS, "TooManyParts")
+    def _give(parts, address, cents, least):
+        """No part is so small that others could not get one: then one who has a part could cut it into 20."""
         parts[address] = parts.get(address, 0) + cents
+        _refuse(parts[address] < least, "PartTooSmall")
+
+    def _least(self, keys):
+        return self._one("SELECT least FROM assigned WHERE key=?", keys[0])[0]
 
     def _cover(self, cents):
         """Money that is set aside for parts pays nothing else."""
@@ -489,11 +493,12 @@ class PracticeLedger(Ledger):
         _, _, most, supplier = self._unpaid_bill(root, lines, batch)
         _refuse(not 0 < cents <= most, "BadAmount")
         _refuse(op["signers"] != [supplier], "The supplier did not sign.")
-        self.db.execute("INSERT OR REPLACE INTO offer VALUES(?,?)", (key, cents))
+        self.db.execute("INSERT OR REPLACE INTO offer VALUES(?,?,?)", (key, root, cents))
 
     def _do_early(self, op, tx, key, cents, root, lines, batch):
         self._approver(op)
-        _refuse(self._one("SELECT cents FROM offer WHERE key=?", key) != (cents,), "NoOffer")
+        offer = self._one("SELECT root, cents FROM offer WHERE key=?", key)
+        _refuse(offer != (root, cents), "NoOffer")  # an offer counts for the approval that it was made for
         keys, payee, _, _ = self._unpaid_bill(root, lines, batch)
         self.db.execute("DELETE FROM offer WHERE key=?", (key,))
         self._record(tx, keys, 1, cents, payee)
@@ -537,10 +542,11 @@ class PracticeLedger(Ledger):
         self._cover(cents)
         now, allowed = self.all_aside()
         _refuse(now + cents > allowed, "OverAsideLimit")
-        rows = [(key, root, len(keys), key == keys[0], due) for key in keys]
-        self.db.executemany("INSERT OR IGNORE INTO assigned(key, root, joined, first, due) VALUES(?,?,?,?,?)", rows)
+        rows = [(key, root, len(keys), key == keys[0], due, -(-lines[0][3] // MOST_PARTS)) for key in keys]
+        fields = "INSERT OR IGNORE INTO assigned(key, root, joined, first, due, least) VALUES(?,?,?,?,?,?)"
+        self.db.executemany(fields, rows)
         _, _, sent, unpaid = self._parts(seq, keys)
-        self._give(unpaid, address, cents)
+        self._give(unpaid, address, cents, self._least(keys))
         self._save_parts(keys, sent, unpaid)
         self.db.execute("UPDATE batch SET signed_over=1 WHERE root=?", (root,))
 
@@ -560,8 +566,8 @@ class PracticeLedger(Ledger):
         _refuse(not 0 < cents <= has, "BadAmount")
         _refuse(owner == address, "BadAddress")
         if cents < has:
-            self._give(unpaid, owner, has - cents)
-        self._give(unpaid, address, cents)
+            self._give(unpaid, owner, has - cents, self._least(keys))
+        self._give(unpaid, address, cents, self._least(keys))
         self._save_parts(keys, sent, unpaid)
 
     def _do_pay_part(self, op, tx, keys, address):

@@ -9,7 +9,7 @@ use crate::{
     store,
     suppliers::linked_payee,
     types::*,
-    BankFile, BankFileArgs, BankFileClient, MAX_PARTS, MAX_PAUSE,
+    BankFile, BankFileArgs, BankFileClient, MAX_PAUSE, MOST_PARTS,
 };
 
 #[contractimpl]
@@ -61,6 +61,7 @@ impl BankFile {
             from: supplier.clone(),
             joined: line.keys.len(),
             due: line.due,
+            least: (line.amount + MOST_PARTS - 1) / MOST_PARTS,
             sent: 0,
             parts: Vec::new(&env),
         });
@@ -156,11 +157,12 @@ impl PassedOn {
         self.sent + self.parts.iter().map(|part| part.amount).sum::<i128>()
     }
 
-    /// Everybody has one part at most.
+    /// Everybody has one part at most, and none is too small. Otherwise one who
+    /// has a part could cut it into so many that nobody else gets one.
     fn give(&mut self, to: &Address, amount: i128) -> Result<(), Error> {
         let amount = amount + self.take(to).unwrap_or(0);
-        if self.parts.len() == MAX_PARTS {
-            return Err(Error::TooManyParts);
+        if amount < self.least {
+            return Err(Error::PartTooSmall);
         }
         let to = to.clone();
         self.parts.push_back(Part { to, amount });
