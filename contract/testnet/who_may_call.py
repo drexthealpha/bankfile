@@ -238,6 +238,7 @@ views = {
     "vouched": [payee],
     "set_aside": [key],
     "all_set_aside": [],
+    "aside_of": [payee],
     "batch": [root],
     "change": [payee],
     "approver_change": swap,
@@ -251,9 +252,9 @@ for name, args in views.items():
     c.note(f"{name}: read-only, the same answer for all four", all(a == answers[0] for a in answers))
 approvers_only(
     "allow_set_aside",
-    scval.to_int128(50 * UNIT),
-    writes_instance=True,
-    then=("asked, needs a second", lambda: c.view("config")["most_aside"] == 5 * UNIT),
+    *c.limit_of(0, 50 * UNIT),
+    payees=[c.ids[0]],
+    then=("asked, needs a second", lambda: c.view("aside_of", payee)["most"] == 5 * UNIT),
 )
 approvers_only("pause", writes_instance=True, then=("paused", lambda: c.view("config")["paused"]))
 approvers_only(

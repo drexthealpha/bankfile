@@ -174,7 +174,7 @@ impl Story {
                     .is_ok()
             }
             "allow" => contract
-                .try_allow_set_aside(&n[0].into(), self.who(n[1]))
+                .try_allow_set_aside(&hash(n[0]), &n[1].into(), self.who(n[2]))
                 .is_ok(),
             "hand_on" => {
                 let keys = &self.batches[n[0] as usize].1.get_unchecked(0).keys;

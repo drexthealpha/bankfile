@@ -271,8 +271,8 @@ export default function Demo({ about }: { about: Json }) {
           (await aboutBill(memory.token!, await api(`supplier/${memory.token}`), bill.id, { cents, to, waits: true }, memory.steel)) ||
           "done"
         if (!memory.allowed)
-          return simple("Ben and Carla allow up to 1000.00, for 60 days at most", CheckCheckIcon, "Signing twice", async () => {
-            for (const name of ["ben", "carla"]) await (await prepare(memory.me[name], "allow", 100000, "", name)).send()
+          return simple("Ben and Carla let Steel Ltd use up to 1000.00", CheckCheckIcon, "Signing twice", async () => {
+            for (const name of ["ben", "carla"]) await (await prepare(memory.me[name], "allow", `${bill.account}|100000`, "", name)).send()
             change({ allowed: true })
           })
         if (!memory.ore)
@@ -508,7 +508,7 @@ export default function Demo({ about }: { about: Json }) {
                           l.reference,
                           money(l.cents),
                           <div className="space-y-1">
-                            <State of={l.state} />
+                            <State of={l.state === "batched" && file.batch?.state === "approved" ? "early" : l.state} />
                             {l.state === "held" && <p className="text-sm">{l.reason}</p>}
                           </div>,
                         ])}

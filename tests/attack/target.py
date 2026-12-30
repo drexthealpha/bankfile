@@ -47,9 +47,10 @@ for _name in (
         "bill "  # (xml) an approved bill of STEEL that waits for its day -> its number
         "pass_on offer "  # (bill, iban, amount=all that is left / amount, by="supplier") the supplier, or a thief who read the link, signs -> Reply
         "hand_on "  # (bill, iban, other, amount, by="owner") who got a part pays the other with it; "thief": without its key -> Reply
-        "allow "  # (amount, who) an approver says how much may be set aside for bills -> Reply
+        "allow "  # (amount, who, iban=STEEL) an approver says how much may be set aside for the bills of this supplier -> Reply
         "pay_early "  # (bill, who, claimed=None) an approver pays what was offered, or what a changed server claims -> Reply
         "cancel_bill "  # (bill) B cancels it
+        "approve_same "  # (bill) B cancels the bill, and A and B approve the same list again
         "approve_again "  # (bill, xml) B cancels the bill, and B alone approves the same invoice as this file has it -> its number
         "statement "  # () -> camt.053 bytes, or None when nothing is new
         "cut_network restore_network"  # the server cannot reach the ledger

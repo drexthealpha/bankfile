@@ -1,6 +1,6 @@
 # Attacks on the whole system
 
-92 attempts to make the server and the contract pay wrongly, driven over HTTP the way people use it. They were written from the payment rules, before the code was read.
+94 attempts to make the server and the contract pay wrongly, driven over HTTP the way people use it. They were written from the payment rules, before the code was read.
 
 ```
 python3 run.py self-check        # checks the tests themselves, some seconds, no server
@@ -24,12 +24,12 @@ python3 run.py testnet B P T C   # the real contract, about 1 hour for these fou
 
 A case passes only if the ledger shows exactly the payments that the rules allow, and in most cases a fresh good invoice must still be paid afterwards, so that a dead server cannot pass by paying nothing. On testnet the ledger is asked, never the server.
 
-`self-check` runs every case against an honest model in memory, and then against 57 deliberately broken copies of it. Each broken copy must be caught.
+`self-check` runs every case against an honest model in memory, and then against 59 deliberately broken copies of it. Each broken copy must be caught.
 
-## Results, 30 December 2026
+## Results, 31 December 2026
 
 | | Passed |
 |---|---|
-| Practice ledger, all eight scored groups | 92 of 92 |
-| Stellar testnet, groups B, P, T and C | 37 of 37 |
+| Practice ledger, all eight scored groups | 94 of 94 |
+| Stellar testnet, groups B, P, T and C | 39 of 39 |
 | Questions (K), practice ledger | 13 of 13 |

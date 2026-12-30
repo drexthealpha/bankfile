@@ -141,8 +141,8 @@ class Company:
     def early(self, batch, cents, by):
         self.do("early", self.by(by), cents=cents, **self._of_first(batch))
 
-    def allow(self, cents, by):
-        self.do("allow", self.by(by), cents=cents)
+    def allow(self, supplier, cents, by):
+        self.do("allow", self.by(by), payee=_hash(supplier).hex(), cents=cents)
 
     def hand_on(self, batch, owner, to, cents):
         """Who has a part of the first bill pays with it."""
@@ -258,6 +258,8 @@ class Story:
             self.step(how, batch, whole if whole == 4000 else self.pick(whole // 2, whole // 3, whole))
         if self.often(0.1):
             self.step("cancel", batch, self.person())
+        if self.often(0.2):  # the parts that wait do not come back with a new approval
+            self.again(batch)
         for owner, to in ((11, 12), (self.pick(11, 12), self.pick(11, 12))):
             self.step("hand_on", batch, owner, to, self.pick(whole // 2, whole // 3, whole // 6))
         if whole == 4000 or self.often(0.1):
@@ -294,10 +296,19 @@ class Story:
             if self.often(0.4):
                 self.step("offer", again, self.pick(said, 100, 90))
                 self.step("early", again, self.pick(said, 100, 90), self.person())
+        elif self.often(0.3):  # the same list, approved again: the old offer is worth nothing
+            self.again(batch)
         if self.often(0.2):
             self.step("offer", batch, whole // 3)
         self.step("early", batch, said, self.person())
         self.step("pay", batch)
+
+    def again(self, batch):
+        """An approver cancels, and then two approve the same list once more."""
+        people = [self.company.keys.index(who) for who in self.company.ledger.approvers()]
+        self.step("cancel", batch, people[0])
+        for who in people[:2]:
+            self.step("approve", batch, who)
 
     def repeating(self):
         used = [n for n in range(1, 11) if self.last_seq(n)] or [1]
@@ -339,7 +350,7 @@ class Story:
 
     def allowing(self):
         for cents in (self.pick(0, 500, 5000), self.pick(500, 5000)):
-            self.step("allow", cents, self.person())
+            self.step("allow", self.pick(1, 1, 2), cents, self.person())
 
     def stopping(self):
         self.step(self.pick("pause", "resume"), self.person())
@@ -359,13 +370,14 @@ class Story:
             self.step("vouch", supplier, self.pick(0, 1, 2))
             self.step("link", supplier, 5 + supplier)
         for person in (0, 1, 0):  # the last one says it again
-            self.step("allow", 5000, person)
+            for supplier in (1, 2):
+                self.step("allow", supplier, 5000, person)
         while len(self.told) < 90:
             parts = (
                 [self.paying] * 8
                 + [self.repeating] * 3
                 + [self.chaining] * 5
-                + [self.hurrying] * 3
+                + [self.hurrying] * 5
                 + [self.moving] * 3
                 + [self.people] * 3
                 + [self.stopping, self.stopping, self.waiting, self.allowing]
@@ -376,7 +388,7 @@ class Story:
             self.told.append(f"paid {invoice} {paid.total} {paid.count} {paid.last_seq} {paid.joined}")
         for owner in (11, 12):
             self.told.append(f"owner {owner} {self.company.ledger.holds(self.company.keys[owner])}")
-        self.told.append(f"aside {self.company.ledger.all_aside()[0]}")
+        self.told.append(f"aside {self.company.ledger.all_aside()}")
         return self.told
 
 

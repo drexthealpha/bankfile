@@ -90,8 +90,9 @@ def settle(page):
 def demo(page):
     """Presses what the demo offers until its end. Returns how often it had to press."""
     page.goto(SITE)
-    presses = 0
+    presses, waits = 0, 0
     while not page.locator("text=Now cheat").count():
+        waits = max(waits, page.locator("text=Approved, waits for its day").count())
         page.locator("ol [data-slot=card-footer] button").first.click()
         page.wait_for_timeout(150)
         settle(page)
@@ -101,6 +102,7 @@ def demo(page):
             sign.wait_for(state="detached")
             settle(page)
             presses += 1
+    assert waits == 2, "two approved bills with a later day do not say so"
     for name in (*CHEATS, "Approve twice"):  # the last one once more: the results before it must stay
         page.get_by_role("button", name=name, exact=True).click()
         page.wait_for_timeout(150)

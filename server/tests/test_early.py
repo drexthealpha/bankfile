@@ -22,7 +22,7 @@ def bill(service, people):
     token = people.sends_link(OTHER, by="carla")
     people.supplier_says(OTHER, token, key)
     for who in ("ben", "carla"):
-        people.signs(who, "allow", 5000_00)
+        people.signs(who, "allow", f"{OTHER}|500000")
     data = pain([(OTHER, "New BV", "1000.00", "INV-7")], date=day(60))
     return people.pay_file(data, approvers=("ben",)), token, key
 
@@ -217,17 +217,43 @@ def test_two_approvers_say_how_much_may_be_set_aside(service, people):
     line = people.lines(file_id)[0]["id"]
     with pytest.raises(Problem, match="at most 0.00"):
         pass_on(service, token, key, line, cents=1)
-    people.signs("ben", "allow", 400_00)
-    assert service.batches.room() == 0 and service.store.get("asked to allow") == {"cents": 400_00, "who": "ben"}
+    people.signs("ben", "allow", f"{OTHER}|40000")
+    (seen,) = service.batches.limits()
+    assert (seen["name"], seen["most"], seen["asked"]) == ("New BV", 0, {"cents": 400_00, "who": "ben"})
     with pytest.raises(Problem, match="different approver"):
-        people.signs("ben", "allow", 400_00)
-    people.signs("carla", "allow", 400_00)
-    assert service.batches.room() == 400_00 and not service.store.get("asked to allow")
+        people.signs("ben", "allow", f"{OTHER}|40000")
+    people.signs("carla", "allow", f"{OTHER}|40000")
+    assert service.batches.room(line) == 400_00 and not service.batches.limits()[0]["asked"]
     pass_on(service, token, key, line, cents=300_00)
     with pytest.raises(Problem, match="at most 100.00"):
         pass_on(service, token, key, line, cents=100_01)
-    people.signs("ben", "allow", 0)  # one is enough to end it
-    assert service.batches.room() == 0 and service.ledger.all_aside() == (300_00, 0)
+    people.signs("ben", "allow", f"{OTHER}|0")  # one is enough to end it
+    assert service.batches.room(line) == 0 and service.ledger.all_aside() == 300_00
+
+
+def test_one_supplier_never_uses_what_is_kept_for_another(service, people):
+    first, token, key = bill(service, people)
+    people.signs("ben", "allow", f"{OTHER}|80000")
+    crane, own = "NL91ABNA0417164300", Keypair.random()
+    service.suppliers.of_account(crane, "Crane BV")
+    other = people.sends_link(crane, by="carla")
+    people.supplier_says(crane, other, own)
+    second = people.pay_file(
+        pain([(crane, "Crane BV", "100.00", "INV-8")], msg="M2", date=day(60)), approvers=("ben", "carla")
+    )
+    lines = [people.lines(file_id)[0]["id"] for file_id in (first, second)]
+    pass_on(service, token, key, lines[0], cents=800_00)
+    with pytest.raises(Problem, match="at most 0.00"):  # nobody allowed anything for it yet
+        pass_on(service, other, own, lines[1])
+    for who in ("ben", "carla"):
+        people.signs(who, "allow", f"{crane}|10000")
+    pass_on(service, other, own, lines[1])
+    with pytest.raises(Problem, match="at most 0.00"):
+        pass_on(service, token, key, lines[0], cents=100_00)
+    assert [(s["name"], s["now"], s["most"]) for s in service.batches.limits()] == [
+        ("Crane BV", 100_00, 100_00),
+        ("New BV", 800_00, 800_00),
+    ]
 
 
 def pass_on(service, token, key, line, own="", cents=0, waits=False):
@@ -297,12 +323,12 @@ def test_a_part_waits_until_a_customer_pays_and_the_whole_chain_is_locked_then(s
     seen = client.get(page).json
     assert seen["aside"] == {ore.public_key: 350_00, mine.public_key: 250_00} and not seen["locked"]
     service.recover()
-    assert service.ledger.all_aside()[0] == 0 and not service.batches.promised(line["batch_id"])
+    assert service.ledger.all_aside() == 0 and not service.batches.promised(line["batch_id"])
     (known,) = service.batches.to_lock()
     assert (known["days"], known["cents"], known["locked"]) == (60, 1000_00, 0)
     service.ledger.deposit(500_00)
     service.recover()
-    assert service.ledger.all_aside()[0] == 600_00 and client.get(page).json["locked"]
+    assert service.ledger.all_aside() == 600_00 and client.get(page).json["locked"]
     assert service.batches.to_lock()[0]["locked"] == 600_00
     later = time.time() + 60 * DAY
     monkeypatch.setattr(time, "time", lambda: later)
@@ -320,4 +346,27 @@ def test_a_part_that_waits_ends_with_the_approval(service, people):
     assert service.batches.passed_on(line["id"]) == []
     service.ledger.deposit(5000_00)
     service.recover()
-    assert service.ledger.all_aside()[0] == 0
+    assert service.ledger.all_aside() == 0
+
+
+def test_the_same_list_approved_again_brings_back_no_old_offer_and_no_old_part(service, people):
+    file_id, token, key = bill(service, people)
+    line = people.lines(file_id)[0]
+    batch = service.store.one("SELECT * FROM batches")
+    spend_all_but(service, 100_00)
+    offer(service, token, key, line["id"], 300_00)
+    pass_on(service, token, key, line["id"], cents=500_00, waits=True)
+    people.signs("ben", "cancel", batch["id"])
+    service.batches.send_ready()
+    again = service.store.one("SELECT * FROM batches ORDER BY id DESC")
+    assert again["root"] == batch["root"]
+    for who in ("ben", "carla"):
+        if service.batches.get(again["id"])["state"] == "waiting":
+            people.signs(who, "approve", again["id"])
+    service.ledger.deposit(5000_00)
+    service.recover()
+    assert service.ledger.all_aside() == 0 and service.ledger.set_aside(bytes.fromhex(line["key"])) is None
+    assert service.batches.passed_on(line["id"]) == [] and service.batches.offered(line["id"]) == 0
+    service.store.put(f"offer {line['id']}", 300_00)  # a changed server still claims the old offer
+    with pytest.raises(Problem, match="did not offer"):
+        people.signs("ben", "early", line["id"])

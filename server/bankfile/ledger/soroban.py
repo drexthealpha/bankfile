@@ -313,7 +313,11 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
         return Aside(_cents(found["sent"]), parts, found["locked"], found["batch_root"].hex())
 
     def all_aside(self):
-        return _cents(self._own_view("all_set_aside")), _cents(self._own_view("config")["most_aside"])
+        return _cents(self._own_view("all_set_aside"))
+
+    def aside_of(self, payee):
+        found = self._own_view("aside_of", scval.to_bytes(payee))
+        return _cents(found["now"]), _cents(found["most"])
 
     def payee(self, payee):
         found = self._own_view("payee", scval.to_bytes(payee))

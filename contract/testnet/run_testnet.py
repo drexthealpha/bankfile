@@ -422,6 +422,13 @@ c.call(alice, "cancel", scval.to_bytes(root), address(alice))
 root, sealed = batch([line(5, "OFFERED", UNIT // 10) | {"due": c.time() + 3600}])
 old = [scval.to_bytes(root), bf.line_value(sealed[0]), scval.to_int128(UNIT), address(bob)]
 refuse("an offer from an approval that was cancelled", "NoOffer", "pay_early", old, bob, root=root, lines=sealed)
+same = line(5, "SAME LIST", UNIT) | {"due": c.time() + 3600}
+root, sealed = batch([same])
+c.call(suppliers[5], "offer", scval.to_bytes(root), bf.line_value(sealed[0]), scval.to_int128(UNIT // 2))
+c.call(alice, "cancel", scval.to_bytes(root), address(alice))
+note("two people approve the same list again after a cancel", batch([same])[0] == root)
+old = [scval.to_bytes(root), bf.line_value(sealed[0]), scval.to_int128(UNIT // 2), address(bob)]
+refuse("the offer from before the cancel", "NoOffer", "pay_early", old, bob, root=root, lines=sealed)
 
 # ---- A part is paid alone when there is no money for the rest of the bill ----
 
@@ -439,7 +446,7 @@ had_third = balance(third)
 tx, _ = c.call(c.runner, "pay_part", *part)
 note("its part is paid alone", balance(third) == had_third + piece, tx)
 refuse("the part once more", "NothingToAssign", "pay_part", part, **touched)
-c.call(alice, "allow_set_aside", scval.to_int128(0), address(alice))
+c.call(alice, "allow_set_aside", *c.limit_of(5, 0), address(alice))
 refuse(
     "a part after an approver ended it",
     "OverAsideLimit",
@@ -512,8 +519,9 @@ most_lines("20 invoices each", [line(i, [f"M{n}-{i}" for n in range(20)], UNIT /
 
 holds, customer = c.balance(c.contract), suppliers[1]
 for who in (alice, bob):
-    c.call(who, "allow_set_aside", scval.to_int128(holds + 3 * UNIT), address(who))
-root, sealed = batch([line(5, "WAITING", holds + 2 * UNIT) | {"due": c.time() + 3600}])
+    c.call(who, "allow_set_aside", *c.limit_of(5, holds + 3 * UNIT), address(who))
+waiting = line(5, "WAITING", holds + 2 * UNIT) | {"due": c.time() + 3600}
+root, sealed = batch([waiting])
 asked = [scval.to_bytes(root), bf.line_value(sealed[0]), address(third), scval.to_int128(holds + UNIT)]
 touched = {"root": root, "lines": sealed, "touches": [bf.balance_key(c.token, USDC, third.public_key)]}
 now = [bf.signed_by_source(c.contract, "assign", asked)]
@@ -526,6 +534,12 @@ note(
     tx,
 )
 refuse("locked before the money is there", "NotCovered", "lock", asked[:2], **touched)
+c.call(alice, "cancel", scval.to_bytes(root), address(alice))
+note(
+    "approved again after a cancel, the old part is gone", batch([waiting])[0] == root and not c.view("set_aside", key)
+)
+refuse("the old part is locked", "NothingToAssign", "lock", asked[:2], **touched)
+c.call(suppliers[5], "assign_waiting", *asked)
 tx, _ = c.net.call(customer, c.token, "transfer", [address(customer), address(c.contract), scval.to_int128(UNIT)])
 note("a customer pays the company", c.balance(c.contract) == holds + UNIT, tx)
 tx, _ = c.call(c.runner, "lock", *asked[:2])

@@ -24,7 +24,7 @@ def main():
     print("company", company.contract)
     company.fund(100 * LUMEN, runner)
     company.link("supplier", supplier, carla)
-    print("two approvers let bills pay others, up to 50", company.allow_set_aside(50 * LUMEN, ana, ben))
+    print("two approvers let its bills pay others, up to 50", company.allow_set_aside("supplier", 50 * LUMEN, ana, ben))
     wasm, lumens = (HERE / "seller/seller.wasm").read_bytes(), Asset.native().contract_id(PASSPHRASE)
     seller, other = (
         net.deploy(runner, wasm, [scval.to_address(company.contract), scval.to_address(who.public_key)])[1]

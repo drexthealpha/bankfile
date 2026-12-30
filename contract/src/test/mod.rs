@@ -78,7 +78,10 @@ impl Company {
     fn with(funds: i128) -> Self {
         let company = Self::just_opened(funds);
         for who in [&company.alice, &company.bob] {
-            company.contract.allow_set_aside(&FUNDS, who);
+            for supplier in [1, 2] {
+                let payee = company.hash(supplier);
+                company.contract.allow_set_aside(&payee, &FUNDS, who);
+            }
         }
         company
     }

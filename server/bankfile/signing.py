@@ -16,7 +16,7 @@ SAID = {
     "vouch": "confirmed the order from supplier",
     "repeat": "let a bill be paid again, line",
     "early": "paid a bill before its day for what the supplier offered, line",
-    "allow": "agreed how much suppliers may use of our bills, in cents:",
+    "allow": "agreed how much of our money may be locked for the bills of supplier",
     "pause": "stopped all payments",
     "resume": "agreed to start payments again",
     "approver_apply": "agreed to the new people",
@@ -120,8 +120,9 @@ class Signing(Part):
                     self._shown(line, line["seq"], line["cents"], self.suppliers.get(line["supplier_id"])["address"])
                 ]
             }
-        if purpose in ("vouch", "cancel_change"):
-            supplier = self.suppliers.get(self._vouch_for(subject)[1] if purpose == "vouch" else subject)
+        if purpose in ("vouch", "cancel_change", "allow"):
+            about = self._vouch_for(subject)[1] if purpose == "vouch" else subject.split("|")[0]
+            supplier = self.suppliers.get(about)
             return material | {"supplier": {"account": supplier["id"], "name": self._one_line(supplier["name"])}}
         if purpose.startswith("approver_"):
             return material | {
@@ -207,7 +208,9 @@ class Signing(Part):
         if purpose in ("pause", "resume"):
             return self.ledger.draft(purpose, signers)
         if purpose == "allow":
-            return self.ledger.draft("allow", signers, cents=int(subject))
+            supplier, cents = subject.split("|")
+            payee = bytes.fromhex(self.suppliers.get(supplier)["payee_hash"])
+            return self.ledger.draft("allow", signers, payee=payee, cents=int(cents))
         if purpose.startswith("approver_"):
             return self.ledger.draft(purpose, signers, **self.people.named_in(subject))
         if purpose == "cancel_change":
@@ -230,6 +233,8 @@ class Signing(Part):
         about = subject.split("|")[0]
         if purpose in ("vouch", "cancel_change"):
             about = self.suppliers.get(subject.split("|")[purpose == "vouch"])["name"]
+        if purpose == "allow":
+            about = f"{self.suppliers.get(about)['name']}: {rules.money(int(subject.split('|')[1]))}"
         self.store.note(user["name"], f"{SAID.get(purpose, purpose)} {about}, transaction {tx[:12]}")
         if purpose == "approve":
             self.store.run(
@@ -243,8 +248,11 @@ class Signing(Part):
         elif purpose == "cancel":
             self.batches.read(int(subject))
         elif purpose == "allow":
-            waits = ask_ledger(self.ledger.all_aside)[1] != int(subject)
-            self.store.put("asked to allow", {"cents": int(subject), "who": user["name"]} if waits else None)
+            supplier, cents = subject.split("|")
+            waits = ask_ledger(self.ledger.aside_of, bytes.fromhex(self.suppliers.get(supplier)["payee_hash"]))[
+                1
+            ] != int(cents)
+            self.store.put(f"asked to allow {supplier}", {"cents": int(cents), "who": user["name"]} if waits else None)
         elif purpose == "repeat":
             self.store.run("UPDATE lines SET repeat_by=? WHERE id=?", user["address"], int(subject))
         elif purpose.startswith("approver_"):

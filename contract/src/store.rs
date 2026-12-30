@@ -10,9 +10,11 @@
 //! the contract pays for no longer life than it must, and a call that does need
 //! an archived entry restores it and pays for it then.
 
-use soroban_sdk::{panic_with_error, token::TokenClient, Address, Env, IntoVal, TryFromVal, Val};
+use soroban_sdk::{
+    panic_with_error, token::TokenClient, Address, BytesN, Env, IntoVal, TryFromVal, Val,
+};
 
-use crate::types::{Config, DataKey, Error};
+use crate::types::{Aside, Config, DataKey, Error};
 
 pub fn config(env: &Env) -> Config {
     env.storage()
@@ -37,13 +39,21 @@ pub fn remove(env: &Env, key: &DataKey) {
     env.storage().persistent().remove(key);
 }
 
-/// Changes how much money is set aside, and returns all of it.
-pub fn add_aside(env: &Env, more: i128) -> Result<i128, Error> {
-    let all = aside(env).checked_add(more).ok_or(Error::Overflow)?;
+/// Changes how much money is set aside for the bills of a supplier.
+pub fn add_aside(env: &Env, payee_hash: &BytesN<32>, more: i128) -> Result<(), Error> {
     if more != 0 {
+        let all = aside(env).checked_add(more).ok_or(Error::Overflow)?;
         set(env, &DataKey::SetAside, &all);
+        let mut of = aside_of(env, payee_hash);
+        of.now += more; // never more than `all`
+        set(env, &DataKey::AsideOf(payee_hash.clone()), &of);
     }
-    Ok(all)
+    Ok(())
+}
+
+pub fn aside_of(env: &Env, payee_hash: &BytesN<32>) -> Aside {
+    let key = DataKey::AsideOf(payee_hash.clone());
+    get(env, &key).unwrap_or(Aside { most: 0, now: 0 })
 }
 
 pub fn aside(env: &Env) -> i128 {

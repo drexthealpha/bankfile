@@ -3,100 +3,101 @@ vouch 1 2 + 1000
 link 1 6 + 1000
 vouch 2 2 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 20+100 1 1 700 6 0
 batch 1800003600
 approve 0 0 + 300
 approve 0 1 + 300
 promise 0 233 + 300
-hand_on 0 11 12 116 + 300
-hand_on 0 12 11 233 - 300
+hand_on 0 11 12 233 + 300
+hand_on 0 11 12 350 - 300
 lock 0 - 300
+pay_part 0 11 - 300
 pay_part 0 12 + 300
-pay_part 0 11 + 300
 resume 2 - 300
-resume 1 - 300
+resume 0 - 300
 pay 0 + 300
-line 21 1 2 4000 7 0
+line 61 1 2 9000 7 0
 batch 1800003600
 approve 1 0 + 300
 approve 1 1 + 300
-pass_on 1 4000 - 300
-promise 1 4000 + 300
-hand_on 1 11 12 1333 + 300
-hand_on 1 11 12 666 + 300
-earn 4000 + 300
-lock 1 + 300
-pause 2 + 300
-wait 600 + 300
-pay_part 1 11 + 300
-pay_part 1 12 + 300
-resume 2 + 300
-resume 1 + 300
-pay 1 + 300
-repeat 1 1 100 2 1 - 300
-ask 1 1 1 - 300
-ask 1 1 1 - 300
-wait 1 + 300
-replace 1 1 - 300
-approve 1 0 - 300
-approve 1 2 - 300
-pay 1 - 300
-line 22 1 2 300 7 0
-batch 1800004201
-approve 2 0 + 0
-approve 2 1 + 0
-promise 2 300 + 0
-promise 2 100 - 0
-hand_on 2 11 12 50 + 0
-hand_on 2 12 12 150 - 0
-lock 2 - 0
-pay_part 2 11 + 0
-pay_part 2 12 + 0
-resume 1 - 0
-resume 0 - 0
-approve 2 2 - 0
-cancel 2 1 + 0
-approve 2 1 + 0
-pay 2 - 0
-approve 2 1 - 0
-cancel 2 0 + 0
-approve 2 0 + 0
-pay 2 - 0
+offer 1 0 - 300
+pass_on 1 300 - 300
+cancel 1 4 - 300
+line 61 1 2 100 7 0
+batch 1800003600
+approve 2 2 + 200
+early 2 0 2 - 200
+early 1 0 2 - 200
+pay 1 - 200
+line 9 1 1 300 6 0
+batch 1800003600
+approve 3 2 + 200
+pay 3 - 200
+line 64 1 1 1500 6 0
+batch 1800003600
+approve 4 0 + 200
+approve 4 1 + 200
+offer 4 750 + 200
+pass_on 4 1500 + 200
+cancel 4 1 + 200
+line 64 1 1 100 6 1800000600
+batch 1800003600
+approve 5 2 + 100
+early 5 750 2 - 100
+early 4 750 1 - 100
+pay 4 - 100
+vouch 1 2 + 100
+link 1 9 + 100
+wait 60 + 100
+moved 1 + 100
+line 26 1 2 4000 7 0
+batch 1800003660
+approve 6 0 + 100
+approve 6 1 + 100
+promise 6 4000 + 100
+hand_on 6 11 12 666 + 100
+hand_on 6 12 11 2000 - 100
+earn 100 + 100
+lock 6 - 100
+wait 604800 + 1000
+pay_part 6 11 - 1000
+resume 0 - 1000
+resume 2 - 1000
+pay 6 - 1000
+vouch 1 1 + 1000
+link 1 8 + 1000
+wait 60 + 1000
+moved 1 + 1000
+approve 6 1 - 1000
+cancel 6 0 + 1000
+approve 6 0 - 1000
+pay 6 - 1000
 line 1 1 2 1500 7 0
-batch 1800000661
-approve 3 0 + 0
-approve 3 2 + 0
-pass_on 3 500 + 0
-pay_part 3 11 + 0
-pay 3 + 0
-repeat 1 1 300 1 1 - 0
-approve 0 0 - 0
-approve 0 2 - 0
-approve 0 1 - 0
-wait 60 + 0
-pay 0 - 0
-line 6 1 2 700 7 0
-batch 1800004261
-approve 4 0 + 0
-pass_on 4 700 - 0
-pay 4 - 0
-repeat 1 2 700 2 5 - 0
-line 65 1 1 9000 6 0
-batch 1800004261
-approve 5 0 + 0
-approve 5 1 + 0
-offer 5 4500 + 0
-cancel 5 2 + 0
-line 65 1 1 9000 6 0
-batch 1800004261
-approve 6 1 + 0
-early 6 4500 0 - 0
-early 5 4500 2 - 0
-pay 5 - 0
-paid 1 1500 1 1 1
+batch 1800604980
+approve 7 0 + 1000
+approve 7 2 + 1000
+pass_on 7 500 + 1000
+pay_part 7 11 + 1000
+pay 7 - 1000
+line 28 1 2 300 7 1800605520
+batch 1800608520
+approve 8 0 + 700
+approve 8 1 + 700
+pass_on 8 150 + 700
+hand_on 8 11 12 100 + 700
+hand_on 8 11 11 50 - 700
+lock 8 - 700
+pay_part 8 11 - 700
+resume 0 - 700
+resume 2 - 700
+pay 8 - 700
+paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
 paid 4 0 0 0 0
@@ -106,112 +107,114 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 2868
-owner 12 2165
-aside 0
+owner 11 500
+owner 12 233
+aside 1650
 company 1000000
 vouch 1 0 + 1000
 link 1 6 + 1000
 vouch 2 2 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
-ask 0 4 2 + 1000
-ask 0 4 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+move 1 7 + 1000
 wait 60 + 1000
-replace 0 4 + 1000
-ask -1 4 4 - 1000
-ask -1 4 1 - 1000
-ask -1 4 3 - 1000
-wait 60 + 1000
-replace -1 4 - 1000
-line 1 1 2 300 7 0
-batch 1800000180
-approve 0 1 + 700
-pay 0 + 700
-ask -1 3 4 + 700
-ask -1 3 4 - 700
-ask -1 3 1 + 700
-wait 60 + 700
-replace -1 3 + 700
-ask 1 4 3 - 700
-ask 1 4 1 - 700
-wait 60 + 700
-replace 1 4 - 700
-move 2 8 + 700
-wait 60 + 700
-moved 2 + 700
-line 21 1 1 100 6 0
-batch 1800003900
-approve 1 1 + 600
-approve 1 2 + 600
-promise 1 33 + 600
-pass_on 1 33 + 600
-hand_on 1 11 12 16 + 600
-hand_on 1 12 12 50 - 600
-lock 1 - 600
-pay_part 1 11 + 600
-resume 3 - 600
-resume 4 - 600
-resume 4 - 600
-pay_part 0 11 - 600
-line 2 1 1 300 6 0
-batch 1800003900
-approve 2 1 + 300
-approve 2 1 - 300
-pay 2 + 300
-resume 3 - 300
-resume 1 - 300
-approve 2 3 + 300
-pass_on 2 300 - 300
-pay_part 2 11 - 300
-pay 2 - 300
-line 2+3 1 2 300 8 0
-batch 1800003900
-approve 3 0 - 300
-pass_on 3 301 - 300
-pass_on 3 0 - 300
-pass_on 3 100 - 300
-hand_on 3 11 12 100 - 300
-pay_part 3 11 - 300
-pay 3 - 300
-repeat 2 2 300 2 5 - 300
-line 6 1 3 1000 6 0
-line 4 2 2 100 8 1800000900
-batch 1800000360
-approve 4 3 + 300
-pass_on 4 1000 - 300
-hand_on 4 12 11 333 - 300
-pay_part 4 12 - 300
-pay 4 - 300
-vouch 2 4 + 300
-link 2 6 + 300
-stay 2 1 + 300
-wait 60 + 300
-moved 2 - 300
-line 65 1 2 1500 8 0
-batch 1800003960
-approve 5 1 + 300
-approve 5 2 + 300
-offer 5 1500 + 300
-early 5 1500 1 + 300
-pay 5 - 300
-line 26+106 1 1 100 6 0
-batch 1800003960
-approve 6 1 + 200
-approve 6 2 + 200
-promise 6 33 + 200
-promise 6 100 - 200
-hand_on 6 11 12 50 - 200
-hand_on 6 12 11 50 - 200
-lock 6 - 200
-pay_part 6 11 + 200
-resume 3 - 200
-resume 4 - 200
-pay 6 + 200
-paid 1 300 1 1 1
-paid 2 300 1 1 1
+moved 1 + 1000
+line 8 1 1 700 7 0
+batch 1800000120
+approve 0 0 + 300
+approve 0 3 - 300
+approve 0 1 + 300
+cancel 0 1 + 300
+approve 0 0 + 300
+pay 0 - 300
+line 21+101 1 2 100 7 0
+batch 1800003660
+approve 1 0 + 200
+approve 1 1 + 200
+pass_on 1 100 + 200
+promise 1 50 - 200
+hand_on 1 11 12 33 + 200
+hand_on 1 12 12 16 - 200
+lock 1 - 200
+pay_part 1 12 + 200
+pay_part 1 12 - 200
+resume 0 - 200
+resume 2 - 200
+pay 1 + 200
+line 7 1 2 1000 7 0
+line 4 1 2 1500 7 0
+batch 1800003660
+approve 2 2 + 200
+pay 2 - 200
+wait 3600 + 200
+line 23+103 1 2 700 7 1800004260
+batch 1800007260
+approve 3 0 + 200
+approve 3 1 + 200
+promise 3 700 + 200
+promise 3 233 - 200
+hand_on 3 11 12 233 + 200
+hand_on 3 11 12 350 + 200
+lock 3 - 200
+wait 600 + 200
+pay_part 3 12 + 200
+pay_part 3 12 - 200
+resume 0 - 200
+resume 0 - 200
+pay 3 + 200
+ask 2 5 2 + 200
+ask 2 5 0 + 200
+ask 2 5 0 - 200
+wait 1 + 200
+replace 2 5 - 200
+line 1 1 1 300 7 0
+batch 1800007861
+approve 4 0 + 200
+ask 1 3 0 + 200
+ask 1 3 0 - 200
+wait 1 + 200
+replace 1 3 - 200
+pay 4 - 200
+move 2 9 + 200
+wait 60 + 200
+moved 2 + 200
+line 6 1 1 300 7 0
+batch 1800007922
+approve 5 0 + 200
+wait 60 + 200
+pay 5 - 200
+pause 2 + 200
+pay_part 1 12 - 200
+line 5 1 2 700 9 0
+line 1 1 1 1500 7 0
+batch 1800004442
+approve 6 2 - 200
+pay 6 - 200
+resume 1 + 200
+resume 2 + 200
+line 27 1 2 300 9 1800004442
+batch 1800007982
+approve 7 0 + 200
+approve 7 1 + 200
+pass_on 7 300 + 200
+promise 7 300 - 200
+hand_on 7 11 12 100 + 200
+hand_on 7 11 12 50 + 200
+lock 7 - 200
+pause 0 + 200
+wait 600 + 200
+pay_part 7 12 - 200
+pay_part 7 12 - 200
+resume 1 + 200
+resume 1 - 200
+pay 7 - 200
+paid 1 0 0 0 0
+paid 2 0 0 0 0
 paid 3 0 0 0 0
 paid 4 0 0 0 0
 paid 5 0 0 0 0
@@ -220,108 +223,109 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 83
-owner 12 0
-aside 16
+owner 11 184
+owner 12 616
+aside 300
 company 3000
 vouch 1 2 + 1000
 link 1 6 + 1000
 vouch 2 2 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 8 1 1 1000 6 0
 batch 1800003600
 approve 0 1 + 0
 pay 0 + 0
-approve 0 1 - 0
-wait 60 + 0
-pay 0 - 0
-repeat 8 2 700 2 5 - 0
-ask 2 1 1 - 0
-ask 2 1 2 - 0
-ask 2 1 4 - 0
-wait 60 + 0
-replace 2 1 - 0
-line 21 1 2 4000 7 0
-batch 1800003720
-approve 1 0 + 0
+repeat 8 2 300 1 2 + 0
+line 8 2 1 300 6 0
+batch 1800003600
 approve 1 1 + 0
-promise 1 4000 + 0
-hand_on 1 11 12 666 + 0
-hand_on 1 11 12 666 + 0
-earn 4000 + 0
-lock 1 + 0
+pay 1 - 0
+line 7 1 2 1000 7 0
+line 7 2 3 100 6 0
+batch 1800003600
+approve 2 1 + 0
+pay 2 - 0
 pause 2 + 0
+pay_part 1 11 - 0
+line 2 2 1 1500 6 0
+line 5 1 2 300 7 0
+batch 1800003600
+approve 3 0 - 0
+approve 3 2 - 0
+approve 3 0 - 0
+pass_on 3 500 - 0
+hand_on 3 11 11 750 - 0
+pay 3 - 0
+resume 2 + 0
+resume 2 - 0
+line 9+10 1 1 300 6 0
+batch 1800000060
+approve 4 1 - 0
+cancel 4 0 - 0
+pass_on 4 150 - 0
+pass_on 4 150 - 0
+hand_on 4 11 11 300 - 0
+pay 4 - 0
+line 1 1 1 700 6 0
+batch 1800003600
+approve 5 0 - 0
+cancel 5 0 - 0
+approve 5 0 - 0
+wait 60 + 0
+pay 5 - 0
+line 66 1 2 9000 7 0
+batch 1800003660
+approve 6 0 - 0
+approve 6 1 - 0
+offer 6 0 - 0
+pass_on 6 3000 - 0
+cancel 6 1 - 0
+line 66 1 2 300 7 0
+batch 1800003660
+approve 7 0 - 0
+early 7 0 1 - 0
+offer 7 0 - 0
+early 7 100 4 - 0
+early 6 0 1 - 0
+pay 6 - 0
+approve 4 1 - 0
+pay 4 - 0
+line 28 1 1 100 6 0
+batch 1800003660
+approve 8 0 - 0
+approve 8 1 - 0
+pass_on 8 100 - 0
+hand_on 8 11 12 50 - 0
+hand_on 8 12 12 16 - 0
+lock 8 - 0
+pause 0 + 0
 wait 604800 + 1000
-pay_part 1 12 + 1000
-resume 2 + 1000
+pay_part 8 11 - 1000
+pay_part 8 11 - 1000
 resume 1 + 1000
-pay 1 + 1000
-line 62 1 2 700 7 0
-batch 1800608520
-approve 2 0 + 300
-approve 2 1 + 300
-offer 2 350 + 300
-offer 2 233 + 300
-early 2 350 2 - 300
-pay 2 + 300
-pause 0 + 300
-pay_part 0 11 - 300
-line 5 1 3 700 6 0
-batch 1800604980
-approve 3 4 - 300
-cancel 3 0 - 300
-cancel 3 2 - 300
-approve 3 1 - 300
-pay 3 - 300
-resume 5 - 300
-resume 0 + 300
-repeat 8 2 100 2 2 - 300
-ask 2 1 2 - 300
-ask 2 1 0 - 300
-ask 2 1 0 - 300
-veto 2 1 2 - 300
-wait 1 + 300
-replace 2 1 - 300
-line 64 1 1 1500 6 1800605521
-batch 1800608521
-approve 4 0 - 300
-approve 4 1 - 300
-offer 4 1500 - 300
-cancel 4 3 - 300
-line 64 1 1 1500 6 1800604981
-batch 1800608521
-approve 5 0 - 300
-early 5 1500 3 - 300
-early 4 1500 2 - 300
-pay 4 - 300
-line 6 1 2 300 7 0
-batch 1800608521
-approve 6 2 - 300
-move 1 8 - 300
-wait 1 + 300
-moved 1 - 300
-pay 6 - 300
-line 7 1 2 100 7 0
-line 5 2 1 700 6 0
-batch 1800608522
-approve 7 1 - 300
-cancel 7 0 - 300
-wait 60 + 300
-pay 7 - 300
-line 28 1 1 700 6 0
-batch 1800608582
-approve 8 0 - 300
-approve 8 1 - 300
-pass_on 8 233 - 300
-hand_on 8 11 12 350 - 300
-hand_on 8 11 12 233 - 300
-lock 8 - 300
-pay_part 8 11 - 300
-resume 0 - 300
-resume 1 + 300
+resume 1 - 1000
+pay 8 - 1000
+repeat 8 2 100 2 3 - 1000
+line 29 1 1 4000 6 1800604920
+batch 1800608460
+approve 9 0 - 1000
+approve 9 1 - 1000
+promise 9 4000 - 1000
+hand_on 9 11 12 1333 - 1000
+hand_on 9 12 11 666 - 1000
+earn 4000 + 1000
+lock 9 - 1000
+wait 600 + 1000
+pay_part 9 11 - 1000
+pay_part 9 12 - 1000
+resume 2 + 1000
+resume 2 - 1000
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -332,328 +336,98 @@ paid 7 0 0 0 0
 paid 8 1000 1 1 1
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 2668
-owner 12 1332
+owner 11 0
+owner 12 0
 aside 0
 company 1000000
 vouch 1 0 + 1000
 link 1 6 + 1000
 vouch 2 1 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
-repeat 1 0 100 2 0 - 1000
-line 5 1 2 100 7 0
-line 8 1 2 100 7 0
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+line 20 1 1 4000 6 1800000600
 batch 1800003600
-approve 0 5 - 1000
-pay 0 - 1000
-line 21 1 2 700 7 0
+approve 0 0 + 1000
+approve 0 1 + 1000
+pass_on 0 4000 + 1000
+hand_on 0 11 12 1333 + 1000
+hand_on 0 12 11 2000 - 1000
+earn 4000 + 1000
+lock 0 - 1000
+pay_part 0 12 - 1000
+pay_part 0 11 - 1000
+resume 1 - 1000
+resume 0 - 1000
+line 21 1 2 4000 7 0
 batch 1800003600
-approve 1 0 + 300
-approve 1 1 + 300
-pass_on 1 350 + 300
-hand_on 1 11 12 350 + 300
-hand_on 1 11 12 233 - 300
-lock 1 - 300
-pay_part 1 12 + 300
-pay_part 1 12 - 300
-resume 2 - 300
-resume 2 - 300
-pay 1 + 300
-ask 3 1 0 - 300
-ask 3 1 1 - 300
-wait 1 + 300
-replace 3 1 - 300
-ask 3 -1 0 - 300
-ask 3 -1 2 - 300
-ask 3 -1 0 - 300
-wait 1 + 300
-replace 3 -1 - 300
-vouch 1 1 + 300
-link 1 1 - 300
-wait 1 + 300
-moved 1 - 300
-line 62 1 1 700 6 0
-batch 1800003603
+approve 1 0 + 1000
+approve 1 1 + 1000
+promise 1 4000 + 1000
+hand_on 1 11 12 2000 + 1000
+hand_on 1 12 11 2000 + 1000
+earn 4000 + 1000
+lock 1 - 1000
+pay_part 1 12 - 1000
+resume 1 - 1000
+resume 1 - 1000
+vouch 3 2 + 1000
+link 3 10 + 1000
+stay 3 2 - 1000
+wait 60 + 1000
+moved 3 - 1000
+line 62 1 2 700 7 0
+batch 1800003660
 approve 2 0 + 300
 approve 2 1 + 300
-offer 2 701 - 300
+offer 2 350 + 300
 pass_on 2 700 + 300
-early 2 701 2 - 300
+offer 2 233 - 300
+early 2 350 1 - 300
 pay 2 + 300
-repeat 1 1 300 2 1 - 300
-wait 3600 + 300
-line 23 1 1 300 6 0
-batch 1800007203
-approve 3 0 + 0
-approve 3 1 + 0
-promise 3 150 + 0
-promise 3 100 + 0
-cancel 3 1 + 0
-hand_on 3 11 12 100 + 0
-hand_on 3 11 12 50 + 0
-lock 3 - 0
-pay_part 3 11 + 0
-resume 2 - 0
-resume 1 - 0
-pay 3 - 0
-repeat 1 1 300 1 1 - 0
-ask -1 4 0 + 0
-ask -1 4 0 - 0
-ask -1 4 2 + 0
-wait 1 + 0
-replace -1 4 - 0
-repeat 1 1 300 2 2 - 0
-line 64 1 2 1500 7 0
-batch 1800007204
-approve 4 0 + 0
-approve 4 1 + 0
-offer 4 1500 + 0
-cancel 4 2 + 0
-line 64 1 2 1500 7 0
-batch 1800007204
-approve 5 2 + 0
-early 5 1500 2 - 0
-offer 5 1500 - 0
-early 5 1500 0 - 0
-early 4 1500 1 - 0
-pay 4 - 0
-line 26 1 1 100 6 0
-batch 1800007204
-approve 6 0 + 0
-approve 6 1 + 0
-promise 6 33 + 0
-promise 6 100 - 0
-hand_on 6 11 12 33 + 0
-hand_on 6 12 12 33 - 0
-lock 6 - 0
-wait 600 + 0
-pay_part 6 11 - 0
-pay_part 6 12 + 0
-resume 5 - 0
-resume 2 - 0
-paid 1 0 0 0 0
-paid 2 0 0 0 0
-paid 3 0 0 0 0
-paid 4 0 0 0 0
-paid 5 0 0 0 0
-paid 6 0 0 0 0
-paid 7 0 0 0 0
-paid 8 0 0 0 0
-paid 9 0 0 0 0
-paid 10 0 0 0 0
-owner 11 800
-owner 12 383
-aside 150
-company 3000
-vouch 1 0 + 1000
-link 1 6 + 1000
-vouch 2 0 + 1000
-link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
-line 20+100 1 1 100 6 0
-batch 1800003600
-approve 0 0 + 900
-approve 0 1 + 900
-promise 0 50 + 900
-promise 0 50 + 900
-hand_on 0 11 12 16 + 900
-hand_on 0 11 11 16 - 900
-lock 0 - 900
-wait 600 + 900
-pay_part 0 12 + 900
-pay_part 0 12 - 900
-resume 0 - 900
-resume 2 - 900
-pay 0 + 900
-line 9 1 1 1500 6 0
-batch 1800004200
-approve 1 1 + 900
-approve 1 1 - 900
-approve 1 1 - 900
-pass_on 1 1500 - 900
-pay_part 1 12 - 900
-pay 1 - 900
-line 22+102 1 1 4000 6 0
-batch 1800004200
-approve 2 0 + 900
-approve 2 1 + 900
-pass_on 2 4000 - 900
-promise 2 4000 + 900
-hand_on 2 11 12 2000 + 900
-hand_on 2 11 11 666 - 900
-earn 4000 + 900
-lock 2 + 900
-pause 0 + 900
-pay_part 2 12 + 900
-resume 2 + 900
-resume 2 - 900
-pay 2 - 900
-repeat 1 1 300 2 2 - 900
-repeat 1 1 100 1 0 - 900
-approve 0 0 - 900
-approve 0 5 - 900
-approve 0 0 - 900
-cancel 0 1 + 900
-vouch 1 3 - 900
-link 1 10 - 900
-wait 60 + 900
-moved 1 - 900
-pay 0 - 900
-line 4 1 3 700 6 1800000720
-batch 1800000720
-approve 3 2 - 900
-pass_on 3 0 - 900
-pay 3 - 900
-move 2 6 - 900
-wait 60 + 900
-moved 2 - 900
-pause 2 + 900
-pay_part 3 12 - 900
-line 3 1 1 1500 6 0
-line 7+8 1 1 1500 6 0
-batch 1800000780
-approve 4 1 - 900
-ask -1 1 2 - 900
-ask -1 1 1 - 900
-wait 1 + 900
-replace -1 1 - 900
-pay 4 - 900
-resume 2 + 900
-resume 1 + 900
-line 25+105 1 2 100 7 0
-batch 1800004321
-approve 5 0 + 800
-approve 5 1 + 800
-promise 5 50 + 800
-promise 5 100 - 800
-hand_on 5 11 12 16 + 800
-hand_on 5 11 12 50 - 800
-lock 5 - 800
-pay_part 5 11 + 800
-resume 2 - 800
-resume 0 - 800
-pay 5 + 800
-paid 1 0 0 0 0
-paid 2 0 0 0 0
-paid 3 0 0 0 0
-paid 4 0 0 0 0
-paid 5 0 0 0 0
-paid 6 0 0 0 0
-paid 7 0 0 0 0
-paid 8 0 0 0 0
-paid 9 0 0 0 0
-paid 10 0 0 0 0
-owner 11 118
-owner 12 2032
-aside 2000
-company 1000000
-vouch 1 1 + 1000
-link 1 6 + 1000
-vouch 2 2 + 1000
-link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
-ask 3 5 2 - 1000
-ask 3 5 1 - 1000
-ask 3 5 0 - 1000
-wait 1 + 1000
-replace 3 5 - 1000
-line 20 1 1 100 6 0
-batch 1800003601
-approve 0 0 + 900
-approve 0 1 + 900
-promise 0 50 + 900
-promise 0 50 + 900
-hand_on 0 11 12 16 + 900
-hand_on 0 11 11 50 - 900
-lock 0 - 900
-pay_part 0 12 + 900
-resume 2 - 900
-resume 2 - 900
-pay 0 + 900
-allow 5000 0 + 900
-allow 500 0 + 900
-repeat 1 1 700 1 2 - 900
-line 21 1 2 700 7 1800000601
-batch 1800003601
-approve 1 0 + 200
-approve 1 1 + 200
-promise 1 700 - 200
-cancel 1 1 + 200
-hand_on 1 11 12 350 - 200
-hand_on 1 12 11 350 - 200
-lock 1 - 200
-pause 2 + 200
-pay_part 1 11 - 200
-resume 2 + 200
-resume 4 - 200
-ask -1 1 1 - 200
-ask -1 1 1 - 200
-wait 60 + 200
-replace -1 1 - 200
-repeat 1 0 100 1 2 - 200
-approve 1 0 - 200
-approve 1 2 - 200
-cancel 1 0 - 200
-approve 1 2 - 200
-ask 3 5 2 - 200
-ask 3 5 5 - 200
-ask 3 5 1 - 200
-wait 60 + 200
-replace 3 5 - 200
-pay 1 - 200
-line 22 1 1 4000 6 0
-batch 1800003721
-approve 2 0 - 200
-approve 2 1 - 200
-pass_on 2 4000 - 200
-hand_on 2 11 12 1333 - 200
-hand_on 2 12 12 1333 - 200
-earn 4000 + 200
-lock 2 - 200
-pause 2 + 200
-pay_part 2 12 - 200
-resume 2 + 200
-resume 2 - 200
-pay 2 - 200
-move 1 9 - 200
-wait 1 + 200
-moved 1 - 200
-wait 86399 + 1000
-line 63 1 1 1500 6 0
-batch 1800090121
-approve 3 0 - 1000
-approve 3 1 - 1000
-offer 3 1501 - 1000
-early 3 1501 1 - 1000
-pay 3 - 1000
-line 64 1 2 9000 7 0
-batch 1800090121
-approve 4 0 - 1000
-approve 4 1 - 1000
-offer 4 0 - 1000
-early 4 0 1 - 1000
-pay 4 - 1000
-line 25+105 1 2 4000 7 0
-batch 1800090121
-approve 5 0 - 1000
-approve 5 1 - 1000
-promise 5 4000 - 1000
-promise 5 4000 - 1000
-hand_on 5 11 12 1333 - 1000
-hand_on 5 12 12 1333 - 1000
-earn 4000 + 1000
-lock 5 - 1000
-pay_part 5 11 - 1000
-pay_part 5 11 - 1000
-resume 1 + 1000
+approve 2 3 - 300
+approve 2 4 - 300
+approve 2 2 - 300
+wait 60 + 300
+pay 2 - 300
+line 63 1 1 700 6 0
+batch 1800003720
+approve 3 0 + 300
+approve 3 1 + 300
+offer 3 701 - 300
+pass_on 3 700 + 300
+early 3 701 1 - 300
+pay 3 + 300
+line 24 1 2 4000 7 0
+batch 1800003720
+approve 4 0 + 300
+approve 4 1 + 300
+promise 4 4000 - 300
+promise 4 4000 - 300
+hand_on 4 11 12 666 - 300
+hand_on 4 11 11 1333 - 300
+earn 4000 + 300
+lock 4 - 300
+pause 1 + 300
+wait 604800 + 1000
+pay_part 4 11 - 1000
+pay_part 4 12 - 1000
+resume 2 + 1000
 resume 2 - 1000
+approve 3 1 - 1000
+approve 3 0 - 1000
+approve 3 0 - 1000
+pay 3 - 1000
+line 3 1 1 100 6 0
+line 7+8 1 3 700 10 0
+batch 1800604980
+approve 5 2 - 1000
+pass_on 5 100 - 1000
+pay_part 5 12 - 1000
 pay 5 - 1000
 paid 1 0 0 0 0
 paid 2 0 0 0 0
@@ -665,105 +439,104 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 84
-owner 12 16
-aside 0
+owner 11 1400
+owner 12 0
+aside 8000
 company 3000
-vouch 1 2 + 1000
+vouch 1 0 + 1000
 link 1 6 + 1000
-vouch 2 2 + 1000
+vouch 2 0 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
-line 20+100 1 2 100 7 0
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+line 20+100 1 1 100 6 0
 batch 1800003600
 approve 0 0 + 900
 approve 0 1 + 900
-promise 0 100 + 900
-pass_on 0 100 - 900
-hand_on 0 11 12 16 + 900
-hand_on 0 11 12 50 + 900
-lock 0 - 900
-wait 604800 + 1000
-pay_part 0 12 + 1000
-pay_part 0 11 + 1000
-resume 4 - 1000
-resume 1 - 1000
-pay 0 + 1000
-line 9 1 1 1500 6 0
-batch 1800608400
-approve 1 2 + 1000
-approve 1 0 + 1000
-wait 60 + 1000
-pay 1 + 1000
-resume 3 - 1000
-wait 604800 + 1000
-pay_part 0 11 - 1000
-approve 0 0 - 1000
-approve 0 0 - 1000
-approve 0 2 - 1000
-pay 0 - 1000
-resume 0 - 1000
-resume 2 - 1000
-line 22 1 2 300 7 0
-batch 1801213260
-approve 2 0 + 700
-approve 2 1 + 700
-promise 2 100 + 700
-promise 2 300 - 700
-hand_on 2 11 12 100 + 700
-hand_on 2 11 12 150 - 700
-lock 2 - 700
-pause 2 + 700
-wait 600 + 700
-pay_part 2 12 + 700
-resume 0 + 700
-resume 2 + 700
-pay 2 + 700
-line 23 1 1 4000 6 0
-batch 1801213860
-approve 3 0 + 700
-approve 3 1 + 700
-pass_on 3 4000 - 700
-hand_on 3 11 12 2000 - 700
-hand_on 3 11 12 1333 - 700
-earn 4000 + 700
-lock 3 - 700
-wait 604800 + 1000
-pay_part 3 11 - 1000
-resume 2 - 1000
-resume 0 - 1000
-pay 3 - 1000
-line 24+104 1 2 100 7 1801815660
-batch 1801818660
-approve 4 0 + 900
-approve 4 1 + 900
-promise 4 100 + 900
-cancel 4 5 - 900
-hand_on 4 11 12 16 + 900
-hand_on 4 12 11 16 + 900
-lock 4 - 900
-wait 600 + 900
-pay_part 4 12 - 900
-resume 0 - 900
-resume 0 - 900
-pay 4 + 900
-line 65 1 1 9000 6 0
-batch 1801819260
-approve 5 0 + 900
-approve 5 1 + 900
-offer 5 9001 - 900
-pass_on 5 300 - 900
-cancel 5 2 + 900
-line 65 1 1 300 6 0
-batch 1801819260
-approve 6 1 + 600
-early 6 9001 2 - 600
-offer 6 90 + 600
-early 6 90 2 + 600
-early 5 9001 2 - 600
-pay 5 - 600
+promise 0 50 + 900
+promise 0 50 + 900
+cancel 0 0 + 900
+approve 0 0 + 800
+approve 0 1 + 800
+hand_on 0 11 12 16 + 800
+hand_on 0 11 12 16 + 800
+lock 0 - 800
+pause 1 + 800
+pay_part 0 12 + 800
+pay_part 0 11 + 800
+resume 2 + 800
+resume 0 + 800
+pay 0 + 800
+line 5 1 2 1500 7 0
+line 5 1 2 100 7 0
+batch 1800003600
+approve 1 3 - 800
+pay 1 - 800
+line 6 2 1 700 6 0
+batch 1800000060
+approve 2 2 + 100
+pass_on 2 700 - 100
+hand_on 2 11 12 700 - 100
+wait 60 + 100
+pay 2 - 100
+repeat 1 1 300 2 2 - 100
+repeat 1 1 100 1 0 - 100
+approve 0 0 - 100
+approve 0 5 - 100
+approve 0 0 - 100
+cancel 0 1 + 100
+vouch 1 3 - 100
+link 1 10 - 100
+wait 60 + 100
+moved 1 - 100
+pay 0 - 100
+line 4 1 3 700 6 1800000180
+batch 1800000180
+approve 3 2 + 100
+pass_on 3 0 - 100
+pay 3 - 100
+move 2 6 + 100
+wait 60 + 100
+moved 2 + 100
+pause 2 + 100
+pay_part 3 12 - 100
+line 3 1 1 1500 6 0
+line 7+8 1 1 1500 6 0
+batch 1800000240
+approve 4 1 - 100
+ask -1 1 2 - 100
+ask -1 1 1 - 100
+wait 1 + 100
+replace -1 1 - 100
+pay 4 - 100
+resume 2 + 100
+resume 1 + 100
+line 65 1 1 700 6 0
+batch 1800003781
+approve 5 0 + 100
+approve 5 1 + 100
+offer 5 350 + 100
+cancel 5 0 + 100
+approve 5 0 + 100
+approve 5 1 + 100
+early 5 350 1 - 100
+pay 5 + 100
+line 1 2 1 300 6 0
+line 9+10 1 3 700 6 0
+batch 1800003781
+approve 6 5 - 100
+approve 6 1 + 100
+approve 6 1 - 100
+pass_on 6 0 - 100
+hand_on 6 11 12 100 - 100
+move 2 8 + 100
+wait 1 + 100
+moved 2 - 100
+pay 6 - 100
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -772,19 +545,233 @@ paid 5 0 0 0 0
 paid 6 0 0 0 0
 paid 7 0 0 0 0
 paid 8 0 0 0 0
-paid 9 1500 1 1 1
+paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 134
-owner 12 166
+owner 11 68
+owner 12 32
+aside 0
+company 1000000
+vouch 1 1 + 1000
+link 1 6 + 1000
+vouch 2 2 + 1000
+link 2 7 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+ask 3 5 2 - 1000
+ask 3 5 1 - 1000
+ask 3 5 0 - 1000
+wait 1 + 1000
+replace 3 5 - 1000
+line 60 1 2 700 7 0
+batch 1800003601
+approve 0 0 + 300
+approve 0 1 + 300
+offer 0 700 + 300
+cancel 0 0 + 300
+approve 0 0 + 300
+approve 0 1 + 300
+early 0 700 3 - 300
+pay 0 + 300
+approve 0 2 - 300
+pass_on 0 0 - 300
+pass_on 0 0 - 300
+pay 0 - 300
+approve 0 4 - 300
+approve 0 0 - 300
+pay 0 - 300
+line 7 2 1 700 6 1800000061
+batch 1800000061
+approve 1 4 - 300
+approve 1 2 + 300
+approve 1 1 + 300
+pay 1 - 300
+ask -1 1 1 - 300
+ask -1 1 1 - 300
+wait 60 + 300
+replace -1 1 - 300
+repeat 1 0 100 1 2 - 300
+approve 1 0 - 300
+approve 1 2 - 300
+cancel 1 0 + 300
+approve 1 2 - 300
+ask 3 5 2 - 300
+ask 3 5 5 - 300
+ask 3 5 1 - 300
+wait 60 + 300
+replace 3 5 - 300
+pay 1 - 300
+line 22 1 1 4000 6 0
+batch 1800003721
+approve 2 0 + 300
+approve 2 1 + 300
+pass_on 2 4000 + 300
+hand_on 2 11 12 1333 + 300
+hand_on 2 12 12 1333 - 300
+earn 100 + 300
+lock 2 - 300
+pause 2 + 300
+wait 604800 + 1000
+pay_part 2 12 + 1000
+pay_part 2 12 - 1000
+resume 1 + 1000
+resume 0 + 1000
+pay 2 + 1000
+vouch 3 2 + 1000
+link 3 9 + 1000
+wait 1 + 1000
+moved 3 - 1000
+line 63 1 1 9000 6 0
+batch 1800608522
+approve 3 0 + 1000
+approve 3 1 + 1000
+offer 3 0 - 1000
+early 3 0 2 - 1000
+pay 3 + 1000
+repeat 1 1 700 2 1 - 1000
+line 64 1 1 9000 6 0
+batch 1800608522
+approve 4 0 + 1000
+approve 4 1 + 1000
+offer 4 4500 + 1000
+offer 4 3000 + 1000
+early 4 4500 1 - 1000
+pay 4 + 1000
+paid 1 0 0 0 0
+paid 2 0 0 0 0
+paid 3 0 0 0 0
+paid 4 0 0 0 0
+paid 5 0 0 0 0
+paid 6 0 0 0 0
+paid 7 0 0 0 0
+paid 8 0 0 0 0
+paid 9 0 0 0 0
+paid 10 0 0 0 0
+owner 11 2667
+owner 12 1333
+aside 0
+company 3000
+vouch 1 2 + 1000
+link 1 6 + 1000
+vouch 2 2 + 1000
+link 2 7 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+line 20+100 1 2 100 7 0
+batch 1800003600
+approve 0 0 + 900
+approve 0 1 + 900
+promise 0 100 + 900
+pass_on 0 100 - 900
+hand_on 0 11 12 50 + 900
+hand_on 0 12 12 33 - 900
+lock 0 - 900
+pause 2 + 900
+pay_part 0 11 + 900
+resume 2 + 900
+resume 0 + 900
+pay 0 + 900
+line 61 1 1 9000 6 0
+batch 1800003600
+approve 1 0 + 900
+approve 1 1 + 900
+offer 1 9000 + 900
+cancel 1 2 + 900
+line 61 1 1 100 6 0
+batch 1800003600
+approve 2 2 + 800
+early 2 9000 2 - 800
+offer 2 100 - 800
+early 2 100 1 - 800
+offer 1 3000 - 800
+early 1 9000 1 - 800
+pay 1 - 800
+line 2 1 3 1000 6 1800000600
+batch 1800000060
+approve 3 1 + 800
+ask -1 4 2 + 800
+ask -1 4 2 - 800
+ask -1 4 2 - 800
+wait 60 + 800
+replace -1 4 - 800
+pay 3 - 800
+ask 1 4 0 + 800
+ask 1 4 0 - 800
+ask 1 4 2 + 800
+veto 1 4 0 + 800
+wait 60 + 800
+replace 1 4 - 800
+line 24+104 1 2 700 7 0
+batch 1800003720
+approve 4 0 + 100
+approve 4 1 + 100
+promise 4 233 + 100
+hand_on 4 11 12 233 + 100
+hand_on 4 11 11 350 - 100
+lock 4 - 100
+pay_part 4 12 + 100
+pay_part 4 11 - 100
+resume 0 - 100
+resume 1 - 100
+wait 60 + 100
+line 1 2 1 1500 6 0
+batch 1800000240
+approve 5 1 + 100
+pay 5 - 100
+line 6 1 1 100 6 0
+batch 1800003780
+approve 6 2 + 0
+approve 6 4 - 0
+approve 6 3 - 0
+pay 6 - 0
+ask -1 1 2 - 0
+ask -1 1 0 - 0
+ask -1 1 0 - 0
+wait 60 + 0
+replace -1 1 - 0
+repeat 1 1 700 1 1 - 0
+pause 4 - 0
+pay_part 3 11 - 0
+approve 2 2 - 0
+ask -1 4 0 + 0
+ask -1 4 3 - 0
+veto -1 4 0 + 0
+wait 1 + 0
+replace -1 4 - 0
+pay 2 - 0
+resume 1 - 0
+resume 0 - 0
+paid 1 0 0 0 0
+paid 2 0 0 0 0
+paid 3 0 0 0 0
+paid 4 0 0 0 0
+paid 5 0 0 0 0
+paid 6 0 0 0 0
+paid 7 0 0 0 0
+paid 8 0 0 0 0
+paid 9 0 0 0 0
+paid 10 0 0 0 0
+owner 11 50
+owner 12 283
 aside 0
 company 1000000
 vouch 1 0 + 1000
 link 1 6 + 1000
 vouch 2 0 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 60 1 1 1500 6 0
 batch 1800003600
 approve 0 0 + 1000
@@ -797,76 +784,79 @@ approve 1 2 + 1000
 early 1 1500 1 - 1000
 early 0 1500 1 - 1000
 pay 0 - 1000
-allow 0 0 + 1000
-allow 5000 1 + 1000
-ask -1 4 1 + 1000
-ask -1 4 0 + 1000
+allow 1 0 0 + 1000
+allow 1 5000 0 + 1000
+line 62 1 2 1500 7 0
+batch 1800003600
+approve 2 0 + 1000
+approve 2 1 + 1000
+offer 2 1500 + 1000
+pass_on 2 1500 + 1000
+early 2 1500 1 - 1000
+pay 2 + 1000
+repeat 1 1 100 2 2 - 1000
+vouch 1 2 + 1000
+link 1 10 + 1000
+stay 1 0 + 1000
 wait 60 + 1000
-replace -1 4 + 1000
-line 22 1 1 700 6 0
-batch 1800003660
-approve 2 0 + 300
-approve 2 1 + 300
-promise 2 350 - 300
-promise 2 233 - 300
-hand_on 2 11 12 116 - 300
-hand_on 2 12 11 350 - 300
-lock 2 - 300
-wait 600 + 300
-pay_part 2 12 - 300
-resume 2 - 300
-resume 1 - 300
-pay 2 + 300
-line 63 1 2 1500 7 0
-batch 1800004260
-approve 3 0 + 300
-approve 3 1 + 300
-offer 3 0 - 300
-offer 3 500 + 300
-early 3 0 2 - 300
-pay 3 + 300
-allow 5000 2 + 300
-allow 500 2 + 300
-approve 0 1 + 300
-approve 0 4 - 300
-approve 0 2 - 300
-pay 0 + 300
-line 24 1 2 4000 7 0
-batch 1800004260
-approve 4 0 + 300
-approve 4 1 + 300
-pass_on 4 4000 - 300
-hand_on 4 11 12 2000 - 300
-hand_on 4 11 12 2000 - 300
-earn 4000 + 300
-lock 4 - 300
-pay_part 4 12 - 300
-pay_part 4 12 - 300
-resume 2 - 300
-resume 5 - 300
-resume 1 - 300
-wait 604800 + 1000
-pay_part 3 11 - 1000
-approve 1 0 - 1000
-cancel 1 0 + 1000
-cancel 1 2 - 1000
-approve 1 1 - 1000
-pay 1 - 1000
-resume 5 - 1000
-resume 1 - 1000
-line 25+105 1 1 100 6 0
-batch 1800609060
-approve 5 0 + 900
-approve 5 1 + 900
-pass_on 5 50 + 900
-promise 5 33 + 900
-hand_on 5 11 12 33 + 900
-hand_on 5 12 11 16 + 900
-lock 5 - 900
-wait 600 + 900
-pay_part 5 12 + 900
-resume 4 - 900
+moved 1 - 1000
+vouch 2 2 + 1000
+link 2 9 + 1000
+wait 1 + 1000
+moved 2 - 1000
+ask 3 4 4 - 1000
+ask 3 4 2 - 1000
+wait 1 + 1000
+replace 3 4 - 1000
+line 23 1 1 100 6 0
+batch 1800003662
+approve 3 0 + 900
+approve 3 1 + 900
+pass_on 3 100 - 900
+hand_on 3 11 12 50 - 900
+hand_on 3 11 12 33 - 900
+lock 3 - 900
+pay_part 3 11 - 900
+pay_part 3 11 - 900
+resume 2 - 900
 resume 0 - 900
+pay 3 + 900
+approve 1 0 + 900
+approve 1 1 - 900
+pay 1 + 900
+line 64 1 1 9000 6 0
+batch 1800003662
+approve 4 0 + 900
+approve 4 1 + 900
+offer 4 0 - 900
+cancel 4 0 + 900
+line 64 1 1 100 6 1800000122
+batch 1800003662
+approve 5 0 + 800
+early 5 0 2 - 800
+offer 5 0 - 800
+early 5 0 2 - 800
+offer 4 3000 - 800
+early 4 0 1 - 800
+pay 4 - 800
+approve 2 5 - 800
+move 2 9 - 800
+stay 2 5 - 800
+wait 60 + 800
+moved 2 + 800
+pay 2 - 800
+line 66 1 1 1500 6 0
+batch 1800003722
+approve 6 0 + 800
+approve 6 1 + 800
+offer 6 0 - 800
+cancel 6 0 + 800
+line 66 1 1 300 6 0
+batch 1800003722
+approve 7 2 + 500
+early 7 0 0 - 500
+early 6 0 2 - 500
+pay 6 - 500
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -877,17 +867,20 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 0
-owner 12 17
-aside 66
+owner 11 1500
+owner 12 0
+aside 0
 company 3000
 vouch 1 0 + 1000
 link 1 6 + 1000
 vouch 2 2 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 1 1 1 1000 6 0
 line 5 2 1 300 6 1800000060
 batch 1800003600
@@ -914,84 +907,85 @@ approve 1 2 + 700
 pass_on 1 1500 - 700
 hand_on 1 11 12 500 - 700
 pay 1 - 700
-vouch 3 2 + 700
-link 3 7 + 700
-stay 3 1 - 700
-wait 1 + 700
-moved 3 - 700
-line 23+103 1 1 700 6 0
-batch 1800003601
+line 63 1 2 700 7 0
+batch 1800003600
 approve 3 0 + 0
 approve 3 1 + 0
-pass_on 3 350 + 0
-pass_on 3 350 + 0
-hand_on 3 11 12 233 + 0
-hand_on 3 11 12 116 + 0
-lock 3 - 0
-pause 0 + 0
-wait 604800 + 1000
-pay_part 3 11 + 1000
-pay_part 3 12 + 1000
-resume 5 - 1000
-resume 2 + 1000
-pay 3 - 1000
+offer 3 700 + 0
+pass_on 3 23 - 0
+cancel 3 2 + 0
+line 63 1 2 700 7 0
+batch 1800003600
+approve 4 1 + 0
+early 4 700 1 - 0
+offer 4 700 - 0
+early 4 700 3 - 0
+early 3 700 1 - 0
+pay 3 - 0
+vouch 3 0 + 0
+link 3 6 + 0
+wait 60 + 0
+moved 3 - 0
+vouch 2 5 - 0
+link 2 7 - 0
+wait 1 + 0
+moved 2 - 0
 wait 86399 + 1000
-allow 500 1 + 1000
-allow 500 3 - 1000
-line 24 1 1 100 6 0
-batch 1800694800
-approve 4 0 - 1000
-approve 4 1 - 1000
-pass_on 4 33 - 1000
-hand_on 4 11 12 33 - 1000
-hand_on 4 12 11 33 - 1000
-lock 4 - 1000
-pause 0 + 1000
-pay_part 4 12 - 1000
-pay_part 4 11 - 1000
-resume 1 + 1000
-resume 5 - 1000
-line 25 1 1 300 6 0
-batch 1800694800
-approve 5 0 - 1000
-approve 5 1 - 1000
-promise 5 150 - 1000
-promise 5 300 - 1000
-hand_on 5 11 12 150 - 1000
-hand_on 5 12 12 150 - 1000
-lock 5 - 1000
-wait 604800 + 1000
-pay_part 5 12 - 1000
-pay_part 5 12 - 1000
-resume 2 + 1000
-resume 2 - 1000
-pay 5 - 1000
-repeat 1 1 100 2 2 - 1000
+allow 2 500 0 + 1000
+allow 1 500 1 + 1000
+approve 2 2 - 1000
+pay 2 - 1000
+approve 2 2 - 1000
+pass_on 2 150 - 1000
+pay_part 2 12 - 1000
+pay 2 - 1000
+line 6+7 1 3 1000 6 0
+line 9 1 3 300 6 0
+batch 1800090060
+approve 5 2 + 1000
+approve 5 0 + 1000
+pass_on 5 500 - 1000
+pay 5 + 1000
 vouch 3 1 + 1000
 link 3 8 + 1000
 wait 1 + 1000
 moved 3 - 1000
+line 66 1 2 700 7 1800087061
+batch 1800090061
+approve 6 0 + 300
+approve 6 1 + 300
+offer 6 700 + 300
+cancel 6 0 + 300
+line 66 1 2 700 7 0
+batch 1800090061
+approve 7 1 + 300
+early 7 700 2 - 300
+early 6 700 2 - 300
+pay 6 - 300
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
 paid 4 0 0 0 0
 paid 5 0 0 0 0
-paid 6 0 0 0 0
-paid 7 0 0 0 0
+paid 6 1000 1 1 2
+paid 7 1000 1 1 2
 paid 8 0 0 0 0
-paid 9 0 0 0 0
+paid 9 300 1 1 1
 paid 10 0 0 0 0
-owner 11 351
-owner 12 349
+owner 11 0
+owner 12 0
 aside 0
 company 1000000
 vouch 1 1 + 1000
 link 1 6 + 1000
 vouch 2 1 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 1 1 1 700 6 0
 line 1 1 2 1000 7 0
 batch 1800000060
@@ -1004,9 +998,11 @@ batch 1800003600
 approve 1 0 + 300
 approve 1 1 + 300
 promise 1 700 + 300
-hand_on 1 11 12 233 + 300
-hand_on 1 11 11 350 - 300
-earn 700 + 300
+cancel 1 0 + 300
+approve 1 0 + 300
+approve 1 1 + 300
+hand_on 1 11 12 350 + 300
+hand_on 1 11 12 350 + 300
 lock 1 - 300
 pay_part 1 12 - 300
 resume 3 - 300
@@ -1023,74 +1019,63 @@ approve 3 4 - 200
 approve 3 1 + 100
 approve 3 0 + 100
 pay 3 + 100
-repeat 4 1 700 1 0 - 100
-line 9 1 1 100 6 0
+line 24 1 2 300 7 0
 batch 1800003660
-approve 4 1 + 0
-approve 4 3 - 0
-pass_on 4 33 - 0
-pay_part 4 11 - 0
-pay 4 - 0
+approve 4 0 + 100
+approve 4 1 + 100
+pass_on 4 150 + 100
+promise 4 150 + 100
+hand_on 4 11 12 150 + 100
+hand_on 4 12 11 150 + 100
+lock 4 - 100
+pay_part 4 11 + 100
+resume 0 - 100
+resume 3 - 100
+pay 4 + 100
+line 7 1 1 1000 6 0
 line 8 1 2 100 7 0
-line 1 1 1 700 6 0
+batch 1800000120
+approve 5 0 + 100
+approve 5 2 + 100
+approve 5 1 - 100
+pay 5 + 100
+line 5 1 3 100 6 0
+line 5 1 2 100 7 0
 batch 1800003660
-approve 5 2 + 0
-cancel 5 2 + 0
-approve 5 1 + 0
-pay 5 - 0
-line 3 1 1 1000 6 0
-batch 1800003660
-approve 6 3 - 0
-approve 6 2 + 0
-pay 6 - 0
-line 7 1 2 100 7 1800000120
-batch 1800003660
-approve 7 4 - 0
-approve 7 2 + 0
-cancel 7 1 + 0
-pay 7 - 0
-repeat 4 1 100 2 0 - 0
-wait 86400 + 1000
-repeat 4 2 300 1 0 + 1000
-line 4 2 1 300 6 0
-batch 1800090060
-approve 8 2 + 700
-pay 8 + 700
-approve 7 2 - 700
-pass_on 7 100 - 700
-hand_on 7 11 11 100 - 700
-pay 7 - 700
-allow 0 1 + 700
-allow 500 1 + 700
-ask 0 3 1 + 700
-ask 0 3 1 - 700
-veto 0 3 0 - 700
-wait 1 + 700
-replace 0 3 - 700
-line 29+109 1 2 4000 7 1800087061
-batch 1800090061
-approve 9 0 + 700
-approve 9 1 + 700
-promise 9 4000 - 700
-hand_on 9 11 12 666 - 700
-hand_on 9 12 12 2000 - 700
-earn 4000 + 700
-lock 9 - 700
-wait 604800 + 1000
-pay_part 9 12 - 1000
-resume 2 - 1000
-resume 0 - 1000
+approve 6 0 + 100
+pay 6 - 100
+vouch 2 3 - 100
+link 2 9 - 100
+wait 1 + 100
+moved 2 - 100
+approve 4 2 - 100
+cancel 4 1 + 100
+approve 4 0 + 100
+pay 4 - 100
+allow 1 5000 0 + 100
+allow 2 5000 1 + 100
+approve 6 2 + 100
+approve 6 1 - 100
+approve 6 1 - 100
+pass_on 6 33 - 100
+hand_on 6 11 11 50 - 100
+pay_part 6 12 - 100
+pass_on 6 100 - 100
+pass_on 6 100 - 100
+hand_on 6 11 11 100 - 100
+pay 6 - 100
+wait 1 + 100
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
-paid 4 400 2 2 1
+paid 4 100 1 1 1
 paid 5 0 0 0 0
 paid 6 0 0 0 0
-paid 7 0 0 0 0
-paid 8 0 0 0 0
+paid 7 1000 1 1 1
+paid 8 100 1 1 1
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 0
+owner 11 300
 owner 12 0
 aside 700
 company 3000
@@ -1098,9 +1083,12 @@ vouch 1 1 + 1000
 link 1 6 + 1000
 vouch 2 1 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 60 1 1 9000 6 0
 batch 1800003600
 approve 0 0 + 1000
@@ -1128,66 +1116,60 @@ offer 3 1500 + 700
 pass_on 3 50 - 700
 early 3 1500 0 - 700
 pay 3 - 700
-line 2 1 3 1000 6 0
+line 64 1 1 700 6 0
 batch 1800003600
-approve 4 4 - 700
-cancel 4 1 - 700
-approve 4 2 + 700
-pay 4 - 700
-line 25 1 2 700 7 1800000060
+approve 4 0 + 0
+approve 4 1 + 0
+offer 4 700 + 0
+early 4 700 1 - 0
+pay 4 - 0
+line 3+4 1 2 300 7 0
 batch 1800003600
-approve 5 0 + 0
+approve 5 2 + 0
+cancel 5 1 + 0
 approve 5 1 + 0
-promise 5 233 + 0
-hand_on 5 11 12 350 - 0
-hand_on 5 12 11 233 - 0
-lock 5 - 0
-wait 600 + 0
-pay_part 5 11 - 0
-pay_part 5 11 - 0
-resume 2 - 0
-resume 1 - 0
 pay 5 - 0
-line 26 1 2 700 7 0
-batch 1800004200
+line 26+106 1 2 700 7 0
+batch 1800003600
 approve 6 0 + 0
 approve 6 1 + 0
-promise 6 233 + 0
-promise 6 350 + 0
-hand_on 6 11 12 233 + 0
-hand_on 6 12 12 233 - 0
+pass_on 6 233 - 0
+cancel 6 0 + 0
+hand_on 6 11 12 233 - 0
+hand_on 6 12 11 233 - 0
 lock 6 - 0
-pay_part 6 11 - 0
 pay_part 6 12 - 0
+pay_part 6 11 - 0
 resume 2 - 0
-resume 5 - 0
-wait 86400 + 1000
-repeat 1 1 300 1 2 - 1000
-approve 1 2 - 1000
-pay 1 - 1000
-move 2 7 - 1000
-wait 60 + 1000
-moved 2 - 1000
-line 8 1 1 100 6 0
-line 5 1 1 1000 6 0
-batch 1800090660
-approve 7 1 + 1000
-pay 7 - 1000
-vouch 3 1 + 1000
-link 3 10 + 1000
-wait 60 + 1000
-moved 3 - 1000
-vouch 1 0 + 1000
-link 1 7 + 1000
-wait 60 + 1000
-moved 1 + 1000
-line 68 1 1 700 7 0
-batch 1800090780
-approve 8 0 + 300
-approve 8 1 + 300
-offer 8 700 + 300
-early 8 700 2 - 300
-pay 8 - 300
+resume 1 - 0
+pay 6 - 0
+vouch 2 1 + 0
+link 2 10 + 0
+wait 1 + 0
+moved 2 - 0
+ask 2 1 2 - 0
+ask 2 1 2 - 0
+wait 60 + 0
+replace 2 1 - 0
+line 2 1 1 100 6 0
+line 8 1 2 700 7 0
+batch 1800003661
+approve 7 1 + 0
+approve 7 1 - 0
+pay 7 - 0
+line 1 1 2 1000 7 0
+batch 1800003661
+approve 8 0 + 0
+approve 8 1 + 0
+pay 8 - 0
+vouch 3 1 + 0
+link 3 10 + 0
+wait 60 + 0
+moved 3 - 0
+vouch 1 0 + 0
+link 1 7 + 0
+wait 60 + 0
+moved 1 + 0
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -1206,9 +1188,12 @@ vouch 1 1 + 1000
 link 1 6 + 1000
 vouch 2 1 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 pause 1 + 1000
 wait 604800 + 1000
 line 6 1 1 1500 6 0
@@ -1242,13 +1227,13 @@ approve 1 0 + 1000
 approve 1 1 + 1000
 pass_on 1 4000 + 1000
 hand_on 1 11 12 2000 + 1000
-hand_on 1 11 11 2000 - 1000
-earn 4000 + 1000
+hand_on 1 11 11 1333 - 1000
+earn 100 + 1000
 lock 1 - 1000
-pause 1 + 1000
+wait 600 + 1000
 pay_part 1 11 + 1000
 pay_part 1 12 + 1000
-resume 0 + 1000
+resume 0 - 1000
 resume 5 - 1000
 approve 1 5 - 1000
 approve 1 1 - 1000
@@ -1257,46 +1242,46 @@ cancel 1 0 + 1000
 pay 1 - 1000
 repeat 1 0 100 2 3 - 1000
 line 62 1 1 9000 6 0
-batch 1800694860
-approve 2 0 - 1000
-approve 2 1 - 1000
-offer 2 9000 - 1000
-pass_on 2 3000 - 1000
+batch 1800695460
+approve 2 0 + 1000
+approve 2 1 + 1000
+offer 2 9000 + 1000
+pass_on 2 3000 + 1000
 cancel 2 2 - 1000
-line 62 1 1 100 6 1800691320
-batch 1800694860
-approve 3 3 - 1000
-early 3 9000 1 - 1000
-early 2 9000 0 - 1000
-pay 2 - 1000
+line 62 1 1 100 6 1800691920
+batch 1800695460
+approve 3 3 + 900
+early 3 9000 1 - 900
+early 2 9000 0 - 900
+pay 2 + 900
 line 9+10 1 2 1000 7 0
 line 9+10 1 2 1500 7 0
-batch 1800694860
-approve 4 1 - 1000
-approve 4 3 - 1000
-approve 4 1 - 1000
-pay 4 - 1000
+batch 1800695460
+approve 4 1 + 900
+approve 4 3 + 900
+approve 4 1 - 900
+pay 4 - 900
 line 65 1 2 700 7 0
-batch 1800694860
-approve 5 0 - 1000
-approve 5 1 - 1000
-offer 5 0 - 1000
-early 5 0 1 - 1000
-pay 5 - 1000
-line 26 1 2 100 7 1800691860
-batch 1800694860
-approve 6 0 - 1000
-approve 6 1 - 1000
-pass_on 6 100 - 1000
-hand_on 6 11 12 50 - 1000
-hand_on 6 12 12 50 - 1000
-lock 6 - 1000
-wait 600 + 1000
-pay_part 6 12 - 1000
-pay_part 6 11 - 1000
-resume 0 - 1000
-resume 0 - 1000
-pay 6 - 1000
+batch 1800695460
+approve 5 0 + 200
+approve 5 1 + 200
+offer 5 0 - 200
+early 5 0 1 - 200
+pay 5 + 200
+ask -1 5 1 + 200
+ask -1 5 3 + 200
+wait 60 + 200
+replace -1 5 + 200
+pause 1 + 200
+pay_part 1 11 - 200
+line 4 1 1 700 6 0
+batch 1800695520
+approve 6 1 - 200
+approve 6 0 - 200
+approve 6 3 - 200
+pay 6 - 200
+resume 0 + 200
+resume 1 + 200
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -1307,7 +1292,7 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 2000
+owner 11 5000
 owner 12 2000
 aside 0
 company 3000
@@ -1315,92 +1300,94 @@ vouch 1 1 + 1000
 link 1 6 + 1000
 vouch 2 1 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
-move 1 7 + 1000
-stay 1 2 + 1000
-wait 60 + 1000
-moved 1 - 1000
-line 60 1 2 700 7 0
-batch 1800003660
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+line 60 1 1 700 6 0
+batch 1800003600
 approve 0 0 + 300
 approve 0 1 + 300
 offer 0 700 + 300
-cancel 0 0 + 300
-line 60 1 2 300 7 0
-batch 1800003660
-approve 1 1 + 0
-early 1 700 0 - 0
-offer 1 90 - 0
-early 1 100 5 - 0
-early 0 700 2 - 0
-pay 0 - 0
-line 2 1 3 700 6 0
-batch 1800003660
-approve 2 0 + 0
-pay 2 - 0
-repeat 1 0 100 2 1 - 0
-ask 1 -1 1 + 0
-ask 1 -1 1 - 0
-ask 1 -1 2 + 0
-veto 1 -1 0 + 0
-wait 60 + 0
-replace 1 -1 - 0
-approve 1 2 + 0
-approve 1 0 - 0
-pay 1 + 0
-pause 4 - 0
-pay_part 0 11 - 0
-line 3+4 1 3 1500 6 0
-batch 1800000180
-approve 3 2 + 0
-pass_on 3 500 - 0
-pass_on 3 0 - 0
-pay_part 3 11 - 0
-pay 3 - 0
-resume 2 - 0
-resume 0 - 0
-line 2 1 1 700 6 0
-line 6 1 3 1000 6 0
-batch 1800003720
-approve 4 1 + 0
-approve 4 1 - 0
-approve 4 1 - 0
-cancel 4 2 + 0
-pay 4 - 0
-ask 0 -1 2 + 0
-ask 0 -1 1 + 0
-wait 1 + 0
-replace 0 -1 - 0
-line 25 1 1 300 6 0
-batch 1800003721
-approve 5 0 + 0
-approve 5 1 + 0
-promise 5 150 + 0
-cancel 5 2 + 0
-hand_on 5 11 12 50 + 0
-hand_on 5 12 12 100 - 0
-earn 300 + 0
-lock 5 - 0
-wait 604800 + 1000
-pay_part 5 11 + 1000
-resume 2 - 1000
-resume 2 - 1000
-pay 5 - 1000
-line 9 1 1 700 6 0
-batch 1800608521
-approve 6 2 + 300
-pass_on 6 233 + 300
-pay 6 + 300
-vouch 2 1 + 300
-link 2 8 + 300
-wait 1 + 300
+early 0 700 0 + 300
+pay 0 - 300
+line 21+101 1 1 4000 6 0
+batch 1800003600
+approve 1 0 + 300
+approve 1 1 + 300
+promise 1 4000 + 300
+hand_on 1 11 12 2000 + 300
+hand_on 1 12 11 666 + 300
+earn 4000 + 300
+lock 1 + 300
+pause 2 + 300
+wait 600 + 300
+pay_part 1 11 + 300
+resume 0 + 300
+resume 0 - 300
+pay 1 - 300
+ask 1 4 1 + 300
+ask 1 4 4 - 300
+wait 60 + 300
+replace 1 4 - 300
+line 62 1 1 1500 6 0
+batch 1800004260
+approve 2 0 - 300
+approve 2 1 - 300
+offer 2 1501 - 300
+pass_on 2 1500 - 300
+cancel 2 2 - 300
+line 62 1 1 100 6 1800001260
+batch 1800004260
+approve 3 1 - 300
+early 3 1501 0 - 300
+early 2 1501 0 - 300
+pay 2 - 300
+line 64 1 1 9000 6 1800000720
+batch 1800004260
+approve 4 0 - 300
+approve 4 1 - 300
+offer 4 9000 - 300
+cancel 4 0 - 300
+line 64 1 1 9000 6 0
+batch 1800004260
+approve 5 2 - 300
+early 5 9000 2 - 300
+offer 5 90 - 300
+early 5 100 4 - 300
+early 4 9000 1 - 300
+pay 4 - 300
+move 2 6 - 300
+stay 2 2 - 300
+wait 60 + 300
 moved 2 - 300
-line 1 2 2 300 7 0
-batch 1800608522
-approve 7 3 - 300
+line 26+106 1 2 300 7 0
+batch 1800004320
+approve 6 0 - 300
+approve 6 1 - 300
+pass_on 6 100 - 300
+promise 6 100 - 300
+hand_on 6 11 12 150 - 300
+hand_on 6 12 11 50 - 300
+lock 6 - 300
+pay_part 6 12 - 300
+pay_part 6 11 - 300
+resume 0 - 300
+resume 2 + 300
+pay 6 - 300
+pause 1 + 300
+pay_part 3 12 - 300
+line 7 1 3 1000 6 0
+line 4 1 2 100 7 0
+batch 1800004320
+approve 7 2 - 300
+approve 7 2 - 300
+approve 7 0 - 300
 pay 7 - 300
+resume 0 + 300
+resume 2 + 300
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -1409,19 +1396,22 @@ paid 5 0 0 0 0
 paid 6 0 0 0 0
 paid 7 0 0 0 0
 paid 8 0 0 0 0
-paid 9 700 1 1 1
+paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 333
+owner 11 2666
 owner 12 0
-aside 50
+aside 1334
 company 1000000
 vouch 1 0 + 1000
 link 1 6 + 1000
 vouch 2 2 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 vouch 3 1 + 1000
 link 3 6 + 1000
 stay 3 0 - 1000
@@ -1439,84 +1429,74 @@ approve 1 0 + 600
 approve 1 1 + 600
 promise 1 33 + 600
 promise 1 50 + 600
-hand_on 1 11 12 50 + 600
-hand_on 1 11 11 33 - 600
+hand_on 1 11 12 33 + 600
+hand_on 1 11 11 50 - 600
 lock 1 - 600
+wait 600 + 600
 pay_part 1 11 + 600
 resume 0 - 600
 resume 0 - 600
 pay 1 + 600
-line 4 1 1 100 6 0
-line 8 1 3 1500 6 0
-batch 1800000120
-approve 2 2 + 600
-approve 2 5 - 600
-approve 2 2 - 600
-pay 2 - 600
-move 2 6 + 600
-wait 1 + 600
-moved 2 - 600
-approve 1 0 - 600
-approve 1 1 - 600
-cancel 1 5 - 600
-pass_on 1 100 - 600
-hand_on 1 11 12 33 - 600
-cancel 1 1 + 600
-approve 1 1 + 500
-pay 1 - 500
-repeat 1 1 700 2 2 - 500
-ask 0 4 0 + 500
-ask 0 4 1 + 500
-veto 0 4 0 - 500
-wait 60 + 500
-replace 0 4 + 500
-line 63 1 1 9000 6 0
-batch 1800003721
-approve 3 1 + 500
-approve 3 2 + 500
-offer 3 4500 + 500
-cancel 3 2 + 500
-line 63 1 1 9000 6 0
-batch 1800003721
-approve 4 1 + 500
-early 4 4500 1 - 500
-offer 4 100 - 500
-early 4 4500 2 - 500
-early 3 4500 4 - 500
-pay 3 - 500
-line 8 1 2 100 7 1800000181
-batch 1800003721
-approve 5 2 + 400
-pay 5 - 400
-wait 3600 + 400
-pause 2 + 400
-pay_part 5 11 - 400
-approve 3 1 - 400
-approve 3 1 - 400
-approve 3 0 - 400
-cancel 3 1 + 400
-pay 3 - 400
-resume 2 + 400
-resume 4 + 400
-repeat 1 1 100 1 1 - 400
-ask 1 -1 1 + 400
-ask 1 -1 1 - 400
-wait 60 + 400
-replace 1 -1 - 400
-line 26 1 1 4000 6 0
-batch 1800007381
-approve 6 1 + 400
-approve 6 2 + 400
-promise 6 4000 + 400
-hand_on 6 11 12 1333 + 400
-hand_on 6 11 11 2000 - 400
-earn 4000 + 400
-lock 6 - 400
-pause 1 + 400
-wait 604800 + 1000
-pay_part 6 12 + 1000
-resume 2 + 1000
-resume 1 + 1000
+wait 60 + 600
+move 3 6 - 600
+wait 60 + 600
+moved 3 - 600
+line 62 1 1 1500 6 0
+batch 1800004380
+approve 2 0 + 600
+approve 2 1 + 600
+offer 2 0 - 600
+cancel 2 1 + 600
+line 62 1 1 300 6 1800001380
+batch 1800004380
+approve 3 1 + 300
+early 3 0 0 - 300
+early 2 0 1 - 300
+pay 2 - 300
+move 2 6 + 300
+wait 1 + 300
+moved 2 - 300
+approve 2 0 + 300
+approve 2 1 + 300
+cancel 2 5 - 300
+pass_on 2 1500 + 300
+hand_on 2 11 12 500 + 300
+cancel 2 1 + 300
+approve 2 1 + 300
+pay 2 - 300
+repeat 1 1 700 2 2 - 300
+ask 0 4 0 + 300
+ask 0 4 1 + 300
+veto 0 4 0 - 300
+wait 60 + 300
+replace 0 4 + 300
+line 64 1 1 9000 6 0
+batch 1800004441
+approve 4 1 + 300
+approve 4 2 + 300
+offer 4 4500 + 300
+cancel 4 2 + 300
+line 64 1 1 9000 6 0
+batch 1800004441
+approve 5 1 + 300
+early 5 4500 1 - 300
+offer 5 100 - 300
+early 5 4500 2 - 300
+early 4 4500 4 - 300
+pay 4 - 300
+line 8 1 2 100 7 1800000901
+batch 1800004441
+approve 6 2 + 200
+pay 6 - 200
+resume 2 - 200
+pay_part 4 12 - 200
+line 2 1 2 300 7 0
+batch 1800000901
+approve 7 0 - 200
+pass_on 7 301 - 200
+pay 7 - 200
+resume 1 - 200
+resume 1 - 200
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -1527,17 +1507,20 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 33
-owner 12 1383
-aside 2667
+owner 11 50
+owner 12 33
+aside 1500
 company 3000
 vouch 1 0 + 1000
 link 1 6 + 1000
 vouch 2 2 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 60 1 2 700 7 0
 batch 1800003600
 approve 0 0 + 300
@@ -1550,109 +1533,103 @@ approve 1 2 + 0
 early 1 701 0 - 0
 early 0 701 3 - 0
 pay 0 - 0
-vouch 1 2 + 0
-link 1 6 - 0
-stay 1 1 - 0
-wait 60 + 0
-moved 1 - 0
-line 22 1 2 4000 7 1800000660
-batch 1800003660
+line 62 1 1 1500 6 1800000060
+batch 1800003600
 approve 2 0 + 0
 approve 2 1 + 0
-pass_on 2 4000 - 0
-pass_on 2 4000 - 0
-hand_on 2 11 12 1333 - 0
-hand_on 2 12 11 2000 - 0
-earn 4000 + 0
-lock 2 - 0
-wait 604800 + 1000
-pay_part 2 11 - 1000
-resume 4 - 1000
-resume 3 - 1000
-pay 2 - 1000
-line 23 1 1 700 6 0
-batch 1800608460
-approve 3 0 + 300
-approve 3 1 + 300
-promise 3 350 + 300
-hand_on 3 11 12 116 + 300
-hand_on 3 11 12 350 - 300
-lock 3 - 300
-pay_part 3 12 + 300
-resume 1 - 300
-resume 1 - 300
-line 6 1 1 300 6 0
-batch 1800608460
+offer 2 1500 + 0
+pass_on 2 50 - 0
+cancel 2 1 + 0
+line 62 1 1 100 6 0
+batch 1800003600
+approve 3 2 + 0
+early 3 1500 3 - 0
+offer 2 500 - 0
+early 2 1500 5 - 0
+pay 2 - 0
+line 24+104 1 1 700 6 0
+batch 1800003600
+approve 4 0 + 0
 approve 4 1 + 0
-pass_on 4 300 + 0
-hand_on 4 11 11 150 - 0
-pay_part 4 12 - 0
-pay 4 + 0
-line 65 1 2 9000 7 0
-batch 1800608460
-approve 5 0 + 0
-approve 5 1 + 0
-offer 5 4500 + 0
-cancel 5 2 + 0
-line 65 1 2 100 7 0
-batch 1800608460
-approve 6 0 + 0
-early 6 4500 1 - 0
-offer 6 90 - 0
-early 6 100 0 - 0
-offer 5 3000 - 0
-early 5 4500 2 - 0
-pay 5 - 0
-approve 3 2 - 0
-approve 3 1 - 0
-pass_on 3 700 - 0
-hand_on 3 12 12 700 - 0
-pay_part 3 12 - 0
-pay 3 + 0
-line 67 1 1 1500 6 0
-batch 1800608460
-approve 7 0 + 0
-approve 7 1 + 0
-offer 7 750 + 0
-offer 7 500 + 0
-early 7 750 2 - 0
-pay 7 + 0
-line 28+108 1 1 4000 6 0
-batch 1800608460
-approve 8 0 + 0
-approve 8 1 + 0
-promise 8 4000 + 0
-promise 8 4000 - 0
-cancel 8 0 + 0
-hand_on 8 11 12 1333 + 0
-hand_on 8 11 11 2000 - 0
-earn 4000 + 0
-lock 8 - 0
-pay_part 8 11 + 0
-pay_part 8 12 + 0
+pass_on 4 700 + 0
+pass_on 4 350 - 0
+cancel 4 0 + 0
+hand_on 4 11 12 116 + 0
+hand_on 4 11 11 233 - 0
+lock 4 - 0
+pay_part 4 11 + 0
+pay_part 4 11 - 0
 resume 2 - 0
 resume 0 - 0
+pay 4 - 0
+move 2 8 + 0
+wait 1 + 0
+moved 2 - 0
+repeat 1 1 100 2 3 - 0
+line 25+105 1 1 300 6 0
+batch 1800003601
+approve 5 0 + 0
+approve 5 1 + 0
+promise 5 150 + 0
+promise 5 100 + 0
+cancel 5 0 + 0
+approve 5 0 + 0
+approve 5 1 + 0
+hand_on 5 11 12 150 + 0
+hand_on 5 11 11 50 - 0
+lock 5 - 0
+pause 2 + 0
+wait 604800 + 1000
+pay_part 5 12 + 1000
+resume 2 + 1000
+resume 1 + 1000
+line 26 1 2 4000 7 0
+batch 1800608401
+approve 6 0 + 1000
+approve 6 1 + 1000
+promise 6 4000 + 1000
+hand_on 6 11 12 1333 + 1000
+hand_on 6 12 11 2000 - 1000
+earn 100 + 1000
+lock 6 - 1000
+pause 0 + 1000
+wait 600 + 1000
+pay_part 6 11 - 1000
+pay_part 6 12 - 1000
+resume 1 + 1000
+resume 0 + 1000
+pay 6 - 1000
+line 7 1 2 300 7 0
+batch 1800609001
+approve 7 2 + 700
+approve 7 1 + 700
+cancel 7 2 + 700
+approve 7 0 + 400
+pay 7 + 400
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
 paid 4 0 0 0 0
 paid 5 0 0 0 0
-paid 6 300 1 1 1
-paid 7 0 0 0 0
+paid 6 0 0 0 0
+paid 7 300 1 1 1
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 3201
-owner 12 1449
-aside 0
+owner 11 584
+owner 12 150
+aside 216
 company 1000000
 vouch 1 2 + 1000
 link 1 6 + 1000
 vouch 2 0 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 vouch 1 5 - 1000
 link 1 10 - 1000
 wait 60 + 1000
@@ -1663,193 +1640,180 @@ approve 0 0 + 1000
 approve 0 1 + 1000
 approve 0 3 - 1000
 pay 0 - 1000
-resume 2 - 1000
+ask 3 4 0 - 1000
+ask 3 4 5 - 1000
+ask 3 4 2 - 1000
+wait 60 + 1000
+replace 3 4 - 1000
+pause 0 + 1000
+pay_part 0 12 - 1000
+line 2 1 1 1500 6 0
+batch 1800003720
+approve 1 0 - 1000
+vouch 2 2 - 1000
+link 2 7 - 1000
+stay 2 2 - 1000
+wait 1 + 1000
+moved 2 - 1000
+pay 1 - 1000
+resume 2 + 1000
+resume 0 + 1000
+ask 1 4 2 + 1000
+ask 1 4 0 + 1000
+ask 1 4 1 - 1000
+wait 60 + 1000
+replace 1 4 + 1000
+repeat 1 1 300 2 4 - 1000
+resume 4 - 1000
 wait 604800 + 1000
-pay_part 0 11 - 1000
-line 7 1 3 100 6 1800604920
-line 5 1 2 700 7 0
-batch 1800608460
-approve 1 0 + 200
-pay 1 - 200
-resume 5 - 200
-resume 1 - 200
-line 8 1 1 100 6 0
-batch 1800608460
-approve 2 1 + 100
-pass_on 2 100 + 100
-pay 2 + 100
-approve 0 1 - 100
-pay 0 - 100
-ask 3 1 4 - 100
-ask 3 1 1 - 100
-ask 3 1 0 - 100
-wait 60 + 100
-replace 3 1 - 100
-repeat 8 2 100 2 2 + 100
-line 8 2 2 100 7 1800604980
-batch 1800608520
-approve 3 0 + 0
-approve 3 1 + 0
-approve 3 2 - 0
-pay 3 - 0
-approve 1 1 + 0
-approve 1 1 - 0
-pass_on 1 101 - 0
-hand_on 1 11 11 33 - 0
-pay 1 - 0
-line 64 1 2 700 7 0
-batch 1800608520
-approve 4 0 + 0
-approve 4 1 + 0
-offer 4 350 + 0
-pass_on 4 23 - 0
-early 4 350 2 + 0
-pay 4 - 0
-move 2 6 + 0
-stay 2 0 + 0
-wait 60 + 0
-moved 2 - 0
-vouch 3 3 - 0
-link 3 7 - 0
-wait 60 + 0
-moved 3 - 0
-vouch 2 0 + 0
-link 2 0 - 0
-stay 2 1 - 0
-wait 60 + 0
-moved 2 - 0
-repeat 8 2 300 2 1 + 0
-line 8 2 2 300 7 0
-batch 1800608700
-approve 5 0 + 0
-approve 5 0 - 0
-approve 5 2 + 0
-pay 5 + 0
-line 6 1 2 1000 7 0
-line 8 1 2 100 7 0
-batch 1800608700
-approve 6 1 + 0
-pass_on 6 1000 - 0
-pay 6 - 0
-pause 5 - 0
-pay_part 0 12 - 0
-line 6 1 1 100 6 0
-batch 1800608700
-approve 7 1 + 0
-approve 7 1 - 0
-pay 7 - 0
-resume 2 - 0
-resume 0 - 0
+pay_part 0 12 - 1000
+approve 0 4 - 1000
+approve 0 0 - 1000
+approve 0 2 - 1000
+cancel 0 5 - 1000
+approve 0 0 - 1000
+pay 0 - 1000
+resume 4 - 1000
+resume 0 - 1000
+repeat 1 1 300 2 4 - 1000
+line 6 1 2 700 7 0
+batch 1800608581
+approve 2 2 + 300
+pay 2 + 300
+ask 0 1 2 - 300
+ask 0 1 0 - 300
+ask 0 1 4 - 300
+veto 0 1 4 - 300
+wait 60 + 300
+replace 0 1 - 300
+line 7 1 2 1500 7 0
+batch 1800605101
+approve 3 2 + 300
+approve 3 4 + 300
+approve 3 2 - 300
+pay 3 + 300
+line 24 1 2 4000 7 0
+batch 1800608641
+approve 4 0 + 300
+approve 4 2 + 300
+pass_on 4 4000 + 300
+pass_on 4 4000 - 300
+cancel 4 0 + 300
+approve 4 0 + 300
+approve 4 2 + 300
+hand_on 4 11 12 1333 + 300
+hand_on 4 12 12 1333 - 300
+earn 100 + 300
+lock 4 - 300
+pay_part 4 11 + 300
+pay_part 4 12 + 300
+resume 2 - 300
+resume 0 - 300
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
 paid 4 0 0 0 0
 paid 5 0 0 0 0
-paid 6 0 0 0 0
-paid 7 0 0 0 0
-paid 8 400 2 2 1
+paid 6 700 1 1 1
+paid 7 1500 1 1 1
+paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 100
-owner 12 0
+owner 11 2667
+owner 12 1333
 aside 0
 company 3000
 vouch 1 1 + 1000
 link 1 6 + 1000
 vouch 2 1 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 20 1 2 700 7 0
 batch 1800003600
 approve 0 0 + 300
 approve 0 1 + 300
 pass_on 0 350 + 300
 promise 0 350 + 300
-hand_on 0 11 12 116 + 300
 hand_on 0 11 12 350 + 300
+hand_on 0 12 12 116 - 300
 lock 0 - 300
-pay_part 0 11 + 300
-resume 0 - 300
-resume 0 - 300
-pay 0 + 300
-ask 0 4 0 + 300
-ask 0 4 5 - 300
-wait 60 + 300
-replace 0 4 - 300
-line 21+101 1 1 100 6 0
-batch 1800003660
-approve 1 0 + 200
-approve 1 1 + 200
-promise 1 100 + 200
-cancel 1 1 + 200
-hand_on 1 11 12 16 + 200
-hand_on 1 12 11 33 - 200
-lock 1 - 200
-wait 600 + 200
-pay_part 1 11 + 200
-resume 1 - 200
-resume 1 - 200
-pay 1 - 200
-line 22 1 2 4000 7 0
-batch 1800004260
-approve 2 0 + 200
-approve 2 1 + 200
-pass_on 2 4000 - 200
-cancel 2 0 + 200
-hand_on 2 11 12 2000 - 200
-hand_on 2 12 12 666 - 200
-earn 4000 + 200
-lock 2 - 200
-wait 604800 + 1000
-pay_part 2 11 - 1000
-resume 3 - 1000
-resume 0 - 1000
-pay 2 - 1000
-line 23+103 1 2 700 7 0
-batch 1800609060
-approve 3 0 + 300
-approve 3 1 + 300
-pass_on 3 350 + 300
-hand_on 3 11 12 350 + 300
-hand_on 3 12 12 350 - 300
-lock 3 - 300
-pause 2 + 300
-pay_part 3 12 + 300
-resume 1 + 300
-resume 0 + 300
-pay 3 + 300
-ask 3 3 1 - 300
-ask 3 3 0 - 300
-veto 3 3 0 - 300
-wait 60 + 300
-replace 3 3 - 300
-line 24 1 2 700 7 0
-batch 1800609120
-approve 4 0 + 300
-approve 4 1 + 300
-promise 4 700 + 300
-hand_on 4 11 12 116 + 300
-hand_on 4 11 11 116 - 300
-earn 700 + 300
-lock 4 - 300
-pause 1 + 300
 wait 600 + 300
-pay_part 4 12 + 300
-resume 0 + 300
-resume 1 + 300
-pay 4 + 300
-pause 0 + 300
-pay_part 3 11 - 300
-line 8 1 2 1500 7 0
-line 6 1 1 700 6 0
-batch 1800609720
-approve 5 0 - 300
-approve 5 5 - 300
-pay 5 - 300
-resume 3 - 300
-resume 0 + 300
+pay_part 0 11 + 300
+pay_part 0 11 - 300
+resume 0 - 300
+resume 1 - 300
+pay 0 + 300
+line 61 1 2 700 7 1800001200
+batch 1800004200
+approve 1 0 + 300
+approve 1 1 + 300
+offer 1 0 - 300
+cancel 1 0 + 300
+line 61 1 2 700 7 0
+batch 1800004200
+approve 2 0 + 300
+early 2 0 2 - 300
+offer 2 90 - 300
+early 2 100 1 - 300
+early 1 0 1 - 300
+pay 1 - 300
+line 23+103 1 1 100 6 0
+batch 1800004200
+approve 3 0 + 200
+approve 3 1 + 200
+promise 3 33 + 200
+hand_on 3 11 12 16 + 200
+hand_on 3 12 12 33 - 200
+lock 3 - 200
+pause 0 + 200
+wait 600 + 200
+pay_part 3 12 + 200
+pay_part 3 11 + 200
+resume 2 + 200
+resume 0 + 200
+pay 3 + 200
+approve 0 0 - 200
+approve 0 2 - 200
+cancel 0 2 + 200
+cancel 0 1 - 200
+approve 0 2 + 200
+pay 0 - 200
+line 2 1 1 1500 6 0
+batch 1800004800
+approve 4 4 - 200
+wait 60 + 200
+pay 4 - 200
+repeat 1 1 100 1 1 - 200
+line 65 1 1 1500 6 0
+batch 1800004860
+approve 5 0 + 200
+approve 5 1 + 200
+offer 5 750 + 200
+pass_on 5 500 + 200
+early 5 750 2 - 200
+pay 5 + 200
+move 1 6 - 200
+wait 1 + 200
+moved 1 - 200
+line 26+106 1 2 700 7 0
+batch 1800004861
+approve 6 0 + 200
+approve 6 1 + 200
+promise 6 233 + 200
+cancel 6 0 + 200
+hand_on 6 11 12 116 + 200
+hand_on 6 11 12 350 - 200
+lock 6 - 200
+pay_part 6 12 + 200
+pay_part 6 12 - 200
+resume 1 - 200
+resume 2 - 200
+pay 6 - 200
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -1860,132 +1824,128 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 902
-owner 12 932
-aside 16
+owner 11 867
+owner 12 482
+aside 117
 company 1000000
 vouch 1 1 + 1000
 link 1 6 + 1000
 vouch 2 2 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 wait 60 + 1000
-ask 2 5 2 + 1000
-ask 2 5 0 + 1000
-wait 1 + 1000
-replace 2 5 - 1000
-ask 3 4 4 - 1000
-ask 3 4 0 - 1000
-ask 3 4 1 - 1000
-wait 1 + 1000
-replace 3 4 - 1000
-line 20 1 1 4000 6 1800000662
-batch 1800003662
-approve 0 0 + 1000
+vouch 3 0 + 1000
+link 3 6 + 1000
+wait 60 + 1000
+moved 3 - 1000
+line 3 1 2 1500 7 1800000720
+batch 1800003720
 approve 0 1 + 1000
-promise 0 4000 + 1000
-hand_on 0 11 12 666 + 1000
-hand_on 0 12 12 2000 - 1000
-earn 4000 + 1000
-lock 0 - 1000
-pause 1 + 1000
+pass_on 0 500 - 1000
+cancel 0 1 + 1000
+approve 0 0 + 1000
+pay 0 - 1000
+pause 0 + 1000
 pay_part 0 12 - 1000
+line 8 1 3 700 6 0
+line 3 1 2 700 7 1800000720
+batch 1800003720
+approve 1 2 - 1000
+pass_on 1 700 - 1000
+pay 1 - 1000
 resume 0 + 1000
 resume 2 + 1000
-pay 0 - 1000
-repeat 1 1 100 2 1 - 1000
-line 3 1 2 300 7 1800000662
-line 4 1 2 300 7 1800000662
-batch 1800003662
-approve 1 2 + 400
-pay 1 - 400
-approve 0 2 - 400
-wait 60 + 400
-pay 0 - 400
-pause 2 + 400
-pay_part 0 11 - 400
-approve 1 0 - 400
-pass_on 1 301 - 400
-pay 1 - 400
-resume 2 + 400
-resume 0 + 400
-line 7 1 3 300 6 0
-batch 1800003722
-approve 2 1 + 100
-approve 2 2 + 100
-pay 2 - 100
-line 7 1 2 700 7 0
-line 1 1 3 700 6 0
-batch 1800000182
-approve 3 2 + 100
-cancel 3 2 + 100
-ask 3 -1 0 - 100
-ask 3 -1 2 - 100
-wait 60 + 100
-replace 3 -1 - 100
-wait 60 + 100
-pay 3 - 100
-line 24+104 1 1 700 6 0
-batch 1800003842
-approve 4 0 + 100
-approve 4 1 + 100
-promise 4 700 + 100
-promise 4 350 - 100
-hand_on 4 11 12 116 + 100
-hand_on 4 11 12 350 + 100
-lock 4 - 100
-pause 1 + 100
-pay_part 4 11 + 100
-resume 0 + 100
-resume 2 + 100
-pay 4 + 100
-line 9 1 2 700 7 0
-batch 1800003842
-approve 5 3 - 100
-approve 5 3 - 100
-approve 5 2 + 100
-pay 5 - 100
-vouch 3 0 + 100
-link 3 10 + 100
-wait 60 + 100
-moved 3 - 100
-repeat 1 0 100 1 2 - 100
-line 26 1 1 300 6 0
-batch 1800003902
-approve 6 0 + 100
-approve 6 1 + 100
-promise 6 300 + 100
-hand_on 6 11 12 150 + 100
-hand_on 6 12 12 50 - 100
-lock 6 - 100
-wait 600 + 100
-pay_part 6 12 + 100
-pay_part 6 12 - 100
-resume 2 - 100
-resume 0 - 100
+line 4 1 2 300 7 0
+line 3 1 3 700 6 0
+batch 1800003720
+approve 2 5 - 1000
+approve 2 4 - 1000
+approve 2 1 + 0
+pass_on 2 300 + 0
+pay_part 2 12 - 0
+pass_on 2 300 - 0
+hand_on 2 12 12 100 - 0
+pay 2 + 0
+move 1 6 - 0
+wait 1 + 0
+moved 1 - 0
+move 2 9 + 0
+wait 60 + 0
+moved 2 + 0
+resume 1 - 0
+pay_part 2 11 - 0
+line 5 1 2 1000 9 0
+batch 1800003781
+approve 3 1 + 0
+approve 3 1 - 0
+pay 3 - 0
+resume 1 - 0
+resume 0 - 0
+line 24 1 2 4000 9 1800000781
+batch 1800003781
+approve 4 0 + 0
+approve 4 1 + 0
+pass_on 4 4000 + 0
+promise 4 4000 - 0
+hand_on 4 11 12 666 + 0
+hand_on 4 12 12 1333 - 0
+earn 100 + 0
+lock 4 - 0
+wait 604800 + 1000
+pay_part 4 11 + 1000
+resume 2 - 1000
+resume 1 - 1000
+pay 4 + 1000
+vouch 2 0 + 1000
+link 2 10 + 1000
+stay 2 1 + 1000
+wait 60 + 1000
+moved 2 - 1000
+line 2 1 1 300 6 0
+batch 1800605101
+approve 5 0 + 700
+approve 5 1 + 700
+approve 5 1 - 700
+pay 5 + 700
+line 66 1 1 9000 6 0
+batch 1800608641
+approve 6 0 + 700
+approve 6 1 + 700
+offer 6 0 - 700
+cancel 6 0 + 700
+approve 6 0 + 700
+approve 6 1 + 700
+early 6 0 1 - 700
+pay 6 + 700
 paid 1 0 0 0 0
-paid 2 0 0 0 0
-paid 3 0 0 0 0
-paid 4 0 0 0 0
+paid 2 300 1 1 1
+paid 3 700 1 1 1
+paid 4 300 1 1 1
 paid 5 0 0 0 0
 paid 6 0 0 0 0
 paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 234
-owner 12 616
-aside 4150
+owner 11 3634
+owner 12 666
+aside 0
 company 3000
 vouch 1 0 + 1000
 link 1 6 + 1000
 vouch 2 1 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 repeat 1 1 300 1 0 - 1000
 line 3 1 3 1500 6 0
 line 3 1 1 1000 6 0
@@ -2001,80 +1961,78 @@ pass_on 1 300 - 1000
 hand_on 1 11 12 100 - 1000
 pay_part 1 12 - 1000
 pay 1 - 1000
-line 22 1 2 100 7 0
+line 62 1 2 700 7 0
 batch 1800003600
-approve 2 0 + 900
-approve 2 1 + 900
-promise 2 50 + 900
-hand_on 2 11 12 16 + 900
-hand_on 2 11 11 50 - 900
-lock 2 - 900
-wait 600 + 900
-pay_part 2 12 + 900
-pay_part 2 11 + 900
-resume 0 - 900
-resume 4 - 900
-pay 2 + 900
-line 23 1 1 700 6 1800001200
-batch 1800004200
-approve 3 0 + 200
-approve 3 1 + 200
-promise 3 233 + 200
-promise 3 233 + 200
-hand_on 3 11 12 350 + 200
-hand_on 3 12 12 350 - 200
-lock 3 - 200
-pay_part 3 11 - 200
-resume 2 - 200
-resume 2 - 200
-line 24 1 1 300 6 0
-batch 1800004200
-approve 4 0 + 200
-approve 4 1 + 200
-promise 4 150 + 200
-pass_on 4 100 + 200
-cancel 4 1 + 200
-hand_on 4 11 12 100 + 200
-hand_on 4 12 12 100 - 200
-lock 4 - 200
-pay_part 4 12 + 200
-resume 0 - 200
-resume 0 - 200
-pay 4 - 200
-approve 3 5 - 200
-pass_on 3 701 - 200
-pass_on 3 701 - 200
-wait 60 + 200
-pay 3 - 200
-repeat 1 1 300 2 2 - 200
-move 2 8 + 200
-wait 1 + 200
-moved 2 - 200
-allow 0 2 + 200
-allow 500 0 + 200
-approve 3 4 - 200
-pass_on 3 350 - 200
-pass_on 3 700 - 200
-pay_part 3 11 - 200
-pass_on 3 233 - 200
-pay 3 - 200
-pause 2 + 200
-pay_part 1 11 - 200
+approve 2 0 + 300
+approve 2 1 + 300
+offer 2 0 - 300
+cancel 2 0 + 300
+approve 2 0 + 300
+approve 2 1 + 300
+early 2 0 1 - 300
+pay 2 + 300
+move 1 9 + 300
+wait 1 + 300
+moved 1 - 300
+allow 1 500 0 + 300
+allow 2 500 1 + 300
+line 23 1 1 700 6 0
+batch 1800003601
+approve 3 0 + 300
+approve 3 1 + 300
+promise 3 233 + 300
+promise 3 233 + 300
+hand_on 3 11 12 350 + 300
+hand_on 3 12 11 116 + 300
+lock 3 - 300
+wait 600 + 300
+pay_part 3 12 + 300
+pay_part 3 12 - 300
+resume 2 - 300
+resume 2 - 300
+pay 3 + 300
+line 8+9 1 1 300 6 0
+line 9 1 2 1000 7 0
+batch 1800000661
+approve 4 0 + 300
+approve 4 0 - 300
+approve 4 0 - 300
+ask 3 3 1 - 300
+ask 3 3 4 - 300
+ask 3 3 2 - 300
+wait 1 + 300
+replace 3 3 - 300
+pay 4 - 300
+line 6 1 2 1500 7 0
+batch 1800004202
+approve 5 2 + 300
+cancel 5 2 + 300
+approve 5 1 + 300
+pay 5 - 300
+line 2 1 1 700 6 0
+batch 1800004202
+approve 6 2 + 300
+pass_on 6 700 - 300
+pay 6 - 300
+repeat 1 1 300 1 0 - 300
 line 3 1 3 100 6 0
 line 3+4 1 2 300 7 0
-batch 1800000721
-approve 5 0 - 200
-pay 5 - 200
-resume 1 + 200
-resume 3 - 200
-line 4+5 1 1 1500 6 0
-line 8 1 2 100 7 0
-batch 1800000721
-approve 6 0 - 200
-pass_on 6 500 - 200
-hand_on 6 12 11 1500 - 200
-pay_part 6 12 - 200
-pay 6 - 200
+batch 1800000662
+approve 7 0 + 300
+pay 7 - 300
+pause 3 - 300
+wait 604800 + 1000
+pay_part 7 12 - 1000
+line 9 1 2 1500 7 0
+batch 1800605462
+approve 8 0 + 1000
+pass_on 8 1500 - 1000
+hand_on 8 11 11 750 - 1000
+pass_on 8 1501 - 1000
+pass_on 8 1501 - 1000
+pay 8 - 1000
+resume 0 - 1000
+resume 2 - 1000
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -2085,106 +2043,207 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 34
-owner 12 116
-aside 616
+owner 11 232
+owner 12 234
+aside 0
 company 1000000
 vouch 1 2 + 1000
 link 1 6 + 1000
 vouch 2 2 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
-line 20 1 2 300 7 0
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+line 60 1 2 1500 7 0
 batch 1800003600
-approve 0 0 + 700
-approve 0 1 + 700
-pass_on 0 150 + 700
-hand_on 0 11 12 150 + 700
-hand_on 0 11 11 150 - 700
-lock 0 - 700
-pause 1 + 700
-pay_part 0 12 + 700
-resume 1 + 700
-resume 4 - 700
-line 21 1 2 300 7 0
+approve 0 0 + 1000
+approve 0 1 + 1000
+offer 0 1500 + 1000
+pass_on 0 1500 + 1000
+cancel 0 0 + 1000
+line 60 1 2 1500 7 0
 batch 1800003600
-approve 1 0 - 700
-approve 1 1 - 700
-promise 1 150 - 700
-promise 1 300 - 700
-hand_on 1 11 12 100 - 700
-hand_on 1 11 11 150 - 700
-lock 1 - 700
-pause 1 + 700
-wait 600 + 700
-pay_part 1 11 - 700
-pay_part 1 12 - 700
-resume 2 + 700
-resume 0 + 700
-pay 1 - 700
+approve 1 0 + 1000
+early 1 1500 0 - 1000
+offer 1 1500 - 1000
+early 1 100 2 - 1000
+early 0 1500 0 - 1000
+pay 0 - 1000
+vouch 3 1 + 1000
+link 3 7 + 1000
+wait 60 + 1000
+moved 3 - 1000
+ask 3 3 2 - 1000
+ask 3 3 0 - 1000
+wait 1 + 1000
+replace 3 3 - 1000
+move 1 7 + 1000
+stay 1 1 + 1000
+wait 1 + 1000
+moved 1 - 1000
+resume 0 - 1000
+wait 604800 + 1000
+pay_part 0 11 + 1000
 line 2 1 2 700 7 0
-batch 1800004200
-approve 2 2 + 0
-pass_on 2 700 - 0
-pass_on 2 350 - 0
-hand_on 2 11 12 350 - 0
-pass_on 2 233 - 0
-pass_on 2 233 - 0
-pay_part 2 11 - 0
-pay 2 - 0
-line 63 1 2 700 7 0
-batch 1800004200
-approve 3 0 + 0
-approve 3 1 + 0
-offer 3 700 + 0
-early 3 700 3 - 0
-pay 3 + 0
-move 1 8 + 0
-stay 1 2 + 0
-wait 60 + 0
-moved 1 - 0
-line 64 1 2 700 7 0
-batch 1800004260
+batch 1800608462
+approve 2 2 + 300
+pass_on 2 700 - 300
+pass_on 2 350 - 300
+hand_on 2 11 12 350 - 300
+pass_on 2 233 - 300
+pass_on 2 233 - 300
+pay_part 2 11 - 300
+pay 2 - 300
+resume 2 - 300
+resume 1 - 300
+line 2 1 2 100 7 0
+batch 1800608462
+approve 3 2 + 200
+pay 3 - 200
+line 24 1 2 100 7 0
+batch 1800608462
+approve 4 0 + 100
+approve 4 1 + 100
+promise 4 33 + 100
+hand_on 4 11 12 50 - 100
+hand_on 4 11 11 33 - 100
+lock 4 - 100
+pay_part 4 12 - 100
+resume 1 - 100
+resume 2 - 100
+pay 4 + 100
+line 25 1 1 300 6 0
+batch 1800608462
+approve 5 0 + 100
+approve 5 1 + 100
+promise 5 300 + 100
+pass_on 5 100 - 100
+hand_on 5 11 12 100 + 100
+hand_on 5 12 12 150 - 100
+lock 5 - 100
+wait 604800 + 1000
+pay_part 5 11 + 1000
+pay_part 5 11 - 1000
+resume 1 - 1000
+resume 0 - 1000
+pay 5 + 1000
+line 66 1 2 1500 7 0
+batch 1801213262
+approve 6 0 + 1000
+approve 6 1 + 1000
+offer 6 1501 - 1000
+pass_on 6 500 + 1000
+cancel 6 0 + 1000
+approve 6 0 + 1000
+approve 6 1 + 1000
+early 6 1501 1 - 1000
+pay 6 + 1000
+paid 1 0 0 0 0
+paid 2 0 0 0 0
+paid 3 0 0 0 0
+paid 4 0 0 0 0
+paid 5 0 0 0 0
+paid 6 0 0 0 0
+paid 7 0 0 0 0
+paid 8 0 0 0 0
+paid 9 0 0 0 0
+paid 10 0 0 0 0
+owner 11 2233
+owner 12 100
+aside 0
+company 3000
+vouch 1 2 + 1000
+link 1 6 + 1000
+vouch 2 2 + 1000
+link 2 7 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+vouch 3 1 + 1000
+link 3 1 - 1000
+wait 60 + 1000
+moved 3 - 1000
+line 9+10 2 2 300 7 0
+batch 1800003660
+approve 0 1 + 700
+cancel 0 0 + 700
+approve 0 1 + 400
+pay 0 - 400
+move 1 6 - 400
+wait 60 + 400
+moved 1 - 400
+approve 0 0 + 400
+approve 0 1 - 400
+pass_on 0 100 - 400
+pass_on 0 0 - 400
+pay 0 - 400
+line 61 1 2 1500 7 0
+batch 1800003720
+approve 1 0 + 400
+approve 1 1 + 400
+offer 1 0 - 400
+pass_on 1 50 - 400
+cancel 1 0 + 400
+line 61 1 2 300 7 0
+batch 1800003720
+approve 2 1 + 100
+early 2 0 0 - 100
+offer 1 500 - 100
+early 1 0 1 - 100
+pay 1 - 100
+line 3+4 1 1 100 6 1800000180
+batch 1800003720
+approve 3 3 - 100
+pass_on 3 100 - 100
+hand_on 3 11 12 50 - 100
+pay_part 3 11 - 100
+pay 3 - 100
+line 24+104 1 2 100 7 0
+batch 1800003720
 approve 4 0 + 0
 approve 4 1 + 0
-offer 4 350 + 0
+promise 4 50 + 0
+promise 4 50 + 0
 cancel 4 0 + 0
-line 64 1 2 100 7 0
-batch 1800004260
-approve 5 1 + 0
-early 5 350 0 - 0
-early 4 350 1 - 0
-pay 4 - 0
-line 26 1 1 4000 6 0
-batch 1800004260
-approve 6 0 + 0
-approve 6 1 + 0
-promise 6 4000 + 0
-pass_on 6 4000 - 0
-hand_on 6 11 12 1333 + 0
-hand_on 6 11 11 1333 - 0
-earn 100 + 0
-lock 6 - 0
-pause 1 + 0
-pay_part 6 12 + 0
-resume 2 + 0
+approve 4 0 + 0
+approve 4 1 + 0
+hand_on 4 11 12 33 + 0
+hand_on 4 11 12 16 + 0
+lock 4 - 0
+pay_part 4 12 + 0
 resume 2 - 0
-pay 6 - 0
-line 3 1 1 100 6 0
-batch 1800004260
-approve 7 2 - 0
+resume 1 - 0
+line 65 1 2 9000 7 0
+batch 1800003720
+approve 5 0 + 0
+approve 5 1 + 0
+offer 5 9000 + 0
+cancel 5 0 + 0
+line 65 1 2 300 7 0
+batch 1800003720
+approve 6 1 + 0
+early 6 9000 1 - 0
+offer 6 9000 - 0
+early 6 9000 2 - 0
+early 5 9000 1 - 0
+pay 5 - 0
+line 1 2 1 1500 6 0
+line 2+3 1 3 100 6 1800000180
+batch 1800000180
+approve 7 4 - 0
+approve 7 0 + 0
+approve 7 1 + 0
 pay 7 - 0
-line 2 1 2 100 7 0
-line 1+2 1 2 1500 7 0
-batch 1800004260
-approve 8 0 - 0
-ask -1 -1 4 - 0
-ask -1 -1 0 - 0
-wait 60 + 0
-replace -1 -1 - 0
-pay 8 - 0
+repeat 1 1 100 2 2 - 0
+repeat 1 1 700 2 2 - 0
+allow 1 500 2 + 0
+allow 1 5000 2 + 0
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -2196,119 +2255,19 @@ paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
 owner 11 0
-owner 12 1483
-aside 2667
-company 3000
-vouch 1 2 + 1000
-link 1 6 + 1000
-vouch 2 2 + 1000
-link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
-ask 3 3 2 - 1000
-ask 3 3 0 - 1000
-wait 60 + 1000
-replace 3 3 - 1000
-line 9 1 3 300 6 0
-batch 1800003660
-approve 0 0 + 700
-approve 0 0 - 700
-approve 0 1 + 700
-pass_on 0 301 - 700
-hand_on 0 11 12 300 - 700
-pass_on 0 300 - 700
-hand_on 0 11 12 150 - 700
-pay 0 - 700
-line 61 1 1 700 6 0
-batch 1800003660
-approve 1 0 + 0
-approve 1 1 + 0
-offer 1 0 - 0
-early 1 0 0 - 0
-pay 1 + 0
-line 62 1 2 1500 7 0
-batch 1800003660
-approve 2 0 + 0
-approve 2 1 + 0
-offer 2 0 - 0
-pass_on 2 50 - 0
-cancel 2 0 + 0
-line 62 1 2 300 7 0
-batch 1800003660
-approve 3 1 + 0
-early 3 0 0 - 0
-offer 2 500 - 0
-early 2 0 1 - 0
-pay 2 - 0
-line 3+4 1 1 100 6 1800000120
-batch 1800003660
-approve 4 3 - 0
-pass_on 4 100 - 0
-hand_on 4 11 12 50 - 0
-pay_part 4 11 - 0
-pay 4 - 0
-line 25+105 1 2 100 7 0
-batch 1800003660
-approve 5 0 + 0
-approve 5 1 + 0
-promise 5 50 + 0
-promise 5 50 + 0
-hand_on 5 11 12 16 + 0
-hand_on 5 11 11 33 - 0
-lock 5 - 0
-pay_part 5 11 + 0
-resume 0 - 0
-resume 2 - 0
-pay 5 + 0
-resume 2 - 0
-wait 604800 + 1000
-pay_part 1 12 - 1000
-approve 5 1 - 1000
-pay 5 - 1000
-resume 3 - 1000
-resume 1 - 1000
-ask 0 3 0 + 1000
-ask 0 3 0 - 1000
-ask 0 3 0 - 1000
-wait 60 + 1000
-replace 0 3 - 1000
-approve 0 0 - 1000
-pass_on 0 300 - 1000
-pay_part 0 12 - 1000
-pay 0 - 1000
-line 5 1 2 300 7 0
-batch 1800604980
-approve 6 0 + 700
-pay 6 + 700
-allow 500 2 + 700
-allow 5000 1 + 700
-vouch 3 1 + 700
-link 3 8 + 700
-stay 3 0 - 700
-wait 1 + 700
-moved 3 - 700
-paid 1 0 0 0 0
-paid 2 0 0 0 0
-paid 3 0 0 0 0
-paid 4 0 0 0 0
-paid 5 300 1 1 1
-paid 6 0 0 0 0
-paid 7 0 0 0 0
-paid 8 0 0 0 0
-paid 9 0 0 0 0
-paid 10 0 0 0 0
-owner 11 84
-owner 12 16
-aside 0
+owner 12 49
+aside 51
 company 1000000
 vouch 1 0 + 1000
 link 1 6 + 1000
 vouch 2 2 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 60 1 1 700 6 0
 batch 1800003600
 approve 0 0 + 300
@@ -2329,92 +2288,94 @@ approve 2 0 + 200
 approve 2 1 + 200
 pass_on 2 4000 + 200
 promise 2 4000 - 200
-hand_on 2 11 12 1333 + 200
-hand_on 2 12 11 2000 - 200
-earn 100 + 200
+hand_on 2 11 12 2000 + 200
+hand_on 2 11 11 2000 - 200
+earn 4000 + 200
 lock 2 - 200
-wait 604800 + 1000
-pay_part 2 12 + 1000
-resume 2 - 1000
-resume 1 - 1000
-line 2 1 2 300 7 0
-line 4 1 1 1000 6 0
-batch 1800608400
-approve 3 2 + 1000
-pay 3 - 1000
+pause 0 + 200
+pay_part 2 12 + 200
+pay_part 2 12 - 200
+resume 2 + 200
+resume 2 - 200
 line 4 1 1 1500 6 0
-line 4 1 3 1500 6 0
-batch 1800608400
-approve 4 2 + 1000
-approve 4 1 + 1000
-approve 4 2 - 1000
-pass_on 4 1501 - 1000
-cancel 4 0 + 1000
-approve 4 0 + 1000
-vouch 3 2 + 1000
-link 3 8 + 1000
-stay 3 1 - 1000
-wait 60 + 1000
-moved 3 - 1000
-wait 60 + 1000
-pay 4 - 1000
-line 8 1 2 1500 7 0
-line 5 1 1 1000 6 0
-batch 1800604980
-approve 5 2 + 1000
-approve 5 0 + 1000
-move 1 7 + 1000
-stay 1 1 + 1000
-wait 1 + 1000
-moved 1 - 1000
-pay 5 + 1000
-repeat 5 1 100 1 2 - 1000
-line 26+106 1 2 4000 7 0
-batch 1800608521
-approve 6 0 + 1000
-approve 6 1 + 1000
-pass_on 6 4000 - 1000
-promise 6 4000 - 1000
-cancel 6 0 + 1000
-hand_on 6 11 12 666 - 1000
-hand_on 6 12 11 2000 - 1000
-earn 100 + 1000
-lock 6 - 1000
+line 1+2 1 3 700 6 0
+batch 1800003600
+approve 3 1 - 200
+approve 3 1 - 200
+pass_on 3 750 - 200
+vouch 3 1 - 200
+link 3 10 - 200
+wait 60 + 200
+moved 3 - 200
+pay 3 - 200
+line 24 1 2 4000 7 0
+batch 1800003660
+approve 4 0 - 200
+approve 4 1 - 200
+promise 4 4000 - 200
+hand_on 4 11 12 666 - 200
+hand_on 4 11 11 666 - 200
+earn 4000 + 200
+lock 4 - 200
+wait 600 + 200
+pay_part 4 11 - 200
+resume 0 + 200
+resume 2 - 200
+move 2 9 + 200
+wait 60 + 200
+moved 2 + 200
+approve 4 1 + 200
+approve 4 1 - 200
+approve 4 0 + 200
+pass_on 4 4001 - 200
+hand_on 4 12 11 2000 - 200
+pay 4 - 200
+line 25 1 1 4000 6 1800000780
+batch 1800004320
+approve 5 0 + 200
+approve 5 1 + 200
+promise 5 4000 - 200
+hand_on 5 11 12 1333 - 200
+hand_on 5 12 11 2000 - 200
+earn 4000 + 200
+lock 5 - 200
+pause 1 + 200
 wait 604800 + 1000
-pay_part 6 12 - 1000
-resume 2 - 1000
-resume 3 - 1000
-pay 6 - 1000
-move 3 8 - 1000
-wait 60 + 1000
-moved 3 - 1000
-line 4 1 1 100 6 1801210381
-line 7 1 1 1000 6 0
-batch 1801213381
-approve 7 0 + 1000
-cancel 7 0 + 1000
-pay 7 - 1000
+pay_part 5 11 - 1000
+pay_part 5 12 - 1000
+resume 2 + 1000
+resume 0 + 1000
+pay 5 - 1000
+line 7 1 1 100 6 0
+batch 1800605580
+approve 6 1 + 900
+approve 6 2 + 900
+approve 6 3 - 900
+pay 6 + 900
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
 paid 4 0 0 0 0
-paid 5 1000 1 1 1
+paid 5 0 0 0 0
 paid 6 0 0 0 0
-paid 7 0 0 0 0
-paid 8 1500 1 1 1
+paid 7 100 1 1 1
+paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
 owner 11 0
-owner 12 1333
-aside 2667
+owner 12 2000
+aside 2000
 company 3000
 vouch 1 2 + 1000
 link 1 6 + 1000
 vouch 2 0 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 2+3 1 1 1500 6 0
 line 9 1 3 1000 6 0
 batch 1800003600
@@ -2426,79 +2387,78 @@ batch 1800003600
 approve 1 0 + 1000
 approve 1 1 + 1000
 offer 1 9001 - 1000
-offer 1 3000 + 1000
-early 1 9001 2 - 1000
+cancel 1 0 + 1000
+approve 1 0 + 1000
+approve 1 1 + 1000
+early 1 9001 0 - 1000
 pay 1 - 1000
-approve 1 1 - 1000
-pay 1 - 1000
-repeat 1 1 300 1 2 - 1000
-line 22+102 1 1 4000 6 0
-batch 1800003600
-approve 2 0 + 1000
-approve 2 1 + 1000
-promise 2 4000 + 1000
-hand_on 2 11 12 2000 + 1000
-hand_on 2 12 11 666 + 1000
-earn 100 + 1000
-lock 2 - 1000
-wait 600 + 1000
-pay_part 2 11 - 1000
-resume 3 - 1000
-resume 1 - 1000
-pay 2 - 1000
-move 1 9 + 1000
-wait 1 + 1000
-moved 1 - 1000
-ask 1 4 2 + 1000
-ask 1 4 2 - 1000
-wait 60 + 1000
-replace 1 4 - 1000
-ask 3 5 3 - 1000
-ask 3 5 1 - 1000
-ask 3 5 4 - 1000
-wait 1 + 1000
-replace 3 5 - 1000
-line 2 2 1 300 6 1800000722
-batch 1800000722
-approve 3 2 + 700
-pass_on 3 150 - 700
-pay_part 3 11 - 700
-pay 3 - 700
-line 24+104 1 1 300 6 1800001262
-batch 1800004262
-approve 4 0 + 400
-approve 4 1 + 400
-promise 4 100 + 400
-cancel 4 1 + 400
-hand_on 4 11 12 150 - 400
-hand_on 4 11 11 50 - 400
-earn 300 + 400
-lock 4 - 400
-pay_part 4 12 - 400
-resume 2 - 400
-resume 2 - 400
-pay 4 - 400
-line 25 1 2 100 7 0
-batch 1800004262
-approve 5 0 + 300
-approve 5 1 + 300
-promise 5 100 + 300
-promise 5 50 - 300
-hand_on 5 11 12 33 + 300
-hand_on 5 11 12 16 + 300
-lock 5 - 300
-wait 600 + 300
-pay_part 5 12 + 300
-pay_part 5 11 + 300
-resume 0 - 300
-resume 0 - 300
-pay 5 + 300
-line 2 1 2 700 7 0
-line 1 1 3 1500 6 1800001322
-batch 1800001322
-approve 6 2 + 300
-approve 6 1 + 300
-pay 6 - 300
+line 9 1 2 1000 7 0
+batch 1800000060
+approve 2 0 + 0
+pay 2 - 0
+line 4 1 3 700 6 0
+batch 1800000060
+approve 3 3 - 0
+approve 3 0 + 0
+approve 3 0 - 0
+cancel 3 2 + 0
+wait 60 + 0
+pay 3 - 0
+line 24 1 1 4000 6 0
+batch 1800003660
+approve 4 0 + 0
+approve 4 1 + 0
+promise 4 4000 + 0
+hand_on 4 11 12 666 + 0
+hand_on 4 12 11 1333 - 0
+earn 4000 + 0
+lock 4 + 0
+pay_part 4 12 + 0
+pay_part 4 11 + 0
+resume 1 - 0
+resume 0 - 0
+pay 4 + 0
+line 25+105 1 2 100 7 0
+batch 1800003660
+approve 5 0 + 0
+approve 5 1 + 0
+pass_on 5 50 + 0
+cancel 5 0 + 0
+approve 5 0 + 0
+approve 5 1 + 0
+hand_on 5 11 12 33 + 0
+hand_on 5 11 11 50 - 0
+lock 5 - 0
+pay_part 5 11 + 0
+pay_part 5 11 - 0
+resume 0 - 0
+resume 1 - 0
+pay 5 + 0
+vouch 3 0 + 0
+link 3 7 + 0
+stay 3 3 - 0
+wait 1 + 0
+moved 3 - 0
+resume 2 - 0
+pay_part 0 11 - 0
+approve 4 2 - 0
+pass_on 4 1333 - 0
+hand_on 4 11 11 4000 - 0
+pay_part 4 11 - 0
+pay 4 - 0
+resume 1 - 0
+resume 1 - 0
+approve 0 2 + 0
+approve 0 2 - 0
+approve 0 2 - 0
+pay 0 - 0
+approve 2 2 - 0
+pay 2 - 0
+vouch 1 2 + 0
+link 1 10 + 0
+stay 1 1 + 0
+wait 60 + 0
+moved 1 - 0
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -2509,17 +2469,20 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 51
-owner 12 49
-aside 100
+owner 11 3351
+owner 12 699
+aside 0
 company 1000000
 vouch 1 2 + 1000
 link 1 6 + 1000
 vouch 2 2 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 pause 1 + 1000
 line 2 1 1 100 6 0
 batch 1800003600
@@ -2557,51 +2520,48 @@ ask 3 5 3 + 1000
 ask 3 5 0 + 1000
 wait 60 + 1000
 replace 3 5 + 1000
-ask 1 4 3 - 1000
-ask 1 4 2 - 1000
-ask 1 4 0 - 1000
-wait 1 + 1000
-replace 1 4 - 1000
-line 63 1 2 700 7 0
-batch 1800003721
+vouch 2 0 - 1000
+link 2 9 - 1000
+wait 60 + 1000
+moved 2 - 1000
+ask 0 1 2 - 1000
+ask 0 1 2 - 1000
+wait 60 + 1000
+replace 0 1 - 1000
+move 1 9 - 1000
+stay 1 0 - 1000
+wait 60 + 1000
+moved 1 - 1000
+line 1 1 2 700 7 0
+batch 1800003900
 approve 3 0 - 1000
-approve 3 2 - 1000
-offer 3 350 - 1000
-offer 3 233 - 1000
-early 3 350 2 - 1000
 pay 3 - 1000
-line 7 1 2 100 7 0
-batch 1800003721
-approve 4 2 - 1000
+line 64 1 1 700 6 0
+batch 1800003900
 approve 4 0 - 1000
-pass_on 4 0 - 1000
+approve 4 2 - 1000
+offer 4 700 - 1000
+cancel 4 0 - 1000
+line 64 1 1 300 6 0
+batch 1800003900
+approve 5 2 - 1000
+early 5 700 0 - 1000
+offer 5 700 - 1000
+early 5 700 2 - 1000
+offer 4 233 - 1000
+early 4 700 0 - 1000
 pay 4 - 1000
-repeat 1 1 700 1 0 - 1000
-ask 1 4 0 - 1000
-ask 1 4 0 - 1000
-wait 60 + 1000
-replace 1 4 - 1000
-line 6 1 1 1500 6 0
-batch 1800003781
-approve 5 4 - 1000
-approve 5 0 - 1000
-cancel 5 0 - 1000
-approve 5 0 - 1000
-ask 2 -1 0 - 1000
-ask 2 -1 3 - 1000
-ask 2 -1 4 - 1000
-wait 60 + 1000
-replace 2 -1 - 1000
-pay 5 - 1000
-ask 3 5 0 - 1000
-ask 3 5 5 - 1000
-wait 60 + 1000
-replace 3 5 - 1000
-repeat 1 1 700 2 2 - 1000
-vouch 3 2 - 1000
-link 3 2 - 1000
-wait 1 + 1000
-moved 3 - 1000
+line 66 1 1 9000 6 0
+batch 1800003900
+approve 6 0 - 1000
+approve 6 2 - 1000
+offer 6 0 - 1000
+pass_on 6 300 - 1000
+cancel 6 0 - 1000
+approve 6 0 - 1000
+approve 6 2 - 1000
+early 6 0 0 - 1000
+pay 6 - 1000
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -2620,93 +2580,105 @@ vouch 1 2 + 1000
 link 1 6 + 1000
 vouch 2 2 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 2 2 1 1000 6 0
 line 7 1 3 100 6 0
 batch 1800003600
 approve 0 0 + 1000
 approve 0 0 - 1000
 pay 0 - 1000
-line 21 1 2 4000 7 0
+line 61 1 1 9000 6 0
 batch 1800003600
 approve 1 0 + 1000
 approve 1 1 + 1000
-pass_on 1 4000 - 1000
-pass_on 1 4000 - 1000
-hand_on 1 11 12 666 - 1000
-hand_on 1 12 12 666 - 1000
-earn 100 + 1000
-lock 1 - 1000
-pay_part 1 11 - 1000
-resume 0 - 1000
-resume 2 - 1000
-line 7 1 1 1000 6 0
-line 4 1 2 1500 7 0
-batch 1800000060
-approve 2 2 + 1000
-approve 2 1 + 1000
-cancel 2 0 + 1000
-ask 2 1 1 - 1000
-ask 2 1 0 - 1000
-wait 1 + 1000
-replace 2 1 - 1000
-pay 2 - 1000
-resume 0 - 1000
+offer 1 9000 + 1000
+cancel 1 3 - 1000
+line 61 1 1 300 6 0
+batch 1800003600
+approve 2 2 + 700
+early 2 9000 0 - 700
+early 1 9000 2 - 700
+pay 1 - 700
+approve 1 0 - 700
+approve 1 2 - 700
+pay 1 - 700
+line 63 1 2 1500 7 0
+batch 1800003600
+approve 3 0 + 700
+approve 3 1 + 700
+offer 3 750 + 700
+cancel 3 0 + 700
+approve 3 0 + 700
+approve 3 1 + 700
+offer 3 500 + 700
+early 3 750 1 - 700
+pay 3 + 700
+pause 0 + 700
+pay_part 1 11 - 700
+line 9 1 2 700 7 0
+batch 1800003600
+approve 4 0 - 700
+wait 60 + 700
+pay 4 - 700
+resume 1 + 700
+resume 1 - 700
+line 65 1 2 700 7 0
+batch 1800003660
+approve 5 0 - 700
+approve 5 1 - 700
+offer 5 701 - 700
+offer 5 233 - 700
+early 5 701 0 - 700
+pay 5 - 700
+ask 3 4 1 - 700
+ask 3 4 0 - 700
+ask 3 4 0 - 700
+wait 60 + 700
+replace 3 4 - 700
+vouch 1 0 - 700
+link 1 7 - 700
+stay 1 0 - 700
+wait 60 + 700
+moved 1 - 700
+line 26 1 2 300 7 0
+batch 1800003780
+approve 6 0 - 700
+approve 6 1 - 700
+promise 6 300 - 700
+promise 6 300 - 700
+cancel 6 0 - 700
+approve 6 0 - 700
+approve 6 1 - 700
+hand_on 6 11 12 50 - 700
+hand_on 6 11 11 150 - 700
+lock 6 - 700
+pause 0 + 700
 wait 604800 + 1000
-pay_part 1 12 - 1000
-line 9 2 1 1000 6 0
-batch 1800604861
-approve 3 4 - 1000
-pay 3 - 1000
-resume 0 - 1000
-resume 0 - 1000
-wait 3600 + 1000
-vouch 1 0 + 1000
-link 1 7 + 1000
-stay 1 0 + 1000
-wait 60 + 1000
-moved 1 - 1000
-line 24 1 2 300 7 0
-batch 1800612061
-approve 4 0 + 700
-approve 4 1 + 700
-promise 4 300 + 700
-promise 4 300 - 700
-hand_on 4 11 12 150 + 700
-hand_on 4 11 11 50 - 700
-lock 4 - 700
-wait 604800 + 1000
-pay_part 4 11 + 1000
+pay_part 6 12 - 1000
+pay_part 6 11 - 1000
+resume 0 + 1000
+resume 2 + 1000
+pay 6 - 1000
+line 27 1 2 4000 7 0
+batch 1800608580
+approve 7 0 + 1000
+approve 7 1 + 1000
+pass_on 7 4000 - 1000
+hand_on 7 11 12 2000 - 1000
+hand_on 7 11 11 666 - 1000
+earn 4000 + 1000
+lock 7 - 1000
+pause 0 + 1000
+pay_part 7 12 - 1000
+pay_part 7 11 - 1000
+resume 1 + 1000
 resume 1 - 1000
-resume 0 - 1000
-pay 4 + 1000
-approve 4 1 - 1000
-approve 4 2 - 1000
-pass_on 4 300 - 1000
-pass_on 4 300 - 1000
-hand_on 4 12 11 150 - 1000
-pass_on 4 0 - 1000
-pass_on 4 100 - 1000
-pay 4 - 1000
-line 25 1 1 100 6 0
-batch 1801216861
-approve 5 0 + 900
-approve 5 1 + 900
-promise 5 33 + 900
-hand_on 5 11 12 16 + 900
-hand_on 5 11 12 16 - 900
-lock 5 - 900
-pay_part 5 11 + 900
-pay_part 5 11 - 900
-resume 2 - 900
-resume 0 - 900
-pay 5 + 900
-ask 3 4 0 - 900
-ask 3 4 1 - 900
-wait 1 + 900
-replace 3 4 - 900
+pay 7 - 1000
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -2717,17 +2689,20 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 167
-owner 12 166
+owner 11 0
+owner 12 0
 aside 0
 company 1000000
 vouch 1 1 + 1000
 link 1 6 + 1000
 vouch 2 2 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 ask 0 1 5 - 1000
 ask 0 1 0 - 1000
 wait 60 + 1000
@@ -2746,73 +2721,67 @@ approve 1 0 + 1000
 approve 1 1 + 1000
 promise 1 4000 + 1000
 promise 1 4000 - 1000
-hand_on 1 11 12 1333 + 1000
 hand_on 1 11 12 2000 + 1000
+hand_on 1 12 11 2000 + 1000
 earn 100 + 1000
 lock 1 - 1000
-pause 2 + 1000
 pay_part 1 11 - 1000
-resume 1 + 1000
+pay_part 1 11 - 1000
+resume 1 - 1000
 resume 3 - 1000
 pay 1 - 1000
-line 22 1 1 300 6 0
+line 62 1 1 700 6 0
 batch 1800003660
-approve 2 0 - 1000
-approve 2 1 - 1000
-promise 2 100 - 1000
-promise 2 150 - 1000
-hand_on 2 11 12 50 - 1000
-hand_on 2 11 12 100 - 1000
-lock 2 - 1000
-pause 4 - 1000
-wait 600 + 1000
-pay_part 2 12 - 1000
-pay_part 2 11 - 1000
-resume 0 + 1000
-resume 0 - 1000
-line 63 1 1 1500 6 0
-batch 1800004260
-approve 3 0 + 1000
-approve 3 1 + 1000
-offer 3 1501 - 1000
-pass_on 3 500 + 1000
-cancel 3 3 - 1000
-line 63 1 1 300 6 0
-batch 1800004260
-approve 4 1 + 700
-early 4 1501 2 - 700
-offer 4 1501 - 700
-early 4 90 0 - 700
-early 3 1501 2 - 700
-pay 3 + 700
-move 1 7 + 700
-wait 1 + 700
-moved 1 - 700
-line 4 1 2 1500 7 0
-batch 1800004261
-approve 5 1 + 700
-pass_on 5 1500 - 700
-cancel 5 0 + 700
-approve 5 3 - 700
-pay 5 - 700
-resume 2 - 700
-wait 604800 + 1000
-pay_part 5 12 - 1000
-line 8 2 3 100 6 0
-batch 1800609061
-approve 6 5 - 1000
-approve 6 0 + 900
-pay 6 - 900
-resume 2 - 900
-resume 1 - 900
-repeat 1 1 100 2 1 - 900
-line 5 1 1 100 6 0
-batch 1800605521
-approve 7 1 + 800
-pass_on 7 0 - 800
-pay_part 7 11 - 800
-wait 60 + 800
-pay 7 - 800
+approve 2 0 + 300
+approve 2 1 + 300
+offer 2 350 + 300
+cancel 2 2 + 300
+line 62 1 1 700 6 0
+batch 1800003660
+approve 3 1 + 300
+early 3 350 2 - 300
+early 2 350 0 - 300
+pay 2 - 300
+move 1 9 + 300
+wait 1 + 300
+moved 1 - 300
+line 64 1 1 9000 6 0
+batch 1800003661
+approve 4 0 + 300
+approve 4 1 + 300
+offer 4 0 - 300
+cancel 4 2 + 300
+line 64 1 1 300 6 0
+batch 1800003661
+approve 5 1 + 0
+early 5 0 0 - 0
+early 4 0 1 - 0
+pay 4 - 0
+ask 3 -1 0 - 0
+ask 3 -1 4 - 0
+wait 60 + 0
+replace 3 -1 - 0
+move 1 7 - 0
+wait 1 + 0
+moved 1 + 0
+repeat 1 1 300 1 1 - 0
+vouch 3 1 + 0
+link 3 6 + 0
+wait 1 + 0
+moved 3 - 0
+line 26+106 1 2 300 7 0
+batch 1800003723
+approve 6 0 + 0
+approve 6 1 + 0
+pass_on 6 150 + 0
+cancel 6 3 - 0
+hand_on 6 11 12 50 + 0
+hand_on 6 11 12 50 + 0
+lock 6 - 0
+pay_part 6 12 + 0
+pay_part 6 11 + 0
+resume 2 - 0
+resume 5 - 0
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -2823,17 +2792,20 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 500
-owner 12 0
+owner 11 50
+owner 12 100
 aside 4000
 company 3000
 vouch 1 2 + 1000
 link 1 6 + 1000
 vouch 2 0 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 1 1 1 1000 6 0
 batch 1800003600
 approve 0 1 + 0
@@ -2842,84 +2814,81 @@ approve 0 0 - 0
 pass_on 0 1000 + 0
 wait 60 + 0
 pay 0 + 0
-allow 0 0 + 0
-allow 5000 3 - 0
-line 61 1 2 9000 7 0
-batch 1800003660
-approve 1 0 + 0
-approve 1 1 + 0
-offer 1 0 - 0
-pass_on 1 300 - 0
-cancel 1 1 + 0
-line 61 1 2 100 7 0
-batch 1800003660
-approve 2 0 + 0
-early 2 0 3 - 0
-offer 1 3000 - 0
-early 1 0 1 - 0
-pay 1 - 0
-ask 3 -1 4 - 0
-ask 3 -1 2 - 0
-wait 1 + 0
-replace 3 -1 - 0
-approve 0 1 - 0
-pay 0 - 0
-repeat 1 1 100 1 1 - 0
-allow 500 1 + 0
-allow 5000 0 + 0
-line 4+5 1 2 100 7 1800000661
-batch 1800003661
-approve 3 1 + 0
-pay 3 - 0
-allow 500 3 - 0
-allow 500 1 + 0
-ask 2 4 2 + 0
-ask 2 4 0 + 0
-wait 1 + 0
-replace 2 4 - 0
-repeat 1 1 300 1 2 - 0
-approve 3 0 + 0
-pay 3 - 0
-allow 0 4 - 0
-allow 500 0 + 0
-approve 1 2 + 0
-pay 1 - 0
-line 64 1 2 1500 7 0
-batch 1800003662
-approve 4 0 + 0
-approve 4 1 + 0
-offer 4 1500 + 0
-pass_on 4 50 - 0
-cancel 4 3 - 0
-line 64 1 2 1500 7 0
-batch 1800003662
-approve 5 0 - 0
-early 5 1500 0 + 0
-early 4 1500 4 - 0
-pay 4 - 0
-ask 1 -1 0 + 0
-ask 1 -1 0 - 0
+allow 1 0 0 + 0
+allow 1 5000 2 + 0
+ask 1 1 0 - 0
+ask 1 1 1 - 0
 wait 60 + 0
-replace 1 -1 - 0
-ask 3 1 1 - 0
-ask 3 1 2 - 0
+replace 1 1 - 0
+approve 0 2 - 0
+approve 0 2 - 0
+pass_on 0 333 - 0
+hand_on 0 12 11 1000 - 0
+pass_on 0 1000 - 0
+hand_on 0 11 12 1000 - 0
+pay 0 - 0
+move 2 7 - 0
+stay 2 3 - 0
+wait 60 + 0
+moved 2 - 0
+allow 1 500 2 + 0
+allow 1 5000 2 + 0
+repeat 1 1 100 1 0 - 0
+line 1 1 3 1000 6 0
+batch 1800003780
+approve 1 1 + 0
+pass_on 1 333 - 0
+pay 1 - 0
+vouch 3 0 + 0
+link 3 7 + 0
+stay 3 1 - 0
 wait 1 + 0
-replace 3 1 - 0
-line 26 1 1 4000 6 0
-batch 1800003723
-approve 6 0 + 0
-approve 6 1 + 0
-pass_on 6 4000 - 0
-pass_on 6 4000 - 0
-hand_on 6 11 12 1333 - 0
-hand_on 6 12 11 2000 - 0
+moved 3 - 0
+line 22+102 1 2 4000 7 1800000241
+batch 1800003781
+approve 2 0 + 0
+approve 2 1 + 0
+pass_on 2 4000 - 0
+promise 2 4000 + 0
+cancel 2 2 + 0
+hand_on 2 11 12 666 - 0
+hand_on 2 12 12 2000 - 0
 earn 4000 + 0
-lock 6 - 0
-pay_part 6 12 - 0
-pay_part 6 11 - 0
-resume 2 - 0
-resume 4 - 0
-pay 6 + 0
+lock 2 - 0
+pause 0 + 0
+wait 600 + 0
+pay_part 2 11 - 0
+resume 3 - 0
+resume 2 + 0
+pay 2 - 0
+line 6 1 2 100 7 0
+batch 1800004381
+approve 3 3 - 0
+pay 3 - 0
+move 3 8 - 0
+wait 1 + 0
+moved 3 - 0
+approve 3 0 - 0
+pay 3 - 0
+line 7 1 1 300 6 0
+batch 1800004382
+approve 4 2 - 0
+pass_on 4 301 - 0
+pay 4 - 0
+line 65 1 2 1500 7 0
+batch 1800004382
+approve 5 0 - 0
+approve 5 1 - 0
+offer 5 1500 - 0
+cancel 5 1 - 0
+line 65 1 2 100 7 0
+batch 1800004382
+approve 6 2 - 0
+early 6 1500 1 - 0
+offer 6 1500 - 0
+early 6 1500 2 - 0
+early 5 1500 0 - 0
+pay 5 - 0
 paid 1 1000 1 1 1
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -2938,9 +2907,12 @@ vouch 1 1 + 1000
 link 1 6 + 1000
 vouch 2 2 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 wait 1 + 1000
 line 3 1 1 1500 6 0
 line 1 1 1 1500 6 0
@@ -2948,295 +2920,82 @@ batch 1800003601
 approve 0 0 + 1000
 approve 0 1 + 1000
 pay 0 + 1000
-line 21+101 1 1 300 6 0
+line 61 1 1 1500 6 0
 batch 1800003601
-approve 1 0 + 700
-approve 1 1 + 700
-promise 1 100 + 700
-pass_on 1 300 - 700
-hand_on 1 11 12 50 + 700
-hand_on 1 12 11 150 - 700
-lock 1 - 700
-pay_part 1 11 + 700
-resume 2 - 700
-resume 1 - 700
-line 5 1 2 100 7 0
+approve 1 0 + 1000
+approve 1 1 + 1000
+offer 1 1501 - 1000
+offer 1 500 + 1000
+early 1 1501 0 - 1000
+pay 1 + 1000
+allow 1 0 1 + 1000
+allow 1 5000 0 + 1000
+line 22 1 1 300 6 0
+batch 1800003601
+approve 2 0 + 700
+approve 2 1 + 700
+promise 2 100 - 700
+cancel 2 0 + 700
+approve 2 0 + 400
+approve 2 1 + 400
+hand_on 2 11 12 150 - 400
+hand_on 2 12 11 100 - 400
+earn 300 + 400
+lock 2 - 400
+pause 1 + 400
+pay_part 2 11 - 400
+resume 1 + 400
+resume 0 + 400
+line 63 1 2 9000 7 1800000061
+batch 1800003601
+approve 3 0 + 400
+approve 3 1 + 400
+offer 3 9001 - 400
+pass_on 3 3000 + 400
+cancel 3 1 + 400
+line 63 1 2 100 7 1800000601
+batch 1800003601
+approve 4 2 + 300
+early 4 9001 1 - 300
+offer 4 9001 - 300
+early 4 90 1 - 300
+early 3 9001 2 - 300
+pay 3 - 300
+line 2 1 1 700 6 0
 batch 1800000061
-approve 2 1 + 600
-pay 2 + 600
-line 63 1 2 700 7 0
-batch 1800003601
-approve 3 0 + 600
-approve 3 1 + 600
-offer 3 350 + 600
-offer 3 233 + 600
-early 3 350 4 - 600
-pay 3 + 600
-repeat 3 2 300 1 0 + 600
-line 3 2 1 300 6 0
-batch 1800003601
-approve 4 0 + 300
-approve 4 5 - 300
-approve 4 1 + 300
-pay 4 - 300
-pause 0 + 300
-pay_part 1 11 - 300
-line 1 1 1 700 6 0
-line 5 1 1 300 6 0
-batch 1800000061
-approve 5 2 - 300
-approve 5 0 - 300
-cancel 5 0 - 300
-approve 5 2 - 300
-ask -1 4 5 - 300
-ask -1 4 1 + 300
-ask -1 4 2 + 300
-wait 1 + 300
-replace -1 4 - 300
+approve 5 1 + 300
 pay 5 - 300
-resume 1 + 300
-resume 2 + 300
-repeat 3 1 700 1 1 - 300
-vouch 3 1 + 300
-link 3 6 + 300
-wait 60 + 300
-moved 3 - 300
-vouch 1 4 - 300
-link 1 4 - 300
-wait 1 + 300
-moved 1 - 300
-vouch 1 2 + 300
-link 1 10 + 300
-wait 60 + 300
-moved 1 + 300
-line 26 1 1 4000 10 0
-batch 1800003723
-approve 6 0 + 300
+line 7 1 2 100 7 0
+line 3+4 1 1 1500 6 0
+batch 1800003601
+approve 6 5 - 300
 approve 6 1 + 300
-promise 6 4000 + 300
-promise 6 4000 - 300
-hand_on 6 11 12 1333 + 300
-hand_on 6 12 11 1333 + 300
-earn 4000 + 300
-lock 6 - 300
-pause 0 + 300
-wait 600 + 300
-pay_part 6 11 + 300
-resume 2 + 300
-resume 2 - 300
 pay 6 - 300
+line 7 1 1 1000 6 0
+batch 1800003601
+approve 7 2 + 300
+approve 7 1 + 300
+cancel 7 1 + 300
+cancel 7 0 - 300
+approve 7 2 + 300
+pay 7 - 300
+line 68 1 1 1500 6 0
+batch 1800003601
+approve 8 0 + 300
+approve 8 1 + 300
+offer 8 0 - 300
+early 8 0 2 - 300
+pay 8 + 300
+line 9 2 1 700 6 0
+line 9 1 1 100 6 0
+batch 1800000061
+approve 9 0 + 300
+pass_on 9 700 - 300
+pay 9 - 300
 paid 1 1500 1 1 1
 paid 2 0 0 0 0
 paid 3 1500 1 1 1
 paid 4 0 0 0 0
-paid 5 100 1 1 1
-paid 6 0 0 0 0
-paid 7 0 0 0 0
-paid 8 0 0 0 0
-paid 9 0 0 0 0
-paid 10 0 0 0 0
-owner 11 4050
-owner 12 0
-aside 50
-company 3000
-vouch 1 0 + 1000
-link 1 6 + 1000
-vouch 2 0 + 1000
-link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
-line 60 1 1 700 6 0
-batch 1800003600
-approve 0 0 + 300
-approve 0 1 + 300
-offer 0 350 + 300
-pass_on 0 233 + 300
-offer 0 233 - 300
-early 0 350 0 - 300
-pay 0 + 300
-approve 0 0 - 300
-pay 0 - 300
-line 1 1 1 700 6 0
-batch 1800000060
-approve 1 0 + 300
-pass_on 1 701 - 300
-pay 1 - 300
-move 1 9 + 300
-stay 1 1 + 300
-wait 1 + 300
-moved 1 - 300
-line 7 1 3 1000 6 0
-batch 1800003601
-approve 2 2 + 300
-pay 2 - 300
-line 4 1 2 100 7 0
-batch 1800003601
-approve 3 0 + 200
-pass_on 3 101 - 200
-hand_on 3 11 12 50 - 200
-pass_on 3 101 - 200
-pay 3 - 200
-move 2 8 + 200
-wait 60 + 200
-moved 2 + 200
-repeat 1 1 300 2 2 - 200
-line 64 1 1 1500 6 0
-batch 1800003661
-approve 4 0 + 200
-approve 4 1 + 200
-offer 4 0 - 200
-cancel 4 0 + 200
-line 64 1 1 1500 6 0
-batch 1800003661
-approve 5 1 + 200
-early 5 0 4 - 200
-early 4 0 0 - 200
-pay 4 - 200
-line 1 1 1 300 6 0
-batch 1800000121
-approve 6 1 + 200
-approve 6 2 + 200
-approve 6 5 - 200
-cancel 6 0 + 200
-approve 6 1 + 200
-pay 6 - 200
-vouch 3 1 + 200
-link 3 9 + 200
-stay 3 4 - 200
-wait 60 + 200
-moved 3 - 200
-repeat 1 0 300 1 0 - 200
-line 27 1 2 4000 8 0
-batch 1800003721
-approve 7 0 + 200
-approve 7 1 + 200
-pass_on 7 4000 - 200
-promise 7 4000 + 200
-hand_on 7 11 12 666 + 200
-hand_on 7 12 11 666 + 200
-earn 100 + 200
-lock 7 - 200
-wait 600 + 200
-pay_part 7 12 - 200
-resume 0 - 200
-resume 0 - 200
-pay 7 - 200
-approve 6 2 - 200
-pay 6 - 200
-line 9 1 1 100 6 0
-line 2 1 1 700 6 0
-batch 1800004321
-approve 8 1 + 200
-approve 8 2 + 200
-pay 8 + 200
-paid 1 0 0 0 0
-paid 2 700 1 1 1
-paid 3 0 0 0 0
-paid 4 0 0 0 0
-paid 5 0 0 0 0
-paid 6 0 0 0 0
-paid 7 0 0 0 0
-paid 8 0 0 0 0
-paid 9 100 1 1 1
-paid 10 0 0 0 0
-owner 11 233
-owner 12 0
-aside 0
-company 1000000
-vouch 1 1 + 1000
-link 1 6 + 1000
-vouch 2 1 + 1000
-link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
-ask 0 4 2 + 1000
-ask 0 4 2 - 1000
-wait 60 + 1000
-replace 0 4 - 1000
-allow 0 2 + 1000
-allow 5000 0 + 1000
-line 20 1 2 4000 7 0
-batch 1800003660
-approve 0 0 + 1000
-approve 0 1 + 1000
-pass_on 0 4000 - 1000
-promise 0 4000 - 1000
-hand_on 0 11 12 1333 - 1000
-hand_on 0 11 12 666 - 1000
-earn 4000 + 1000
-lock 0 - 1000
-pay_part 0 12 - 1000
-resume 0 - 1000
-resume 1 - 1000
-pay 0 + 1000
-line 4 1 2 1500 7 0
-batch 1800000120
-approve 1 2 + 1000
-approve 1 2 - 1000
-approve 1 0 + 1000
-pass_on 1 0 - 1000
-pay_part 1 11 - 1000
-pay 1 + 1000
-ask 0 -1 2 + 1000
-ask 0 -1 0 + 1000
-veto 0 -1 0 - 1000
-wait 1 + 1000
-replace 0 -1 - 1000
-line 2 2 3 300 6 0
-batch 1800003661
-approve 2 2 + 700
-pay 2 - 700
-vouch 3 1 + 700
-link 3 7 + 700
-wait 1 + 700
-moved 3 - 700
-move 2 7 - 700
-wait 60 + 700
-moved 2 - 700
-line 23+103 1 1 300 6 0
-batch 1800003722
-approve 3 0 + 400
-approve 3 1 + 400
-pass_on 3 300 - 400
-promise 3 100 - 400
-hand_on 3 11 12 150 - 400
-hand_on 3 11 12 100 - 400
-lock 3 - 400
-pause 3 - 400
-wait 604800 + 1000
-pay_part 3 11 - 1000
-pay_part 3 11 - 1000
-resume 1 - 1000
-resume 0 - 1000
-line 64 1 2 700 7 0
-batch 1800608522
-approve 4 0 + 300
-approve 4 1 + 300
-offer 4 0 - 300
-pass_on 4 233 - 300
-early 4 0 1 - 300
-pay 4 + 300
-line 3 1 2 1500 7 1800604982
-batch 1800608522
-approve 5 0 + 300
-approve 5 1 + 300
-approve 5 2 - 300
-pay 5 - 300
-ask 2 1 1 - 300
-ask 2 1 2 - 300
-ask 2 1 4 - 300
-wait 60 + 300
-replace 2 1 - 300
-ask -1 -1 2 - 300
-ask -1 -1 0 - 300
-wait 60 + 300
-replace -1 -1 - 300
-paid 1 0 0 0 0
-paid 2 0 0 0 0
-paid 3 0 0 0 0
-paid 4 1500 1 1 1
 paid 5 0 0 0 0
 paid 6 0 0 0 0
 paid 7 0 0 0 0
@@ -3245,127 +3004,340 @@ paid 9 0 0 0 0
 paid 10 0 0 0 0
 owner 11 0
 owner 12 0
+aside 3000
+company 3000
+vouch 1 0 + 1000
+link 1 6 + 1000
+vouch 2 0 + 1000
+link 2 7 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+line 60 1 1 700 6 0
+batch 1800003600
+approve 0 0 + 300
+approve 0 1 + 300
+offer 0 350 + 300
+pass_on 0 233 + 300
+cancel 0 0 + 300
+approve 0 0 + 300
+approve 0 1 + 300
+offer 0 233 - 300
+early 0 350 1 - 300
+pay 0 + 300
+line 9+10 1 2 1000 7 0
+batch 1800000060
+approve 1 0 + 300
+cancel 1 1 + 300
+pass_on 1 333 - 300
+pay_part 1 11 - 300
+wait 60 + 300
+pay 1 - 300
+vouch 3 1 + 300
+link 3 7 + 300
+wait 60 + 300
+moved 3 - 300
+line 62 1 1 700 6 0
+batch 1800003720
+approve 2 0 + 300
+approve 2 1 + 300
+offer 2 700 + 300
+cancel 2 1 + 300
+line 62 1 1 300 6 0
+batch 1800003720
+approve 3 2 + 0
+early 3 700 1 - 0
+early 2 700 1 - 0
+pay 2 - 0
+line 64 1 1 1500 6 0
+batch 1800003720
+approve 4 0 + 0
+approve 4 1 + 0
+offer 4 1500 + 0
+cancel 4 2 + 0
+line 64 1 1 1500 6 0
+batch 1800003720
+approve 5 1 + 0
+early 5 1500 2 - 0
+early 4 1500 5 - 0
+pay 4 - 0
+line 26 1 1 300 6 1800000180
+batch 1800003720
+approve 6 0 + 0
+approve 6 1 + 0
+pass_on 6 100 + 0
+promise 6 150 + 0
+cancel 6 0 + 0
+approve 6 0 + 0
+approve 6 1 + 0
+hand_on 6 11 12 100 + 0
+hand_on 6 12 12 150 - 0
+lock 6 - 0
+pay_part 6 11 - 0
+pay_part 6 11 - 0
+resume 0 - 0
+resume 1 - 0
+pay 6 - 0
+line 67 1 2 9000 7 0
+batch 1800003720
+approve 7 0 + 0
+approve 7 1 + 0
+offer 7 9001 - 0
+cancel 7 1 + 0
+line 67 1 2 300 7 0
+batch 1800003720
+approve 8 0 + 0
+early 8 9001 0 - 0
+offer 8 90 - 0
+early 8 100 4 - 0
+early 7 9001 0 - 0
+pay 7 - 0
+paid 1 0 0 0 0
+paid 2 0 0 0 0
+paid 3 0 0 0 0
+paid 4 0 0 0 0
+paid 5 0 0 0 0
+paid 6 0 0 0 0
+paid 7 0 0 0 0
+paid 8 0 0 0 0
+paid 9 0 0 0 0
+paid 10 0 0 0 0
+owner 11 233
+owner 12 0
+aside 250
+company 1000000
+vouch 1 1 + 1000
+link 1 6 + 1000
+vouch 2 1 + 1000
+link 2 7 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+ask 0 4 2 + 1000
+ask 0 4 2 - 1000
+wait 60 + 1000
+replace 0 4 - 1000
+allow 1 0 1 + 1000
+allow 1 5000 1 + 1000
+ask 1 -1 1 + 1000
+ask 1 -1 1 - 1000
+ask 1 -1 1 - 1000
+wait 60 + 1000
+replace 1 -1 - 1000
+line 60 1 2 1500 7 0
+batch 1800003720
+approve 0 0 + 1000
+approve 0 1 + 1000
+offer 0 1501 - 1000
+pass_on 0 50 - 1000
+cancel 0 0 + 1000
+line 60 1 2 100 7 1800000180
+batch 1800003720
+approve 1 1 + 900
+early 1 1501 1 - 900
+early 0 1501 2 - 900
+pay 0 - 900
+vouch 3 2 + 900
+link 3 7 + 900
+stay 3 0 - 900
+wait 60 + 900
+moved 3 - 900
+pause 5 - 900
+pay_part 1 12 - 900
+line 1 1 3 700 7 1800000240
+batch 1800003780
+approve 2 1 + 200
+pass_on 2 700 - 200
+hand_on 2 11 11 700 - 200
+pay_part 2 12 - 200
+pay 2 - 200
+resume 1 - 200
+resume 1 - 200
+repeat 1 1 100 2 2 - 200
+repeat 1 1 300 1 1 - 200
+line 23+103 1 1 300 6 0
+batch 1800003780
+approve 3 0 + 200
+approve 3 1 + 200
+pass_on 3 300 - 200
+promise 3 100 - 200
+hand_on 3 11 12 100 - 200
+hand_on 3 12 11 100 - 200
+lock 3 - 200
+pause 0 + 200
+pay_part 3 11 - 200
+pay_part 3 11 - 200
+resume 1 + 200
+resume 0 + 200
+line 64 1 2 700 7 0
+batch 1800003780
+approve 4 0 + 200
+approve 4 1 + 200
+offer 4 0 - 200
+pass_on 4 233 + 200
+cancel 4 0 + 200
+approve 4 0 + 200
+approve 4 1 + 200
+early 4 0 0 - 200
+pay 4 + 200
+repeat 1 1 300 1 2 - 200
+approve 4 0 - 200
+approve 4 1 - 200
+approve 4 2 - 200
+pay 4 - 200
+ask 2 1 1 - 200
+ask 2 1 2 - 200
+ask 2 1 4 - 200
+wait 60 + 200
+replace 2 1 - 200
+ask -1 -1 2 - 200
+ask -1 -1 0 - 200
+wait 60 + 200
+replace -1 -1 - 200
+paid 1 0 0 0 0
+paid 2 0 0 0 0
+paid 3 0 0 0 0
+paid 4 0 0 0 0
+paid 5 0 0 0 0
+paid 6 0 0 0 0
+paid 7 0 0 0 0
+paid 8 0 0 0 0
+paid 9 0 0 0 0
+paid 10 0 0 0 0
+owner 11 233
+owner 12 0
 aside 0
 company 3000
 vouch 1 1 + 1000
 link 1 6 + 1000
 vouch 2 0 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 2 1 3 700 6 0
 batch 1800003600
 approve 0 0 + 300
 pay 0 - 300
-line 21+101 1 2 100 7 0
+line 61 1 1 700 6 0
 batch 1800003600
-approve 1 0 + 200
-approve 1 1 + 200
-promise 1 100 + 200
-promise 1 100 - 200
-hand_on 1 11 12 16 + 200
-hand_on 1 11 11 16 - 200
-lock 1 - 200
-pause 0 + 200
-pay_part 1 12 + 200
-resume 1 + 200
-resume 3 - 200
-pay 1 - 200
-resume 0 + 200
-pay_part 1 11 + 200
-line 3 1 2 1000 7 0
-line 5 1 1 700 6 0
+approve 1 0 + 300
+approve 1 1 + 300
+offer 1 701 - 300
+cancel 1 1 + 300
+line 61 1 1 300 6 1800000060
 batch 1800003600
-approve 2 1 + 200
-approve 2 2 + 200
-pay 2 + 200
-resume 1 - 200
-resume 2 - 200
-line 5 2 2 100 7 0
-batch 1800000060
-approve 3 2 + 100
-approve 3 2 - 100
-approve 3 5 - 100
-pass_on 3 0 - 100
-pay_part 3 12 - 100
-pay 3 - 100
-line 24 1 2 4000 7 0
+approve 2 0 + 0
+early 2 701 2 - 0
+offer 2 701 - 0
+early 2 701 2 - 0
+early 1 701 0 - 0
+pay 1 - 0
+line 63 1 1 1500 6 0
 batch 1800003600
-approve 4 0 + 100
-approve 4 1 + 100
-promise 4 4000 + 100
-promise 4 4000 - 100
-hand_on 4 11 12 666 + 100
-hand_on 4 11 11 1333 - 100
-earn 100 + 100
-lock 4 - 100
-pause 0 + 100
-wait 604800 + 1000
-pay_part 4 11 - 1000
-resume 3 - 1000
-resume 4 - 1000
-pay 4 - 1000
-ask 2 5 1 + 1000
-ask 2 5 1 - 1000
-wait 60 + 1000
-replace 2 5 - 1000
-line 3 1 2 300 7 0
-batch 1800608460
-approve 5 2 - 1000
-pass_on 5 300 - 1000
-hand_on 5 12 12 150 - 1000
-pass_on 5 300 - 1000
-vouch 3 4 - 1000
-link 3 8 - 1000
-wait 1 + 1000
-moved 3 - 1000
-pay 5 - 1000
-line 26 1 2 100 7 0
-batch 1800608461
-approve 6 0 - 1000
-approve 6 1 - 1000
-pass_on 6 50 - 1000
-promise 6 50 - 1000
-hand_on 6 11 12 33 - 1000
-hand_on 6 12 11 33 - 1000
-earn 100 + 1000
-lock 6 - 1000
-pay_part 6 12 - 1000
-pay_part 6 11 - 1000
-resume 1 + 1000
-resume 0 + 1000
-pay 6 - 1000
+approve 3 0 + 0
+approve 3 1 + 0
+offer 3 0 - 0
+cancel 3 5 - 0
+line 63 1 1 300 6 0
+batch 1800003600
+approve 4 1 + 0
+early 4 0 0 - 0
+offer 4 90 - 0
+early 4 90 2 - 0
+early 3 0 0 - 0
+pay 3 + 0
+line 7 1 1 1000 6 0
+batch 1800003600
+approve 5 1 + 0
+approve 5 2 + 0
+pay 5 + 0
+repeat 7 2 100 2 1 + 0
+ask 1 -1 0 + 0
+ask 1 -1 2 + 0
+wait 60 + 0
+replace 1 -1 + 0
+line 7 2 2 100 7 0
+batch 1800003660
+approve 6 0 + 0
+pay 6 - 0
+ask 0 1 0 - 0
+ask 0 1 5 - 0
+wait 1 + 0
+replace 0 1 - 0
+line 67 1 1 700 6 0
+batch 1800003661
+approve 7 0 + 0
+approve 7 2 + 0
+offer 7 0 - 0
+early 7 0 2 - 0
+pay 7 - 0
+repeat 7 2 100 1 2 + 0
+ask 1 -1 0 - 0
+ask 1 -1 2 - 0
+wait 60 + 0
+replace 1 -1 - 0
+line 7 2 1 100 6 0
+batch 1800003721
+approve 8 1 - 0
+approve 8 0 + 0
+pay 8 - 0
+approve 4 2 + 0
+pay 4 - 0
+line 69 1 1 700 6 0
+batch 1800003721
+approve 9 0 + 0
+approve 9 2 + 0
+offer 9 350 + 0
+pass_on 9 233 + 0
+cancel 9 2 + 0
+line 69 1 1 700 6 0
+batch 1800003721
+approve 10 0 + 0
+early 10 350 2 - 0
+early 9 350 2 - 0
+pay 9 - 0
 paid 1 0 0 0 0
 paid 2 0 0 0 0
-paid 3 1000 1 1 1
+paid 3 0 0 0 0
 paid 4 0 0 0 0
-paid 5 700 1 1 1
+paid 5 0 0 0 0
 paid 6 0 0 0 0
-paid 7 0 0 0 0
+paid 7 1000 1 1 1
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 84
-owner 12 16
-aside 0
+owner 11 0
+owner 12 0
+aside 233
 company 1000000
 vouch 1 0 + 1000
 link 1 6 + 1000
 vouch 2 0 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 20 1 1 100 6 0
 batch 1800003600
 approve 0 0 + 900
 approve 0 1 + 900
 pass_on 0 100 + 900
 promise 0 50 - 900
-hand_on 0 11 12 16 + 900
-hand_on 0 11 11 50 - 900
-earn 100 + 900
+hand_on 0 11 12 50 + 900
+hand_on 0 11 12 50 + 900
 lock 0 - 900
 wait 600 + 900
 pay_part 0 12 + 900
@@ -3397,174 +3369,166 @@ approve 2 2 + 900
 approve 2 3 + 900
 promise 2 4000 + 900
 pass_on 2 4000 - 900
+cancel 2 2 + 900
+approve 2 2 + 900
+approve 2 3 + 900
 hand_on 2 11 12 666 + 900
-hand_on 2 11 12 666 + 900
-earn 4000 + 900
+hand_on 2 12 12 666 - 900
+earn 100 + 900
 lock 2 - 900
-pause 3 + 900
-wait 600 + 900
 pay_part 2 11 + 900
+resume 2 - 900
 resume 0 - 900
-resume 5 - 900
-pay 2 - 900
-line 63 1 1 700 6 0
-batch 1800004980
-approve 3 2 - 900
-approve 3 3 - 900
-offer 3 700 - 900
-pass_on 3 233 - 900
-early 3 700 2 - 900
-pay 3 - 900
-line 24 1 2 700 7 0
-batch 1800004980
-approve 4 2 - 900
-approve 4 3 - 900
-pass_on 4 700 - 900
-hand_on 4 11 12 233 - 900
-hand_on 4 12 12 350 - 900
-lock 4 - 900
-pause 2 + 900
-wait 600 + 900
-pay_part 4 12 - 900
-resume 2 + 900
-resume 3 + 900
-line 3 1 1 700 6 0
-line 4 1 2 300 7 0
-batch 1800002040
-approve 5 2 + 900
+pay 2 + 900
+ask -1 5 4 - 900
+ask -1 5 2 + 900
 wait 60 + 900
-pay 5 - 900
-line 26+106 1 1 700 6 1800002100
-batch 1800005640
-approve 6 2 + 200
-approve 6 3 + 200
-pass_on 6 700 + 200
-promise 6 233 - 200
-hand_on 6 11 12 116 + 200
-hand_on 6 11 12 233 + 200
-lock 6 - 200
-pause 2 + 200
-wait 604800 + 1000
-pay_part 6 12 - 1000
-pay_part 6 12 - 1000
-resume 2 + 1000
-resume 3 + 1000
-pay 6 + 1000
+replace -1 5 - 900
+line 63 1 2 1500 7 0
+batch 1800004440
+approve 3 2 + 900
+approve 3 3 + 900
+offer 3 1501 - 900
+offer 3 500 + 900
+early 3 1501 4 - 900
+pay 3 + 900
+vouch 3 2 + 900
+link 3 2 - 900
+stay 3 2 - 900
+wait 1 + 900
+moved 3 - 900
+repeat 1 1 300 2 3 - 900
+ask -1 5 2 - 900
+ask -1 5 2 - 900
+ask -1 5 3 + 900
+wait 1 + 900
+replace -1 5 - 900
+line 4 1 2 700 7 0
+line 9 1 2 300 7 0
+batch 1800000902
+approve 4 3 + 900
+pay 4 - 900
+line 5 1 1 300 6 0
+line 9 1 3 300 7 0
+batch 1800004442
+approve 5 2 + 300
+approve 5 2 - 300
+pass_on 5 0 - 300
+vouch 2 0 - 300
+link 2 7 - 300
+stay 2 3 - 300
+wait 1 + 300
+moved 2 - 300
+pay 5 + 300
 paid 1 1500 1 1 1
 paid 2 0 0 0 0
 paid 3 0 0 0 0
 paid 4 0 0 0 0
-paid 5 0 0 0 0
+paid 5 300 1 1 1
 paid 6 0 0 0 0
 paid 7 0 0 0 0
 paid 8 0 0 0 0
-paid 9 0 0 0 0
+paid 9 300 1 1 1
 paid 10 0 0 0 0
-owner 11 3019
-owner 12 365
-aside 1416
+owner 11 3334
+owner 12 766
+aside 0
 company 3000
 vouch 1 0 + 1000
 link 1 6 + 1000
 vouch 2 0 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 repeat 1 0 700 1 2 - 1000
-line 20 1 1 4000 6 1800000600
+line 60 1 2 9000 7 0
 batch 1800003600
 approve 0 0 + 1000
 approve 0 1 + 1000
-pass_on 0 4000 - 1000
-hand_on 0 11 12 666 - 1000
-hand_on 0 12 12 2000 - 1000
-earn 100 + 1000
-lock 0 - 1000
-pause 0 + 1000
-wait 600 + 1000
-pay_part 0 11 - 1000
+offer 0 9000 + 1000
+cancel 0 4 - 1000
+line 60 1 2 300 7 0
+batch 1800003600
+approve 1 2 + 700
+early 1 9000 0 - 700
+offer 1 90 + 700
+early 1 9000 0 - 700
+offer 0 3000 + 700
+early 0 9000 2 - 700
+pay 0 - 700
+line 2 1 2 700 7 0
+line 6 1 2 1500 7 0
+batch 1800000060
+approve 2 1 + 700
+pass_on 2 700 - 700
+pay_part 2 11 - 700
+vouch 3 2 + 700
+link 3 8 + 700
+wait 60 + 700
+moved 3 - 700
+pay 2 - 700
+line 63 1 2 700 7 0
+batch 1800003660
+approve 3 0 + 0
+approve 3 1 + 0
+offer 3 701 - 0
+pass_on 3 23 - 0
+cancel 3 2 + 0
+line 63 1 2 100 7 1800000120
+batch 1800003660
+approve 4 0 + 0
+early 4 701 5 - 0
+early 3 701 0 - 0
+pay 3 - 0
+wait 86400 + 1000
+line 25+105 1 1 300 6 0
+batch 1800090060
+approve 5 0 + 700
+approve 5 1 + 700
+promise 5 300 + 700
+hand_on 5 11 12 50 + 700
+hand_on 5 12 11 100 - 700
+lock 5 - 700
+pause 0 + 700
+wait 604800 + 1000
+pay_part 5 12 + 1000
+pay_part 5 12 - 1000
 resume 0 + 1000
 resume 2 + 1000
-pay 0 - 1000
-ask 2 4 1 + 1000
-ask 2 4 0 + 1000
-wait 60 + 1000
-replace 2 4 + 1000
-allow 500 4 + 1000
-allow 500 4 + 1000
-approve 0 1 - 1000
-pass_on 0 4000 - 1000
-pay 0 - 1000
-line 61 1 2 1500 7 0
-batch 1800004260
-approve 1 0 + 1000
-approve 1 1 + 1000
-offer 1 1500 + 1000
-cancel 1 1 + 1000
-line 61 1 2 100 7 0
-batch 1800004260
-approve 2 1 + 900
-early 2 1500 1 - 900
-offer 2 1500 - 900
-early 2 90 4 - 900
-early 1 1500 4 - 900
-pay 1 - 900
-pause 1 + 900
-wait 604800 + 1000
-pay_part 1 11 - 1000
-line 2 1 2 1500 7 0
-line 8+9 1 1 100 6 0
-batch 1800609060
-approve 3 1 - 1000
-approve 3 1 - 1000
-pay 3 - 1000
-resume 0 + 1000
-resume 0 - 1000
-line 24+104 1 2 100 7 0
-batch 1800609060
-approve 4 0 - 1000
-approve 4 1 - 1000
-promise 4 100 - 1000
-pass_on 4 33 - 1000
-hand_on 4 11 12 50 - 1000
-hand_on 4 12 11 16 - 1000
-lock 4 - 1000
-pause 4 + 1000
-pay_part 4 12 - 1000
-resume 1 + 1000
-resume 3 - 1000
-approve 3 1 - 1000
-approve 3 1 - 1000
-approve 3 1 - 1000
-pass_on 3 1500 - 1000
-hand_on 3 11 11 750 - 1000
-pay 3 - 1000
-line 25 1 2 100 7 0
-batch 1800609060
-approve 5 0 - 1000
-approve 5 1 - 1000
-pass_on 5 100 - 1000
-hand_on 5 11 12 50 - 1000
-hand_on 5 12 12 33 - 1000
-lock 5 - 1000
-pay_part 5 12 - 1000
-resume 1 - 1000
-resume 0 + 1000
-repeat 1 0 300 1 1 - 1000
-line 26 1 2 4000 7 0
-batch 1800609060
-approve 6 0 + 1000
-approve 6 1 + 1000
-pass_on 6 4000 - 1000
-hand_on 6 11 12 666 - 1000
-hand_on 6 12 12 1333 - 1000
-earn 4000 + 1000
-lock 6 - 1000
-pay_part 6 12 - 1000
-resume 0 - 1000
-resume 4 - 1000
-pay 6 + 1000
+line 9+10 1 1 700 6 1800691320
+batch 1800694860
+approve 6 2 + 300
+approve 6 0 + 300
+vouch 3 0 + 300
+link 3 10 + 300
+wait 1 + 300
+moved 3 - 300
+pay 6 - 300
+line 67 1 1 700 6 0
+batch 1800694861
+approve 7 0 + 300
+approve 7 1 + 300
+offer 7 701 - 300
+pass_on 7 700 + 300
+early 7 701 1 - 300
+pay 7 + 300
+line 68 1 1 700 6 0
+batch 1800694861
+approve 8 0 + 300
+approve 8 1 + 300
+offer 8 700 + 300
+pass_on 8 233 + 300
+cancel 8 0 + 300
+line 68 1 1 300 6 0
+batch 1800694861
+approve 9 0 + 0
+early 9 700 3 - 0
+early 8 700 3 - 0
+pay 8 - 0
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -3575,17 +3539,20 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 0
-owner 12 0
-aside 0
+owner 11 700
+owner 12 50
+aside 483
 company 1000000
 vouch 1 1 + 1000
 link 1 6 + 1000
 vouch 2 1 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 ask 0 5 0 + 1000
 ask 0 5 1 + 1000
 ask 0 5 2 - 1000
@@ -3603,81 +3570,69 @@ line 1 1 2 100 7 1800086520
 batch 1800086520
 approve 0 1 + 900
 pay 0 - 900
-line 21 1 1 300 6 0
+line 61 1 2 700 7 1800086520
 batch 1800090060
-approve 1 1 + 600
-approve 1 2 + 600
-promise 1 150 + 600
-hand_on 1 11 12 100 + 600
-hand_on 1 11 12 150 - 600
-lock 1 - 600
-wait 600 + 600
-pay_part 1 11 + 600
-pay_part 1 11 - 600
-resume 2 - 600
-resume 1 - 600
-pay 1 + 600
-line 5+6 2 1 100 6 0
-line 7 1 2 1500 7 0
-batch 1800090660
-approve 2 2 + 600
-approve 2 2 - 600
-approve 2 2 - 600
-vouch 2 1 + 600
-link 2 1 - 600
-stay 2 2 - 600
-wait 60 + 600
-moved 2 - 600
-pay 2 - 600
-vouch 1 2 + 600
-link 1 10 + 600
-stay 1 0 - 600
-wait 60 + 600
-moved 1 + 600
-ask 0 -1 2 - 600
-ask 0 -1 2 - 600
-wait 60 + 600
-replace 0 -1 - 600
-approve 2 1 + 600
-approve 2 1 - 600
-move 1 7 + 600
-stay 1 2 + 600
-wait 1 + 600
-moved 1 - 600
-pay 2 - 600
-approve 0 1 - 600
-cancel 0 1 + 600
-approve 0 2 - 600
-wait 60 + 600
-pay 0 - 600
-line 2 1 3 300 6 0
-batch 1800087361
-approve 3 2 + 300
-ask -1 -1 2 - 300
-ask -1 -1 2 - 300
-ask -1 -1 2 - 300
-wait 60 + 300
-replace -1 -1 - 300
-pay 3 - 300
-ask 1 3 1 + 300
-ask 1 3 1 - 300
-veto 1 3 1 - 300
-wait 1 + 300
-replace 1 3 - 300
-line 24 1 1 100 10 0
-batch 1800090962
-approve 4 1 + 200
-approve 4 2 + 200
-promise 4 33 + 200
-pass_on 4 100 - 200
-hand_on 4 11 12 33 + 200
-hand_on 4 12 12 33 - 200
-lock 4 - 200
-pay_part 4 11 - 200
-pay_part 4 12 + 200
-resume 1 - 200
-resume 2 - 200
-pay 4 + 200
+approve 1 1 + 200
+approve 1 2 + 200
+offer 1 700 + 200
+cancel 1 1 + 200
+line 61 1 2 100 7 0
+batch 1800090060
+approve 2 1 + 100
+early 2 700 2 - 100
+offer 2 100 - 100
+early 2 100 0 - 100
+early 1 700 1 - 100
+pay 1 - 100
+line 23 1 2 300 7 0
+batch 1800090060
+approve 3 1 + 100
+approve 3 2 + 100
+pass_on 3 100 + 100
+hand_on 3 11 12 50 + 100
+hand_on 3 11 11 100 - 100
+lock 3 - 100
+pay_part 3 12 + 100
+pay_part 3 11 + 100
+resume 2 - 100
+resume 2 - 100
+pay 3 + 100
+line 24 1 2 4000 7 0
+batch 1800090060
+approve 4 1 + 100
+approve 4 2 + 100
+pass_on 4 4000 + 100
+hand_on 4 11 12 666 + 100
+hand_on 4 11 11 2000 - 100
+earn 4000 + 100
+lock 4 - 100
+pay_part 4 12 + 100
+pay_part 4 11 + 100
+resume 1 - 100
+resume 2 - 100
+pay 4 + 100
+approve 3 1 - 100
+approve 3 2 - 100
+approve 3 2 - 100
+vouch 3 1 + 100
+link 3 6 + 100
+wait 1 + 100
+moved 3 - 100
+pay 3 - 100
+line 25+105 1 1 100 6 1800086521
+batch 1800090061
+approve 5 1 + 0
+approve 5 2 + 0
+pass_on 5 100 + 0
+hand_on 5 11 12 50 + 0
+hand_on 5 12 11 50 + 0
+lock 5 - 0
+wait 600 + 0
+pay_part 5 11 + 0
+pay_part 5 11 - 0
+resume 1 - 0
+resume 1 - 0
+pay 5 + 0
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -3688,117 +3643,110 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 50
-owner 12 133
+owner 11 3484
+owner 12 716
 aside 0
 company 3000
 vouch 1 1 + 1000
 link 1 6 + 1000
 vouch 2 1 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 ask 3 1 1 - 1000
 ask 3 1 0 - 1000
 wait 1 + 1000
 replace 3 1 - 1000
-line 7 1 1 700 6 0
+repeat 1 0 700 2 1 - 1000
+line 60 1 2 9000 7 0
 batch 1800003601
-approve 0 1 + 300
-approve 0 0 + 300
-approve 0 1 - 300
-pay 0 + 300
-ask 1 5 0 + 300
-ask 1 5 2 + 300
-ask 1 5 1 - 300
-wait 60 + 300
-replace 1 5 + 300
-pause 2 + 300
-pay_part 0 11 - 300
-approve 0 1 - 300
-pay 0 - 300
-resume 2 + 300
-resume 2 - 300
-allow 500 4 - 300
-allow 5000 0 + 300
-ask 2 3 2 + 300
-ask 2 3 0 + 300
-wait 1 + 300
-replace 2 3 - 300
-line 8 1 1 1000 6 0
-line 2 1 1 1500 6 0
-batch 1800000122
-approve 1 2 - 300
-pay 1 - 300
-ask 2 4 0 + 300
-ask 2 4 0 - 300
-veto 2 4 2 - 300
-wait 1 + 300
-replace 2 4 - 300
-allow 5000 2 + 300
-allow 500 0 + 300
-vouch 3 0 - 300
-link 3 7 - 300
-wait 60 + 300
-moved 3 - 300
-vouch 1 0 - 300
-link 1 0 - 300
-wait 60 + 300
-moved 1 - 300
-line 22 1 1 4000 6 0
-batch 1800003783
-approve 2 0 - 300
-approve 2 2 - 300
-promise 2 4000 - 300
-hand_on 2 11 12 2000 - 300
-hand_on 2 12 11 2000 - 300
+approve 0 0 + 1000
+approve 0 1 + 1000
+offer 0 4500 + 1000
+cancel 0 0 + 1000
+line 60 1 2 100 7 0
+batch 1800003601
+approve 1 1 + 900
+early 1 4500 1 - 900
+offer 1 90 - 900
+early 1 100 2 - 900
+early 0 4500 1 - 900
+pay 0 - 900
+resume 2 - 900
+wait 604800 + 1000
+pay_part 1 11 - 1000
+line 4 1 1 300 6 1800604861
+line 1 1 1 1500 6 0
+batch 1800608401
+approve 2 2 + 1000
+approve 2 2 - 1000
+approve 2 4 - 1000
+pay 2 - 1000
+resume 0 - 1000
+resume 1 - 1000
+repeat 1 1 100 1 2 - 1000
+line 63 1 2 700 7 0
+batch 1800608401
+approve 3 0 + 300
+approve 3 1 + 300
+offer 3 0 - 300
+pass_on 3 23 - 300
+early 3 0 0 - 300
+pay 3 + 300
+line 24 1 1 4000 6 0
+batch 1800608401
+approve 4 0 + 300
+approve 4 1 + 300
+promise 4 4000 + 300
+promise 4 4000 - 300
+hand_on 4 11 12 1333 + 300
+hand_on 4 12 11 1333 + 300
 earn 4000 + 300
-lock 2 - 300
-pause 0 + 300
-pay_part 2 12 - 300
-pay_part 2 12 - 300
-resume 2 + 300
+lock 4 + 300
+wait 600 + 300
+pay_part 4 11 + 300
+pay_part 4 12 - 300
+resume 1 - 300
 resume 2 - 300
-pay 2 - 300
-line 23+103 1 2 700 7 0
-batch 1800003783
-approve 3 0 - 300
-approve 3 2 - 300
-pass_on 3 700 - 300
-promise 3 700 - 300
-hand_on 3 11 12 350 - 300
-hand_on 3 12 11 233 - 300
-lock 3 - 300
-pause 4 - 300
-pay_part 3 12 - 300
-resume 5 - 300
-resume 2 - 300
-pay 3 - 300
-ask 1 -1 0 - 300
-ask 1 -1 2 - 300
-ask 1 -1 2 - 300
-wait 1 + 300
-replace 1 -1 - 300
-line 4 2 2 100 7 0
-batch 1800003784
-approve 4 2 - 300
-move 1 7 - 300
-stay 1 0 - 300
+repeat 1 0 300 2 2 - 300
+line 65 1 2 700 7 0
+batch 1800609001
+approve 5 0 + 300
+approve 5 1 + 300
+offer 5 701 - 300
+early 5 701 2 - 300
+pay 5 + 300
 wait 60 + 300
+ask 0 1 0 - 300
+ask 0 1 0 - 300
+ask 0 1 0 - 300
+veto 0 1 5 - 300
+wait 60 + 300
+replace 0 1 - 300
+ask 3 4 1 - 300
+ask 3 4 2 - 300
+ask 3 4 2 - 300
+wait 60 + 300
+replace 3 4 - 300
+vouch 1 2 + 300
+link 1 8 + 300
+wait 1 + 300
 moved 1 - 300
-pay 4 - 300
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
 paid 4 0 0 0 0
 paid 5 0 0 0 0
 paid 6 0 0 0 0
-paid 7 700 1 1 1
+paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 0
+owner 11 4000
 owner 12 0
 aside 0
 company 1000000
@@ -3806,9 +3754,12 @@ vouch 1 1 + 1000
 link 1 6 + 1000
 vouch 2 2 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 vouch 3 2 + 1000
 link 3 9 + 1000
 wait 60 + 1000
@@ -3827,101 +3778,97 @@ approve 1 0 + 1000
 approve 1 1 + 1000
 pass_on 1 4000 + 1000
 promise 1 4000 - 1000
-hand_on 1 11 12 2000 + 1000
 hand_on 1 11 12 1333 + 1000
-earn 100 + 1000
+hand_on 1 12 11 2000 - 1000
+earn 4000 + 1000
 lock 1 - 1000
+wait 604800 + 1000
 pay_part 1 12 + 1000
-resume 5 - 1000
 resume 0 - 1000
-line 62 1 1 1500 6 0
-batch 1800003660
-approve 2 0 + 1000
-approve 2 1 + 1000
-offer 2 1500 + 1000
-cancel 2 1 + 1000
-line 62 1 1 1500 6 0
-batch 1800003660
+resume 1 - 1000
+pay 1 + 1000
+line 22 1 2 100 7 0
+batch 1800608460
+approve 2 0 + 900
+approve 2 1 + 900
+promise 2 50 + 900
+hand_on 2 11 12 50 + 900
+hand_on 2 12 12 33 - 900
+lock 2 - 900
+wait 604800 + 1000
+pay_part 2 12 + 1000
+resume 1 - 1000
+resume 2 - 1000
+pay 2 + 1000
+resume 4 - 1000
+pay_part 1 12 - 1000
+approve 1 0 - 1000
+pay 1 - 1000
+resume 4 - 1000
+resume 1 - 1000
+ask 3 -1 2 - 1000
+ask 3 -1 2 - 1000
+ask 3 -1 0 - 1000
+veto 3 -1 0 - 1000
+wait 1 + 1000
+replace 3 -1 - 1000
+line 63 1 2 1500 7 0
+batch 1801213261
+approve 3 0 + 1000
 approve 3 1 + 1000
-early 3 1500 1 - 1000
-offer 3 100 - 1000
-early 3 1500 0 - 1000
-early 2 1500 3 - 1000
-pay 2 - 1000
-repeat 1 0 700 2 1 - 1000
-line 4 1 1 1500 6 0
-line 3 1 2 1000 7 0
-batch 1800003660
-approve 4 2 + 1000
-approve 4 0 + 1000
-pay 4 + 1000
-ask 0 -1 0 + 1000
-ask 0 -1 1 + 1000
-wait 60 + 1000
-replace 0 -1 + 1000
-line 6 1 1 700 6 0
-batch 1800003720
-approve 5 2 + 300
-approve 5 1 + 300
-pass_on 5 700 + 300
-pay_part 5 11 + 300
-pay 5 + 300
-ask 1 3 1 + 300
-ask 1 3 1 - 300
-wait 60 + 300
-replace 1 3 - 300
-line 4 1 2 300 7 0
-batch 1800003780
-approve 6 2 + 0
-approve 6 0 - 0
-approve 6 1 + 0
-cancel 6 1 + 0
-pass_on 6 150 - 0
-pay_part 6 11 - 0
-pay 6 - 0
-line 5 1 1 1500 6 0
-batch 1800003780
-approve 7 1 + 0
-pass_on 7 1500 - 0
-pay_part 7 11 - 0
-pay 7 - 0
-line 28+108 1 1 4000 6 0
-batch 1800003780
-approve 8 1 + 0
-approve 8 2 + 0
-promise 8 4000 + 0
-promise 8 4000 - 0
-hand_on 8 11 12 666 + 0
-hand_on 8 11 11 666 - 0
-earn 100 + 0
-lock 8 - 0
-pause 1 + 0
-wait 600 + 0
-pay_part 8 11 + 0
-resume 1 + 0
-resume 1 - 0
-pay 8 - 0
+offer 3 1500 + 1000
+cancel 3 2 + 1000
+line 63 1 2 100 7 1801210261
+batch 1801213261
+approve 4 1 + 900
+early 4 1500 1 - 900
+offer 4 90 + 900
+early 4 100 1 - 900
+offer 3 500 - 900
+early 3 1500 2 - 900
+pay 3 - 900
+line 5 1 3 700 9 0
+line 1 1 1 1000 6 0
+batch 1801209721
+approve 5 2 + 900
+approve 5 2 - 900
+pass_on 5 350 - 900
+move 3 6 + 900
+stay 3 0 + 900
+wait 1 + 900
+moved 3 - 900
+pay 5 - 900
+line 2 1 2 100 7 0
+batch 1801209722
+approve 6 5 - 900
+move 2 6 + 900
+wait 1 + 900
+moved 2 - 900
+pay 6 - 900
 paid 1 0 0 0 0
 paid 2 0 0 0 0
-paid 3 1000 1 1 1
-paid 4 1500 1 1 1
+paid 3 0 0 0 0
+paid 4 0 0 0 0
 paid 5 0 0 0 0
-paid 6 700 1 1 1
+paid 6 0 0 0 0
 paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 4034
-owner 12 3333
-aside 1333
+owner 11 2667
+owner 12 1383
+aside 0
 company 3000
 vouch 1 0 + 1000
 link 1 6 + 1000
 vouch 2 2 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 wait 86400 + 1000
 ask 3 -1 2 - 1000
 ask 3 -1 1 - 1000
@@ -3968,43 +3915,40 @@ batch 1800093720
 approve 4 0 + 0
 approve 4 1 + 0
 promise 4 300 + 0
-hand_on 4 11 12 100 + 0
-hand_on 4 12 12 50 - 0
+hand_on 4 11 12 50 + 0
+hand_on 4 12 12 100 - 0
 lock 4 - 0
-pay_part 4 12 + 0
-resume 2 - 0
-resume 2 - 0
-pay 4 + 0
-move 2 8 + 0
-stay 2 1 + 0
-wait 1 + 0
-moved 2 - 0
-line 65 1 2 1500 7 0
-batch 1800093721
-approve 5 0 + 0
-approve 5 1 + 0
-offer 5 1500 + 0
-early 5 1500 0 + 0
-pay 5 - 0
-line 4 1 2 1000 7 0
-batch 1800093721
-approve 6 0 + 0
-approve 6 0 - 0
-approve 6 2 + 0
-pay 6 - 0
-approve 5 0 - 0
-approve 5 2 - 0
-approve 5 2 - 0
-pay 5 - 0
-line 2+3 1 2 1000 7 0
-batch 1800090181
-approve 7 0 + 0
-ask -1 1 2 - 0
-ask -1 1 2 - 0
-veto -1 1 1 - 0
-wait 60 + 0
-replace -1 1 - 0
-pay 7 - 0
+wait 604800 + 1000
+pay_part 4 12 + 1000
+pay_part 4 12 - 1000
+resume 2 - 1000
+resume 1 - 1000
+pay 4 + 1000
+line 65 1 1 1500 6 0
+batch 1800698520
+approve 5 0 + 1000
+approve 5 1 + 1000
+offer 5 750 + 1000
+early 5 750 2 + 1000
+pay 5 - 1000
+line 66 1 2 9000 7 1800694980
+batch 1800698520
+approve 6 0 + 1000
+approve 6 1 + 1000
+offer 6 9000 + 1000
+cancel 6 1 + 1000
+line 66 1 2 300 7 0
+batch 1800698520
+approve 7 1 + 700
+early 7 9000 2 - 700
+offer 6 3000 - 700
+early 6 9000 0 - 700
+pay 6 - 700
+ask 3 5 1 - 700
+ask 3 5 0 - 700
+veto 3 5 2 - 700
+wait 60 + 700
+replace 3 5 - 700
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -4015,17 +3959,20 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 200
-owner 12 100
+owner 11 250
+owner 12 50
 aside 233
 company 1000000
 vouch 1 2 + 1000
 link 1 6 + 1000
 vouch 2 0 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 60 1 2 9000 7 0
 batch 1800003600
 approve 0 0 + 1000
@@ -4070,57 +4017,44 @@ moved 2 - 1000
 pay 2 - 1000
 resume 2 + 1000
 resume 2 - 1000
-wait 86400 + 1000
-line 23+103 1 2 700 7 0
-batch 1800694861
-approve 3 0 - 1000
-approve 3 1 - 1000
-promise 3 350 - 1000
-promise 3 350 - 1000
-hand_on 3 11 12 116 - 1000
-hand_on 3 11 12 233 - 1000
-earn 700 + 1000
-lock 3 - 1000
-pause 2 + 1000
-pay_part 3 11 - 1000
 resume 0 + 1000
-resume 1 + 1000
-pay 3 - 1000
-line 24+104 1 1 4000 7 1800691861
-batch 1800694861
-approve 4 0 + 1000
-approve 4 1 + 1000
-promise 4 4000 + 1000
-hand_on 4 11 12 666 + 1000
-hand_on 4 11 12 2000 + 1000
-earn 100 + 1000
-lock 4 - 1000
-wait 604800 + 1000
-pay_part 4 12 + 1000
-pay_part 4 12 - 1000
-resume 1 - 1000
-resume 1 - 1000
-line 3 1 2 1000 7 0
-batch 1801299661
+pay_part 1 12 - 1000
+line 1 1 1 1000 7 0
+batch 1800608461
+approve 3 0 + 0
+pay 3 + 0
+resume 0 - 0
+resume 1 - 0
+line 9 2 1 1000 7 0
+batch 1800604921
+approve 4 0 + 0
+approve 4 2 + 0
+cancel 4 2 + 0
+pay 4 - 0
+line 65 1 2 9000 7 0
+batch 1800608461
 approve 5 0 + 0
-wait 60 + 0
-pay 5 - 0
-line 26+106 1 1 700 7 0
-batch 1801299721
+approve 5 1 + 0
+offer 5 4500 + 0
+cancel 5 4 - 0
+line 65 1 2 100 7 0
+batch 1800608461
 approve 6 0 + 0
-approve 6 1 + 0
-promise 6 350 + 0
-promise 6 350 + 0
-hand_on 6 11 12 233 + 0
-hand_on 6 11 12 233 + 0
-lock 6 - 0
-wait 604800 + 1000
-pay_part 6 11 + 1000
-pay_part 6 11 - 1000
-resume 1 - 1000
-resume 1 - 1000
-pay 6 + 1000
-paid 1 0 0 0 0
+early 6 4500 0 - 0
+offer 6 4500 - 0
+early 6 100 1 - 0
+early 5 4500 3 - 0
+pay 5 + 0
+line 3 1 1 700 7 0
+batch 1800608461
+approve 7 1 + 0
+ask 2 3 1 + 0
+ask 2 3 1 - 0
+veto 2 3 1 + 0
+wait 60 + 0
+replace 2 3 - 0
+pay 7 - 0
+paid 1 1000 1 1 1
 paid 2 0 0 0 0
 paid 3 0 0 0 0
 paid 4 0 0 0 0
@@ -4130,120 +4064,124 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 234
-owner 12 3132
-aside 1334
+owner 11 0
+owner 12 0
+aside 0
 company 3000
 vouch 1 1 + 1000
 link 1 6 + 1000
 vouch 2 1 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 vouch 1 1 + 1000
 link 1 7 + 1000
 wait 1 + 1000
 moved 1 - 1000
 repeat 1 1 700 1 1 - 1000
-line 20+100 1 1 700 6 0
+line 60 1 1 1500 6 1800000061
 batch 1800003601
-approve 0 0 + 300
-approve 0 1 + 300
-promise 0 700 + 300
-promise 0 350 - 300
-hand_on 0 11 12 116 + 300
-hand_on 0 11 12 350 + 300
-lock 0 - 300
-pause 2 + 300
-pay_part 0 11 + 300
-resume 2 + 300
-resume 2 - 300
-pay 0 - 300
-vouch 1 5 - 300
-link 1 8 - 300
-wait 60 + 300
-moved 1 - 300
-ask -1 5 1 + 300
-ask -1 5 2 + 300
-wait 1 + 300
-replace -1 5 - 300
-line 2 1 2 100 7 1800000662
-batch 1800003662
-approve 1 0 - 300
-approve 1 4 - 300
-pass_on 1 100 - 300
-pass_on 1 100 - 300
-pay_part 1 11 - 300
-pass_on 1 100 - 300
-pass_on 1 101 - 300
-pay_part 1 12 - 300
-pay 1 - 300
-line 22+102 1 2 700 7 0
-batch 1800003662
-approve 2 0 - 300
-approve 2 1 - 300
-pass_on 2 350 - 300
-hand_on 2 11 12 233 - 300
-hand_on 2 12 11 350 - 300
-lock 2 - 300
-wait 600 + 300
-pay_part 2 12 - 300
-resume 0 + 300
-resume 0 - 300
-pay 2 - 300
-line 9 1 2 100 7 0
-batch 1800004262
-approve 3 0 + 200
-pay 3 + 200
-line 64 1 1 1500 6 0
-batch 1800004262
-approve 4 0 + 200
-approve 4 1 + 200
-offer 4 1500 + 200
-early 4 1500 0 + 200
-pay 4 - 200
-line 1 1 2 1500 7 0
-batch 1800004262
-approve 5 3 - 200
-vouch 3 2 + 200
-link 3 6 + 200
-wait 60 + 200
-moved 3 - 200
-pay 5 - 200
-line 66 1 2 9000 7 0
-batch 1800004322
-approve 6 0 + 200
-approve 6 1 + 200
-offer 6 9000 + 200
-pass_on 6 3000 - 200
-early 6 9000 0 - 200
-pay 6 - 200
-approve 5 2 + 200
-cancel 5 2 + 200
-approve 5 1 + 200
-pay 5 - 200
+approve 0 0 + 1000
+approve 0 1 + 1000
+offer 0 750 + 1000
+offer 0 500 + 1000
+early 0 750 0 - 1000
+pay 0 - 1000
+vouch 3 4 - 1000
+link 3 7 - 1000
+stay 3 1 - 1000
+wait 1 + 1000
+moved 3 - 1000
+repeat 1 1 100 2 2 - 1000
+line 8 1 2 1500 7 1800000602
+batch 1800003602
+approve 1 1 + 1000
+approve 1 2 + 1000
+approve 1 0 - 1000
+pay 1 - 1000
+ask -1 -1 1 - 1000
+ask -1 -1 0 - 1000
+veto -1 -1 1 - 1000
+wait 1 + 1000
+replace -1 -1 - 1000
+line 2 1 1 300 6 0
+batch 1800000063
+approve 2 0 + 700
+approve 2 1 + 700
+pay 2 + 700
+line 63 1 1 700 6 0
+batch 1800003603
+approve 3 0 + 0
+approve 3 1 + 0
+offer 3 701 - 0
+cancel 3 0 + 0
+line 63 1 1 300 6 0
+batch 1800003603
+approve 4 0 + 0
+early 4 701 0 - 0
+offer 4 100 - 0
+early 4 100 0 - 0
+early 3 701 0 - 0
+pay 3 - 0
+line 65 1 1 1500 6 1800000603
+batch 1800003603
+approve 5 0 + 0
+approve 5 1 + 0
+offer 5 750 + 0
+cancel 5 2 + 0
+line 65 1 1 1500 6 0
+batch 1800003603
+approve 6 1 + 0
+early 6 750 1 - 0
+offer 6 90 - 0
+early 6 100 1 - 0
+early 5 750 0 - 0
+pay 5 - 0
+line 67 1 2 1500 7 0
+batch 1800003603
+approve 7 0 + 0
+approve 7 1 + 0
+offer 7 0 - 0
+cancel 7 0 + 0
+approve 7 0 + 0
+approve 7 1 + 0
+early 7 0 0 - 0
+pay 7 + 0
+line 6 1 2 100 7 1800000603
+batch 1800000063
+approve 8 0 + 0
+approve 8 4 - 0
+approve 8 2 + 0
+cancel 8 2 + 0
+pay 8 - 0
 paid 1 0 0 0 0
-paid 2 0 0 0 0
+paid 2 300 1 1 1
 paid 3 0 0 0 0
 paid 4 0 0 0 0
 paid 5 0 0 0 0
 paid 6 0 0 0 0
 paid 7 0 0 0 0
 paid 8 0 0 0 0
-paid 9 100 1 1 1
+paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 234
+owner 11 0
 owner 12 0
-aside 466
+aside 0
 company 1000000
 vouch 1 0 + 1000
 link 1 6 + 1000
 vouch 2 1 + 1000
 link 2 7 + 1000
-allow 5000 0 + 1000
-allow 5000 1 + 1000
-allow 5000 0 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
+allow 1 5000 1 + 1000
+allow 2 5000 1 + 1000
+allow 1 5000 0 + 1000
+allow 2 5000 0 + 1000
 line 6 1 1 1500 6 0
 batch 1800003600
 approve 0 2 + 1000
@@ -4257,78 +4195,73 @@ batch 1800003601
 approve 1 0 + 1000
 approve 1 1 + 1000
 offer 1 0 - 1000
-early 1 0 0 - 1000
+early 1 0 2 - 1000
 pay 1 + 1000
-line 22+102 1 2 4000 7 0
+line 3 1 1 1500 6 0
+line 5 1 2 1000 7 1800000601
 batch 1800003601
-approve 2 0 + 1000
-approve 2 1 + 1000
-promise 2 4000 + 1000
-pass_on 2 4000 - 1000
-hand_on 2 11 12 666 + 1000
-hand_on 2 12 11 2000 - 1000
-earn 100 + 1000
-lock 2 - 1000
-pay_part 2 12 + 1000
-resume 1 - 1000
-resume 4 - 1000
-line 63 1 1 1500 6 0
+approve 2 4 - 1000
+pay 2 - 1000
+line 63 1 2 700 7 0
 batch 1800003601
-approve 3 0 + 1000
-approve 3 1 + 1000
-offer 3 750 + 1000
-cancel 3 2 + 1000
-line 63 1 1 1500 6 1800000601
-batch 1800003601
-approve 4 0 + 1000
-early 4 750 2 - 1000
-offer 4 90 - 1000
-early 4 750 0 - 1000
-early 3 750 5 - 1000
-pay 3 - 1000
-repeat 1 0 100 1 2 - 1000
-move 1 7 + 1000
-wait 1 + 1000
-moved 1 - 1000
-repeat 1 1 100 1 1 - 1000
-repeat 1 0 100 2 1 - 1000
-approve 4 2 + 1000
-pay 4 - 1000
+approve 3 0 + 300
+approve 3 1 + 300
+offer 3 701 - 300
+pass_on 3 700 + 300
+early 3 701 0 - 300
+pay 3 + 300
+vouch 1 4 - 300
+link 1 6 - 300
+wait 1 + 300
+moved 1 - 300
+repeat 1 0 100 1 1 - 300
+approve 1 1 - 300
+approve 1 0 - 300
+approve 1 3 - 300
+pay 1 - 300
+approve 1 1 - 300
+pass_on 1 750 - 300
+pay 1 - 300
 line 9+10 1 3 1500 6 0
 batch 1800003602
-approve 5 2 + 1000
-pass_on 5 750 - 1000
-hand_on 5 11 11 750 - 1000
-pass_on 5 1500 - 1000
-pay 5 - 1000
-repeat 1 1 100 1 1 - 1000
+approve 4 2 + 300
+pass_on 4 750 - 300
+hand_on 4 11 11 750 - 300
+pass_on 4 1500 - 300
+pay 4 - 300
+repeat 1 1 100 1 1 - 300
 line 2 1 1 100 6 1800000062
 line 3 1 1 100 6 0
 batch 1800003602
-approve 6 1 + 800
-pass_on 6 101 - 800
-pay_part 6 11 - 800
-pay 6 - 800
+approve 5 1 + 100
+pass_on 5 101 - 100
+pay_part 5 11 - 100
+pay 5 - 100
 line 5 1 2 300 7 0
 line 1 1 1 1500 6 0
 batch 1800003602
-approve 7 5 - 800
-approve 7 1 + 800
-approve 7 1 - 800
-pass_on 7 100 - 800
-hand_on 7 11 12 100 - 800
-pay 7 - 800
-repeat 1 1 100 2 2 - 800
-ask 1 1 0 - 800
-ask 1 1 1 - 800
-veto 1 1 1 - 800
-wait 60 + 800
-replace 1 1 - 800
-ask 2 -1 0 + 800
-ask 2 -1 0 - 800
-ask 2 -1 0 - 800
-wait 60 + 800
-replace 2 -1 - 800
+approve 6 5 - 100
+approve 6 1 + 100
+approve 6 1 - 100
+pass_on 6 100 - 100
+hand_on 6 11 12 100 - 100
+pay 6 - 100
+line 27 1 1 4000 6 0
+batch 1800003602
+approve 7 0 + 100
+approve 7 1 + 100
+promise 7 4000 + 100
+promise 7 4000 - 100
+hand_on 7 11 12 2000 + 100
+hand_on 7 12 11 2000 + 100
+earn 100 + 100
+lock 7 - 100
+pause 1 + 100
+pay_part 7 12 - 100
+pay_part 7 11 + 100
+resume 1 + 100
+resume 0 + 100
+pay 7 + 100
 paid 1 0 0 0 0
 paid 2 0 0 0 0
 paid 3 0 0 0 0
@@ -4339,6 +4272,6 @@ paid 7 0 0 0 0
 paid 8 0 0 0 0
 paid 9 0 0 0 0
 paid 10 0 0 0 0
-owner 11 0
-owner 12 666
-aside 3334
+owner 11 4700
+owner 12 0
+aside 0

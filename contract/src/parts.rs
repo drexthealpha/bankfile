@@ -14,28 +14,41 @@ use crate::{
 
 #[contractimpl]
 impl BankFile {
-    /// Sets how much money may be set aside for parts of bills, all together.
+    /// Sets how much money may be set aside for parts of this supplier's bills.
     /// Nothing may be before two approvers name the same amount. The result is
     /// true when the amount is in use.
-    // One approver is enough to lower it. What is set aside already stays.
-    pub fn allow_set_aside(env: Env, most: i128, approver: Address) -> Result<bool, Error> {
-        let mut config = store::config(&env);
+    // For each supplier apart, so that one of them never uses up what the
+    // company keeps for another. One approver is enough to lower it. What is
+    // set aside already stays.
+    pub fn allow_set_aside(
+        env: Env,
+        payee_hash: BytesN<32>,
+        most: i128,
+        approver: Address,
+    ) -> Result<bool, Error> {
+        let config = store::config(&env);
         approvers::require(&config, &approver)?;
         if most < 0 {
             return Err(Error::BadAmount);
         }
-        let votes = env.storage().instance();
-        let vote: Option<(i128, Address)> = votes.get(&DataKey::AsideVote);
+        let ask = DataKey::AsideVote(payee_hash.clone());
+        let mut aside = store::aside_of(&env, &payee_hash);
+        let vote: Option<(i128, Address)> = store::get(&env, &ask);
         let first = vote.filter(|(same, _)| *same == most).map(|(_, who)| who);
-        let lower = most <= config.most_aside;
+        let lower = most <= aside.most;
         if !lower && !approvers::is_second(&config, &first, &approver)? {
-            votes.set(&DataKey::AsideVote, &(most, approver));
+            store::set(&env, &ask, &(most, approver));
             return Ok(false);
         }
-        votes.remove(&DataKey::AsideVote);
-        config.most_aside = most;
-        store::save_config(&env, &config);
-        AsideAllowed { most, approver }.publish(&env);
+        store::remove(&env, &ask);
+        aside.most = most;
+        store::set(&env, &DataKey::AsideOf(payee_hash.clone()), &aside);
+        AsideAllowed {
+            payee_hash,
+            most,
+            approver,
+        }
+        .publish(&env);
         Ok(true)
     }
 
@@ -44,7 +57,7 @@ impl BankFile {
     /// supplier signs. Returns the supplier's address.
     // Again with what is left, until all of it is used. So nobody can pay with
     // the same money twice. Refused when the contract does not hold the money,
-    // or when the company does not allow so much to be set aside.
+    // or when the company does not allow so much for this supplier.
     pub fn assign(
         env: Env,
         batch_root: BytesN<32>,
@@ -71,7 +84,8 @@ impl BankFile {
 
     /// Sets the money aside for the parts of a bill that wait for it. Anyone
     /// may call, such as right after a customer paid the company.
-    // Until then nothing is promised: a cancel still stops the whole bill.
+    // Until then nothing is promised: a cancel stops the whole bill, and the
+    // parts do not come back when the bill is approved again.
     pub fn lock(env: Env, batch_root: BytesN<32>, line: Line) -> Result<(), Error> {
         let config = store::config(&env);
         let (_, passed) = owed(&env, &batch_root, &line).ok_or(Error::NothingToAssign)?;
@@ -143,7 +157,7 @@ impl BankFile {
         let amount = passed.take(&to).ok_or(Error::NothingToAssign)?;
         passed.sent += amount;
         save(&env, &keys, &passed);
-        store::add_aside(&env, -amount)?;
+        store::add_aside(&env, &passed.payee_hash, -amount)?;
         TokenClient::new(&env, &config.token).transfer(
             &env.current_contract_address(),
             with_bill(&env, &to, &keys.get_unchecked(0))?,
@@ -167,7 +181,9 @@ fn give_part(
     let (supplier, passed) = owed(env, &batch_root, &line).ok_or(Error::NothingToAssign)?;
     supplier.require_auth();
     let mut passed = passed.unwrap_or(PassedOn {
+        round: round(env, &batch_root),
         batch_root,
+        payee_hash: line.payee_hash.clone(),
         from: supplier.clone(),
         joined: line.keys.len(),
         due: line.due,
@@ -209,12 +225,12 @@ impl PassedOn {
 
     /// Sets `more` aside for the parts, if the company holds and allows it.
     fn lock(&mut self, env: &Env, config: &Config, more: i128) -> Result<(), Error> {
-        let all = store::aside(env).checked_add(more).ok_or(Error::Overflow)?;
-        if all > config.most_aside {
+        let aside = store::aside_of(env, &self.payee_hash);
+        if more > aside.most - aside.now {
             return Err(Error::OverAsideLimit);
         }
         store::cover(env, &config.token, more)?;
-        store::add_aside(env, more)?;
+        store::add_aside(env, &self.payee_hash, more)?;
         self.locked = true;
         let key = DataKey::Batch(self.batch_root.clone());
         let mut batch: Batch = store::get(env, &key).ok_or(Error::BatchNotFound)?;
@@ -290,7 +306,7 @@ pub fn send_parts(
     };
     let used = passed.used();
     if !passed.locked {
-        store::add_aside(env, used)?; // for whoever does not take it now
+        store::add_aside(env, &line.payee_hash, used)?; // for whoever does not take it now
         passed.locked = true;
     }
     let here = env.current_contract_address();
@@ -306,7 +322,7 @@ pub fn send_parts(
     }
     passed.parts = refused;
     save(env, &line.keys, &passed);
-    store::add_aside(env, before - passed.sent)?;
+    store::add_aside(env, &line.payee_hash, before - passed.sent)?;
     Ok(line.amount - used)
 }
 
@@ -348,6 +364,19 @@ pub fn passed_on(
     of_bill(env, &line.keys, Some(batch_root))
 }
 
+/// How often the approvals of a batch started again.
+pub fn round(env: &Env, batch_root: &BytesN<32>) -> u32 {
+    let batch: Option<Batch> = store::get(env, &DataKey::Batch(batch_root.clone()));
+    batch.map_or(0, |batch| batch.round)
+}
+
+/// The parts of a bill, as stored under one of its invoices. Those that wait
+/// for their money ended if the bill was approved again since.
+pub fn of_key(env: &Env, key: BytesN<32>) -> Option<PassedOn> {
+    store::get::<PassedOn>(env, &DataKey::Assigned(key))
+        .filter(|p| p.locked || p.round == round(env, &p.batch_root))
+}
+
 /// `batch_root`: parts that wait for their money count in their own batch only.
 fn of_bill(
     env: &Env,
@@ -355,7 +384,7 @@ fn of_bill(
     batch_root: Option<&BytesN<32>>,
 ) -> Result<Option<PassedOn>, Error> {
     let counts = |p: &PassedOn| p.locked || batch_root.is_none_or(|root| p.batch_root == *root);
-    let of = |key| store::get::<PassedOn>(env, &DataKey::Assigned(key)).filter(counts);
+    let of = |key| of_key(env, key).filter(counts);
     let first = of(keys.first().ok_or(Error::NoReference)?);
     let other_invoices = first.iter().any(|p| p.joined != keys.len());
     if other_invoices || keys.iter().any(|key| of(key) != first) {

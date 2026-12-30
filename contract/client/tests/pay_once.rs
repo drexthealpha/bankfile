@@ -85,9 +85,9 @@ fn an_invoice_is_paid_once_and_passed_on_once() {
     };
     assert!(!takes(&made_up, 300)); // no such bill in what they approved
     assert!(!takes(&bill, 300)); // the company does not let its bills pay others yet
-    payouts.allow_set_aside(&400, &ana);
+    payouts.allow_set_aside(&bill.payee_hash, &400, &ana);
     assert!(!takes(&bill, 300)); // one person asked for it
-    payouts.allow_set_aside(&400, &ben);
+    payouts.allow_set_aside(&bill.payee_hash, &400, &ben);
     assert!(takes(&bill, 300)); // approved and not paid yet: worth all of it
     assert_eq!(seller.paid(&supplier, &7), 300);
     assert!(!takes(&bill, 300)); // only 100 is left

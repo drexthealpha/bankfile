@@ -150,10 +150,8 @@ class SupplierPage(Part):
             left = bill["cents"] - sum(part["cents"] for part in self.batches.passed_on(line_id))
             if left and not 0 <= cents <= left:
                 raise Problem(f"At most {rules.money(left)} of this bill is left.")
-            if left and (cents or left) > (room := self.batches.room()):
-                raise Problem(
-                    f"{self.company.name} lets its suppliers use at most {rules.money(room)} of its bills now."
-                )
+            if left and (cents or left) > (room := self.batches.room(line_id)):
+                raise Problem(f"{self.company.name} lets you use at most {rules.money(room)} of its bills now.")
             action, said = "assign_waiting" if waits else "assign", f"{to} {cents or left}"
             what = {"address": to, "cents": cents or left}
         operation = self.batches.draft_bill(action, None, line_id, **what)

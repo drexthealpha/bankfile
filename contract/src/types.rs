@@ -48,6 +48,9 @@ pub struct Batch {
     // Money is locked for others whom a supplier paid with a bill of it. That
     // bill then stays approved until somebody cancels.
     pub signed_over: bool,
+    // One higher each time the approvals start again, such as after a cancel.
+    // Offers and waiting parts count only in the round that they were made in.
+    pub round: u32,
 }
 
 /// Someone of the company, and the key that only the company's own page has.
@@ -95,6 +98,9 @@ pub struct Part {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PassedOn {
     pub batch_root: BytesN<32>,
+    pub round: u32,
+    // Whose bill it is: how much may be locked is set for each supplier.
+    pub payee_hash: BytesN<32>,
     // Where the supplier was paid when it signed the first part.
     pub from: Address,
     // How many invoices the bill covers. The parts are of all of them together.
@@ -157,8 +163,15 @@ pub struct Config {
     // Seconds over which `limit` is counted.
     pub window: u64,
     pub paused: bool,
-    // The most that may be set aside for parts of bills. Zero at setup.
-    pub most_aside: i128,
+}
+
+/// The money that is set aside for parts of one supplier's bills.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Aside {
+    // How much two approvers allow. Zero until they do.
+    pub most: i128,
+    pub now: i128,
 }
 
 #[contracttype]
@@ -182,8 +195,10 @@ pub enum DataKey {
     Assigned(BytesN<32>),
     // All the money that unpaid parts of bills are owed. No other payment takes it.
     SetAside,
-    // The first approver who asked for a higher `most_aside`, and how much.
-    AsideVote,
+    // `Aside`: the same for the bills of one supplier, and the most it may be.
+    AsideOf(BytesN<32>),
+    // The first approver who asked for a higher limit for it, and how much.
+    AsideVote(BytesN<32>),
     // What a supplier takes for an invoice that is paid now.
     Offer(BytesN<32>),
 }
@@ -360,6 +375,8 @@ pub struct PartPaid {
 
 #[contractevent]
 pub struct AsideAllowed {
+    #[topic]
+    pub payee_hash: BytesN<32>,
     pub most: i128,
     pub approver: Address,
 }

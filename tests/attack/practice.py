@@ -330,7 +330,7 @@ class Practice(Target):
     # ---- a bill that waits for its day ----
     def bill(self, xml):
         for who in "AB":
-            self.allow("9000", who)
+            self.allow("9000", who, STEEL)
         batch = self.upload(xml).batch
         self.approve(batch, "A"), self.approve(batch, "B")
         return self.row("SELECT id FROM lines WHERE batch_id=?", batch)[0]
@@ -357,8 +357,8 @@ class Practice(Target):
         key = owner if by == "owner" else Keypair.random()
         return self._signs(key, owner.public_key, page + "/pass", page + "/signed", **what)
 
-    def allow(self, amount, who):
-        return self.sign(who, "allow", int(Decimal(amount) * 100))
+    def allow(self, amount, who, iban=STEEL):
+        return self.sign(who, "allow", f"{iban}|{int(Decimal(amount) * 100)}")
 
     def pass_on(self, bill, iban, amount=0, by="supplier"):
         return self._supplier_signs(bill, by, to=self.wallet[iban].public_key, cents=int(Decimal(amount) * 100))
@@ -377,6 +377,12 @@ class Practice(Target):
         batch = self.row("SELECT batch_id FROM lines WHERE id=?", bill)[0]
         assert self.cancel(batch, "B").ok, "one approver could not cancel"
         return batch
+
+    def approve_same(self, bill):
+        number = self.row("SELECT file_id FROM batches WHERE id=?", self.cancel_bill(bill))[0]
+        batch = self.people["P"].post(f"files/{number}/batch")["batch"]
+        for who in "AB":
+            assert self.approve(batch, who).ok, "the same list could not be approved again"
 
     def approve_again(self, bill, xml):
         batch = self.cancel_bill(bill)

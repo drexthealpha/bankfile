@@ -290,10 +290,10 @@ fn parts_that_wait_need_every_approval_until_they_are_locked() {
     assert_eq!(lock(), Err(Ok(Error::NothingToAssign)));
     c.contract.resume(&c.carol);
     c.contract.resume(&c.bob);
-    c.contract.allow_set_aside(&599, &c.bob);
+    c.contract.allow_set_aside(&c.hash(1), &599, &c.bob);
     assert_eq!(lock(), Err(Ok(Error::OverAsideLimit)));
     for by in [&c.alice, &c.bob] {
-        c.contract.allow_set_aside(&600, by);
+        c.contract.allow_set_aside(&c.hash(1), &600, by);
     }
     c.env.ledger().set_timestamp(EXPIRES);
     assert_eq!(lock(), Err(Ok(Error::NothingToAssign)));
@@ -302,7 +302,9 @@ fn parts_that_wait_need_every_approval_until_they_are_locked() {
     assert_eq!(lock(), Err(Ok(Error::NothingToAssign))); // one of two
     c.contract
         .approve(&root, &1500, &1, &(EXPIRES + 100), &c.carol, &c.later());
-    assert_eq!(lock(), Ok(Ok(())));
+    assert_eq!(lock(), Err(Ok(Error::NothingToAssign))); // the part ended with the old approval
+    c.contract.assign(&root, &bill, &owner, &600);
+    assert_eq!(c.contract.all_set_aside(), 600);
 }
 
 #[test]
@@ -605,7 +607,7 @@ fn nothing_is_set_aside_before_two_people_allow_it() {
     let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 100)]);
     let bill = lines.get_unchecked(0);
     let assign = |amount: i128| c.contract.try_assign(&root, &bill, &owner, &amount).is_ok();
-    let allow = |most: i128, who: &Address| c.contract.try_allow_set_aside(&most, who);
+    let allow = |most: i128, who: &Address| c.contract.try_allow_set_aside(&c.hash(1), &most, who);
     let first = c.contract.try_assign(&root, &bill, &owner, &5);
     assert_eq!(first, Err(Ok(Error::OverAsideLimit)));
     assert_eq!(allow(50, &c.alice), Ok(Ok(false)));
@@ -616,7 +618,7 @@ fn nothing_is_set_aside_before_two_people_allow_it() {
     // Another amount is a new question.
     assert_eq!(allow(60, &c.bob), Ok(Ok(false)));
     assert_eq!(allow(60, &c.alice), Ok(Ok(true)));
-    assert_eq!(c.contract.config().most_aside, 60);
+    assert_eq!(c.contract.aside_of(&c.hash(1)).most, 60);
     assert!(assign(60) && !assign(1));
     // One person lowers it. What is set aside stays.
     assert_eq!(allow(0, &c.carol), Ok(Ok(true)));
@@ -635,6 +637,75 @@ fn only_who_signs_can_pass_on_or_allow() {
     c.env.set_auths(&[]);
     let pass = c.contract.try_pass_on(&bill.keys, &owner, &next, &60);
     assert!(pass.is_err());
-    assert!(c.contract.try_allow_set_aside(&0, &c.alice).is_err());
+    assert!(c
+        .contract
+        .try_allow_set_aside(&c.hash(1), &0, &c.alice)
+        .is_err());
     assert_eq!(c.contract.set_aside(&c.hash(10)).unwrap().parts.len(), 1);
+}
+
+#[test]
+fn a_new_approval_brings_back_no_old_part_and_no_old_offer() {
+    for cancelled in [true, false] {
+        let c = Company::with(0);
+        let supplier = c.supplier(1);
+        let [owner, next] = [(); 2].map(|_| Address::generate(&c.env));
+        let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 400), c.line(11, 1, 1, 500)]);
+        let (bill, other) = (lines.get_unchecked(0), lines.get_unchecked(1));
+        c.contract.assign_waiting(&root, &bill, &owner, &300);
+        c.contract.offer(&root, &other, &100);
+        if cancelled {
+            c.contract.cancel(&root, &c.bob);
+        } else {
+            c.env.ledger().set_timestamp(EXPIRES);
+        }
+        StellarAssetClient::new(&c.env, &c.token.address).mint(&c.contract.address, &900);
+        let later = EXPIRES + 100;
+        for who in [&c.alice, &c.bob] {
+            c.contract.approve(&root, &900, &2, &later, who, &c.later());
+        }
+        assert_eq!(c.contract.set_aside(&c.hash(10)), None);
+        let lock = c.contract.try_lock(&root, &bill);
+        assert_eq!(lock, Err(Ok(Error::NothingToAssign)));
+        let pass = c.contract.try_pass_on(&bill.keys, &owner, &next, &300);
+        assert_eq!(pass, Err(Ok(Error::NothingToAssign)));
+        let early = c.contract.try_pay_early(&root, &other, &100, &c.bob);
+        assert_eq!(early, Err(Ok(Error::NoOffer)));
+        c.contract.pay(&root, &lines);
+        let has = [&owner, &next, &supplier].map(|who| c.balance(who));
+        assert_eq!((has, c.contract.all_set_aside()), ([0, 0, 900], 0));
+    }
+}
+
+#[test]
+fn one_supplier_never_uses_what_is_kept_for_another() {
+    let c = Company::just_opened(FUNDS);
+    let owner = Address::generate(&c.env);
+    let bills = [(1, 800), (2, 100)].map(|(n, amount)| {
+        c.supplier(n);
+        let (root, lines) = c.approved(std::vec![c.line(10 + n, 1, n, amount)]);
+        (root, lines.get_unchecked(0))
+    });
+    let assign = |n: usize, amount: i128| {
+        let (root, bill) = &bills[n];
+        c.contract.try_assign(root, bill, &owner, &amount)
+    };
+    for who in [&c.alice, &c.bob] {
+        c.contract.allow_set_aside(&c.hash(2), &100, who);
+        // Two people who name two suppliers did not agree.
+        let one = c.contract.allow_set_aside(&c.hash(1), &700, &c.alice);
+        assert!(!one);
+        c.contract.allow_set_aside(&c.hash(1), &701, &c.alice);
+    }
+    assert_eq!(assign(0, 800), Err(Ok(Error::OverAsideLimit)));
+    assert!(assign(1, 100).is_ok());
+    c.contract.allow_set_aside(&c.hash(1), &701, &c.bob);
+    assert_eq!(assign(0, 702), Err(Ok(Error::OverAsideLimit)));
+    assert!(assign(0, 701).is_ok());
+    let has = |n: u8| c.contract.aside_of(&c.hash(n));
+    assert_eq!((has(1).most, has(1).now), (701, 701));
+    assert_eq!((has(2).most, has(2).now), (100, 100));
+    c.contract.pay_part(&bills[0].1.keys, &owner);
+    assert_eq!((has(1).now, has(2).now), (0, 100));
+    assert_eq!(c.contract.all_set_aside(), 100);
 }

@@ -67,7 +67,6 @@ impl BankFile {
             change_wait,
             window,
             paused: false,
-            most_aside: 0,
         };
         store::save_config(&env, &config);
         Ok(())
@@ -100,7 +99,13 @@ impl BankFile {
     /// The parts of a bill that its supplier paid others with. The contract
     /// keeps the money of the unpaid ones for them, and for nothing else.
     pub fn set_aside(env: Env, key: BytesN<32>) -> Option<PassedOn> {
-        store::get(&env, &DataKey::Assigned(key))
+        parts::of_key(&env, key)
+    }
+
+    /// The money that is set aside for parts of this supplier's bills, and the
+    /// most that it may be.
+    pub fn aside_of(env: Env, payee_hash: BytesN<32>) -> Aside {
+        store::aside_of(&env, &payee_hash)
     }
 
     /// All the money that is set aside now.

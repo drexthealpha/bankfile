@@ -157,26 +157,45 @@ class Batches(Part):
         )
         return line, aside
 
-    def room(self):
-        """Cents that suppliers can still pay others with, for all bills together."""
-        now, most = ask_ledger(self.ledger.all_aside)
+    def room(self, line_id):
+        """Cents that the supplier of this bill can still pay others with, for all its bills together."""
+        ask = "SELECT payee_hash FROM suppliers s JOIN lines l ON l.supplier_id=s.id WHERE l.id=?"
+        payee = bytes.fromhex(self.store.one(ask, line_id)["payee_hash"])
+        now, most = ask_ledger(self.ledger.aside_of, payee)
         return max(0, most - now)
 
     def free(self):
         """Cents that the account holds now, besides what is set aside."""
-        return max(0, ask_ledger(self.ledger.balance) - ask_ledger(self.ledger.all_aside)[0])
+        return max(0, ask_ledger(self.ledger.balance) - ask_ledger(self.ledger.all_aside))
 
     def promised(self, batch_id):
         """Unpaid bills of a batch that money is locked for. They are paid also when their approval ends."""
         rows = self.store.all("SELECT id FROM lines WHERE batch_id=? AND state='batched'", batch_id)
         return [row["id"] for row in rows if any(part.get("locked") for part in self.passed_on(row["id"]))]
 
+    def limits(self):
+        """Each supplier that could lock money of the company, or was allowed to: how much is locked and allowed, who asked
+        to allow more, and its approved bills with a later day. The company sees this before it signs a limit."""
+        bills = self.to_lock()
+        ids = {bill["supplier_id"] for bill in bills}
+        rows = self.store.all("SELECT name FROM settings WHERE name LIKE 'asked to allow %'")
+        ids |= {row["name"].removeprefix("asked to allow ") for row in rows}
+        found = []
+        for supplier in self.store.all("SELECT * FROM suppliers ORDER BY name, id"):
+            if supplier["id"] in ids:
+                now, most = ask_ledger(self.ledger.aside_of, bytes.fromhex(supplier["payee_hash"]))
+                found.append(
+                    {"id": supplier["id"], "name": supplier["name"], "now": now, "most": most}
+                    | {"asked": self.store.get(f"asked to allow {supplier['id']}")}
+                    | {"bills": [bill for bill in bills if bill["supplier_id"] == supplier["id"]]}
+                )
+        return found
+
     def to_lock(self):
-        """The approved bills with a later day: what the company's suppliers could lock, and for how long. The company sees
-        this before it signs how much may be locked."""
+        """The approved bills with a later day: what suppliers could lock, and for how long."""
         today, bills = int(time.time()) // DAY, []
         for line in self.store.all(
-            "SELECT l.id, l.name, l.reference, l.cents, l.date FROM lines l JOIN batches b ON b.id=l.batch_id"
+            "SELECT l.id, l.supplier_id, l.reference, l.cents, l.date FROM lines l JOIN batches b ON b.id=l.batch_id"
             " WHERE l.state='batched' AND b.state='approved' AND l.date IS NOT NULL ORDER BY l.date, l.id"
         ):
             days = calendar.timegm(time.strptime(line["date"], "%Y-%m-%d")) // DAY - today
@@ -226,10 +245,6 @@ class Batches(Part):
                 self._close(batch_id, "expired")
             elif len(live) >= batch["approvals_needed"]:
                 db.execute("UPDATE batches SET state='approved' WHERE id=? AND state='waiting'", (batch_id,))
-                if batch["state"] == "waiting":  # approved again after a cancel, its old parts may count again
-                    for line_id in self.lines(batch_id):
-                        if self.store.get(f"passed on {line_id}") is not None:
-                            self.read_parts(line_id)
             elif gone:  # someone who approved it is no longer an approver, so another person must
                 db.execute("UPDATE batches SET state='waiting', problem=NULL WHERE id=?", (batch_id,))
         return self.get(batch_id)
@@ -240,6 +255,7 @@ class Batches(Part):
             return
         kept = self.promised(batch_id) if state == "expired" else []
         for row in self.store.all("SELECT id FROM lines WHERE batch_id=? AND state='batched'", batch_id):
+            self.store.put(f"offer {row['id']}", 0)
             if parts := self.passed_on(row["id"]):  # those that wait for their money end with the approval
                 self.store.put(f"passed on {row['id']}", [p for p in parts if p["tx"] or p["locked"]])
         self.store.run(

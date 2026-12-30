@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS repeat(key TEXT, seq INTEGER, cents INTEGER, payee TE
 CREATE TABLE IF NOT EXISTS payment(key TEXT, seq INTEGER, cents INTEGER, payee TEXT, tx TEXT, joined INTEGER, first INTEGER,
   rest INTEGER, PRIMARY KEY(key, seq));
 CREATE TABLE IF NOT EXISTS assigned(key TEXT PRIMARY KEY, root TEXT, joined INTEGER, first INTEGER, due INTEGER,
-  least INTEGER, sent TEXT DEFAULT '{}', parts TEXT DEFAULT '{}', locked INTEGER DEFAULT 0);
+  least INTEGER, payee TEXT, sent TEXT DEFAULT '{}', parts TEXT DEFAULT '{}', locked INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS offer(key TEXT PRIMARY KEY, root TEXT, cents INTEGER);
 CREATE TABLE IF NOT EXISTS received(id INTEGER PRIMARY KEY, units INTEGER, tx TEXT, payer TEXT, memo TEXT);
 CREATE TABLE IF NOT EXISTS tx(hash TEXT PRIMARY KEY, ok INTEGER);
@@ -281,6 +281,9 @@ class PracticeLedger(Ledger):
         needs_two = total > self.left_for_one()
         if not needs_two:
             self.db.execute("INSERT INTO alone VALUES(?,?)", (time.time(), total))
+        # What suppliers offered, or paid with money that was not there yet, ended with the approval before this one.
+        self.db.execute("DELETE FROM assigned WHERE root=? AND NOT locked", (root,))
+        self.db.execute("DELETE FROM offer WHERE root=?", (root,))
         self.db.execute(
             "INSERT OR REPLACE INTO batch VALUES(?,?,?,?,?,0,?,?)",
             (root, total, count, expires, _json([who]), needs_two, passed_on or 0),
@@ -488,7 +491,7 @@ class PracticeLedger(Ledger):
 
     def _cover(self, cents):
         """Money that is set aside for parts pays nothing else."""
-        _refuse(self.balance() < self.all_aside()[0] + cents, "NotCovered")
+        _refuse(self.balance() < self.all_aside() + cents, "NotCovered")
 
     def _unpaid_bill(self, root, lines, batch):
         """An approved line that can still be signed over or offered for less: (keys, payee, cents, address)."""
@@ -524,16 +527,17 @@ class PracticeLedger(Ledger):
             self.db.executemany("UPDATE assigned SET locked=1 WHERE key=?", [(key,) for key in keys])
             self._save_parts(keys, {who: sent.get(who, 0) + unpaid.get(who, 0) for who in {**sent, **unpaid}}, {})
 
-    def _do_allow(self, op, tx, cents):
-        who, vote = self._approver(op), self._setting("aside_vote")
+    def _do_allow(self, op, tx, payee, cents):
+        most, asked = "aside:" + payee, "aside_vote:" + payee
+        who, vote = self._approver(op), self._setting(asked)
         _refuse(cents < 0, "BadAmount")
         first = vote[1] if vote and vote[0] == cents else None
-        lower = cents <= self._setting("most_aside", 0)
+        lower = cents <= self._setting(most, 0)
         _refuse(not lower and first == who, "SamePerson")
         if not lower and first not in self.approvers():
-            return self._set("aside_vote", [cents, who])
-        self._set("aside_vote", None)
-        self._set("most_aside", cents)
+            return self._set(asked, [cents, who])
+        self._set(asked, None)
+        self._set(most, cents)
 
     def _do_assign_waiting(self, *args, **kwargs):
         self._do_assign(*args, **kwargs, waits=True)
@@ -553,21 +557,21 @@ class PracticeLedger(Ledger):
         _refuse(self.needs_token(address), "That wallet does not accept this token yet.")
         for key in keys:  # what waited in a batch that ended does not count any more
             self.db.execute("DELETE FROM assigned WHERE key=? AND NOT locked AND root<>?", (key, root))
-        rows = [(key, root, len(keys), key == keys[0], due, -(-lines[0][3] // MOST_PARTS)) for key in keys]
-        fields = "INSERT OR IGNORE INTO assigned(key, root, joined, first, due, least) VALUES(?,?,?,?,?,?)"
+        rows = [(key, root, len(keys), key == keys[0], due, -(-lines[0][3] // MOST_PARTS), payee) for key in keys]
+        fields = "INSERT OR IGNORE INTO assigned(key, root, joined, first, due, least, payee) VALUES(?,?,?,?,?,?,?)"
         self.db.executemany(fields, rows)
         _, _, sent, unpaid, locked = self._parts(seq, keys, root)
         self._give(unpaid, address, cents, self._least(keys))
         try:
-            self._lock(root, keys, cents if locked else sum(unpaid.values()))
+            self._lock(root, payee, keys, cents if locked else sum(unpaid.values()))
         except LedgerRefused as refusal:
             if locked or not waits or refusal.name != "NotCovered":
                 raise
         self._save_parts(keys, sent, unpaid)
 
-    def _lock(self, root, keys, cents):
+    def _lock(self, root, payee, keys, cents):
         """Sets the money aside for the parts of a bill, if the company holds and allows so much."""
-        now, allowed = self.all_aside()
+        now, allowed = self.aside_of(_raw(payee))
         _refuse(now + cents > allowed, "OverAsideLimit")
         self._cover(cents)
         self.db.executemany("UPDATE assigned SET locked=1 WHERE key=?", [(key,) for key in keys])
@@ -575,11 +579,11 @@ class PracticeLedger(Ledger):
 
     def _do_lock(self, op, tx, root, lines, batch):
         self._approved(root, lines, batch)
-        ((keys, seq, *_),) = lines
+        ((keys, seq, payee, *_),) = lines
         parts = self._parts(seq, keys, root)
         paid = any(self.paid(_raw(key)).count for key in keys)
         _refuse(paid or not parts or parts[4], "NothingToAssign")
-        self._lock(root, keys, self._used(parts))
+        self._lock(root, payee, keys, self._used(parts))
 
     def _unpaid_part(self, keys, address):
         """(cents, due, paid parts, the other unpaid parts, locked) of a part that may move now."""
@@ -644,13 +648,18 @@ class PracticeLedger(Ledger):
         row = self._one("SELECT sent, parts, locked, root FROM assigned WHERE key=?", key.hex())
         return row and Aside(sum(json.loads(row[0]).values()), json.loads(row[1]), bool(row[2]), row[3])
 
-    def _all_parts(self, column):
+    def _all_parts(self, column, payee=None):
         """The paid ("sent") or unpaid ("parts") ones that money is locked for: [(address, cents)]."""
-        rows = self.db.execute(f"SELECT {column} FROM assigned WHERE first=1 AND locked").fetchall()
+        sql = f"SELECT {column} FROM assigned WHERE first=1 AND locked AND payee=COALESCE(?, payee)"
+        rows = self.db.execute(sql, (payee,)).fetchall()
         return [part for (row,) in rows for part in json.loads(row).items()]
 
     def all_aside(self):
-        return sum(cents for _, cents in self._all_parts("parts")), self._setting("most_aside", 0)
+        return sum(cents for _, cents in self._all_parts("parts"))
+
+    def aside_of(self, payee):
+        parts = self._all_parts("parts", payee.hex())
+        return sum(cents for _, cents in parts), self._setting("aside:" + payee.hex(), 0)
 
     def payee(self, payee):
         row = self._one("SELECT address FROM payee WHERE hash=?", payee.hex())

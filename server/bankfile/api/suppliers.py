@@ -104,7 +104,7 @@ def add_suppliers(app, service, needs, pages):
                 "company": service.company.name,
                 "bills": bills,
                 "waiting": waiting,
-                "room": service.batches.room() if waiting else 0,
+                "room": service.batches.room(waiting[0]["id"]) if waiting else 0,
                 "free": service.batches.free() if waiting else 0,
                 "address": ledger.address,
                 "bank": ledger.bank,

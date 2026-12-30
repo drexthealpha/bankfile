@@ -185,59 +185,83 @@ function Upload() {
   )
 }
 
-/** How much of the account suppliers may use now, by paying others with their approved bills. */
+/** How much of the account each supplier may lock now, by paying others with its approved bills. */
 function SetAside({ home, about, reload }: Omit<Props, "at">) {
-  const { now, most, asked } = home.aside,
-    [much, say] = useState(money(asked?.cents ?? most)),
-    cents = Math.round(Number(much) * 100)
-  const me: Me = home.me,
-    may = me.role === "approver" && me.known,
-    bills: Json[] = home.aside.bills,
-    all = bills.reduce((sum, b) => sum + b.cents, 0)
-  if (!may && !most && !now) return null
+  const { now, suppliers } = home.aside,
+    may = home.me.role === "approver" && home.me.known
+  if (!suppliers.length) return null
   return (
     <Task
       icon={HandshakeIcon}
-      title={most || now ? `${about.currency} ${money(now)} is set aside for bills` : "Let suppliers pay with your bills"}
-      text="A supplier can pay its own suppliers with a bill that you approved, before its day. Why allow it: a supplier that cannot buy material stops your order. The cost: you cannot use that money for anything else until the bill's day. When you do not hold it yet, the supplier's part waits, and your next customer's payment covers it. You say how much it may be, all together. To allow more, two approvers sign the same amount. One can lower it."
-      action={
-        may && (
-          <Sign
-            me={me}
-            purpose="allow"
-            subject={cents >= 0 ? cents : ""}
-            icon={HandshakeIcon}
-            variant={asked && asked.who !== me.name ? "default" : "outline"}
-            title="Let suppliers use this much?"
-            label={asked && asked.who !== me.name && asked.cents === cents ? "Agree" : "Sign"}
-            done={reload}
-          />
-        )
-      }
+      title={now ? `${about.currency} ${money(now)} is set aside for bills` : "Let suppliers pay with your bills"}
+      text="A supplier can pay its own suppliers with a bill that you approved, before its day. Why allow it: a supplier that cannot buy material stops your order. The cost: you cannot use that money for anything else until the bill's day. When you do not hold it yet, the supplier's part waits, and your next customer's payment covers it. You choose who may do it, and how much. To allow more, two approvers sign the same amount for the same supplier. One can lower it."
     >
+      {suppliers.map((supplier: Json) => (
+        <Limit key={supplier.id} of={supplier} me={home.me} may={may} reload={reload} />
+      ))}
+    </Task>
+  )
+}
+
+function Limit({ of, me, may, reload }: { of: Json; me: Me; may: boolean; reload: Props["reload"] }) {
+  const { now, most, asked } = of,
+    bills: Json[] = of.bills,
+    [much, say] = useState(money(asked?.cents ?? most)),
+    cents = Math.max(0, Math.round(Number(much) * 100) || 0),
+    all = bills.reduce((sum, b) => sum + b.cents, 0),
+    rest = now - bills.reduce((sum, b) => sum + b.locked, 0),
+    other = asked && asked.who !== me.name
+  return (
+    <section className="space-y-3 border-t pt-4 first:border-0 first:pt-0" aria-label={of.name}>
+      <h3 className="font-medium">{of.name}</h3>
       <Facts
         of={[
-          ["Allowed now", money(most)],
+          ["Locked now", money(now)],
+          ["Allowed", money(most)],
           ...(asked ? [["Waits for another approver", `${money(asked.cents)}, asked by ${asked.who}`] as [string, string]] : []),
         ]}
       />
-      {may && <Input aria-label="The most that may be set aside" inputMode="decimal" value={much} onChange={(e) => say(e.target.value)} />}
-      {bills.length > 0 && (
+      {bills.length > 0 ? (
+        <Rows
+          heads={["Bill", "Amount", "Locked until", "Days", "Locked now"]}
+          rows={[
+            ...bills.map((b) => [b.reference, money(b.cents), dayOnly(b.date), `${b.days}`, money(b.locked)]),
+            ...(rest > 0 ? [["Without a later day", "", "", "", money(rest)]] : []),
+          ]}
+        />
+      ) : (
+        <p className="text-muted-foreground">No approved bill of this supplier has a later day now.</p>
+      )}
+      {may && (
         <>
-          <p>
-            With {money(cents >= 0 ? cents : 0)}, at most <b className="font-medium">{money(Math.min(cents >= 0 ? cents : 0, all))}</b>{" "}
-            could be locked now, for up to {Math.max(...bills.map((b) => b.days))} days. These are the bills:
-          </p>
-          <Rows
-            heads={["Supplier", "Bill", "Amount", "Locked until", "Days", "Locked now"]}
-            rows={bills.map((b) => [b.name, b.reference, money(b.cents), dayOnly(b.date), `${b.days}`, money(b.locked)])}
-          />
+          {bills.length > 0 && (
+            <p>
+              With {money(cents)}, at most <b className="font-medium">{money(Math.min(cents, all))}</b> could be locked for it, for up to{" "}
+              {Math.max(...bills.map((b) => b.days))} days.
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              className="w-40"
+              aria-label={`The most that ${of.name} may use`}
+              inputMode="decimal"
+              value={much}
+              onChange={(e) => say(e.target.value)}
+            />
+            <Sign
+              me={me}
+              purpose="allow"
+              subject={`${of.id}|${cents}`}
+              icon={HandshakeIcon}
+              variant={other ? "default" : "outline"}
+              title={`Let ${of.name} use this much?`}
+              label={other && asked.cents === cents ? "Agree" : "Sign"}
+              done={reload}
+            />
+          </div>
         </>
       )}
-      {!bills.length && may && (
-        <p className="text-muted-foreground">No approved bill has a later day now, so nothing could be locked today.</p>
-      )}
-    </Task>
+    </section>
   )
 }
 

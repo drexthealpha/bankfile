@@ -17,7 +17,6 @@ fn setup_is_stored() {
         change_wait: WAIT,
         window: WINDOW,
         paused: false,
-        most_aside: 0,
     };
     assert_eq!(c.contract.config(), expected);
 }

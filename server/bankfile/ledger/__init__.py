@@ -142,7 +142,7 @@ class Ledger:
 
     # People sign: approve, repeat, cancel, pause, resume, vouch, cancel_change, approver_request, approver_cancel, and
     # approver_apply (signed by the new person). They sign with two keys: their own, and the one of their page.
-    # `allow` says how much money may be set aside for bills; two approvers sign to raise it.
+    # `allow` says how much money may be set aside for the bills of a supplier; two approvers sign to raise it.
     # Suppliers sign: accept_token, link, request_change, offer, assign, assign_waiting. Whoever got a part of a bill signs: pass_on.
     def draft(self, action, signers, **args) -> dict:
         raise NotImplementedError
@@ -208,8 +208,11 @@ class Ledger:
     def set_aside(self, key) -> Aside | None:
         raise NotImplementedError  # None: nobody was paid with this bill
 
-    def all_aside(self) -> tuple:
-        raise NotImplementedError  # cents set aside for all bills now, and the most that is allowed
+    def all_aside(self) -> int:
+        raise NotImplementedError  # cents set aside for all bills now
+
+    def aside_of(self, payee) -> tuple:
+        raise NotImplementedError  # the same for the bills of one supplier, and the most that is allowed for it
 
     def payee(self, payee) -> str | None:
         raise NotImplementedError

@@ -110,3 +110,23 @@ def _(t):
     assert not t.pass_on(bill, STEEL, str(amount // 10)).ok, "a part of a cancelled bill was taken"
     assert not t.offer(bill, "5").ok and not t.pay_early(bill, "A").ok, "a cancelled bill was paid early"
     w.is_(), still_works(t)
+
+
+@case("B11", "4", "an offer from before a cancel, used after two people approve the same list again")
+def _(t):
+    w, (bill, _, _) = Watch(t), approved(t)
+    assert t.offer(bill, "5").ok, "the supplier could not offer to take it now"
+    t.approve_same(bill)
+    assert not t.pay_early(bill, "A", claimed="5").ok, "the bill was closed for an offer that had ended"
+    w.is_()
+    assert t.offer(bill, "6").ok and t.pay_early(bill, "A").ok, "a new offer was not paid"
+    w.is_((STEEL, "6")), still_works(t)
+
+
+@case("B12", "5", "a supplier uses money that the company keeps for the bills of another one")
+def _(t):
+    w, (bill, _, _) = Watch(t), approved(t)
+    t.allow("5", "A"), t.allow("9000", "A", BOLT), t.allow("9000", "B", BOLT)
+    assert not t.pass_on(bill, BOLT, "6").ok, "it used what was allowed for another supplier"
+    assert t.pass_on(bill, BOLT, "5").ok, "it could not use its own"
+    w.is_(), still_works(t)

@@ -80,10 +80,11 @@ class Company:
             [address(self.runner), address(self.contract), scval.to_int128(funds * UNIT)],
         )
         self.note(f"company put {funds} test USDC in the contract", True, tx)
-        for who in self.approvers[:2]:
-            tx, _ = self.call(who, "allow_set_aside", scval.to_int128(funds * UNIT), address(who))
-        self.note("two approvers let suppliers pay with bills", True, tx)
         self.ids = [self.payee_id(f"S{i}") for i in range(suppliers)]
+        for supplier in {0, 5} & {*range(suppliers)}:
+            for who in self.approvers[:2]:
+                tx, _ = self.call(who, "allow_set_aside", *self.limit_of(supplier, funds * UNIT), address(who))
+            self.note("two approvers let a supplier pay with its bills", True, tx)
         self.addresses = {h: s.public_key for h, s in zip(self.ids, self.suppliers)}
         with ThreadPoolExecutor(5) as pool:
             linked = list(pool.map(self.link, self.ids, self.suppliers))
@@ -127,6 +128,9 @@ class Company:
 
     def call(self, who, function, *args, cosigners=None):
         return self.net.call(who, self.contract, function, list(args), cosigners)
+
+    def limit_of(self, supplier, most):
+        return scval.to_bytes(self.ids[supplier]), scval.to_int128(most)
 
     def payee_id(self, supplier):
         return bf.payee_hash(self.salt, NAME, supplier)
@@ -228,7 +232,7 @@ class Company:
             write += [bf.data_key(contract, kind, key) for kind in ("Paid", "Repeat", "Assigned", "Offer")]
         for payee in {l["payee_hash"] for l in lines} | set(payees):
             write += [bf.data_key(contract, "Payee", payee), bf.data_key(contract, "Change", payee)]
-            write.append(bf.data_key(contract, "Vouch", payee))
+            write += [bf.data_key(contract, kind, payee) for kind in ("Vouch", "AsideOf", "AsideVote")]
             write.append(bf.balance_key(self.token, USDC, self.addresses[payee]))
         if change:
             write += [

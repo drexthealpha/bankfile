@@ -110,9 +110,10 @@ class Payouts:
             giver, self.token, "transfer", [_address(giver), _address(self.contract), scval.to_int128(amount)]
         )[0]
 
-    def allow_set_aside(self, amount: int, *approvers) -> str:
-        """Lets payees pay others with their approved lines, up to `amount` in all. Two approvers must say the same."""
-        return [self._call(who, "allow_set_aside", scval.to_int128(amount), _address(who)) for who in approvers][-1]
+    def allow_set_aside(self, payee: str, amount: int, *approvers) -> str:
+        """Lets this payee pay others with its approved lines, up to `amount` in all. Two approvers must say the same."""
+        what = scval.to_bytes(self._payee(payee)), scval.to_int128(amount)
+        return [self._call(who, "allow_set_aside", *what, _address(who)) for who in approvers][-1]
 
     def link(self, payee: str, person: Keypair, by: Keypair) -> str:
         """Ties the name you use for a payee to that person's address. `by` vouches for the payee with a code, the payee

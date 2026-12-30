@@ -18,7 +18,8 @@ impl BankFile {
     // The first call opens it and decides whether one person is enough. A
     // second approver repeats the same numbers. A batch that is expired,
     // cancelled, or approved only by people who left starts from no approvals,
-    // and keeps its record of what was paid. The approval that completes it can
+    // and keeps its record of what was paid. What suppliers offered for its
+    // bills, or paid with money that was not there yet, ended. The approval that completes it can
     // pay `lines`. Nobody signs for them: as in `pay`, the approvals fix them.
     pub fn approve(
         env: Env,
@@ -46,6 +47,7 @@ impl BankFile {
             .as_ref()
             .map_or((0, 0), |batch| (batch.paid_total, batch.paid_count));
         // Smaller totals would stop a bill that paid somebody.
+        let round = old.as_ref().map_or(0, |batch| batch.round + 1);
         let signed_over = old.as_ref().is_some_and(|b| b.signed_over && !b.cancelled);
         let same = |b: &Batch| (b.total, b.count) == (total, count);
         if signed_over && !old.as_ref().is_some_and(same) {
@@ -84,6 +86,7 @@ impl BankFile {
                 paid_count,
                 cancelled: false,
                 signed_over,
+                round,
             },
         };
         store::set(&env, &key, &batch);
@@ -155,7 +158,8 @@ impl BankFile {
     }
 
     /// Stops everything of a batch that is unpaid. Only money that is locked
-    /// for others already still goes to them: see `pay_part`.
+    /// for others already still goes to them: see `pay_part`. Offers and parts
+    /// that wait for their money end, also when the bill is approved again.
     // Any one approver may do it, also while paused.
     pub fn cancel(env: Env, batch_root: BytesN<32>, approver: Address) -> Result<(), Error> {
         approvers::require(&store::config(&env), &approver)?;

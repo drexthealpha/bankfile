@@ -5,7 +5,7 @@ BankFile runs on Stellar's test network today. This is what has to happen before
 | Step | State |
 |---|---|
 | 1. The same rules in two independent places give the same answers: the contract and the practice ledger, 3000 random steps | done, in every test run |
-| 2. Attacks on the whole system fail | done: 92 in practice mode, 37 of them also on the test network. See [tests/attack](../tests/attack/README.md) |
+| 2. Attacks on the whole system fail | done: 94 in practice mode, 39 of them also on the test network. See [tests/attack](../tests/attack/README.md) |
 | 3. Anybody can build the contract from its source and get the same file | done: `contract/build.sh` |
 | 4. An outside expert checks the contract, and what is found is repaired | not done. No real money before this |
 | 5. A bank service that moves real money is tried in place of the test one | not done. The page speaks its standards (SEP-1, SEP-10, SEP-24) |
@@ -14,4 +14,4 @@ BankFile runs on Stellar's test network today. This is what has to happen before
 
 ## What a payment costs there
 
-On the test network [a payment of three invoices](https://stellar.expert/explorer/testnet/tx/27abb9ccf74fcc76156f5416b9827121985ad0ca2781428d2ecff6635eef4e2f) cost 0.019 lumens. On the main network the record of a paid bill is kept for 120 days and not 7, so it costs more: about 0.15 lumens for that payment and 0.11 to let its supplier in. That is worked out from the rent, not measured. How: [contract/INTERFACE.md](../contract/INTERFACE.md#limits-and-costs-measured-on-testnet-on-27-and-30-december-2026).
+On the test network [a payment of three invoices](https://stellar.expert/explorer/testnet/tx/ccaeeeb14d457fce2e027c6b3d86a0f59c7ab15976464b26fbd5b4fd2753d84d) cost 0.019 lumens. On the main network the record of a paid bill is kept for 120 days and not 7, so it costs more: about 0.15 lumens for that payment and 0.11 to let its supplier in. That is worked out from the rent, not measured. How: [contract/INTERFACE.md](../contract/INTERFACE.md#limits-and-costs-measured-on-testnet-on-27-and-30-december-2026).

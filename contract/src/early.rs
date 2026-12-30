@@ -4,7 +4,7 @@ use soroban_sdk::{contractimpl, Address, BytesN, Env, IntoVal};
 
 use crate::{
     approvers,
-    parts::owed,
+    parts::{owed, round},
     payments::{add_to_batch, record_payment, send},
     store,
     types::*,
@@ -27,7 +27,7 @@ impl BankFile {
     /// is paid now and not on its day.
     // The supplier's own offer, to the company alone: nobody else gets a part.
     // A new offer replaces the old one, and it counts for this approval alone:
-    // approved again, perhaps for less, the bill needs a new offer.
+    // approved again, after a cancel or an expiry, the bill needs a new offer.
     pub fn offer(env: Env, batch_root: BytesN<32>, line: Line, amount: i128) -> Result<(), Error> {
         let supplier = Self::will_pay(env.clone(), batch_root.clone(), line.clone());
         let supplier = supplier.ok_or(Error::NothingToAssign)?;
@@ -36,7 +36,8 @@ impl BankFile {
         if amount <= 0 || amount > line.amount {
             return Err(Error::BadAmount);
         }
-        store::set(&env, &DataKey::Offer(key.clone()), &(batch_root, amount));
+        let what = (batch_root.clone(), round(&env, &batch_root), amount);
+        store::set(&env, &DataKey::Offer(key.clone()), &what);
         Offered { key, amount }.publish(&env);
         Ok(())
     }
@@ -54,7 +55,8 @@ impl BankFile {
         let key = line.keys.get_unchecked(0);
         approvers::require_for(&config, &approver, (&key, amount, &approver))?;
         let offer = DataKey::Offer(key);
-        if store::get(&env, &offer) != Some((batch_root.clone(), amount)) {
+        let what = (batch_root.clone(), round(&env, &batch_root), amount);
+        if store::get(&env, &offer) != Some(what) {
             return Err(Error::NoOffer);
         }
         if Self::will_pay(env.clone(), batch_root.clone(), line.clone()).is_none() {

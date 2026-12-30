@@ -33,8 +33,7 @@ def add_office(app, service, needs):
         return answer | {
             "balance": ask(ledger.balance),
             "paused": ask(ledger.paused),
-            "aside": dict(zip(("now", "most"), ask(ledger.all_aside)))
-            | {"asked": store.get("asked to allow"), "bills": service.batches.to_lock()},
+            "aside": {"now": ask(ledger.all_aside), "suppliers": service.batches.limits()},
             "left": ask(ledger.left_for_one),
             "fees": ask(service.sending.fee_report),
             "waiting": rows(store.all("SELECT * FROM batches WHERE state='waiting' ORDER BY id")),
