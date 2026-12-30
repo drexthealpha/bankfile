@@ -154,10 +154,12 @@ def add_demo(app, service, start_session, pages):
             passed["asked"] = ask_ledger(ledger.add_signature, passed["asked"], address, base64.b64decode(signature))
         if passed and request.get_json():
             service.sending.send_and_wait(passed["asked"])
-            (root, line, lines), to = passed["bill"], Keypair.random().public_key
+            (root, line, lines), to = passed["bill"], ledger.other_wallet()
             if passed["asked"]["action"] == "assign":
                 return _refused(ledger.try_pass_on, *passed["bill"])
-            asked = ask_ledger(ledger.draft_bill, "assign", [line.address], root, line, lines, address=to)
+            asked = ask_ledger(
+                ledger.draft_bill, "assign", [line.address], root, line, lines, address=to, cents=line.cents
+            )
         else:
             ben, payee = person("ben"), bytes.fromhex(service.suppliers.get(SUPPLIER)["payee_hash"])
             line = PayLine((os.urandom(32),), 1, payee, 10_000, ask_ledger(ledger.payee, payee))

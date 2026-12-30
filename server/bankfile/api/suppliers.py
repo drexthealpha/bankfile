@@ -91,12 +91,12 @@ def add_suppliers(app, service, needs, pages):
                 | {
                     "number": str(int(json.loads(b["keys"])[0][:16], 16)),
                     "link": ledger.explorer(b["tx"]),
-                    "to": service.batches.passed_on(b["id"]),
+                    "parts": service.batches.passed_on(b["id"]),
                 }
                 for b in paid
             ]
             waiting = [
-                dict(b) | {"offer": service.batches.offered(b["id"]), "to": service.batches.passed_on(b["id"])}
+                dict(b) | {"offer": service.batches.offered(b["id"]), "parts": service.batches.passed_on(b["id"])}
                 for b in service.suppliers.waiting_bills(token)
             ]
             return {"company": service.company.name, "bills": bills, "waiting": waiting, "address": ledger.address}

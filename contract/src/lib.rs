@@ -34,6 +34,8 @@ pub const MAX_APPROVAL_TIME: u64 = 180 * 24 * 60 * 60;
 
 /// Most invoices one payment line may cover.
 pub const MAX_KEYS: u32 = 20;
+/// The most parts that a supplier can pay with out of one bill.
+pub const MAX_PARTS: u32 = 10;
 
 #[contract]
 pub struct BankFile;

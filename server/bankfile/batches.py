@@ -116,7 +116,9 @@ class Batches(Part):
 
     def draft_bill(self, action, signers, line_id, **what):
         line, frozen = self.approved_line(line_id), self.lines(self.approved_line(line_id)["batch_id"])
-        signers = signers or [frozen[line_id].address]
+        if not signers:  # the supplier. What is left of a bill it paid with is its own wherever it is paid now
+            moved = self.passed_on(line_id) and ask_ledger(self.ledger.payee, frozen[line_id].payee)
+            signers = [moved or frozen[line_id].address]
         root, all_lines = bytes.fromhex(line["root"]), list(frozen.values())
         return ask_ledger(self.ledger.draft_bill, action, signers, root, frozen[line_id], all_lines, **what)
 
@@ -125,11 +127,11 @@ class Batches(Part):
         return 0 if self.passed_on(line_id) else self.store.get(f"offer {line_id}", 0)
 
     def passed_on(self, line_id):
-        """The address that the supplier passed this bill on to, or ""."""
-        return self.store.get(f"passed on {line_id}", "")
+        """What the supplier paid with this bill: [{"to": address, "cents": how much}]."""
+        return self.store.get(f"passed on {line_id}", [])
 
     def promised(self, batch_id):
-        """Unpaid bills of a batch that were passed on. Their new owners are paid whatever happens to the batch."""
+        """Unpaid bills of a batch that a supplier paid with. They are paid whatever happens to the batch."""
         rows = self.store.all("SELECT id FROM lines WHERE batch_id=? AND state='batched'", batch_id)
         return [row["id"] for row in rows if self.passed_on(row["id"])]
 

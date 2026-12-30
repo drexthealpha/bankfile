@@ -94,10 +94,11 @@ def test_the_supplier_pays_its_own_supplier_with_the_bill_at_full_value(service,
     service.ledger._do_accept_token(None, "", own)
     with pytest.raises(Problem, match="not a Stellar address"):
         service.supplier_page.about_bill(token, line, to="GABC")
-    request = service.supplier_page.about_bill(token, line, to=own)
-    service.supplier_page.signed_bill(token, request["id"], key.public_key, sign(key, request))
-    assert service.batches.passed_on(line) == own and not service.batches.offered(line)
-    with pytest.raises(Problem, match="passed on already"):  # once
+    with pytest.raises(Problem, match="At most 1000.00"):
+        service.supplier_page.about_bill(token, line, 1000_01, to=own)
+    assert pass_on(service, token, key, line, own) == own
+    assert service.batches.passed_on(line) == [{"to": own, "cents": 1000_00}] and not service.batches.offered(line)
+    with pytest.raises(Problem, match="used up already"):  # all of it is used
         service.supplier_page.about_bill(token, line, to=own)
     with pytest.raises(Problem):
         people.signs("ben", "early", line)
@@ -108,10 +109,26 @@ def test_the_supplier_pays_its_own_supplier_with_the_bill_at_full_value(service,
     assert (service.ledger.holds(own), service.ledger.holds(key.public_key)) == (1000_00, 0)
 
 
-def pass_on(service, token, key, line):
-    own = Keypair.random().public_key
+def test_the_supplier_pays_two_of_its_own_suppliers_with_one_bill_and_keeps_the_rest(service, people, monkeypatch):
+    file_id, token, key = bill(service, people)
+    line = people.lines(file_id)[0]["id"]
+    first = pass_on(service, token, key, line, cents=600_00)
+    with pytest.raises(Problem, match="At most 400.00"):
+        pass_on(service, token, key, line, cents=400_01)
+    people.signs("ben", "cancel", service.store.one("SELECT * FROM batches")["id"])  # too late: it is agreed
+    second = pass_on(service, token, key, line, cents=250_00)
+    assert [part["cents"] for part in service.batches.passed_on(line)] == [600_00, 250_00]
+    later = time.time() + 60 * DAY
+    monkeypatch.setattr(time, "time", lambda: later)
+    service.recover()
+    assert people.states(file_id) == [("paid", None)]
+    assert [service.ledger.holds(who) for who in (first, second, key.public_key)] == [600_00, 250_00, 150_00]
+
+
+def pass_on(service, token, key, line, own="", cents=0):
+    own = own or Keypair.random().public_key
     service.ledger._do_accept_token(None, "", own)
-    request = service.supplier_page.about_bill(token, line, to=own)
+    request = service.supplier_page.about_bill(token, line, cents, to=own)
     service.supplier_page.signed_bill(token, request["id"], key.public_key, sign(key, request))
     return own
 

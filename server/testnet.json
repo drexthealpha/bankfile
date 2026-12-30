@@ -3,41 +3,41 @@
  "network": "Stellar testnet",
  "made_on": "2026-12-30",
  "explorer": "https://stellar.expert/explorer/testnet",
- "code_sha256": "a2df9fc096da5ace5fb42c4cc8ef28013ec19340f26386f3247b5e1bd5d3bcf3",
- "contract": "CCTKD3OXHUW5GGT4DTO56U72O2KJQOQ64BPGHVZWDGSPIBQ6HTHCBXYC",
- "token": "CBT6BOMTH4KQFR6ZWHUBNJSIZEQ5BHXYO6GCWESLPEIFER6CPOM43HSP",
- "supplier_wallet": "GCC7C3VRXFFV5C7R7GHGBMUKWZ4G6YVW7SSC74T2DIRY7IC26ZPRCVFU",
- "created": "2cb9478dc9f083601b3bfc1b43e1a846a56cb7218eba4d24cf951c3a6defef1c",
+ "code_sha256": "6f54e931fa3aa96b2c8bba1ce23a6150dd5fff3481e0f08680d37bcdcdba32b7",
+ "contract": "CCFU7HHSVEXI45RPKMKXV2NRD745KSATIXKTXXJPMELZJRNPIPIMBUOH",
+ "token": "CB2GUJYKQEHWSI2OTLRPB3QNU4OBD3X4AZNUL5BTP535LHJCC33RCX2S",
+ "supplier_wallet": "GAQBYMCF4T54O2KXXVXDDL6E4FGHZES7GDK6OD2KF5DF4PLI4C3OSPSD",
+ "created": "edc3e58837bed729e124b2cfd0fabae4c6dcd2689ffd0563ff15756e2dffbc07",
  "paid": {
-  "tx": "3b0769777ca54ee942deb9c40b72f7fc69b07eef2ad98bf3a1f55b357ebdef23",
+  "tx": "de4bacda3d25457b79cefb0797f54f4beee905dfd27fad380b75756d311b8f9f",
   "amounts": [
    "1250.0000000",
    "480.0000000"
   ]
  },
  "customer_paid": {
-  "tx": "243271fdf8fe6a9c61667eefe848357cbcd00f9d19df4739cd8c387b7bf7571a",
+  "tx": "bf2ff9b3282a3f6eb0fa7eb2adc9bd43f5b6da6fd350443ca858e2bf334fdf7b",
   "amount": "480.0000000",
   "reference": "RF8820260042"
  },
  "refused": {
-  "a signature from a page of a thief": "e0cd2499e27591cfed0ccfe118efdbfaec00f2f603c76b364f1ca3e8f492ff26",
-  "a bill that was passed on already": "3a02074b644ba5c098d13159285f93d5a90b35faef52c1d3cc2af78325bc9bfd",
-  "the same bill at another seller": "aa6f79146c517580b3e3987f045381c160ccf81b8ce21074e747643ac2ef3444",
-  "same invoice paid again": "c339e140a81f4599f7081b63fa82170bd9908defb341b6be7d13b6fd7d0e7efd",
-  "amount changed after approval": "18251b9a537714702ed7ef4851ae7fad922e802dee2ac975d389696d5bf0ab98",
-  "a thief let in by the server": "64a3cd994677d044e67d9ef201027487ef5b80b439a937d1721ec9a0311e773e"
+  "a signature from a page of a thief": "9a2ee61c1b51668ba2311cfad55e32ea9c97eff890f1c618ecce961c0d96a676",
+  "more than is left of a bill, at another seller": "c68508b8549cc8fd6b7e70414ffa8a6de8ee215b90ea67b3d38a3716bb161dc1",
+  "same invoice paid again": "d1c63e49206c0dc78f858207330bb02f6b104985ba2170832d15dd5d168b89b1",
+  "amount changed after approval": "b585674bce077acd36cfe90bdcd10d9b67a0bdc9a6feca9dc5fa4b3cecbf20d8",
+  "a thief let in by the server": "d4cc05dff413959006d6d609f8f78ddd679e1cc9bf7e8213ea6ec37a4f20b0cd"
  },
  "also": {
-  "a supplier offered to take less for its bill now": "dc3fc5af27417018c4e03aecee19e73e5c871440e8425e9ab54cd540ac7854dd",
-  "the company paid that offer": "912134a36d60cf9e0a686e16a3c71101a6afe620ee8a52e540ec2812531cfa20",
-  "a supplier paid with an approved bill": "2c4ee97e42ae7087ee9235d2033e64cd523a255933f052cb6f36ef0a78bc7938",
-  "the company paid that bill's new owner": "8d650c1446a307268519c8a77a2fefc8d492a40c493131bdeb9b3c76e290f4bc",
-  "two approvers took the company's money out": "d348f5bb7ea40b5b6de543ebbfead9b23d4c47bb9cb828d46627fa0db661f8c6",
-  "three approvers and a supplier without a fingerprint or a wallet app: paid": "c6c4ec12be0d0c70749a6fb86c9eafd25e9aec7f8deb0806301852a3727b0512",
-  "one of them lost the key, and a new one paid the next bill": "f991cc831c585f0b8f63cbad2fdaa24cd24b6d1195620f6d26653b932b15fea6",
-  "a payment in Circle's test USDC": "d3361e3a967a1570c7dbd6f2d24a34a0b3b52d816288ac51527010ddc83b4489",
-  "a bill that Tryton made": "6d9cfb4b05b915b94b9b7e72c29c3ae49a7b6386299b41ea95718eab4a9078cb",
-  "a bill that Odoo made": "4c96ecce5fd8af63b9ea49e868307a161fc3c46a1dd85d7bfe54bb1ea3ce1bca"
+  "a supplier paid with a part of an approved bill": "c0e8388767ef2738677f814ae4eaab16504c27b0ebb665e60dd2de4c4eb80ea8",
+  "it paid another seller with a second part": "e3d012d20ad9fb48470aa60081aa85f3a0364eecfec21fef4cc10fc0da1de2e0",
+  "the company paid that bill, each part where it was promised": "8c7c7a5a5369e29800365eb135ee0e79bbf5885a60793fdb0b17be2b28e17520",
+  "a supplier offered to take less for its bill now": "0e203eeb38ea717b9ad2e92bba5fbc3f58c803ad8e6ada11be39125e44956b69",
+  "the company paid that offer": "5844e4fdfe8f307267cff1d34f3d43086ecb8eba6215d533bf8a1e1b376f83ad",
+  "two approvers took the company's money out": "646e7cd4a4b7bf4a3e33c39ff20dc35b363e3962caf1f9f1e9619a2b9be0e837",
+  "three approvers and a supplier without a fingerprint or a wallet app: paid": "bba46f95419b9736546639619ec5de3a539538aead13907eb369b540edfb4508",
+  "one of them lost the key, and a new one paid the next bill": "0f268ce6c35eef9c0d99a2f6541acb80f84241a04f1ad763a78e1af8da0aba5c",
+  "a payment in Circle's test USDC": "b2bb01ccf2cabcbc18b033e228dcf0d5b32f36fa92c2d7102cabd6cdac93578b",
+  "a bill that Tryton made": "ac1fe8d7e3e2f6caac0b0a2263321b099e01cc4cf522b4f755c1b08efe15179f",
+  "a bill that Odoo made": "a491f831fd7549814eef14d874847124b2481a20a8dc5dab84166084a5cdeaa4"
  }
 }

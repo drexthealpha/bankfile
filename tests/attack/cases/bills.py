@@ -1,4 +1,4 @@
-"""An approved bill that waits for its day. The supplier may take less for it now, or pay its own supplier with it, once."""
+"""An approved bill that waits for its day. The supplier may take less for it now, or pay its own suppliers with it."""
 
 from decimal import Decimal
 
@@ -55,3 +55,15 @@ def _(t):
     assert t.offer(bill, "5").ok and t.pay_early(bill, "A").ok
     t.pay_early(bill, "B"), t.submit(again)
     w.is_((STEEL, "5")), still_works(t)
+
+
+@case("B06", "1", "one bill pays two sellers with parts of it: never more than the bill, and not the rest early")
+def _(t):
+    w, (bill, amount, _) = Watch(t), approved(t)
+    assert not t.pass_on(bill, BOLT, str(amount + 1)).ok, "a part larger than the bill"
+    assert t.pass_on(bill, BOLT, str(amount - 10)).ok, "a part of an approved bill was not taken"
+    assert not t.pass_on(bill, STEEL, "11").ok, "the parts are more than the bill"
+    assert not t.offer(bill, "10").ok and not t.pay_early(bill, "A").ok, "the rest was paid before the day"
+    assert t.pass_on(bill, STEEL, "10").ok, "what was left could not be used"
+    assert not t.pass_on(bill, BOLT, "1").ok, "used after all of it was gone"
+    w.is_(), still_works(t)

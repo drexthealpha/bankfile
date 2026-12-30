@@ -53,13 +53,13 @@ export async function sayWhere(token: string, info: Json, code: string, address:
   }
 }
 
-/** What the supplier does with a bill before its day: take less now, or pass it on. It signs after a look that the request
+/** What the supplier does with a bill before its day: take less now, or pay its own supplier with it. It signs after a look that the request
  *  says just that. */
 export async function aboutBill(
   token: string,
   info: Json,
   line: number,
-  what: { cents: number } | { to: string },
+  what: { cents: number; to?: string },
   secret = kept(`link ${token}`).own,
   wallet?: Json,
 ) {
@@ -67,8 +67,9 @@ export async function aboutBill(
     { address } = request
   if (!request.practice) {
     const call = callIn(request).function.contract_fn,
-      [name, wanted] = "to" in what ? ["assign", what.to] : ["offer", `${what.cents}00000`]
-    if (call?.function_name !== name || call.contract_address !== info.address || `${Object.values(call.args.at(-1))[0]}` !== wanted)
+      wanted = [...(what.to ? ["assign", what.to] : ["offer"]), `${what.cents}00000`],
+      asked = call && [call.function_name, ...call.args.slice(1 - wanted.length).map((a: Json) => `${Object.values(a)[0]}`)]
+    if (call?.contract_address !== info.address || `${asked}` !== `${wanted}`)
       throw new Error("The request does not match. Nothing was signed.")
   }
   let signature
@@ -282,6 +283,16 @@ function Wallet({ wallet, info, currency, done }: { wallet: Json; info: Json; cu
   )
 }
 
+const left = (bill: Json) => bill.parts.reduce((rest: number, part: Json) => rest - part.cents, bill.cents)
+
+/** Whom a supplier paid with a bill. */
+export const Parts = ({ of }: { of: Json[] }) =>
+  of.map((part, i) => (
+    <p key={i} className="text-muted-foreground">
+      {money(part.cents)} for <Address short>{part.to}</Address>
+    </p>
+  ))
+
 /** What the link shows once it was used. */
 const Bills = ({ token, info, currency, again }: { token: string; info: Json; currency: string; again: () => Promise<unknown> }) => (
   <>
@@ -291,32 +302,35 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
         icon={HandCoinsIcon}
         title={`${money(b.cents)} ${currency} for ${b.reference} comes on ${dayOnly(b.date)}`}
         text={
-          b.to
-            ? `You paid ${b.to} with this bill. ${info.company} pays it there.`
+          b.parts.length
+            ? `${left(b) ? `${money(left(b))} of it is still yours.` : "You used all of it."} ${info.company} pays each part where you said.`
             : b.offer
               ? `You offered to take ${money(b.offer)} now. ${info.company} pays it when an approver agrees.`
               : `${info.company} approved it. Until then you can ask for it now, or pay your own supplier with it.`
         }
       >
-        {!b.to && (
+        <Parts of={b.parts} />
+        {left(b) > 0 && b.parts.length < 10 && (
           <div className="grid gap-8 md:grid-cols-2">
-            <Ask
-              icon={HandCoinsIcon}
-              label="Get paid now"
-              fields={[
-                {
-                  name: `take${b.id}`,
-                  label: "Pay me now, for",
-                  mode: "decimal",
-                  value: money(b.offer || b.cents),
-                  hint: "You decide, and only now: a lower price for early payment is not agreed when you sell. Nobody else gets a part.",
-                },
-              ]}
-              send={async (said) => {
-                await aboutBill(token, info, b.id, { cents: Math.round(Number(said[`take${b.id}`]) * 100) })
-                await again()
-              }}
-            />
+            {!b.parts.length && (
+              <Ask
+                icon={HandCoinsIcon}
+                label="Get paid now"
+                fields={[
+                  {
+                    name: `take${b.id}`,
+                    label: "Pay me now, for",
+                    mode: "decimal",
+                    value: money(b.offer || b.cents),
+                    hint: "You decide, and only now: a lower price for early payment is not agreed when you sell. Nobody else gets a part.",
+                  },
+                ]}
+                send={async (said) => {
+                  await aboutBill(token, info, b.id, { cents: Math.round(Number(said[`take${b.id}`]) * 100) })
+                  await again()
+                }}
+              />
+            )}
             <Ask
               icon={ForwardIcon}
               label="Pay my own supplier with this bill"
@@ -324,11 +338,17 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
                 {
                   name: `to${b.id}`,
                   label: "My supplier's address on Stellar",
-                  hint: `Use it for a debt of ${money(b.cents)} or more: it counts for all of that, and you cannot take it back. Until ${info.company} pays, you still owe your supplier.`,
+                },
+                {
+                  name: `part${b.id}`,
+                  label: "How much you owe it",
+                  mode: "decimal",
+                  value: money(left(b)),
+                  hint: `It counts in full, and you cannot take it back. You can pay others with what is left. Until ${info.company} pays, you still owe your supplier.`,
                 },
               ]}
               send={async (said) => {
-                await aboutBill(token, info, b.id, { to: said[`to${b.id}`].trim() })
+                await aboutBill(token, info, b.id, { to: said[`to${b.id}`].trim(), cents: Math.round(Number(said[`part${b.id}`]) * 100) })
                 await again()
               }}
             />
@@ -343,14 +363,7 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
       rows={info.bills.map((b: Json) => [
         <>
           {b.reference}
-          {b.to && (
-            <>
-              <br />
-              <span className="text-muted-foreground">
-                went to your supplier <Address short>{b.to}</Address>
-              </span>
-            </>
-          )}
+          <Parts of={b.parts} />
         </>,
         <b className="font-medium">
           {money(b.cents)} {currency}

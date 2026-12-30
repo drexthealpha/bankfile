@@ -60,6 +60,7 @@ MUTANTS = {
     "expected_ignored": "R05",
     "expected_beats_key": "R06",
     "passed_on_twice": "B01",
+    "parts_over_the_bill": "B06",
     "anyone_passes_on": "B02",
     "offer_outlives": "B03",
     "early_without_offer": "B04",
@@ -282,21 +283,26 @@ class Model(Target):
 
     def bill(self, xml):
         self.n += 1
-        self.bills[self.n] = {"line": self.read(xml)[0][0], "to": None, "offer": None}
+        self.bills[self.n] = {"line": self.read(xml)[0][0], "used": Decimal(0), "offer": None}
         return self.n
 
     def _signs(self, bill, by):
-        free = not self.bills[bill]["to"] or self.bug == "passed_on_twice"
-        return free and (by == "supplier" or self.bug == "anyone_passes_on")
+        return by == "supplier" or self.bug == "anyone_passes_on"
 
-    def pass_on(self, bill, iban, by="supplier"):
-        ok = self._signs(bill, by)
+    def pass_on(self, bill, iban, amount=None, by="supplier"):
+        b = self.bills[bill]
+        whole = b["line"][1]
+        amount = whole if amount is None else Decimal(amount)
+        left = whole - b["used"]
+        ok = self._signs(bill, by) and (amount <= left or self.bug == "passed_on_twice" and amount == whole)
+        ok = ok or self._signs(bill, by) and self.bug == "parts_over_the_bill" and amount < whole
         if ok:
-            self.bills[bill]["to"] = iban
+            b["used"] += amount
         return Reply(ok, "")
 
     def offer(self, bill, amount, by="supplier"):
         ok = self._signs(bill, by) and 0 < Decimal(amount) <= self.bills[bill]["line"][1]
+        ok = ok and not self.bills[bill]["used"]
         if ok:
             self.bills[bill]["offer"] = Decimal(amount)
         return Reply(ok, "")
@@ -306,7 +312,7 @@ class Model(Target):
         iban, amount, ref, _ = b["line"]
         key = self.key(b["line"], None)
         less = b["offer"] or (self.bug == "early_without_offer" and amount)
-        if not less or key in self.paid or (b["to"] and self.bug != "offer_outlives"):
+        if not less or key in self.paid or (b["used"] and self.bug != "offer_outlives"):
             return Reply(False, "")
         if self.bug != "early_not_remembered":
             self.paid[key] = who

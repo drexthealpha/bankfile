@@ -80,15 +80,26 @@ pub struct Vouch {
     pub code: BytesN<32>,
 }
 
-/// An unpaid bill that its supplier passed on. What was agreed then stays, also
+/// What somebody gets of a bill that the supplier paid with.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Part {
+    pub to: Address,
+    pub amount: i128,
+}
+
+/// An unpaid bill that its supplier paid with. What was agreed then stays, also
 /// when the supplier moves or an approver leaves.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct PassedOn {
-    pub to: Address,
     pub batch_root: BytesN<32>,
-    // Where the supplier was paid when it signed.
+    // Where the supplier was paid when it signed the first part.
     pub from: Address,
+    // How many invoices the bill covers. The parts are of all of them together.
+    pub joined: u32,
+    // Never more than the bill. What is left is the supplier's.
+    pub parts: Vec<Part>,
 }
 
 /// A waiting change of a supplier's address.
@@ -155,7 +166,7 @@ pub enum DataKey {
     ApproverChange(BytesN<32>),
     // Set for an address that belonged to a person and may not again.
     Removed(Address),
-    // `PassedOn`: who a supplier signed an unpaid invoice over to.
+    // `PassedOn`: whom a supplier paid with an unpaid invoice.
     Assigned(BytesN<32>),
     // What a supplier takes for an invoice that is paid now.
     Offer(BytesN<32>),
@@ -309,6 +320,7 @@ pub struct Assigned {
     #[topic]
     pub to: Address,
     pub keys: Vec<BytesN<32>>,
+    pub amount: i128,
 }
 
 #[contractevent]

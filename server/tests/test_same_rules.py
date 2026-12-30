@@ -104,12 +104,12 @@ class Company:
         lines = self.ledger._rows(self.batches[batch][0])
         self.do("pay", [], root=self.ledger.batch_root(self.batches[batch][0]).hex(), lines=lines, batch=lines)
 
-    def pass_on(self, batch):
-        """The supplier of the first line signs it over."""
+    def pass_on(self, batch, cents):
+        """The supplier of the first line pays with a part of it, or all."""
         lines = self.batches[batch][0]
         root, first = self.ledger.batch_root(lines).hex(), lines[0]
         args = {"lines": self.ledger._rows([first]), "batch": self.ledger._rows(lines), "address": self.keys[11]}
-        self.do("assign", [first.address], root=root, **args)
+        self.do("assign", [self.ledger.payee(first.payee)], root=root, cents=cents, **args)
 
     def repeat(self, invoice, seq, cents, supplier, by):
         args = {"key": _hash(invoice).hex(), "seq": seq, "cents": cents, "payee": _hash(supplier).hex()}
@@ -184,7 +184,8 @@ class Story:
         if self.often(0.1):
             self.step("cancel", batch, self.person())
         while self.often(0.3):
-            self.step("pass_on", batch)
+            whole = self.company.batches[batch][0][0].cents
+            self.step("pass_on", batch, self.pick(whole, whole, whole // 2, whole // 3, whole + 1, 0))
         if self.often(0.1):
             self.step("cancel", batch, self.person())
             self.step("approve", batch, self.person())

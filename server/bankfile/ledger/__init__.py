@@ -151,7 +151,7 @@ class Ledger:
 
     def draft_bill(self, action, signers, root, line, batch, **what) -> dict:
         """About an approved bill. `offer`: the supplier takes `cents` for it now. `early`: an approver pays that.
-        `assign`: the supplier passes the bill on to `address`."""
+        `assign`: the supplier pays `address` with `cents` of it."""
         raise NotImplementedError
 
     # The server sends: nobody signs, the contract checks the approval

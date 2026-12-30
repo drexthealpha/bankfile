@@ -143,7 +143,7 @@ impl Story {
             "pass_on" => {
                 let (root, lines, _) = &self.batches[n[0] as usize];
                 contract
-                    .try_assign(root, &lines.get_unchecked(0), self.who(11))
+                    .try_assign(root, &lines.get_unchecked(0), self.who(11), &n[1].into())
                     .is_ok()
             }
             "repeat" => contract

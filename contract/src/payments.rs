@@ -190,17 +190,16 @@ pub fn pay_lines(
     let people = approvers::of_batch(config, &batch);
     for line in lines.iter() {
         let supplier = check_line(env, config, &batch_root, &people, &line)?;
-        let owner = early::assigned(env, &line)?;
-        if batch.cancelled && owner.is_none() {
+        let passed = early::passed_on(env, &line)?;
+        if batch.cancelled && passed.is_none() {
             return Err(Error::BatchCancelled);
         }
         if now < line.due {
             return Err(Error::TooEarly);
         }
-        let to = owner.unwrap_or(supplier);
         record_payment(env, config, &batch, &line)?;
         add_to_batch(&mut batch, line.amount)?;
-        send(env, config, &to, line)?;
+        send(env, config, &supplier, passed, line)?;
     }
     store::set(env, &DataKey::Batch(batch_root), &batch);
     Ok(())
@@ -336,14 +335,39 @@ pub fn next_seq(paid: &Paid) -> Result<u32, Error> {
     paid.last_seq.checked_add(1).ok_or(Error::Overflow)
 }
 
-/// Moves the money of a line, which is recorded as paid.
-pub fn send(env: &Env, config: &Config, to: &Address, line: Line) -> Result<(), Error> {
-    let to = with_bill(env, to, &line)?;
-    TokenClient::new(env, &config.token).transfer(
-        &env.current_contract_address(),
-        &to,
-        &line.amount,
-    );
+/// Moves the money of a line, which is recorded as paid: first the parts that
+/// the supplier paid with, in the order it signed them, then the rest to itself.
+pub fn send(
+    env: &Env,
+    config: &Config,
+    supplier: &Address,
+    passed: Option<PassedOn>,
+    line: Line,
+) -> Result<(), Error> {
+    let mut left = line.amount;
+    let mut transfer = |to: &Address, most: i128| {
+        let amount = most.min(left); // approved again for less: as far as the money goes
+        left -= amount;
+        if amount > 0 {
+            let to = with_bill(env, to, &line)?;
+            TokenClient::new(env, &config.token).transfer(
+                &env.current_contract_address(),
+                &to,
+                &amount,
+            );
+        }
+        Ok(())
+    };
+    match passed {
+        None => transfer(supplier, line.amount)?,
+        Some(passed) => {
+            for part in passed.parts.iter() {
+                transfer(&part.to, part.amount)?;
+            }
+            // The supplier may have moved since.
+            transfer(&linked_payee(env, &line.payee_hash)?.address, line.amount)?;
+        }
+    }
     Payment {
         payee_hash: line.payee_hash,
         keys: line.keys,

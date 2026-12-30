@@ -345,8 +345,8 @@ class Practice(Target):
         answer = requests.post(page + "-signed", json=said, timeout=300)
         return Reply(answer.ok, answer.text)
 
-    def pass_on(self, bill, iban, by="supplier"):
-        return self._supplier_signs(bill, by, to=self.wallet[iban].public_key)
+    def pass_on(self, bill, iban, amount=0, by="supplier"):
+        return self._supplier_signs(bill, by, to=self.wallet[iban].public_key, cents=int(Decimal(amount) * 100))
 
     def offer(self, bill, amount, by="supplier"):
         return self._supplier_signs(bill, by, cents=int(Decimal(amount) * 100))

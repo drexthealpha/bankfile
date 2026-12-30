@@ -370,7 +370,7 @@ export default function Demo({ about }: { about: Json }) {
       ? [
           "pass-on-twice",
           "Pay with one bill twice",
-          "Ben approves 100.00. Steel Ltd pays its own supplier with that bill, and then another one.",
+          "Ben approves 100.00. Steel Ltd pays its own supplier with all of that bill, and then another one.",
           HandCoinsIcon,
         ]
       : ["pass-on", "Pay with a paid bill", "Steel Ltd pays its own supplier with a bill that was paid already.", HandCoinsIcon],
@@ -423,7 +423,7 @@ export default function Demo({ about }: { about: Json }) {
     <>
       <div className="space-y-3 py-6">
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight md:text-5xl">
-          Each invoice number is paid once, and only where the supplier said
+          A bill is paid again only if a second person agrees, and only where the supplier said
         </h1>
         <p className="text-lg text-muted-foreground">
           Play a company that pays its suppliers, in ten steps

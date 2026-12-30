@@ -134,8 +134,8 @@ class SupplierPage(Part):
         return "done", tx
 
     def about_bill(self, token, line_id, cents=0, to=""):
-        """What the supplier does with an approved bill before its day, for it to sign: take `cents` for it now, or pass
-        it on `to` its own supplier, at full value."""
+        """What the supplier does with an approved bill before its day, for it to sign: take `cents` for it now, or pay
+        its own supplier `to` with `cents` of it, 0 for all that is left."""
         if line_id not in [bill["id"] for bill in self.suppliers.waiting_bills(token)]:
             raise Problem("This bill does not wait for its day any more.")
         action, what, said = "offer", {"cents": cents}, cents
@@ -145,7 +145,12 @@ class SupplierPage(Part):
                 raise Problem("This is not a Stellar address. It starts with G or C.")
             if ask_ledger(self.ledger.needs_token, to):
                 raise Problem("That wallet does not accept this money yet. Its owner must add it first.")
-            action, what, said = "assign", {"address": to}, to
+            bill = next(b for b in self.suppliers.waiting_bills(token) if b["id"] == line_id)
+            left = bill["cents"] - sum(part["cents"] for part in self.batches.passed_on(line_id))
+            if left and not 0 <= cents <= left:
+                raise Problem(f"At most {rules.money(left)} of this bill is left.")
+            action, said = "assign", f"{to} {cents or left}"
+            what = {"address": to, "cents": cents or left}
         operation = self.batches.draft_bill(action, None, line_id, **what)
         return self.requests.make(action, f"{_hash(token)}|{line_id}|{said}", operation, operation["signers"][0])
 
@@ -159,8 +164,10 @@ class SupplierPage(Part):
             self.store.put(f"offer {line_id}", int(said))
             self.store.note("a supplier", f"offered to take {rules.money(int(said))} now, line {line_id}")
         else:
-            self.store.put(f"passed on {line_id}", said)
-            self.store.note("a supplier", f"passed its bill on to {said}, line {line_id}")
+            to, cents = said.split()
+            parts = [*self.batches.passed_on(line_id), {"to": to, "cents": int(cents)}]
+            self.store.put(f"passed on {line_id}", parts)
+            self.store.note("a supplier", f"paid {to} with {rules.money(int(cents))} of its bill, line {line_id}")
         return tx
 
     def attach_account(self, who, account, supplier_id):

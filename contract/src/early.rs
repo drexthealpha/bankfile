@@ -1,53 +1,62 @@
 //! An approved bill before its day. The company pays it now, for what the supplier offers.
-//! Or the supplier passes it on, once, to pay somebody with it.
+//! Or the supplier pays its own suppliers with it, each with a part.
 
-use soroban_sdk::{contractimpl, Address, BytesN, Env, IntoVal};
+use soroban_sdk::{contractimpl, token::TokenClient, Address, BytesN, Env, IntoVal, Vec};
 
 use crate::{
     approvers,
     payments::{add_to_batch, check_line, paid_record, record_payment, send},
     store,
+    suppliers::linked_payee,
     types::*,
-    BankFile, BankFileArgs, BankFileClient,
+    BankFile, BankFileArgs, BankFileClient, MAX_PARTS,
 };
 
 #[contractimpl]
 impl BankFile {
     /// Where this line of an approved batch will be paid. Nothing when it is
-    /// paid, cancelled, expired, not approved or signed over.
+    /// paid, cancelled, expired, not approved or partly passed on.
     // For other contracts. An approver can still cancel after the answer.
     pub fn will_pay(env: Env, batch_root: BytesN<32>, line: Line) -> Option<Address> {
-        let config = store::config_if_running(&env).ok()?;
-        let batch: Batch = store::get(&env, &DataKey::Batch(batch_root.clone()))?;
-        let open = !batch.cancelled && env.ledger().timestamp() < batch.expires;
-        let new = |key: BytesN<32>| {
-            line.seq == 1
-                && paid_record(&env, &key).count == 0
-                && store::get::<PassedOn>(&env, &DataKey::Assigned(key)).is_none()
-        };
-        if !open || !approvers::are_enough(&config, &batch) || !line.keys.iter().all(new) {
-            return None;
+        match owed(&env, &batch_root, &line)? {
+            (supplier, None) => Some(supplier),
+            _ => None,
         }
-        let people = approvers::of_batch(&config, &batch);
-        check_line(&env, &config, &batch_root, &people, &line).ok()
     }
 
-    /// Passes an approved, unpaid bill on to `to`, such as the supplier's own
-    /// supplier: whoever pays it pays `to`. The supplier signs. Returns the supplier's address.
-    // Once for each invoice, so nobody can pay with it twice.
+    /// The supplier pays `to`, such as its own supplier, with `amount` of an
+    /// approved, unpaid bill. Whoever pays the bill pays that part to `to`.
+    /// The supplier signs. Returns the supplier's address.
+    // Again with what is left, until all of it is used. So nobody can pay with
+    // the same money twice.
     pub fn assign(
         env: Env,
         batch_root: BytesN<32>,
         line: Line,
         to: Address,
+        amount: i128,
     ) -> Result<Address, Error> {
         if to == env.current_contract_address() {
             return Err(Error::BadAddress); // the company would pay itself
         }
-        let supplier = Self::will_pay(env.clone(), batch_root.clone(), line.clone());
-        let supplier = supplier.ok_or(Error::NothingToAssign)?;
+        let (supplier, passed) = owed(&env, &batch_root, &line).ok_or(Error::NothingToAssign)?;
         supplier.require_auth();
-        let batch = DataKey::Batch(batch_root.clone());
+        let mut passed = passed.unwrap_or(PassedOn {
+            batch_root: batch_root.clone(),
+            from: supplier.clone(),
+            joined: line.keys.len(),
+            parts: Vec::new(&env),
+        });
+        let used: i128 = passed.parts.iter().map(|part| part.amount).sum();
+        if used == line.amount || passed.parts.len() == MAX_PARTS {
+            return Err(Error::NothingToAssign);
+        }
+        if amount <= 0 || amount > line.amount - used {
+            return Err(Error::BadAmount);
+        }
+        // Refused for a wallet that does not accept the money: it would stop the whole bill.
+        TokenClient::new(&env, &store::config(&env).token).balance(&to);
+        let batch = DataKey::Batch(batch_root);
         let open: Batch = store::get(&env, &batch).ok_or(Error::BatchNotFound)?;
         let signed_over = true;
         store::set(
@@ -58,16 +67,15 @@ impl BankFile {
                 ..open
             },
         );
-        let passed = PassedOn {
+        passed.parts.push_back(Part {
             to: to.clone(),
-            batch_root,
-            from: supplier.clone(),
-        };
+            amount,
+        });
         for key in line.keys.iter() {
             store::set(&env, &DataKey::Assigned(key), &passed);
         }
         let keys = line.keys;
-        Assigned { to, keys }.publish(&env);
+        Assigned { to, keys, amount }.publish(&env);
         Ok(supplier)
     }
 
@@ -113,27 +121,49 @@ impl BankFile {
         store::set(&env, &root, &batch);
         let less = Line { amount, ..line };
         record_payment(&env, &config, &batch, &less)?;
-        send(&env, &config, &supplier, less)
+        send(&env, &config, &supplier, None, less)
     }
 }
 
-/// Who a line's invoices were signed over to: all to one address, or none.
-pub fn assigned(env: &Env, line: &Line) -> Result<Option<Address>, Error> {
+/// Who is owed what is left of an approved, unpaid bill, and the parts that the
+/// supplier paid with already. Those were agreed, so nothing later stops them.
+fn owed(env: &Env, batch_root: &BytesN<32>, line: &Line) -> Option<(Address, Option<PassedOn>)> {
+    let config = store::config_if_running(env).ok()?;
+    let batch: Batch = store::get(env, &DataKey::Batch(batch_root.clone()))?;
+    let unpaid = |key: BytesN<32>| paid_record(env, &key).count == 0;
+    let open = env.ledger().timestamp() < batch.expires && line.seq == 1;
+    if !open || !line.keys.iter().all(unpaid) {
+        return None;
+    }
+    let passed = passed_on(env, line).ok()?;
+    let people = approvers::of_batch(&config, &batch);
+    let supplier = check_line(env, &config, batch_root, &people, line).ok()?;
+    if passed.is_none() {
+        let good = !batch.cancelled && approvers::are_enough(&config, &batch);
+        return good.then_some((supplier, None));
+    }
+    let here = agreed(env, batch_root, line).is_some();
+    let now = linked_payee(env, &line.payee_hash).ok()?.address;
+    here.then_some((now, passed))
+}
+
+/// The parts of a bill that its supplier paid with, if any.
+pub fn passed_on(env: &Env, line: &Line) -> Result<Option<PassedOn>, Error> {
     if line.seq != 1 {
         return Ok(None); // a second payment is not passed on
     }
-    let to = |key| store::get::<PassedOn>(env, &DataKey::Assigned(key)).map(|passed| passed.to);
-    let first = to(line.keys.get_unchecked(0));
-    if line.keys.iter().any(|key| to(key) != first) {
+    let of = |key| store::get::<PassedOn>(env, &DataKey::Assigned(key));
+    let first = of(line.keys.get_unchecked(0));
+    let other_invoices = first.iter().any(|p| p.joined != line.keys.len());
+    if other_invoices || line.keys.iter().any(|key| of(key) != first) {
         return Err(Error::AssignedApart);
     }
     Ok(first)
 }
 
-/// Where the supplier was paid when it passed this line on, if that was done in
+/// Where the supplier was paid when it paid with this line, if that was done in
 /// this batch. The approvals of that moment then stay good for the line.
 pub fn agreed(env: &Env, batch_root: &BytesN<32>, line: &Line) -> Option<Address> {
-    let key = DataKey::Assigned(line.keys.first()?);
-    let passed: PassedOn = store::get(env, &key)?;
+    let passed: PassedOn = store::get(env, &DataKey::Assigned(line.keys.first()?))?;
     (line.seq == 1 && passed.batch_root == *batch_root).then_some(passed.from)
 }

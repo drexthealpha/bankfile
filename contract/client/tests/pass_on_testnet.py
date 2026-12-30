@@ -1,6 +1,6 @@
 """The seller of the README on Stellar's test network, with a company of its own. Two people approve a bill, and its supplier
-pays a seller with it, at full value. Nobody can pay with it again, not another seller either, and the company pays the
-seller. A bill that somebody made up is refused. Then the company takes the rest of its money out. Prints every transaction.
+pays two sellers with parts of it. More than what is left is refused, and so is a bill that somebody made up. The company
+pays each seller its part. Then it takes the rest of its money out. Prints every transaction.
 
     pip install ./contract/testnet && python contract/client/tests/pass_on_testnet.py"""
 
@@ -17,16 +17,18 @@ LUMEN = 10**7
 
 def main():
     net = Testnet()
-    ana, ben, carla, runner, supplier, owner, own = (Keypair.random() for _ in range(7))
-    net.fund(ana, ben, carla, runner, supplier, owner, own)
+    ana, ben, carla, runner, supplier, owner, second, own = (Keypair.random() for _ in range(8))
+    net.fund(ana, ben, carla, runner, supplier, owner, second, own)
     wasm = (HERE.parents[1] / "wasm/bankfile.wasm").read_bytes()
     company = Payouts.create(wasm, "A company", os.urandom(32), runner, [ana, ben, carla])
     print("company", company.contract)
     company.fund(100 * LUMEN, runner)
     company.link("supplier", supplier, carla)
     wasm, lumens = (HERE / "seller/seller.wasm").read_bytes(), Asset.native().contract_id(PASSPHRASE)
-    wallet = scval.to_address(owner.public_key)
-    seller, other = (net.deploy(runner, wasm, [scval.to_address(company.contract), wallet])[1] for _ in range(2))
+    seller, other = (
+        net.deploy(runner, wasm, [scval.to_address(company.contract), scval.to_address(who.public_key)])[1]
+        for who in (owner, second)
+    )
     print("seller", seller, "another seller", other)
 
     plan = company.plan([("supplier", "INV-1", 40 * LUMEN)])
@@ -34,35 +36,47 @@ def main():
     company.approve(plan, ana)
     company.approve(plan, ben)
 
-    def ask(whom, line, signed=False):
+    def ask(whom, line, amount, signed=False):
         words = [scval.to_address(supplier.public_key), scval.to_uint32(7), scval.to_bytes(plan.root), line_value(line)]
-        auth = [signed_by_source(whom, "pay_order", words)] if signed else None
-        return net.builder(supplier).append_invoke_contract_function_op(whom, "pay_order", words, auth)
+        words.append(scval.to_int128(amount * LUMEN))
+        auth = signed_by_source(whom, "pay_order", words)
+        owns = scval.to_address((second if whom == other else owner).public_key)  # the seller calls `assign` with it
+        inside = signed_by_source(company.contract, "assign", [*words[2:4], owns, words[4]])
+        auth.root_invocation.sub_invocations.append(inside.root_invocation)
+        return net.builder(supplier).append_invoke_contract_function_op(whom, "pay_order", words, [auth] * signed)
 
-    passed = net.prepare(ask(seller, bill).build())
-    print("the supplier paid with an approved bill", net.send(passed, supplier)[0])
+    passed = net.prepare(ask(seller, bill, 25).build())
+    print("the supplier paid 25 with an approved bill of 40", net.send(passed, supplier)[0])
 
-    def refused(whom, line):
+    def refused(whom, line, amount, why):
         # The network does not say what a call reads when it fails. It reads what the first one did, with the other addresses.
         raw = passed.transaction.soroban_data.to_xdr_bytes().replace(bill["keys"][0], line["keys"][0])
         raw = raw.replace(StrKey.decode_contract(seller), StrKey.decode_contract(whom))
-        call = ask(whom, line, signed=True).set_soroban_data(xdr.SorobanTransactionData.from_xdr_bytes(raw))
+        if whom == other:
+            raw = raw.replace(owner.raw_public_key(), second.raw_public_key())
+        call = ask(whom, line, amount, signed=True).set_soroban_data(xdr.SorobanTransactionData.from_xdr_bytes(raw))
         tx, result = net.send(call.build(), supplier)
-        if result.status.value != "FAILED" or refusal(result) != "NothingToAssign":
+        if result.status.value != "FAILED" or refusal(result) != why:
             raise SystemExit(f"{tx}: not refused as it should be, {refusal(result)}")
         return tx, refusal(result)
 
     def has(whom):
         return net.view(owner, lumens, "balance", [scval.to_address(whom)]) / LUMEN
 
-    print("refused a second time", *refused(seller, bill))
-    print("refused by another seller", *refused(other, bill))
-    print("refused on a bill that somebody made up", *refused(seller, made_up))
-    before = has(owner.public_key)
-    print("the company pays the bill", company.pay(plan), "the seller had", before, "and has", has(owner.public_key))
-    if has(owner.public_key) != before + 40:
-        raise SystemExit("The seller did not get its money.")
-    print("refused on a paid bill", *refused(seller, bill))
+    print("refused: the same 25 once more", *refused(seller, bill, 25, "BadAmount"))
+    print("refused: 16 at another seller, where 15 is left", *refused(other, bill, 16, "BadAmount"))
+    print("refused: a bill that somebody made up", *refused(seller, made_up, 25, "NothingToAssign"))
+    print(
+        "the supplier paid another seller 10 with it", net.send(net.prepare(ask(other, bill, 10).build()), supplier)[0]
+    )
+    people = [who.public_key for who in (owner, second, supplier)]
+    before = [has(who) for who in people]
+    print("the company pays the bill", company.pay(plan))
+    got = [round(has(who) - was, 7) for who, was in zip(people, before)]
+    print("the two sellers and the supplier got", got)
+    if got != [25, 10, 5]:
+        raise SystemExit("Somebody did not get the right money.")
+    print("refused: a paid bill", *refused(seller, bill, 1, "NothingToAssign"))
 
     company.link("the company itself", own, carla)
     rest = company.balance()

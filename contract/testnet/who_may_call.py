@@ -115,7 +115,7 @@ approvers_only("cancel", numbers[0], root=root, then=("stopped", lambda: c.view(
 
 first = c.line(0, "SMALL", UNIT)
 root, sealed = c.batch([first], people=[carol])
-over = [scval.to_bytes(root), bf.line_value(sealed[0]), address(stranger)]
+over = [scval.to_bytes(root), bf.line_value(sealed[0]), address(stranger), scval.to_int128(UNIT)]
 not_yet("assign", over, NO_SIGNATURE, "the supplier did not sign", root=root, lines=sealed, auth=[])
 tx, _ = c.net.call(stranger, c.contract, "pay", c.pay_args(root, sealed))
 c.note("pay as stranger, approved: goes to the supplier and nowhere else", c.balance(c.suppliers[0]) == UNIT, tx)

@@ -538,8 +538,10 @@ def to_the_bank(folder):
         asha.open(f"{office.url}/?pass#/supplier/{asha.token}?server={office.api}")
         own = "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F"  # any contract can hold the coin
         page.locator("[id^=to]").fill(own)
+        page.locator("[id^=part]").fill("0.40")
         asha.press("Pay my own supplier with this bill")
-        check("the supplier passes a bill on with a fingerprint", office.service.batches.passed_on(later["id"]) == own)
+        parts = office.service.batches.passed_on(later["id"])
+        check("the supplier pays another with 0.40 of a bill, with a fingerprint", parts == [{"to": own, "cents": 40}])
         paid = office.pay(asha, 7)
         check("the company pays the invoice with 7.00 of Circle's test USDC", asha.balance() == 8 * UNIT, paid["tx"])
         asha.open_wallet()

@@ -31,7 +31,7 @@ The contract enforces these, even against our own server:
 5. **Small sums need one approver, larger ones two.** Everything approved by one person alone counts together over a time window: 1000.00 in 24 hours unless you set another limit. Splitting a big payment into small ones does not help.
 6. **Money goes only where the supplier said**, and only the holder of the link that a colleague sent can say it. A new address of a supplier who has one waits (5 minutes in this test version), and an approver or the old address can stop it. Who sent the link cannot pay that supplier alone, so nobody can let an own wallet in and pay it.
 7. **Everybody signs twice at once:** with the wallet, and with a key that the company's page keeps. So what is signed on any other page counts for nothing.
-8. **A bill with a later date is approved early and paid on that day.** The approvers sign the day too. Until then the supplier's page has two buttons for it. **Get paid now:** the supplier says how much it takes, and one approver pays that sum at once or leaves it. **Pay my own supplier with this bill:** the bill goes on to somebody else, once and at full value, and the company pays it there on its day. It is paid there also when the approval is cancelled, an approver leaves or the supplier moves. Until it is paid, the first supplier still owes its own. In both nobody lends, and nobody else takes a part ([how that is kept fair](#paid-early-without-interest)). Another contract can take a bill too: [the example](../contract/client/README.md).
+8. **A bill with a later date is approved early and paid on that day.** The approvers sign the day too. Until then the supplier's page has two buttons for it. **Get paid now:** the supplier says how much it takes, and one approver pays that sum at once or leaves it. **Pay my own supplier with this bill:** the supplier says whom it owes and how much, and that part of the bill counts at full value. It can do so again with what is left, up to ten times, and never for more than the bill. On its day the company pays every part where it was promised, and the rest to the supplier. That stays so when the approval is cancelled, an approver leaves or the supplier moves. Until it is paid, the supplier still owes its own. In both nobody lends, and nobody else takes a part ([how that is kept fair](#paid-early-without-interest)). Another contract can take a bill too: [the example](../contract/client/README.md).
 9. **People can be stopped.** An approval ends after its date and can be cancelled. One approver can pause all payments, two must agree to resume. Two approvers together can replace a third.
 10. **Names, bank account numbers and invoice texts never go on the ledger**, only codes that need the company's secret to make. Amounts and Stellar addresses are public. A supplier's fingerprint wallet is made from the link of one company, so its address names nobody. A supplier that uses its own known wallet shows who it is.
 
@@ -69,7 +69,7 @@ What customers pay in can go straight out to suppliers: it is the same account. 
 ## Paid early, without interest
 
 - The lower price is the supplier's own offer, made after the sale. Only the company and the supplier are part of it, and the company pays from its own money. The International Islamic Fiqh Academy allows a lower price for early payment on these terms: not agreed beforehand, and no third party ([resolution 64 (2/7)](https://iifa-aifi.org/en/32442.html)). The page tells the supplier not to agree on it when it sells.
-- A bill that is passed on counts for its full amount. The page tells the supplier to use it for a debt of that amount or more.
+- A part of a bill that pays somebody counts for its full amount: 300.00 of the bill pays a debt of 300.00.
 - This says how BankFile works. It is not a religious ruling.
 
 ## People without a wallet
@@ -90,7 +90,7 @@ The service here is Stellar's own test service, [testanchor.stellar.org](https:/
 
 Your company is let in like any supplier. A colleague adds an order from your own company, with its bank account and your treasurer's address. The treasurer opens the link and signs with the company's wallet. Then a payment to that account goes into a bank file with a number such as `OUT-1`, and two approvers release it. So one person alone cannot empty the account.
 
-On the test network [a company took all it had left](https://stellar.expert/explorer/testnet/tx/d348f5bb7ea40b5b6de543ebbfead9b23d4c47bb9cb828d46627fa0db661f8c6), after the contract had refused one approver alone. To play it again: [`contract/client/tests/pass_on_testnet.py`](../contract/client/tests/pass_on_testnet.py).
+On the test network [a company took all it had left](https://stellar.expert/explorer/testnet/tx/646e7cd4a4b7bf4a3e33c39ff20dc35b363e3962caf1f9f1e9619a2b9be0e837), after the contract had refused one approver alone. To play it again: [`contract/client/tests/pass_on_testnet.py`](../contract/client/tests/pass_on_testnet.py).
 
 ## Salaries
 

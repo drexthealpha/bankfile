@@ -45,12 +45,13 @@ CREATE TABLE IF NOT EXISTS removed(address TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS repeat(key TEXT, seq INTEGER, cents INTEGER, payee TEXT, approver TEXT, PRIMARY KEY(key, seq));
 CREATE TABLE IF NOT EXISTS payment(key TEXT, seq INTEGER, cents INTEGER, payee TEXT, tx TEXT, joined INTEGER, first INTEGER,
   PRIMARY KEY(key, seq));
-CREATE TABLE IF NOT EXISTS assigned(key TEXT PRIMARY KEY, address TEXT, root TEXT);
+CREATE TABLE IF NOT EXISTS assigned(key TEXT, address TEXT, root TEXT, cents INTEGER, joined INTEGER);
 CREATE TABLE IF NOT EXISTS offer(key TEXT PRIMARY KEY, cents INTEGER);
 CREATE TABLE IF NOT EXISTS received(id INTEGER PRIMARY KEY, units INTEGER, tx TEXT, payer TEXT, memo TEXT);
 CREATE TABLE IF NOT EXISTS tx(hash TEXT PRIMARY KEY, ok INTEGER);
 """
 OPENING_CENTS = 1_000_000
+MAX_PARTS = 10  # of one bill
 TOKEN = StrKey.encode_contract(bytes(32))  # stands for the token in the batch code
 WHILE_PAUSED = "resume cancel cancel_change pause accept_token approver_request approver_cancel approver_apply".split()
 WORDS = dict(ERRORS.values())
@@ -188,9 +189,15 @@ class PracticeLedger(Ledger):
             what["key"] = line.keys[0]
         return self.draft(action, signers, root=root, lines=self._rows([line]), batch=self._rows(batch), **what)
 
-    def try_pass_on(self, root, line, batch):
+    def other_wallet(self):
+        """Of somebody else, who accepts the money."""
         to = Keypair.random().public_key
-        return self._refusal(self.draft_bill, "assign", [line.address], root, line, batch, address=to)
+        self._do_accept_token(None, "", to)
+        return to
+
+    def try_pass_on(self, root, line, batch):
+        to = {"address": Keypair.random().public_key, "cents": line.cents}
+        return self._refusal(self.draft_bill, "assign", [line.address], root, line, batch, **to)
 
     def _refusal(self, call, *args, **kwargs):
         try:
@@ -410,7 +417,7 @@ class PracticeLedger(Ledger):
     def _approved(self, root, lines, batch):
         """Who approved exactly these lines."""
         row = self._one("SELECT total, count, expires, approvers, cancelled, needs_two FROM batch WHERE root=?", root)
-        _refuse(not row or row[4] and not all(self._assigned(seq, keys)[0] for keys, seq, *_ in lines), "BatchNotFound")
+        _refuse(not row or row[4] and not all(self._parts(seq, keys) for keys, seq, *_ in lines), "BatchNotFound")
         _refuse(row[2] <= time.time(), "BatchExpired")
         approvers = [a for a in json.loads(row[3]) if a in self.approvers()]
         changed = [line for line in lines if not self._agreed(root, *line[:2])]
@@ -438,16 +445,18 @@ class PracticeLedger(Ledger):
         """The line was passed on in this batch, so what was approved then stays good for it."""
         return seq == 1 and self._one("SELECT 1 FROM assigned WHERE key=? AND root=?", keys[0], root)
 
-    def _assigned(self, seq, keys):
-        to = {self._one("SELECT address FROM assigned WHERE key=? AND ?=1", key, seq) or ("",) for key in keys}
-        _refuse(len(to) > 1, "AssignedApart")
-        return to.pop()
+    def _parts(self, seq, keys):
+        """What the supplier paid with this bill already: [(address, root, cents, how many invoices the bill covers)]."""
+        sql = "SELECT address, root, cents, joined FROM assigned WHERE key=? AND ?=1 ORDER BY rowid"
+        first, *others = [self.db.execute(sql, (key, seq)).fetchall() for key in keys]
+        _refuse(any(o != first for o in others) or first and first[0][3] != len(keys), "AssignedApart")
+        return first
 
     def _unpaid_bill(self, root, lines, batch):
         """An approved line that can still be signed over or offered for less: (keys, payee, cents, address)."""
         self._approved(root, lines, batch)
         ((keys, seq, payee, cents, supplier, _),) = lines
-        over = self._assigned(seq, keys)[0] or self._one("SELECT cancelled FROM batch WHERE root=?", root)[0]
+        over = self._parts(seq, keys) or self._one("SELECT cancelled FROM batch WHERE root=?", root)[0]
         _refuse(over or seq != 1 or self.paid(_raw(keys[0])).count, "NothingToAssign")
         return keys, payee, cents, supplier
 
@@ -471,17 +480,28 @@ class PracticeLedger(Ledger):
             [(k, seq, cents, payee, tx, len(keys), k == keys[0]) for k in keys],
         )
 
-    def _do_assign(self, op, tx, root, lines, batch, address):
+    def _do_assign(self, op, tx, root, lines, batch, address, cents):
         _refuse(address == TOKEN, "BadAddress")
-        keys, _, _, supplier = self._unpaid_bill(root, lines, batch)
+        self._approved(root, lines, batch)
+        ((keys, seq, payee, most, supplier, _),) = lines
+        if parts := self._parts(seq, keys):  # what is left is the supplier's, wherever it is paid now
+            paid = any(self.paid(_raw(key)).count for key in keys)
+            _refuse(paid or parts[0][1] != root, "NothingToAssign")
+            supplier, most = self.payee(_raw(payee)), most - sum(part[2] for part in parts)
+            _refuse(not most or len(parts) == MAX_PARTS, "NothingToAssign")
+        else:
+            self._unpaid_bill(root, lines, batch)
         _refuse(op["signers"] != [supplier], "The supplier did not sign.")
-        self.db.executemany("INSERT INTO assigned VALUES(?,?,?)", [(key, address, root) for key in keys])
+        _refuse(not 0 < cents <= most, "BadAmount")
+        _refuse(self.needs_token(address), "That wallet does not accept this token yet.")
+        rows = [(key, address, root, cents, len(keys)) for key in keys]
+        self.db.executemany("INSERT INTO assigned VALUES(?,?,?,?,?)", rows)
         self.db.execute("UPDATE batch SET signed_over=1 WHERE root=?", (root,))
 
     def _do_pay(self, op, tx, root, lines, batch):
         approvers = self._approved(root, lines, batch)
         for keys, seq, payee, cents, address, due in lines:
-            self._assigned(seq, keys)
+            self._parts(seq, keys)
             _refuse(due > time.time(), "TooEarly")
             _refuse(self.needs_token(address), "The supplier's wallet does not accept this token yet.")
             _refuse(seq > 1 and len(keys) > 1, "BadSequence")
@@ -565,9 +585,15 @@ class PracticeLedger(Ledger):
 
     def holds(self, address):
         """What a wallet got. Nobody spends in practice."""
-        paid = "SELECT COALESCE(SUM(p.cents),0) FROM payment p JOIN payee s ON s.hash=p.payee"
-        paid += " LEFT JOIN assigned a ON a.key=p.key AND p.seq=1 WHERE p.first=1 AND COALESCE(a.address, s.address)=?"
-        return self._one(paid, address)[0]
+        got = 0
+        paid = "SELECT p.key, p.seq, p.cents, s.address FROM payment p JOIN payee s ON s.hash=p.payee WHERE p.first=1"
+        parts = "SELECT address, cents FROM assigned WHERE key=? AND ?=1 ORDER BY rowid"
+        for key, seq, left, supplier in self.db.execute(paid).fetchall():
+            for to, cents in [*self.db.execute(parts, (key, seq)).fetchall(), (supplier, left)]:
+                cents = min(cents, left)
+                left -= cents
+                got += cents if to == address else 0
+        return got
 
     def has_backup(self, wallet):
         return self._setting("backup:" + wallet, False)

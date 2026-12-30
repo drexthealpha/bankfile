@@ -73,24 +73,29 @@ fn an_invoice_is_paid_once_and_passed_on_once() {
         Err(Ok(Error::SecondApprovalNeeded.into()))
     );
     let bill = lines.get_unchecked(0);
-    let takes = |bill: &Line| seller.try_pay_order(&supplier, &7, &root, bill).is_ok();
-    assert!(!takes(&bill)); // only Ana approved it
+    let takes = |bill: &Line, amount: i128| {
+        let ordered = seller.try_pay_order(&supplier, &7, &root, bill, &amount);
+        ordered.is_ok()
+    };
+    assert!(!takes(&bill, 300)); // only Ana approved it
     payouts.approve(&root, &400, &1, &expires, &ben, &vec![&env]);
     let made_up = Line {
         keys: vec![&env, BytesN::from_array(&env, &[9; 32])],
         ..bill.clone()
     };
-    assert!(!takes(&made_up)); // no such bill in what they approved
-    assert!(takes(&bill)); // approved and not paid yet: worth all of it
-    assert_eq!(seller.paid(&supplier, &7), 400);
-    assert!(!takes(&bill)); // once
-    assert!(other.try_pay_order(&supplier, &1, &root, &bill).is_err()); // nor to another seller
+    assert!(!takes(&made_up, 300)); // no such bill in what they approved
+    assert!(takes(&bill, 300)); // approved and not paid yet: worth all of it
+    assert_eq!(seller.paid(&supplier, &7), 300);
+    assert!(!takes(&bill, 300)); // only 100 is left
+    let other = |amount: i128| other.try_pay_order(&supplier, &1, &root, &bill, &amount);
+    assert!(other(101).is_err()); // for another seller too
+    assert!(other(60).is_ok());
     payouts.pay(&root, &lines);
     assert_eq!(
-        (money.balance(&wallets[0]), money.balance(&supplier)),
-        (400, 0)
-    ); // the company paid the seller
-    assert!(!takes(&bill)); // paid: worth nothing any more
+        [&wallets[0], &wallets[1], &supplier].map(|who| money.balance(who)),
+        [300, 60, 40]
+    ); // the company paid both sellers, and the supplier the rest
+    assert!(!takes(&bill, 1)); // paid: worth nothing any more
     assert_eq!(
         payouts.try_pay(&root, &lines),
         Err(Ok(Error::AlreadyPaid.into()))
@@ -109,5 +114,5 @@ fn an_invoice_is_paid_once_and_passed_on_once() {
         let paid = payouts.try_pay(&root, &vec![&env, line]);
         assert_eq!(paid == Err(Ok(Error::AlreadyPaid.into())), refused);
     }
-    assert_eq!(money.balance(&supplier), 400);
+    assert_eq!(money.balance(&supplier), 440);
 }

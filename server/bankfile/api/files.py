@@ -37,7 +37,7 @@ def add_files(app, service, needs):
         lines = rows(store.all("SELECT * FROM lines WHERE file_id=? ORDER BY number, part", file_id))
         for line in lines:
             line["numbers"] = numbers_in(line["original_text"])
-            line["to"] = service.batches.passed_on(line["id"])
+            line["parts"] = service.batches.passed_on(line["id"])
             line["link"] = service.ledger.explorer(line["tx"])
             for unused in ("remittance", "keys", "key", "cleared"):
                 del line[unused]

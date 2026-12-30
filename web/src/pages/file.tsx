@@ -12,22 +12,7 @@ import {
   UnlockIcon,
 } from "lucide-react"
 import { useEffect, useState } from "react"
-import {
-  Address,
-  day,
-  Do,
-  Ledger,
-  money,
-  Notice,
-  plainAmount,
-  Rows,
-  Sign,
-  State,
-  Task,
-  Title,
-  useServer,
-  Waiting,
-} from "@/components/parts"
+import { day, Do, Ledger, money, Notice, plainAmount, Rows, Sign, State, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -35,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { Me } from "@/lib/keys"
 import { api, post, save, type Json } from "@/lib/server"
 import type { Props } from "@/pages/home"
+import { Parts } from "@/pages/supplier"
 
 /** The clerk says which invoices a line pays. With more than one the parts must add up. */
 function Name({ line, done }: { line: Json; done: () => Promise<void> }) {
@@ -371,10 +357,10 @@ export function File({ home, about, at, reload }: Props) {
                               : l.state
                           }
                         />
-                        {l.to && (
-                          <p className="text-sm">
-                            The supplier passed it on: <Address short>{l.to}</Address>
-                          </p>
+                        {l.parts.length > 0 && (
+                          <div className="text-sm">
+                            The supplier paid others with it: <Parts of={l.parts} />
+                          </div>
                         )}
                         {l.state === "held" ? <Held line={l} me={me} done={done} /> : l.reason && <p className="text-sm">{l.reason}</p>}
                         {l.link && (

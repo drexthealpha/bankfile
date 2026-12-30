@@ -341,23 +341,33 @@ root, sealed = batch([line(5, "WAITS", UNIT) | {"due": due}, line(5, "SIGNED", U
 refuse_pay("before the day that was approved", "TooEarly", root, sealed[:1])
 refuse_pay("the day changed", "LineNotInBatch", root, [{**sealed[0], "due": 0}])
 new_owner = suppliers[7]
-had = balance(new_owner)
+had, rest = balance(new_owner), balance(suppliers[5])
 
 
-def assign(to):
-    return [scval.to_bytes(root), bf.line_value(sealed[1]), address(to)]
+def assign(to, amount=UNIT):
+    return [scval.to_bytes(root), bf.line_value(sealed[1]), address(to), scval.to_int128(amount)]
 
 
 said = {"root": root, "lines": sealed[1:2]}
 refuse("signed over to the company itself", "BadAddress", "assign", assign(c.contract), suppliers[5], auth=[], **said)
-tx, _ = c.call(suppliers[5], "assign", *assign(new_owner))
-note("passed on to another supplier", True, tx)
+tx, _ = c.call(suppliers[5], "assign", *assign(new_owner, UNIT * 3 // 4))
+note("the supplier pays another one with a part of the bill", True, tx)
+too_much = assign(c.approvers[0], UNIT // 2)
+refuse(
+    "more than what is left of the bill",
+    "BadAmount",
+    "assign",
+    too_much,
+    suppliers[5],
+    **said,
+    auth=[bf.signed_by_source(c.contract, "assign", too_much)],
+)
 c.call(alice, "cancel", scval.to_bytes(root), address(alice))
 refuse_pay("cancelled", "BatchCancelled", root, sealed[2:])
 tx, _ = pay(root, sealed[1:2])
 note(
-    "a cancel does not stop the bill that was passed on: its new owner has the money",
-    balance(new_owner) == had + UNIT,
+    "a cancel does not stop a bill that paid somebody: that one has its part, and the supplier the rest",
+    (balance(new_owner), balance(suppliers[5])) == (had + UNIT * 3 // 4, rest + UNIT // 4),
     tx,
 )
 c.wait_until(due + 5)

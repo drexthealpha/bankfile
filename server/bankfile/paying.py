@@ -64,10 +64,11 @@ class Paying(Part):
             json.dumps(only or []),
             max(1, LINES_PER_PAYMENT >> failed),
         )
-        chosen, keys = [], 0
+        chosen, keys, parts = [], 0, 0
         for row in rows:
             keys += len(json.loads(row["keys"]))
-            if chosen and keys > KEYS_PER_PAYMENT:
+            parts += 2 * len(self.batches.passed_on(row["id"]))  # each is a transfer more, counted as two lines
+            if chosen and (keys > KEYS_PER_PAYMENT or len(chosen) + parts >= LINES_PER_PAYMENT):
                 break
             chosen.append(row["id"])
         return chosen

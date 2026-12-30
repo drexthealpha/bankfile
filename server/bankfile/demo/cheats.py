@@ -1,12 +1,14 @@
 """Asks for payments that must be refused, for the guided demo."""
 
 import base64
+import os
 import time
 
-from stellar_sdk import Address, auth, parse_transaction_envelope_from_xdr, scval
+from stellar_sdk import Address, Keypair, StrKey, auth, parse_transaction_envelope_from_xdr, scval
 from stellar_sdk import xdr as X
 
 from ..ledger import LedgerDown
+from ..ledger.merkle import UNITS_PER_CENT
 from ..ledger.soroban import SorobanLedger
 from ..ledger.testnet import PASSPHRASE
 
@@ -14,11 +16,16 @@ from ..ledger.testnet import PASSPHRASE
 class DemoLedger(SorobanLedger):
     """The real ledger with the demo's tricks."""
 
+    def other_wallet(self):
+        """Of somebody else: like the wallets that BankFile makes, it needs no step to accept the money."""
+        return StrKey.encode_contract(os.urandom(32))
+
     def try_pass_on(self, root, line, batch):
         root, lines = self._pay_arguments(root, [line], batch)
         words = [root, lines.vec.sc_vec[0]]
         seen = X.SorobanTransactionData.from_xdr(self._simulate("will_pay", words).transaction_data)
-        return self._try("assign", [*words, scval.to_address(self._key("sender").public_key)], seen)
+        much = scval.to_int128(line.cents * UNITS_PER_CENT)
+        return self._try("assign", [*words, scval.to_address(Keypair.random().public_key), much], seen)
 
     def try_other_page(self, operation, page, key, signature):
         """An approval with the wallet's own signature and that of a thief's page, `key`, in place of our page's."""

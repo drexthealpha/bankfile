@@ -14,14 +14,19 @@ impl Seller {
         env.storage().instance().set(&0, &(company, wallet));
     }
 
-    /// The buyer pays its order with a bill that the company owes it, at full value.
-    pub fn pay_order(env: Env, buyer: Address, order: u32, batch: BytesN<32>, bill: Line) {
+    /// The buyer pays `amount` for its order, with a bill that the company owes it.
+    pub fn pay_order(
+        env: Env,
+        buyer: Address,
+        order: u32,
+        batch: BytesN<32>,
+        bill: Line,
+        amount: i128,
+    ) {
         buyer.require_auth();
         let (company, wallet): (Address, Address) = env.storage().instance().get(&0).unwrap();
-        assert!(Client::new(&env, &company).assign(&batch, &bill, &wallet) == buyer);
-        env.storage()
-            .persistent()
-            .set(&(buyer, order), &bill.amount);
+        assert!(Client::new(&env, &company).assign(&batch, &bill, &wallet, &amount) == buyer);
+        env.storage().persistent().set(&(buyer, order), &amount);
     }
 
     /// How much was paid for an order.

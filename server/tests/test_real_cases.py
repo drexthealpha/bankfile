@@ -1,4 +1,7 @@
-"""Two public cases of 2026, played with made-up names.
+"""Three public cases of 2026, played with made-up names.
+
+A valve maker in Pune, April 2026: a false email gave new bank details for its supplier in China, and it paid the thief.
+https://the420.in/pune-cyber-fraud-chinese-vendor-email-spoofing-money-recovery/
 
 City of Sioux Falls, 23 December 2026: a vendor's bank details were changed by a false request, and the thief was paid.
 https://www.siouxfalls.gov/news/2026/12/23/20261223-fraud
@@ -10,7 +13,7 @@ https://rva.gov/sites/default/files/2026-05/OCA%202026-09%20Continuous%20Monitor
 from helpers import OTHER, STEEL, pain
 
 
-def test_sioux_falls_new_bank_details_of_a_known_vendor_get_no_money(service, people):
+def test_pune_and_sioux_falls_new_bank_details_of_a_known_vendor_get_no_money(service, people):
     before = service.ledger.balance()
     people.pay_file(pain([(STEEL, "Steel Ltd", "300.00", "INV-7")]))
     changed = service.files.upload("ana", "b.xml", pain([(OTHER, "Steel Ltd", "900.00", "INV-8")], msg="M2"))
