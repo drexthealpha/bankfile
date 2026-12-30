@@ -110,7 +110,6 @@ class Ledger:
     network = ""  # where a browser can ask the contract itself, "" when there is no network
 
     progress = ""  # what the set-up of the account is doing, in one plain line
-    passkeys = False  # whether suppliers can have passkey wallets here (see ledger/passkeys.py)
 
     def check(self) -> None:
         pass  # raises LedgerDown when the network does not answer
@@ -188,6 +187,10 @@ class Ledger:
     def paid(self, key) -> Paid:
         raise NotImplementedError
 
+    def set_aside(self, key) -> bool:
+        """True while the contract keeps money for those whom a supplier paid with this unpaid bill."""
+        raise NotImplementedError
+
     def payee(self, payee) -> str | None:
         raise NotImplementedError
 
@@ -228,6 +231,7 @@ class Ledger:
         raise NotImplementedError  # ([Received], new cursor)
 
     asset = ""  # "CODE:ISSUER", what customers pay with
+    bank = None  # the service that pays this coin out to a bank: {"name", "coin", "issuer"}
 
     def play_customer(self, cents, address) -> str:
         raise NotImplementedError  # demo and tests: someone pays with test money
@@ -238,9 +242,6 @@ class Ledger:
 
     def holds(self, address) -> int:
         raise NotImplementedError  # cents in any wallet
-
-    def has_backup(self, wallet) -> bool:
-        raise NotImplementedError  # of a supplier's passkey wallet
 
     def for_each(self, ask, items) -> dict:
         """{item: ask(item)}. The network answers several at the same time."""

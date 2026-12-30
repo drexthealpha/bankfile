@@ -37,11 +37,8 @@ def load_company(folder: Path) -> Company:
         currency = {"": "EUR", "EURC": "EUR", "USDC": "USD"}.get(os.environ.get("BANKFILE_ASSET", ""))
         account = rules.normal_account(os.environ.get("BANKFILE_ACCOUNT", "NL91ABNA0417164300"))
         limit = rules.to_cents(os.environ.get("BANKFILE_LIMIT", "1000.00"))
-        no_backup = rules.to_cents(os.environ.get("BANKFILE_NO_BACKUP_LIMIT", "100.00"))
-        if not rules.iban_ok(account) or limit is None or no_backup is None:
-            sys.exit(
-                "BANKFILE_ACCOUNT must be an IBAN, and BANKFILE_LIMIT and BANKFILE_NO_BACKUP_LIMIT amounts such as 1000.00."
-            )
+        if not rules.iban_ok(account) or limit is None:
+            sys.exit("BANKFILE_ACCOUNT must be an IBAN, and BANKFILE_LIMIT an amount such as 1000.00.")
         if not currency:
             sys.exit("BANKFILE_ASSET must be USDC, EURC or both. Without it the account holds our own test euro.")
         values = {
@@ -50,7 +47,6 @@ def load_company(folder: Path) -> Company:
             "account": account,
             "currency": currency,
             "limit_cents": limit,
-            "no_backup_cents": no_backup,
             "salt": secrets.token_hex(32),
         }
         with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
@@ -101,18 +97,6 @@ def first_users(store, quiet=False, beside=()):
             if not quiet:
                 print(f"  {name:6} {role:9} {password}")
     print()
-
-
-def check_name(store, site):
-    """Passkeys work only under the name they were made at, so a new name must be a decision."""
-    name, old = urlsplit(site).hostname, store.get("site_name")
-    count = store.one("SELECT COUNT(*) AS n FROM wallets WHERE address IS NOT NULL")["n"]
-    if old and old != name and count and os.environ.get("BANKFILE_ACCEPT_NEW_NAME") != "1":
-        sys.exit(
-            f"{count} supplier wallets were made at {old}. Their passkeys will not work at {name}: only suppliers with a backup "
-            "could still reach their money. Set BANKFILE_PAGES back, or BANKFILE_ACCEPT_NEW_NAME=1 to go on."
-        )
-    store.put("site_name", name)
 
 
 def get_ready(ledger):
@@ -258,7 +242,6 @@ def main():
     if demo:
         port = start_demo(service, host, port)
     pages = pages or f"http://localhost:{port}"  # on one computer: the pages at one port, this server at the next
-    check_name(store, pages)
     if not demo:
         print(f"Bank file payments on {service.ledger.label}: {pages}/#/{site and f'?server={site}'}", flush=True)
     if not site:

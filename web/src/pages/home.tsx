@@ -4,7 +4,6 @@ import {
   CheckCheckIcon,
   FileUpIcon,
   FilesIcon,
-  FingerprintIcon,
   InboxIcon,
   KeyRoundIcon,
   LaptopIcon,
@@ -21,7 +20,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
-import { canTouch, isThisPage, kept, makeFinger, newSecret, takeThisPage, walletAddress, type Me } from "@/lib/keys"
+import { isThisPage, kept, newSecret, takeThisPage, walletAddress, type Me } from "@/lib/keys"
 import { api, post, go, type Json } from "@/lib/server"
 
 const VARIAL = "https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk"
@@ -58,8 +57,8 @@ export function MyKeys({ home, about, reload }: Omit<Props, "at">) {
             "Practice has no network, so it plays with a key that is made in this browser."
           ) : (
             <>
-              There is nothing to install: use your fingerprint, face or screen lock, or a key that this browser keeps. Both work in this
-              browser only. Or connect a Stellar wallet, such as{" "}
+              There is nothing to install: this browser makes a key and keeps it. It works in this browser only. Or connect a Stellar
+              wallet, such as{" "}
               <a className="underline" href={VARIAL} target="_blank" rel="noopener">
                 Varial
               </a>{" "}
@@ -69,21 +68,8 @@ export function MyKeys({ home, about, reload }: Omit<Props, "at">) {
         }
         action={
           <>
-            {!about.practice && canTouch() && (
-              <Do
-                icon={FingerprintIcon}
-                busy="Use your fingerprint, face or screen lock"
-                act={async () => {
-                  await takeThisPage(me, { address: kept(me.name).finger?.address ?? (await makeFinger(me)) })
-                  await reload()
-                }}
-              >
-                Approve with my fingerprint
-              </Do>
-            )}
             <Do
               icon={KeyRoundIcon}
-              variant={about.practice || !canTouch() ? "default" : "outline"}
               act={async () => {
                 await takeThisPage(me, { secret: kept(me.name).own ?? newSecret() })
                 await reload()

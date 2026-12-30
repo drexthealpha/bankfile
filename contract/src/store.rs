@@ -10,7 +10,7 @@
 //! the contract pays for no longer life than it must, and a call that does need
 //! an archived entry restores it and pays for it then.
 
-use soroban_sdk::{panic_with_error, Env, IntoVal, TryFromVal, Val};
+use soroban_sdk::{panic_with_error, token::TokenClient, Address, Env, IntoVal, TryFromVal, Val};
 
 use crate::types::{Config, DataKey, Error};
 
@@ -35,6 +35,21 @@ pub fn set<T: IntoVal<Env, Val>>(env: &Env, key: &DataKey, value: &T) {
 
 pub fn remove(env: &Env, key: &DataKey) {
     env.storage().persistent().remove(key);
+}
+
+/// Changes how much money is set aside, and refuses it when the contract holds
+/// less than that.
+pub fn set_aside(env: &Env, token: &Address, more: i128) -> Result<(), Error> {
+    let all = get(env, &DataKey::SetAside).unwrap_or(0i128);
+    let all = all.checked_add(more).ok_or(Error::Overflow)?;
+    if more != 0 {
+        set(env, &DataKey::SetAside, &all);
+    }
+    let here = env.current_contract_address();
+    if all > 0 && TokenClient::new(env, token).balance(&here) < all {
+        return Err(Error::NotCovered);
+    }
+    Ok(())
 }
 
 /// Loads the settings for a call that may move money or change who is paid.

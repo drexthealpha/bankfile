@@ -92,6 +92,7 @@ def add_suppliers(app, service, needs, pages):
                     "number": str(int(json.loads(b["keys"])[0][:16], 16)),
                     "link": ledger.explorer(b["tx"]),
                     "parts": service.batches.passed_on(b["id"]),
+                    "key": json.loads(b["keys"])[0],
                 }
                 for b in paid
             ]
@@ -99,7 +100,13 @@ def add_suppliers(app, service, needs, pages):
                 dict(b) | {"offer": service.batches.offered(b["id"]), "parts": service.batches.passed_on(b["id"])}
                 for b in service.suppliers.waiting_bills(token)
             ]
-            return {"company": service.company.name, "bills": bills, "waiting": waiting, "address": ledger.address}
+            return {
+                "company": service.company.name,
+                "bills": bills,
+                "waiting": waiting,
+                "address": ledger.address,
+                "bank": ledger.bank,
+            }
         _, supplier = service.suppliers.invited(token)
         return {
             "supplier": supplier["name"],
@@ -107,7 +114,23 @@ def add_suppliers(app, service, needs, pages):
             "address": ledger.address,
             "payee": supplier["payee_hash"],
             "paid_at": supplier["address"] or "",
-            "passkeys": ledger.passkeys,
+        }
+
+    @app.get("/api/part/<key>")
+    def part_of_a_bill(key):
+        """What the one sees whom a supplier paid with a bill. The key is on the ledger, and names no supplier."""
+        line = store.one("SELECT id, cents, date, state, tx FROM lines WHERE key=? AND state<>'held' ORDER BY id", key)
+        parts = line and service.batches.passed_on(line["id"])
+        if not parts:
+            abort(404)
+        return {
+            "company": service.company.name,
+            "parts": parts,
+            "date": line["date"],
+            "aside": ask_ledger(ledger.set_aside, bytes.fromhex(key)),
+            "tx": ledger.explorer(line["tx"]) if line["state"] == "paid" else "",
+            "paid": line["state"] == "paid",
+            "contract": f"{ledger.explorer_site}/contract/{ledger.address}" if ledger.explorer_site else "",
         }
 
     @app.post("/api/supplier/<token>/<step>")

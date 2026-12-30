@@ -39,16 +39,25 @@ from . import (
 )
 from .errors import ERRORS
 from .opening import Opening
-from .passkeys import Passkeys
 from .receiver import Receiver
 from .signatures import Signatures, optional, person
-from .testnet import BASE_FEE, LUMEN, MAX_FEE, PASSPHRASE, RPC, SEND_SECONDS, UNITS_PER_CENT, lumens
+from .testnet import (
+    BANK_SERVICE,
+    BASE_FEE,
+    CIRCLE,
+    LUMEN,
+    MAX_FEE,
+    PASSPHRASE,
+    RPC,
+    SEND_SECONDS,
+    UNITS_PER_CENT,
+)
 
 RESERVE = 20 * LUMEN  # an account must always keep a little
 KEYS = ("sender", "test_token_issuer")
 
 
-class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Ledger):
+class SorobanLedger(Signatures, Opening, Receiver, Ledger):
     label = "Stellar testnet"
     explorer_site = "https://stellar.expert/explorer/testnet"
     network = RPC  # approvers' browsers ask it directly
@@ -104,6 +113,12 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Ledger):
             self.state |= values
             _write(self.file, self.state)
 
+    @property
+    def bank(self):
+        coin, issuer = self.state["asset"].split(":")
+        known = coin in BANK_SERVICE and self.state["asset"] == CIRCLE[coin]
+        return {"name": BANK_SERVICE[coin], "coin": coin, "issuer": issuer} if known else None
+
     def explorer(self, tx):
         return f"{self.explorer_site}/tx/{tx}" if re.fullmatch("[0-9a-f]{64}", tx or "") else ""
 
@@ -140,7 +155,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Ledger):
         self._invoke(*call)(builder)
         return self._try_out(builder.set_timeout(SEND_SECONDS).build())
 
-    def _sign(self, key, build, ours=True, max_fee=None, tell=None):
+    def _sign(self, key, build, ours=True, tell=None):
         """Build, simulate and sign. `ours`: the call goes to our contract."""
         source, held = self._account(key.public_key)
         builder = TransactionBuilder(source, PASSPHRASE, BASE_FEE).set_timeout(SEND_SECONDS)
@@ -151,10 +166,6 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Ledger):
         except PrepareTransactionException as e:
             raise self._refusal(e.simulate_transaction_response.error, ours) from None
         until, fee = envelope.transaction.preconditions.time_bounds.max_time, envelope.transaction.fee
-        if max_fee and fee > max_fee:
-            raise LedgerRefused(
-                f"the network fee could be {lumens(fee)} lumens today, which is more than the company pays"
-            )
         if tell:
             tell(fee)
         if fee + RESERVE > held:
@@ -283,6 +294,9 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Ledger):
     def paid(self, key):
         record = self._own_view("paid", scval.to_bytes(key))
         return Paid(_cents(record["total"]), record["count"], record["last_seq"], record["joined"])
+
+    def set_aside(self, key):
+        return bool(self._own_view("set_aside", scval.to_bytes(key)))
 
     def payee(self, payee):
         found = self._own_view("payee", scval.to_bytes(payee))

@@ -25,14 +25,12 @@ cd contract && cargo test                # contract, no network. The first build
 cd contract && ./build.sh                # builds the contract file; needs stellar-cli 30.0.1 and: rustup target add wasm32v1-none
 python tests/browser/run.py              # the demo and every page in Chromium, in practice mode, about a minute
 python tests/wallet/run.py FOLDER        # approvers and a supplier with the real Varial extension, then a thief's page
-python tests/passkey/run.py CHROME DIR   # suppliers with a fingerprint wallet, on testnet, about 7 minutes
-python tests/passkey/run.py CHROME DIR bank  # a paid invoice ends at the supplier's bank (a test service), about 2 minutes
-python tests/passkey/approvers.py        # approvers and a supplier with a fingerprint, on testnet, about 3 minutes
-python tests/passkey/approvers.py key    # the same people on devices without a fingerprint, about 3 minutes
+python tests/people/approvers.py         # three approvers and a supplier with keys in their browsers, on testnet, about 4 minutes
+python tests/people/bank.py              # a paid invoice ends at the supplier's bank (a test service), about 2 minutes
 python3 docs/check_claims.py             # does README.md still tell the truth?
 ```
 
-Those with `tests/passkey` and `tests/wallet` in their name need the server's packages and Playwright: `server/.venv/bin/pip install playwright && server/.venv/bin/playwright install chromium`, then use `server/.venv/bin/python`. `.github/workflows/network-tests.yml` runs them every Monday and at the press of a button. After a change in `web/`: `cd web && npm ci && npm run build`, then `npm test` (after a first `./start.sh test`), which fetches a browser, plays the demo and opens every page.
+Those with `tests/people` and `tests/wallet` in their name need the server's packages and Playwright: `server/.venv/bin/pip install playwright && server/.venv/bin/playwright install chromium`, then use `server/.venv/bin/python`. `.github/workflows/network-tests.yml` runs them every Monday and at the press of a button. After a change in `web/`: `cd web && npm ci && npm run build`, then `npm test` (after a first `./start.sh test`), which fetches a browser, plays the demo and opens every page.
 
 With two real accounting systems, on testnet: [tests/accounting](../tests/accounting/README.md). Attacks: [tests/attack](../tests/attack/README.md).
 
@@ -89,7 +87,7 @@ sys.path.insert(0, "contract/testnet")
 import bankfile_client as bf
 from stellar_sdk import Keypair, scval
 
-CONTRACT = "CCFU7HHSVEXI45RPKMKXV2NRD745KSATIXKTXXJPMELZJRNPIPIMBUOH"   # the one linked in README.md
+CONTRACT = "CAF2MWHVS3EMHIPBCO4OQIKYBJQJWASFSPVE7IP7MOXHRDU6GRXMAWOI"   # the one linked in README.md
 net, me = bf.Testnet(), Keypair.random()
 net.fund(me)                                   # free test money, only to be allowed to ask
 

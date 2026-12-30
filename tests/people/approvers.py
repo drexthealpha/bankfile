@@ -1,10 +1,7 @@
-"""Nobody installs a wallet: three approvers and a supplier use a fingerprint, in the real pages of the real server, on
-Stellar's test network. Then the same bill comes again, and a page at another address asks for a signature.
+"""Nobody installs a wallet: three approvers and a supplier use keys that their browsers make, in the real pages of the real
+server, on Stellar's test network. Then the same bill comes again, and Carla loses her laptop.
 
-    server/.venv/bin/python tests/passkey/approvers.py        about 6 minutes
-    server/.venv/bin/python tests/passkey/approvers.py key    the same on devices that have no fingerprint, face or lock
-
-The fingerprint is Chromium's virtual authenticator, a test device. It stands in for a laptop or a phone."""
+    server/.venv/bin/python tests/people/approvers.py        about 4 minutes"""
 
 import json
 import os
@@ -17,41 +14,16 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tests/wallet"), str(ROOT / "server"), str(ROOT / "server/tests")]
 from helpers import STEEL, pain
 from playwright.sync_api import sync_playwright
-from run import PORT, SITE, check, press, rows, sign_in, start
+from run import SITE, check, press, rows, sign_in, start
 
 os.environ["BANKFILE_CHANGE_WAIT"] = "60"  # a company waits longer before a new approver counts
-os.environ["BANKFILE_NO_BACKUP_LIMIT"] = "5000"  # so that a bill for both approvers needs no backup first
-DEVICE = {
-    "protocol": "ctap2",
-    "transport": "internal",
-    "hasResidentKey": True,
-    "hasUserVerification": True,
-    "isUserVerified": True,
-    "automaticPresenceSimulation": True,
-}
-SIGN = """async (id) => {
-  const bytes = Uint8Array.from(atob(id.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-  const allowCredentials = [{ type: "public-key", id: bytes }];
-  try {
-    await navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32), rpId: "localhost", allowCredentials } });
-    return "signed";
-  } catch (why) { return why.name; }
-}"""
-PLAIN = "key" in sys.argv
-HOW = "Approve with this browser" if PLAIN else "Approve with my fingerprint"
-FINGER = "Object.values(localStorage).map((v) => { try { return JSON.parse(v) } catch { return 0 } }).find((v) => v?.finger).finger"
+HOW = "Approve with this browser"
 
 
 def person(chrome):
-    """A person with an own browser, and an own fingerprint unless the device has none."""
+    """A person with an own browser."""
     page = chrome.new_context().new_page()
     page.set_default_timeout(120_000)
-    if PLAIN:
-        page.add_init_script("delete window.PublicKeyCredential")
-        return page
-    device = page.context.new_cdp_session(page)
-    device.send("WebAuthn.enable")
-    device.send("WebAuthn.addVirtualAuthenticator", {"options": DEVICE})
     return page
 
 
@@ -78,7 +50,7 @@ def signs(page, where, wanted, button):
 
 
 def replace(chrome, words, folder, ana, ben, eli):
-    """Carla's laptop is gone, and her fingerprint wallet with it. She takes a new one: no command, no new login."""
+    """Carla's laptop is gone, and her key with it. She takes a new one: no command, no new login."""
     carla = person(chrome)
     carla.goto(SITE)
     carla.fill("#name", "carla")
@@ -133,9 +105,7 @@ def play(chrome, words, folder):
     ben.wait_for_selector("text=Nothing to approve", timeout=300_000)
     check("three approvers opened the account, and nobody installed a thing", True)
     kept = ben.evaluate("JSON.stringify(localStorage)")
-    check("no device here has a fingerprint", '\\"own\\"' in kept) if PLAIN else check(
-        "the page keeps no key of the fingerprint wallet", '\\"finger\\"' in kept and '\\"own\\"' not in kept
-    )
+    check("each browser made and keeps its own key", '\\"own\\"' in kept)
 
     dora.goto(f"{SITE}/#/orders")
     dora.reload()
@@ -148,15 +118,10 @@ def play(chrome, words, folder):
     dora.reload()
     press(dora, "Yes, this order")
     steel.goto(dora.locator("#link").inner_text())
-    if PLAIN:
-        press(steel, "Make a wallet with a key")
-        steel.fill("#end", steel.locator("text=/^S[A-Z2-7]{55}$/").inner_text()[-6:])
-        press(steel, "I kept it. Pay me here")
-        steel.wait_for_selector("text=Done. You are paid at your own wallet")
-    else:
-        press(steel, "Make my wallet")
-        press(steel, "Pay me here")
-        steel.wait_for_selector("text=Open this wallet again at")
+    press(steel, "Make a wallet with a key")
+    steel.fill("#end", steel.locator("text=/^S[A-Z2-7]{55}$/").inner_text()[-6:])
+    press(steel, "I kept it. Pay me here")
+    steel.wait_for_selector("text=Done. You are paid at your own wallet")
     check("Steel Ltd said where it is paid", True)
 
     for page in (ben, eli):  # Carla lost her laptop: two of three are enough
@@ -181,15 +146,6 @@ def play(chrome, words, folder):
     check("a new browser finds the paid bill under another spelling on the ledger", set(found) == {"0", "1"}, found)
 
     replace(chrome, words, folder, ana, ben, eli)
-
-    if PLAIN:
-        return
-    finger = ben.evaluate(FINGER)["id"]
-    said = ben.evaluate(SIGN, finger)
-    check("the fingerprint signs on the company's own page", said == "signed", said)
-    ben.goto(f"http://127.0.0.1:{PORT}/LICENSES.txt")  # the pages themselves lead back to the company's address
-    said = ben.evaluate(SIGN, finger)
-    check("a page at another address gets no signature", said in ("SecurityError", "NotAllowedError"), said)
 
 
 def main():

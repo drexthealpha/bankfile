@@ -7,6 +7,7 @@ from helpers import BOLT, OTHER, STEEL, pain, sign
 from stellar_sdk import Keypair
 
 from bankfile.core import DAY, Problem
+from bankfile.web import create_app
 
 
 def day(more):
@@ -118,6 +119,16 @@ def test_the_supplier_pays_two_of_its_own_suppliers_with_one_bill_and_keeps_the_
     people.signs("ben", "cancel", service.store.one("SELECT * FROM batches")["id"])  # too late: it is agreed
     second = pass_on(service, token, key, line, cents=250_00)
     assert [part["cents"] for part in service.batches.passed_on(line)] == [600_00, 250_00]
+    # The two see it on a page of their own, and the company cannot use that money for another bill.
+    page = f"/api/part/{people.lines(file_id)[0]['key']}"
+    client = create_app(service).test_client()
+    seen = client.get(page).json
+    assert seen["aside"] and not seen["paid"] and seen["parts"][0] == {"to": first, "cents": 600_00}
+    assert client.get(f"/api/part/{'0' * 64}").status_code == 404
+    rest = service.ledger.balance() - 850_00
+    big = [(OTHER, "New BV", f"{(rest + 1) / 100:.2f}", "INV-8")]
+    other = people.lines(people.pay_file(pain(big, msg="M2"), approvers=("ben", "carla")))[0]
+    assert other["state"] == "held" and "set aside" in other["reason"]
     later = time.time() + 60 * DAY
     monkeypatch.setattr(time, "time", lambda: later)
     service.recover()

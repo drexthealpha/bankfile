@@ -18,7 +18,6 @@ from .releasing import Releasing
 from .sending import Sending
 from .signing import Requests, Signing
 from .suppliers import SupplierPage, Suppliers
-from .wallets import Wallets
 
 __all__ = ["Company", "Problem", "Service"]
 
@@ -29,8 +28,7 @@ class Service:
         self.shared = shared = Shared(store, ledger, company, wait_seconds)
         self.sending, self.suppliers, self.receiving = Sending(shared), Suppliers(shared), Receiving(shared)
         self.requests = Requests(shared)
-        self.wallets = Wallets(shared, self.suppliers, self.sending)
-        self.judging = Judging(shared, self.suppliers, self.wallets)
+        self.judging = Judging(shared, self.suppliers)
         self.files = Files(shared, self.judging)
         self.releasing = Releasing(shared, self.suppliers, self.judging)
         self.batches = Batches(shared, self.judging)

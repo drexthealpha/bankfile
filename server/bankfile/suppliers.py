@@ -78,7 +78,7 @@ class Suppliers(Part):
     def waiting_bills(self, token):
         """The supplier's approved bills that are not due yet."""
         return self.store.all(
-            "SELECT l.id, l.reference, l.cents, l.date FROM lines l JOIN batches b ON b.id=l.batch_id"
+            "SELECT l.id, l.reference, l.cents, l.date, l.key FROM lines l JOIN batches b ON b.id=l.batch_id"
             " JOIN invites i ON i.supplier_id=l.supplier_id WHERE i.token=? AND l.state='batched' AND b.state='approved'"
             " ORDER BY l.date",
             _hash(token),
@@ -179,7 +179,6 @@ class SupplierPage(Part):
         with self.store.change() as db:
             db.execute("UPDATE accounts SET supplier_id=? WHERE supplier_id=?", (supplier_id, account))
             db.execute("UPDATE lines SET supplier_id=? WHERE supplier_id=?", (supplier_id, account))
-            db.execute("UPDATE wallets SET supplier_id=? WHERE supplier_id=?", (supplier_id, account))
             db.execute("UPDATE orders SET account=? WHERE account=?", (supplier_id, account))
             db.execute("DELETE FROM invites WHERE supplier_id=?", (account,))
             db.execute("DELETE FROM suppliers WHERE id=?", (account,))

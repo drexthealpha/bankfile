@@ -70,6 +70,10 @@ struct Company {
 
 impl Company {
     fn new() -> Self {
+        Self::with(FUNDS)
+    }
+
+    fn with(funds: i128) -> Self {
         let env = Env::default();
         env.mock_all_auths();
         env.ledger().set_timestamp(START);
@@ -82,7 +86,7 @@ impl Company {
             people.push_back(with_page(who));
         }
         let id = env.register(BankFile, (people, token.clone(), LIMIT, WAIT, WINDOW));
-        StellarAssetClient::new(&env, &token).mint(&id, &FUNDS);
+        StellarAssetClient::new(&env, &token).mint(&id, &funds);
         Company {
             contract: BankFileClient::new(&env, &id),
             token: TokenClient::new(&env, &token),

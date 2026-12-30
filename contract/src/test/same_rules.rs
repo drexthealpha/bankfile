@@ -17,8 +17,8 @@ struct Story {
 }
 
 impl Story {
-    fn new() -> Self {
-        let company = Company::new();
+    fn new(funds: i64) -> Self {
+        let company = Company::with(funds.into());
         let mut addresses = std::vec![
             company.alice.clone(),
             company.bob.clone(),
@@ -164,7 +164,7 @@ impl Story {
 
 #[test]
 fn the_practice_ledger_gives_the_same_answers() {
-    let mut story = Story::new();
+    let mut story = Story::new(0);
     let mut steps = 0;
     for (at, told) in TOLD.lines().enumerate() {
         let at = at + 1;
@@ -172,7 +172,7 @@ fn the_practice_ledger_gives_the_same_answers() {
         let numbers =
             |of: &[&str]| -> StdVec<i64> { of.iter().map(|word| word.parse().unwrap()).collect() };
         match words[0] {
-            "company" => story = Story::new(),
+            "company" => story = Story::new(numbers(&words[1..])[0]),
             "line" => story.add_line(words[1], &numbers(&words[2..])),
             "batch" => story.add_batch(numbers(&words[1..])[0]),
             "owner" => {

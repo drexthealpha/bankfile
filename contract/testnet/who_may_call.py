@@ -218,6 +218,7 @@ views = {
     "payee": [payee],
     "linked_by": [payee],
     "vouched": [payee],
+    "set_aside": [key],
     "batch": [root],
     "change": [payee],
     "approver_change": swap,

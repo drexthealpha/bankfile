@@ -218,7 +218,9 @@ class Company:
         reason and that no money moved. `root`, `lines`, `payees` and `change` name the entries the call may touch,
         `touches` any others. `auth` replaces the sender's own signature."""
         source, contract = source or self.runner, self.contract
-        write = [*touches, bf.data_key(contract, "Alone")] + ([bf.data_key(contract, "Batch", root)] if root else [])
+        write = [*touches, *(bf.data_key(contract, kind) for kind in ("Alone", "SetAside"))] + (
+            [bf.data_key(contract, "Batch", root)] if root else []
+        )
         for key in (k for l in lines for k in l["keys"]):
             write += [bf.data_key(contract, kind, key) for kind in ("Paid", "Repeat", "Assigned", "Offer")]
         for payee in {l["payee_hash"] for l in lines} | set(payees):

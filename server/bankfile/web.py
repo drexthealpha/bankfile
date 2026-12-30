@@ -19,7 +19,6 @@ from .api.office import add_office
 from .api.suppliers import add_suppliers
 from .core import Problem
 from .ledger import LedgerDown, LedgerRefused
-from .wallet_web import wallet_pages
 
 PAGES = Path(__file__).resolve().parents[2] / "pages"
 SESSION_SECONDS = 8 * 3600
@@ -197,7 +196,6 @@ def create_app(service, pages="", demo=False):
     add_files(app, service, needs)
     add_suppliers(app, service, needs, pages)
     add_money(app, service, needs, pages)
-    app.register_blueprint(wallet_pages(service.wallets))
     if demo:
         from .demo import add_demo
 

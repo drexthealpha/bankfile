@@ -26,6 +26,7 @@ import { Suppliers } from "@/pages/suppliers"
 import "./index.css"
 
 const Demo = lazy(() => import("@/pages/demo"))
+const Part = lazy(() => import("@/pages/part"))
 const Supplier = lazy(() => import("@/pages/supplier"))
 
 const pages = {
@@ -130,6 +131,8 @@ function App() {
               <Demo about={about} />
             ) : first === "supplier" ? (
               <Supplier link={at.path[1] ?? ""} about={about} />
+            ) : first === "part" ? (
+              <Part bill={at.path[1] ?? ""} to={at.path[2] ?? ""} about={about} />
             ) : first === "pay" ? (
               <Pay about={about} query={at.query} />
             ) : signedIn() ? (
@@ -144,11 +147,8 @@ function App() {
   )
 }
 
-if (location.hostname === "127.0.0.1")
-  location.hostname = "localhost" // passkeys need a name
-else
-  createRoot(document.getElementById("app")!).render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  )
+createRoot(document.getElementById("app")!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)

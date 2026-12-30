@@ -168,6 +168,8 @@ pub enum DataKey {
     Removed(Address),
     // `PassedOn`: whom a supplier paid with an unpaid invoice.
     Assigned(BytesN<32>),
+    // All the money that unpaid parts of bills are owed. No other payment takes it.
+    SetAside,
     // What a supplier takes for an invoice that is paid now.
     Offer(BytesN<32>),
 }
@@ -210,6 +212,7 @@ pub enum Error {
     NothingToAssign = 33,
     AssignedApart = 34,
     NoOffer = 35,
+    NotCovered = 36,
 }
 
 #[contractevent]

@@ -52,7 +52,6 @@ folder.mkdir()
 ledger = DemoLedger(folder, Path("/bankfile/contract/bankfile.wasm"), 300, 86_400)
 service = Service(Store(folder / "bankfile.db"), ledger, start.load_company(folder), wait_seconds=75)
 start.first_users(service.store, quiet=True)
-start.check_name(service.store, "http://localhost")
 page = create_app(service, demo=True).test_client()
 waiting, shown = [], []
 service.signing.pay_soon = lambda _batch=None: waiting.append(service.recover)

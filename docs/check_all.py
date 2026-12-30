@@ -1,6 +1,6 @@
 """Checks everything that README.md says, and prints one line for each: ./start.sh check
 
-No account, no wallet, no fingerprint and no browser. It needs internet for the linked transactions, and about 8 minutes,
+No account, no wallet and no browser. It needs internet for the linked transactions, and about 8 minutes,
 most of them for the attacks. What this computer cannot do is named as SKIP, never as ok."""
 
 import os

@@ -32,12 +32,14 @@ def _hash(n):
 class Company:
     """One company on the practice ledger. Every argument is a number: 0 to 5 are people, 6 to 10 suppliers' addresses, 11 who gets a bill that is passed on."""
 
-    def __init__(self, path, clock):
+    def __init__(self, path, clock, money):
         self.clock = clock
         clock.now = START
         self.keys = [_address(n + 1) for n in range(12)]
         self.pages = [_address(n + 101) for n in range(5)] + [self.keys[5]]  # person 5 has no wallet
         self.ledger = practice.PracticeLedger(path)
+        self.money = money
+        self.ledger.deposit = lambda cents, give=self.ledger.deposit: give(money)  # it opens with this much
         self.ledger.open_account({self.keys[n]: self.pages[n] for n in (0, 1, 2)}, 1000)
         for address in self.keys:
             self.ledger._do_accept_token(None, "", address)
@@ -126,7 +128,7 @@ class Story:
     """60 random steps, as lines of text: what is done, + or - for the answer, and what one person may still approve."""
 
     def __init__(self, company, seed):
-        self.company, self.luck, self.told = company, random.Random(seed), ["company"]
+        self.company, self.luck, self.told = company, random.Random(seed), [f"company {company.money}"]
 
     def pick(self, *of):
         return of[int(self.luck.random() * len(of))]
@@ -272,7 +274,10 @@ class Clock:
 
 
 def answers(folder, clock):
-    told = [line for n in range(40) for line in Story(Company(Path(folder) / f"{n}.db", clock), n).tell()]
+    told = []
+    for n in range(40):
+        money = 1_000_000 if n % 2 else 3000  # half of them can run out of it
+        told += Story(Company(Path(folder) / f"{n}.db", clock, money), n).tell()
     return "\n".join(told) + "\n"
 
 

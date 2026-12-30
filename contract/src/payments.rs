@@ -48,6 +48,13 @@ impl BankFile {
         if old.as_ref().is_some_and(|b| b.cancelled && b.signed_over) {
             return Err(Error::BatchCancelled); // its new owner relies on these approvals
         }
+        // Smaller totals would stop a bill that paid somebody.
+        if old
+            .as_ref()
+            .is_some_and(|b| b.signed_over && (b.total, b.count) != (total, count))
+        {
+            return Err(Error::BatchMismatch);
+        }
         let batch = match old {
             Some(open)
                 if !open.cancelled
@@ -180,12 +187,15 @@ pub fn pay_lines(
     lines: Vec<Line>,
 ) -> Result<(), Error> {
     let now = env.ledger().timestamp();
-    if now >= batch.expires {
-        return Err(Error::BatchExpired);
-    }
+    // The approvals of a bill that paid somebody stay good.
     let unagreed = |line| early::agreed(env, &batch_root, &line).is_none();
-    if !approvers::are_enough(config, &batch) && lines.iter().any(unagreed) {
-        return Err(Error::SecondApprovalNeeded);
+    if lines.iter().any(unagreed) {
+        if now >= batch.expires {
+            return Err(Error::BatchExpired);
+        }
+        if !approvers::are_enough(config, &batch) {
+            return Err(Error::SecondApprovalNeeded);
+        }
     }
     let people = approvers::of_batch(config, &batch);
     for line in lines.iter() {
@@ -202,7 +212,7 @@ pub fn pay_lines(
         send(env, config, &supplier, passed, line)?;
     }
     store::set(env, &DataKey::Batch(batch_root), &batch);
-    Ok(())
+    store::set_aside(env, &config.token, 0) // no payment took the money of others
 }
 
 /// Checks that a line is exactly what was approved, and not only by the person
@@ -344,10 +354,7 @@ pub fn send(
     passed: Option<PassedOn>,
     line: Line,
 ) -> Result<(), Error> {
-    let mut left = line.amount;
-    let mut transfer = |to: &Address, most: i128| {
-        let amount = most.min(left); // approved again for less: as far as the money goes
-        left -= amount;
+    let transfer = |to: &Address, amount: i128| {
         if amount > 0 {
             let to = with_bill(env, to, &line)?;
             TokenClient::new(env, &config.token).transfer(
@@ -361,11 +368,17 @@ pub fn send(
     match passed {
         None => transfer(supplier, line.amount)?,
         Some(passed) => {
+            let parts: i128 = passed.parts.iter().map(|part| part.amount).sum();
+            if parts > line.amount {
+                return Err(Error::NotCovered); // approved again, for less than was promised
+            }
             for part in passed.parts.iter() {
                 transfer(&part.to, part.amount)?;
             }
             // The supplier may have moved since.
-            transfer(&linked_payee(env, &line.payee_hash)?.address, line.amount)?;
+            let now = linked_payee(env, &line.payee_hash)?.address;
+            transfer(&now, line.amount - parts)?;
+            store::set_aside(env, &config.token, -parts)?;
         }
     }
     Payment {

@@ -33,7 +33,7 @@ class Sending(Part):
         left = self.ledger.fee_money()
         if left is None:
             return {}
-        payment, supplier = self._price("payment"), sum(self._price(step) for step in ("wallet", "backup", "link"))
+        payment, supplier = self._price("payment"), self._price("link")
         return {
             "left": left,
             "payment": payment,

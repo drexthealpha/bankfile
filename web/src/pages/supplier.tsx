@@ -1,25 +1,10 @@
 // The supplier's own pages, behind a private link: say where to be paid, then the wallet. Nothing to install.
-import {
-  ArrowRightIcon,
-  CheckCircle2Icon,
-  DownloadIcon,
-  FingerprintIcon,
-  ForwardIcon,
-  HandCoinsIcon,
-  LandmarkIcon,
-  KeyRoundIcon,
-  LifeBuoyIcon,
-  PrinterIcon,
-  ReceiptTextIcon,
-  SendIcon,
-  WalletIcon,
-} from "lucide-react"
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { ForwardIcon, HandCoinsIcon, LandmarkIcon, KeyRoundIcon, PrinterIcon, ReceiptTextIcon, WalletIcon } from "lucide-react"
+import { useEffect, useState } from "react"
 import { Address, Ask, day, dayOnly, Do, Facts, Ledger, money, Notice, Rows, Task, Title, Waiting } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import {
   callIn,
-  canTouch,
   keep,
   kept,
   NETWORK,
@@ -31,11 +16,10 @@ import {
   walletSigns,
   walletSignsTransaction,
 } from "@/lib/keys"
-import { api, server, type Json } from "@/lib/server"
+import { toBank, type Service } from "@/lib/bank"
+import { api, type Json } from "@/lib/server"
 
 declare const StellarSdk: Json
-const library = async (info: Json, token = "") => new (await import("@/wallet/wallet.js")).SupplierWallet(server, info, token)
-
 /** Signs in a Stellar wallet that the supplier has, or with a test key: first the token, then where to be paid. */
 export async function sayWhere(token: string, info: Json, code: string, address: string, secret = "") {
   if (secret) keep(`link ${token}`, { own: secret }) // the page may ask it for another signature later
@@ -61,7 +45,6 @@ export async function aboutBill(
   line: number,
   what: { cents: number; to?: string },
   secret = kept(`link ${token}`).own,
-  wallet?: Json,
 ) {
   const request = await api(`supplier/${token}/bill`, { line, ...what }),
     { address } = request
@@ -72,79 +55,22 @@ export async function aboutBill(
     if (call?.contract_address !== info.address || `${asked}` !== `${wanted}`)
       throw new Error("The request does not match. Nothing was signed.")
   }
-  let signature
-  if (address.startsWith("C")) {
-    wallet ??= await library(await api("wallet/settings"))
-    await wallet!.open(address)
-    signature = await wallet!.sign(request)
-  } else signature = secret ? await signBytes(secret, request.payload) : await walletSigns(request.payload, address)
+  const signature = secret ? await signBytes(secret, request.payload) : await walletSigns(request.payload, address)
   return (await api(`supplier/${token}/bill-signed`, { id: request.id, address, signature })).tx as string
 }
 
-function Backup({ wallet, info, done }: { wallet: Json; info: Json; done: () => Promise<unknown> }) {
-  const [key, make] = useState<Json>()
-  const recover = async () => {
-    const page = await (await fetch("./recover.html")).text(),
-      link = document.createElement("a")
-    link.href = URL.createObjectURL(
-      new Blob([page.replace("{/*settings*/}", () => JSON.stringify({ ...info, server }).replaceAll("<", "\\u003c"))], {
-        type: "text/html",
-      }),
-    )
-    link.download = "recover.html"
-    link.click()
-  }
-  if (!key)
-    return (
-      <Task
-        icon={LifeBuoyIcon}
-        title="Turn on a backup"
-        text={`If this phone is lost, nobody can open the wallet without one. Until then ${info.company} lets at most ${info.limit} be in it.`}
-        action={
-          <Button onClick={() => make(wallet.newKey())}>
-            <KeyRoundIcon />
-            Make a recovery key
-          </Button>
-        }
-      />
-    )
-  return (
-    <KeepKey
-      secret={key.secret()}
-      also={[
-        ["Wallet", <Address>{info.wallet}</Address>],
-        ["Token", <Address>{info.token}</Address>],
-      ]}
-      more={
-        <Do variant="outline" icon={DownloadIcon} act={recover}>
-          Save the page that uses it
-        </Do>
-      }
-      label="I kept it. Turn it on"
-      then={async () => {
-        await wallet.open(info.wallet)
-        await wallet.backUpWithKey(key)
-        await done()
-      }}
-    />
-  )
-}
-
 /** Shows a key once, and goes on when its last letters show that it was kept. */
-function KeepKey(of: { secret: string; also?: [string, ReactNode][]; more?: ReactNode; label: string; then: () => Promise<unknown> }) {
+function KeepKey(of: { secret: string; label: string; then: () => Promise<unknown> }) {
   return (
     <Task icon={KeyRoundIcon} title="Keep this on paper" text="It is shown once. Who has this key can take the money.">
-      <Facts of={[["Recovery key", <Address>{of.secret}</Address>], ...(of.also ?? [])]} />
-      <div className="flex flex-wrap gap-2" data-no-print>
-        <Button variant="outline" onClick={() => print()}>
-          <PrinterIcon />
-          Print it
-        </Button>
-        {of.more}
-      </div>
+      <Facts of={[["Your key", <Address>{of.secret}</Address>]]} />
+      <Button variant="outline" onClick={() => print()} data-no-print>
+        <PrinterIcon />
+        Print it
+      </Button>
       <Ask
         label={of.label}
-        icon={LifeBuoyIcon}
+        icon={KeyRoundIcon}
         fields={[{ name: "end", label: "The last 6 letters of the key, to show that you kept it" }]}
         send={async ({ end }) => {
           if (end.trim().toUpperCase() !== of.secret.slice(-6)) throw new Error("Those are not the last 6 letters of the key.")
@@ -156,20 +82,24 @@ function KeepKey(of: { secret: string; also?: [string, ReactNode][]; more?: Reac
 }
 
 /** Coins become money at the supplier's own bank. */
-function ToBank({ wallet, info, done }: { wallet: Json; info: Json; done: () => Promise<unknown> }) {
+function ToBank({ token, service }: { token: string; service: Service }) {
   const [step, go] = useState<Json>({})
   const begin = async ({ amount }: Json) => {
     const tab = window.open("about:blank") // now, because a browser opens a page only right after a press
     try {
-      await wallet.open(info.wallet)
-      const { BankPayout } = await import("@/wallet/wallet.js")
-      const payout = new BankPayout(wallet, info.bank),
-        page = await payout.begin(amount, info.coin)
+      const own = kept(`link ${token}`).own,
+        address = own ? publicOf(own) : await walletAddress()
+      const payout = await toBank(service, address, amount, async (xdr) => {
+        if (!own) return walletSignsTransaction(xdr, address)
+        const envelope = StellarSdk.TransactionBuilder.fromXDR(xdr, NETWORK)
+        envelope.sign(StellarSdk.Keypair.fromSecret(own))
+        return envelope.toXDR()
+      })
       if (tab) {
         tab.opener = null
-        tab.location.href = page
+        tab.location.href = payout.page
       }
-      go({ page, payout })
+      go({ page: payout.page })
       payout.details().then(
         (offer: Json) => go({ payout, offer }),
         (error: Error) => go({ failed: error.message }),
@@ -179,16 +109,10 @@ function ToBank({ wallet, info, done }: { wallet: Json; info: Json; done: () => 
       throw error
     }
   }
-  const confirm = async () => {
-    await step.payout.confirm(step.offer)
-    const end = await step.payout.arrived()
-    go({ end })
-    await done()
-  }
   if (step.end)
     return (
       <Notice kind="good" title={`${Number(step.end.amount_out).toFixed(2)} is paid out to your bank account`}>
-        {info.bank} says so. Its number for it: <Address>{step.end.id}</Address>
+        {service.name} says so. Its number for it: <Address>{step.end.id}</Address>
       </Notice>
     )
   if (step.offer)
@@ -197,7 +121,7 @@ function ToBank({ wallet, info, done }: { wallet: Json; info: Json; done: () => 
         icon={LandmarkIcon}
         title={`${Number(step.offer.amount_out).toFixed(2)} arrives at your bank`}
         action={
-          <Do icon={FingerprintIcon} act={confirm} busy="Sending">
+          <Do icon={LandmarkIcon} act={async () => go({ end: await step.payout.confirm(step.offer) })} busy="Sending">
             Yes, send it
           </Do>
         }
@@ -206,7 +130,7 @@ function ToBank({ wallet, info, done }: { wallet: Json; info: Json; done: () => 
           of={[
             ["Leaves this wallet", Number(step.offer.amount_in).toFixed(2)],
             ["The service keeps", Number(step.offer.fee_details?.total ?? step.offer.amount_fee ?? 0).toFixed(2)],
-            ["Service", info.bank],
+            ["Service", service.name],
           ]}
         />
       </Task>
@@ -224,7 +148,7 @@ function ToBank({ wallet, info, done }: { wallet: Json; info: Json; done: () => 
       </Task>
     )
   return (
-    <Task icon={LandmarkIcon} title="Send it to my bank" text={`${info.bank} takes the coins and pays money to your bank account.`}>
+    <Task icon={LandmarkIcon} title="Send it to my bank" text={`${service.name} takes the coins and pays money to your bank account.`}>
       {step.failed && <Notice kind="bad" title={step.failed} />}
       <Ask
         icon={LandmarkIcon}
@@ -236,60 +160,21 @@ function ToBank({ wallet, info, done }: { wallet: Json; info: Json; done: () => 
   )
 }
 
-/** The wallet of a supplier who uses a fingerprint, face or screen lock. */
-function Wallet({ wallet, info, currency, done }: { wallet: Json; info: Json; currency: string; done: () => Promise<unknown> }) {
-  const [sent, say] = useState("")
-  return (
-    <>
-      <Title icon={WalletIcon}>
-        {currency} {info.balance}
-      </Title>
-      <Facts
-        of={[
-          ["Your wallet", <Address>{info.wallet}</Address>],
-          ["Paid by", info.company],
-        ]}
-      />
-      {!info.backup && <Backup wallet={wallet} info={info} done={done} />}
-      {sent && (
-        <Notice kind="good" title="Sent">
-          <Address>{sent}</Address>
-        </Notice>
-      )}
-      {info.bank && <ToBank wallet={wallet} info={info} done={done} />}
-      <Task icon={SendIcon} title="Send it to an address on Stellar">
-        <Ask
-          icon={SendIcon}
-          label="Send"
-          fields={[
-            { name: "to", label: "To which address", hint: "It starts with G or C." },
-            { name: "amount", label: "Amount", mode: "decimal" },
-          ]}
-          send={async ({ to, amount }) => {
-            await wallet.open(info.wallet)
-            say(await wallet.spend(to.trim(), amount))
-            await done()
-          }}
-        />
-      </Task>
-      <p className="text-sm text-muted-foreground">
-        Open this wallet again at{" "}
-        <a className="underline" href="#/supplier">
-          {location.href.split("#")[0]}#/supplier
-        </a>
-        , with the same fingerprint, face or screen lock.
-      </p>
-    </>
-  )
-}
-
 const left = (bill: Json) => bill.parts.reduce((rest: number, part: Json) => rest - part.cents, bill.cents)
 
 /** Whom a supplier paid with a bill. */
-export const Parts = ({ of }: { of: Json[] }) =>
+export const Parts = ({ of, bill }: { of: Json[]; bill?: string }) =>
   of.map((part, i) => (
     <p key={i} className="text-muted-foreground">
       {money(part.cents)} for <Address short>{part.to}</Address>
+      {bill && (
+        <>
+          {". "}
+          <a className="underline" href={`#/part/${bill}/${part.to}`}>
+            What it sees
+          </a>
+        </>
+      )}
     </p>
   ))
 
@@ -309,7 +194,7 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
               : `${info.company} approved it. Until then you can ask for it now, or pay your own supplier with it.`
         }
       >
-        <Parts of={b.parts} />
+        <Parts of={b.parts} bill={b.key} />
         {left(b) > 0 && b.parts.length < 10 && (
           <div className="grid gap-8 md:grid-cols-2">
             {!b.parts.length && (
@@ -363,7 +248,7 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
       rows={info.bills.map((b: Json) => [
         <>
           {b.reference}
-          <Parts of={b.parts} />
+          <Parts of={b.parts} bill={b.key} />
         </>,
         <b className="font-medium">
           {money(b.cents)} {currency}
@@ -373,92 +258,38 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
         <Ledger href={b.link}>Ledger</Ledger>,
       ])}
     />
-    <p className="text-sm text-muted-foreground">
-      <a className="underline" href="#/supplier">
-        Open your fingerprint wallet
-      </a>
-    </p>
+    {info.bank && info.bills.length > 0 && <ToBank token={token} service={info.bank} />}
   </>
 )
 
 export default function Supplier({ link, about }: { link: string; about: Json }) {
-  const [token, code] = link.split("."),
-    wallet = useRef<Json>(null)
+  const [token, code] = link.split(".")
   const [info, set] = useState<Json>(),
-    [open, setOpen] = useState<Json>(),
-    [plain, makePlain] = useState(""), // the key of a wallet that needs no fingerprint
+    [made, make] = useState(""), // the key of a new wallet
     [done, finish] = useState(false)
-  const passkeys = info?.passkeys && canTouch()
-  const look = async () => {
-    const found = await api(`supplier/${token}`)
-    if (found.bills) set(found)
-    return found
-  }
+  const look = async () => set(await api(`supplier/${token}`))
   useEffect(() => {
-    const start = async () => {
-      if (!token) {
-        const settings = await api("wallet/settings")
-        wallet.current = await library(settings)
-        return set({ passkeys: true })
-      }
-      const found = await look()
-      if (found.bills || !found.passkeys || !canTouch()) return set(found)
-      const mine = await api(`wallet/invite/${token}`)
-      wallet.current = await library(mine, token)
-      set({ ...found, step: mine.step, wallet: mine.wallet })
-    }
-    start().catch((error: Error) => set({ failed: error.message }))
+    look().catch((error: Error) => set({ failed: error.message }))
   }, [token]) // eslint-disable-line
-  const show = async () => setOpen(await api(`wallet/passkey/${wallet.current.passkey()}`))
-  useEffect(() => {
-    ;(window as Json).supplierWallet = wallet.current
-  }, [info]) // for the tests
   if (!info || info.failed) return <Waiting data={info} />
   if (info.bills) return <Bills token={token} info={info} currency={about.currency} again={look} />
-  if (open) return <Wallet wallet={wallet.current} info={open} currency={about.currency} done={show} />
-  if (!token)
-    return (
-      <Task
-        icon={FingerprintIcon}
-        title="Your wallet"
-        text="Use the fingerprint, face or screen lock that you made it with."
-        action={
-          <Do
-            icon={FingerprintIcon}
-            act={async () => {
-              await wallet.current.open()
-              await show()
-            }}
-          >
-            Open my wallet
-          </Do>
-        }
-      >
-        <p className="text-sm">
-          <a className="underline" href={`./recover.html?server=${server}`}>
-            Lost your phone, or made a new passkey with your backup?
-          </a>
-        </p>
-      </Task>
-    )
   if (done)
     return (
       <Notice kind="good" title="Done. You are paid at your own wallet">
         Keep your link. It shows your bills, and you can ask there for money before its day.
       </Notice>
     )
-  if (plain)
+  if (made)
     return (
       <KeepKey
-        secret={plain}
+        secret={made}
         label="I kept it. Pay me here"
         then={async () => {
-          await sayWhere(token, info, code, publicOf(plain), plain)
+          await sayWhere(token, info, code, publicOf(made), made)
           finish(true)
         }}
       />
     )
-  const ways = info.step === "link" || info.step === "making"
   return (
     <>
       <Title icon={WalletIcon}>
@@ -469,88 +300,50 @@ export default function Supplier({ link, about }: { link: string; about: Json })
           <Address>{info.paid_at}</Address> A new one counts after a waiting time, so that a wrong change can be stopped.
         </Notice>
       )}
-      {passkeys &&
-        (ways ? (
-          <Task
-            icon={CheckCircle2Icon}
-            title="Your wallet is made"
-            text="Say that you want to be paid there."
-            action={
-              <Do
-                icon={ArrowRightIcon}
-                busy="Signing"
-                act={async () => {
-                  await wallet.current.open(info.wallet)
-                  await wallet.current.link(signCode(code, info.address, info.payee, info.wallet))
-                  await show()
-                }}
-              >
-                Pay me here
-              </Do>
-            }
-          />
-        ) : (
-          <Task
-            icon={FingerprintIcon}
-            title="Get paid with your fingerprint or face"
-            text="Your phone or computer keeps the key. Nothing to install, and the company pays the network fees."
-            action={
-              <Do
-                icon={FingerprintIcon}
-                busy="Making your wallet"
-                act={async () => set({ ...info, wallet: await wallet.current.create(), step: "link" })}
-              >
-                Make my wallet
-              </Do>
-            }
-          />
-        ))}
-      {!ways && !about.practice && (
+      {!about.practice && (
         <Task
           icon={KeyRoundIcon}
-          title={passkeys ? "No fingerprint or face on this device?" : "Get paid without a wallet app"}
+          title="Get paid without a wallet app"
           text="This page makes a wallet with a key that you write down. It works in every browser, with nothing to install. The key also opens your money in any Stellar wallet app."
           action={
-            <Button variant={passkeys ? "outline" : "default"} onClick={() => makePlain(newSecret())}>
+            <Button onClick={() => make(newSecret())}>
               <KeyRoundIcon />
               Make a wallet with a key
             </Button>
           }
         />
       )}
-      {!ways && (
-        <Task
-          icon={WalletIcon}
-          title="Get paid in a Stellar wallet you have"
-          text="Varial, which was called Freighter. It asks you twice: to accept the money, and to say that the address is yours. Never type a secret key or recovery words here."
-          action={
-            about.practice ? (
-              <Do
-                icon={KeyRoundIcon}
-                act={async () => {
-                  const secret = newSecret()
-                  await sayWhere(token, info, code, publicOf(secret), secret)
-                  finish(true)
-                }}
-              >
-                Use a practice wallet
-              </Do>
-            ) : (
-              <Do
-                variant="outline"
-                icon={WalletIcon}
-                busy="Look at your wallet"
-                act={async () => {
-                  await sayWhere(token, info, code, await walletAddress())
-                  finish(true)
-                }}
-              >
-                Use my wallet
-              </Do>
-            )
-          }
-        />
-      )}
+      <Task
+        icon={WalletIcon}
+        title="Get paid in a Stellar wallet you have"
+        text="Varial, which was called Freighter. It asks you twice: to accept the money, and to say that the address is yours. Never type a secret key or recovery words here."
+        action={
+          about.practice ? (
+            <Do
+              icon={KeyRoundIcon}
+              act={async () => {
+                const secret = newSecret()
+                await sayWhere(token, info, code, publicOf(secret), secret)
+                finish(true)
+              }}
+            >
+              Use a practice wallet
+            </Do>
+          ) : (
+            <Do
+              variant="outline"
+              icon={WalletIcon}
+              busy="Look at your wallet"
+              act={async () => {
+                await sayWhere(token, info, code, await walletAddress())
+                finish(true)
+              }}
+            >
+              Use my wallet
+            </Do>
+          )
+        }
+      />
     </>
   )
 }

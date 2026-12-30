@@ -25,12 +25,12 @@ Have three approvers. With two, a lost wallet or browser cannot be replaced.
 
 ## Known weak points
 
+- A person without a wallet app keeps the key in the browser. Whoever can use that browser can sign as that person, so give each person an own login on a shared computer.
 - The guided demo and practice mode keep demo keys in the browser, and the guided demo's pages come from the same computer as its server.
 - The key of a page lies in the browser's storage. Alone it can say who ordered, for a colleague without a wallet; it can approve nothing.
 - The company secret in `server/data/company.json` must be kept private and backed up. Without it, paid invoices look new. The browsers of the company's people receive it when they sign.
 - The server speaks plain HTTP and listens only on your own computer. Do not open it to a network without HTTPS in front.
 - The guided demo has no sign-in. It refuses to run on anything but your own computer.
-- The fingerprint wallet uses a library that its makers say has had no outside check.
 - A supplier's private link stays open as the list of its paid bills. Who has the link can read them, and can change nothing.
 - Amounts, times, Stellar addresses and the references that customers write are public on the ledger.
 - The payment page shows the customer where to pay. A hacked server could show another address there, as any website could.

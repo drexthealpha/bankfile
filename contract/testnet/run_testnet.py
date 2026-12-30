@@ -352,6 +352,11 @@ said = {"root": root, "lines": sealed[1:2]}
 refuse("signed over to the company itself", "BadAddress", "assign", assign(c.contract), suppliers[5], auth=[], **said)
 tx, _ = c.call(suppliers[5], "assign", *assign(new_owner, UNIT * 3 // 4))
 note("the supplier pays another one with a part of the bill", True, tx)
+aside = c.view("set_aside", scval.to_bytes(sealed[1]["keys"][0]))
+note("the contract says what it keeps for it", [p["amount"] for p in aside["parts"]] == [UNIT * 3 // 4])
+everything = c.balance(c.contract)
+taken, out = batch([line(6, "EVERYTHING", everything)])
+refuse_pay("the company takes all its money out, with what is set aside", "NotCovered", taken, out)
 too_much = assign(c.approvers[0], UNIT // 2)
 refuse(
     "more than what is left of the bill",

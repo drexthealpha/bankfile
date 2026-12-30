@@ -230,6 +230,7 @@ def test_a_used_link_shows_the_supplier_the_paid_bills_with_the_number_in_the_wa
         "bills": [],
         "waiting": [],
         "address": service.ledger.address,
+        "bank": None,
     }
     paid = people.lines(people.pay_file(pain([(OTHER, "New BV", "250.00", "INV-7")])))[0]
     bill = client.get(f"/api/supplier/{token}").json["bills"][0]

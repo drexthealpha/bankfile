@@ -10,7 +10,7 @@ Reads the payment file your accounting system already makes, pays it through the
 
 This makes a new test company and opens one page in your browser. You press one button after another and play the clerk, two approvers, a colleague, a supplier and a customer: from a bank file to a paid supplier, a paid invoice and one statement. Then you try to cheat, and the contract refuses. It needs Python 3.11 or newer and internet, no account and no money. It has no sign-in, so it runs only on your own computer and keeps apart from real data.
 
-"Only watch" plays its ten steps by itself. Where the browser offers a fingerprint, face or screen lock, the supplier's wallet uses it. Otherwise the demo uses a test wallet kept in the page, and says so. `./start.sh practice` is the same demo without a network.
+"Only watch" plays its eleven steps by itself. The people's keys are test keys kept in the page. `./start.sh practice` is the same demo without a network.
 
 The start looks at the test network first and says what it does. If the contract's code is there, it is used. If the network put it to sleep because nobody used it, it is woken. If it is missing, it is uploaded. It tells the price before it pays. Waking costs about as much as uploading: on 22 December 2026 the price of our code rose from 879 to 3800 test lumens within half a day. A new test account holds 10000. When that is not enough, the server collects from up to ten accounts. If a step needs more than that, or the network does not answer, it stops, says so and names the command for the demo without a network.
 
@@ -23,7 +23,7 @@ BANKFILE_LEDGER=practice ./start.sh     # the same screens without any ledger, k
 
 Open the address that it prints, http://localhost:4310 (practice: 4330). The pages come from there, and this server answers at the next port. The first start prints five names and passwords, once: `ana` prepares, `ben`, `carla` and `eli` approve, `dora` orders. Two approvers are enough to begin; with the third in, a lost key can be replaced. An approver adds a person, or gives a new password, on the page People. Has every approver lost theirs? `./start.sh server password ben` prints a new one, with the same settings as at the start, such as `BANKFILE_ASSET=both`.
 
-1. Everybody signs in, each in an own browser. `ben` and `carla` press "Approve with my fingerprint", or "Connect my wallet" if they have one. One of them opens the account (about half a minute).
+1. Everybody signs in, each in an own browser. `ben` and `carla` press "Approve with this browser", or "Connect my wallet" if they have one. One of them opens the account (about half a minute).
 2. `dora` adds an order: from whom, up to how much, and the contact that she ordered with.
 3. `ana` uploads a file. `tests/samples/own-number-and-supplier-number.xml` is one that an accounting system wrote. For CSV and Excel she first says which column is which. What is in order goes to the approvers by itself.
 4. A bill for an account that nobody here has paid waits on the page Orders. `dora` says which of her orders it is for, and sends the link that she gets to the contact of the order. The supplier opens it and signs.
@@ -51,7 +51,6 @@ Each person's page makes a key and keeps it. The contract wants that key next to
 | The number lies inside a paid `INV-1 - INV-3`, which may have meant a range | an approver, with a reason |
 | Our records were lost less than 90 days ago, and the supplier is from before that | an approver, after checking that it was not paid |
 | Nobody here has paid the account before | who ordered sends the link, and the supplier signs. If nobody added the order before the bill came, pay it at your bank, and an approver says so on the line: the supplier's next bill can then be paid here |
-| Supplier's fingerprint wallet has no backup, and more than 100.00 would be in it | releases itself when the supplier adds a backup |
 | Payment date more than 170 days ahead | releases itself when it is nearer. A nearer one goes to the approvers at once and is paid on its day |
 
 One number after ordinary words is accepted: `Rechnung Nr. 408` pays invoice 408. The words are in `bankfile/invoice_words.txt`. Dates, telephone numbers and any other word are held.
@@ -96,21 +95,20 @@ Import each statement **once**. Some accounting systems book the money again whe
 
 ## Network fees
 
-The server's own account pays every network fee, also for suppliers with a fingerprint wallet. Storage prices on the test network jump. On 22 December 2026, one payment of two lines went from 6 to 28 test lumens within three hours, and a new supplier with a fingerprint wallet and a backup from 29 to 65. On 29 December 2026 a payment of two bills cost 0.016. The first page shows what is left and what the last payment and supplier cost, and warns in plain words when it is not enough for ten more. On the test network the server then gets more free lumens by itself. A call of a supplier that would cost more than 1000 lumens is refused.
+The server's own account pays every network fee. Storage prices on the test network jump. On 22 December 2026, one payment of two lines went from 6 to 28 test lumens within three hours. On 29 December 2026 a payment of two bills cost 0.016. The first page shows what is left and what the last payment and supplier cost, and warns in plain words when it is not enough for ten more. On the test network the server then gets more free lumens by itself. A call of a supplier that would cost more than 1000 lumens is refused.
 
 ## Keep safe
 
-`data/company.json` holds the secret salt. **Back it up. If it is lost, invoices that were paid look new.** `data/server-keys.json` holds the server's own test keys, which pay network fees and issue the test token. If `data/bankfile.db` is lost, uploading the files again brings back which lines were paid, from the ledger. People, typed invoice numbers, releases, old statements and private links are not brought back. The record of which suppliers use a fingerprint wallet is lost too: they can still be paid, but the limit without a backup no longer applies to them, and only those with a backup can spend, on the recovery page.
+`data/company.json` holds the secret salt. **Back it up. If it is lost, invoices that were paid look new.** `data/server-keys.json` holds the server's own test keys, which pay network fees and issue the test token. If `data/bankfile.db` is lost, uploading the files again brings back which lines were paid, from the ledger. People, typed invoice numbers, releases, old statements and private links are not brought back.
 
 ## Limits
 
 - The contract knows account numbers and addresses as codes, not supplier names. The browser remembers each name it signed for and refuses if the name of an account changes, but the first time it cannot know.
-- Approvers and suppliers sign with a fingerprint, face or screen lock, which `../tests/passkey/` runs, or with Varial, which was called Freighter: `../tests/wallet/run.py` runs the real one. Other wallets are not tried. Only the guided demo and practice mode keep a person's own key in the browser.
-- Fingerprint wallets need a site with a name and HTTPS, or `localhost`. The limit without a backup is a rule of this server, not of the contract. More limits: `../web/WALLET.md`.
+- Approvers and suppliers sign with a key that their browser makes, which `../tests/people/` runs, or with Varial, which was called Freighter: `../tests/wallet/run.py` runs the real one. Other wallets are not tried.
 - One company for each start. `BANKFILE_ASSET=both` starts its dollars and its euros together, each at its own address: an invoice that one of them paid waits in the other. People sign in to each, with the same password. For another company, start again with its own `BANKFILE_DATA` and `BANKFILE_PORT`. Behind a site name, start the two one by one; `BANKFILE_BESIDE` names the data folder of the other one. The token is our own test euro, or Circle's test coins with `BANKFILE_ASSET=USDC` or `EURC`: such an account starts empty, and the first page says how to fill it. With only two approvers, a lost wallet cannot be replaced; have three.
 - The 90 day check uses this server's records, so it is weaker after they are lost. The check for paid invoice numbers uses the ledger.
 - Money received is read from the network's event list, which goes back about a week. A longer stop can make the statement refuse.
-- No HTTPS here; a proxy must add it. Passkeys belong to the name of the pages: the server refuses to start under another one while suppliers depend on it, unless `BANKFILE_ACCEPT_NEW_NAME=1`.
+- No HTTPS here; a proxy must add it. The keys that browsers keep belong to the name of the pages, so keep that name.
 - The status report schema is an unofficial copy, see `schemas/README.md`.
 
 ## Tests
@@ -121,6 +119,6 @@ The server's own account pays every network fee, also for suppliers with a finge
 BANKFILE_TESTNET=1 .venv/bin/python -m pytest tests -k "testnet"
 ```
 
-Settings: `BANKFILE_ASSET`, `BANKFILE_URL`, `BANKFILE_PAGES`, `BANKFILE_DATA`, `BANKFILE_BESIDE`, `BANKFILE_HOST`, `BANKFILE_PORT`, `BANKFILE_COMPANY`, `BANKFILE_ACCOUNT`, `BANKFILE_LIMIT`, `BANKFILE_NO_BACKUP_LIMIT` (most in a wallet without a backup, 100.00), `BANKFILE_LIMIT_HOURS` (hours over which the limit for one approver is counted, 24), `BANKFILE_CHANGE_WAIT` (seconds before a new supplier address or approver counts, 300), `BANKFILE_WASM`. Company settings count only at the first start. `BANKFILE_OPEN=0` keeps the demo from opening a browser.
+Settings: `BANKFILE_ASSET`, `BANKFILE_URL`, `BANKFILE_PAGES`, `BANKFILE_DATA`, `BANKFILE_BESIDE`, `BANKFILE_HOST`, `BANKFILE_PORT`, `BANKFILE_COMPANY`, `BANKFILE_ACCOUNT`, `BANKFILE_LIMIT`, `BANKFILE_LIMIT_HOURS` (hours over which the limit for one approver is counted, 24), `BANKFILE_CHANGE_WAIT` (seconds before a new supplier address or approver counts, 300), `BANKFILE_WASM`. Company settings count only at the first start. `BANKFILE_OPEN=0` keeps the demo from opening a browser.
 
 Layout: `bankfiles/` turns files into lines and writes the answers; it [works without the rest](bankfiles/README.md). `bankfile/service.py` puts the payment core together and shows what each part needs: `files`, `judging` (why a line is held), `releasing`, `orders` (who ordered from whom), `people`, `batches`, `signing`, `suppliers`, `wallets`, `paying`, `sending`, `receiving`, `books`. `bankfile/ledger/` talks to the contract or the practice ledger; `ledger/opening.py` sets a company up. `bankfile/web.py` is the web server, `bankfile/api/` and `wallet_web.py` hold what it answers, `bankfile/demo/` the guided demo. The pages are in `../pages`, made from `../web`. `testnet.json` names an example company and its transactions; `../README.md` links to them.

@@ -257,6 +257,7 @@ class PracticeLedger(Ledger):
         _refuse(expires <= time.time(), "BatchExpired")
         row = self._one("SELECT total, count, expires, approvers, cancelled, signed_over FROM batch WHERE root=?", root)
         _refuse(row and row[4] and row[5], "BatchCancelled")
+        _refuse(row and row[5] and row[:2] != (total, count), "BatchMismatch")
         passed_on = row and row[5]
         names = [a for a in json.loads(row[3]) if a in self.approvers()] if row else []
         if row and (row[4] or row[2] <= time.time() or not names):
@@ -418,9 +419,9 @@ class PracticeLedger(Ledger):
         """Who approved exactly these lines."""
         row = self._one("SELECT total, count, expires, approvers, cancelled, needs_two FROM batch WHERE root=?", root)
         _refuse(not row or row[4] and not all(self._parts(seq, keys) for keys, seq, *_ in lines), "BatchNotFound")
-        _refuse(row[2] <= time.time(), "BatchExpired")
         approvers = [a for a in json.loads(row[3]) if a in self.approvers()]
         changed = [line for line in lines if not self._agreed(root, *line[:2])]
+        _refuse(changed and row[2] <= time.time(), "BatchExpired")
         _refuse(changed and len(approvers) < (2 if row[5] else 1), "SecondApprovalNeeded")
         frozen = [
             PayLine(tuple(_raw(k) for k in keys), seq, _raw(payee), cents, address, due)
@@ -452,6 +453,15 @@ class PracticeLedger(Ledger):
         _refuse(any(o != first for o in others) or first and first[0][3] != len(keys), "AssignedApart")
         return first
 
+    def _set_aside(self, more=0):
+        """The money of unpaid parts stays in the account, also `more` now."""
+        sql = (
+            "SELECT joined, SUM(cents) FROM assigned a WHERE NOT EXISTS (SELECT 1 FROM payment p WHERE p.key=a.key)"
+            " GROUP BY joined"
+        )
+        aside = more + sum(cents // joined for joined, cents in self.db.execute(sql))  # each stands at every invoice
+        _refuse(aside and self.balance() < aside, "NotCovered")
+
     def _unpaid_bill(self, root, lines, batch):
         """An approved line that can still be signed over or offered for less: (keys, payee, cents, address)."""
         self._approved(root, lines, batch)
@@ -472,6 +482,7 @@ class PracticeLedger(Ledger):
         keys, payee, _, _ = self._unpaid_bill(root, lines, batch)
         self.db.execute("DELETE FROM offer WHERE key=?", (key,))
         self._record(tx, keys, 1, cents, payee)
+        self._set_aside()
 
     def _record(self, tx, keys, seq, cents, payee):
         _refuse(cents > self.balance(), "There is not enough money in the account.")
@@ -494,6 +505,7 @@ class PracticeLedger(Ledger):
         _refuse(op["signers"] != [supplier], "The supplier did not sign.")
         _refuse(not 0 < cents <= most, "BadAmount")
         _refuse(self.needs_token(address), "That wallet does not accept this token yet.")
+        self._set_aside(cents)
         rows = [(key, address, root, cents, len(keys)) for key in keys]
         self.db.executemany("INSERT INTO assigned VALUES(?,?,?,?,?)", rows)
         self.db.execute("UPDATE batch SET signed_over=1 WHERE root=?", (root,))
@@ -501,7 +513,7 @@ class PracticeLedger(Ledger):
     def _do_pay(self, op, tx, root, lines, batch):
         approvers = self._approved(root, lines, batch)
         for keys, seq, payee, cents, address, due in lines:
-            self._parts(seq, keys)
+            _refuse(sum(part[2] for part in self._parts(seq, keys)) > cents, "NotCovered")
             _refuse(due > time.time(), "TooEarly")
             _refuse(self.needs_token(address), "The supplier's wallet does not accept this token yet.")
             _refuse(seq > 1 and len(keys) > 1, "BadSequence")
@@ -517,6 +529,7 @@ class PracticeLedger(Ledger):
                 "RepeatNotApproved",
             )
             self._record(tx, keys, seq, cents, payee)
+        self._set_aside()
 
     # reading
     def paid(self, key):
@@ -527,6 +540,9 @@ class PracticeLedger(Ledger):
                 key.hex(),
             )
         )
+
+    def set_aside(self, key):
+        return not self.paid(key).count and bool(self._one("SELECT 1 FROM assigned WHERE key=?", key.hex()))
 
     def payee(self, payee):
         row = self._one("SELECT address FROM payee WHERE hash=?", payee.hex())
@@ -594,9 +610,6 @@ class PracticeLedger(Ledger):
                 left -= cents
                 got += cents if to == address else 0
         return got
-
-    def has_backup(self, wallet):
-        return self._setting("backup:" + wallet, False)
 
     def deposits(self, cursor):
         self._check_network()

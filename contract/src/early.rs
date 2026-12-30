@@ -25,10 +25,11 @@ impl BankFile {
     }
 
     /// The supplier pays `to`, such as its own supplier, with `amount` of an
-    /// approved, unpaid bill. Whoever pays the bill pays that part to `to`.
-    /// The supplier signs. Returns the supplier's address.
+    /// approved, unpaid bill. The contract sets that money aside for `to`, and
+    /// whoever pays the bill pays that part to `to`. The supplier signs.
+    /// Returns the supplier's address.
     // Again with what is left, until all of it is used. So nobody can pay with
-    // the same money twice.
+    // the same money twice. Refused when the contract does not hold the money.
     pub fn assign(
         env: Env,
         batch_root: BytesN<32>,
@@ -55,7 +56,9 @@ impl BankFile {
             return Err(Error::BadAmount);
         }
         // Refused for a wallet that does not accept the money: it would stop the whole bill.
-        TokenClient::new(&env, &store::config(&env).token).balance(&to);
+        let token = store::config(&env).token;
+        TokenClient::new(&env, &token).balance(&to);
+        store::set_aside(&env, &token, amount)?;
         let batch = DataKey::Batch(batch_root);
         let open: Batch = store::get(&env, &batch).ok_or(Error::BatchNotFound)?;
         let signed_over = true;
@@ -121,7 +124,8 @@ impl BankFile {
         store::set(&env, &root, &batch);
         let less = Line { amount, ..line };
         record_payment(&env, &config, &batch, &less)?;
-        send(&env, &config, &supplier, None, less)
+        send(&env, &config, &supplier, None, less)?;
+        store::set_aside(&env, &config.token, 0)
     }
 }
 
@@ -131,15 +135,16 @@ fn owed(env: &Env, batch_root: &BytesN<32>, line: &Line) -> Option<(Address, Opt
     let config = store::config_if_running(env).ok()?;
     let batch: Batch = store::get(env, &DataKey::Batch(batch_root.clone()))?;
     let unpaid = |key: BytesN<32>| paid_record(env, &key).count == 0;
-    let open = env.ledger().timestamp() < batch.expires && line.seq == 1;
-    if !open || !line.keys.iter().all(unpaid) {
+    if line.seq != 1 || !line.keys.iter().all(unpaid) {
         return None;
     }
     let passed = passed_on(env, line).ok()?;
     let people = approvers::of_batch(&config, &batch);
     let supplier = check_line(env, &config, batch_root, &people, line).ok()?;
     if passed.is_none() {
-        let good = !batch.cancelled && approvers::are_enough(&config, &batch);
+        let good = !batch.cancelled
+            && env.ledger().timestamp() < batch.expires
+            && approvers::are_enough(&config, &batch);
         return good.then_some((supplier, None));
     }
     let here = agreed(env, batch_root, line).is_some();

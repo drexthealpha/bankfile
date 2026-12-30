@@ -92,6 +92,13 @@ impl BankFile {
         store::get(&env, &DataKey::Vouch(payee_hash))
     }
 
+    /// The parts of an unpaid bill that its supplier paid others with. The
+    /// contract keeps that money for them, and for nothing else.
+    pub fn set_aside(env: Env, key: BytesN<32>) -> Option<PassedOn> {
+        let paid = paid_record(&env, &key).count > 0;
+        store::get(&env, &DataKey::Assigned(key)).filter(|_| !paid)
+    }
+
     pub fn batch(env: Env, batch_root: BytesN<32>) -> Option<Batch> {
         store::get(&env, &DataKey::Batch(batch_root))
     }

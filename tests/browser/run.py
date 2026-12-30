@@ -347,6 +347,7 @@ def main(folder=""):
                 if not seen:
                     print("the demo ended after", demo(page), "presses, and refused every cheat")
                     look("demo")
+                    part = page.get_by_text("What Ore Ltd sees").first.get_attribute("href")
                     known_suppliers(page)
                     orders(page)
                     lists(page)
@@ -360,6 +361,9 @@ def main(folder=""):
                     page.reload()
                     page.wait_for_selector("text=Look at the normal pages")
                     look("demo")
+                page.goto(f"{SITE}/{part}")  # what Ore Ltd sees, who gets a part of the bill
+                page.wait_for_selector("text=500.00 EUR is set aside for you")
+                look("part")
                 for name, places in PAGES.items():
                     page.goto(f"{SITE}/#/demo")
                     page.get_by_role("button", name=f"As {name.title()}").click()

@@ -1,5 +1,5 @@
 name: Tests on Stellar's test network
-# Every Monday, and when somebody presses "Run workflow". A fingerprint is Chromium's test device.
+# Every Monday, and when somebody presses "Run workflow".
 on:
   workflow_dispatch:
   schedule:
@@ -14,9 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         run:
-          - python tests/passkey/approvers.py
-          - python tests/passkey/run.py "$CHROME" "$RUNNER_TEMP"
-          - python tests/passkey/run.py "$CHROME" "$RUNNER_TEMP" bank
+          - python tests/people/approvers.py
+          - python tests/people/bank.py
           - python tests/wallet/run.py "$RUNNER_TEMP/varial"
           - cd server && BANKFILE_TESTNET=1 python -m pytest -q tests/test_testnet.py
     steps:
@@ -29,5 +28,4 @@ jobs:
       - run: |
           pip install -r server/requirements-test.txt playwright==1.63.0
           playwright install --with-deps chromium
-          echo "CHROME=$(echo ~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome)" >> "$GITHUB_ENV"
       - run: ${{ matrix.run }}

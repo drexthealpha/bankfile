@@ -63,11 +63,6 @@ def add_office(app, service, needs):
         service.people.open_account(g.user["name"])
         return {}
 
-    @app.post("/api/key/wallet")
-    @needs("approver")
-    def fingerprint():
-        return service.wallets.for_approver(g.user)
-
     @app.post("/api/key")
     @needs()
     def register_key():
@@ -83,9 +78,7 @@ def add_office(app, service, needs):
         if g.user["role"] != "approver":
             address = None
         elif address and address != g.user["address"]:
-            if not (
-                StrKey.is_valid_ed25519_public_key(address) or StrKey.is_valid_contract(address) and ledger.passkeys
-            ):
+            if not StrKey.is_valid_ed25519_public_key(address):
                 raise Problem("This is not the address of a wallet.")
         if store.one("SELECT 1 FROM users WHERE id<>? AND (address=? OR page=?)", g.user["id"], address, page):
             raise Problem("Someone else here uses this wallet. Everybody needs their own.")

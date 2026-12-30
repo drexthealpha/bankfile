@@ -89,7 +89,7 @@ def add_demo(app, service, start_session, pages):
             "id": file["id"],
             "name": file["filename"],
             "lines": [
-                {k: line[k] for k in ("id", "name", "account", "reference", "cents", "state", "hold", "reason")}
+                {k: line[k] for k in ("id", "name", "account", "reference", "cents", "state", "hold", "reason", "key")}
                 | {"tx": ledger.explorer(line["tx"])}
                 for line in lines
             ],

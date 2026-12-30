@@ -6,7 +6,7 @@
 mod contract {
     soroban_sdk::contractimport!(
         file = "bankfile.wasm",
-        sha256 = "6f54e931fa3aa96b2c8bba1ce23a6150dd5fff3481e0f08680d37bcdcdba32b7"
+        sha256 = "a823a3bea913395b055bfd66c0f35db28bcdfac539a9f564731a0c95eb2eb0d3"
     );
 }
 

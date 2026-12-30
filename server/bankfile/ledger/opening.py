@@ -129,7 +129,7 @@ class Opening:
     # ---- test lumens ----
 
     def _fund(self, address):
-        """Free test lumens for a new testnet account. A fingerprint wallet needs none."""
+        """Free test lumens for a new testnet account."""
         if address.startswith("C"):
             return None
         for wait in (0, 1, 2, 4, 8):  # a node may not know the new account at once

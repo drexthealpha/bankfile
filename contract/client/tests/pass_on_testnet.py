@@ -69,6 +69,15 @@ def main():
     print(
         "the supplier paid another seller 10 with it", net.send(net.prepare(ask(other, bill, 10).build()), supplier)[0]
     )
+    company.link("the company itself", own, carla)
+    everything = company.plan([("the company itself", "OUT-0", company.balance())])
+    company.approve(everything, ana)
+    company.approve(everything, ben)
+    try:
+        company.pay(everything)
+        raise SystemExit("The company took out the money that is set aside.")
+    except Refused as no:
+        print("two approvers try to take everything out:", no.name)
     people = [who.public_key for who in (owner, second, supplier)]
     before = [has(who) for who in people]
     print("the company pays the bill", company.pay(plan))
@@ -78,7 +87,6 @@ def main():
         raise SystemExit("Somebody did not get the right money.")
     print("refused: a paid bill", *refused(seller, bill, 1, "NothingToAssign"))
 
-    company.link("the company itself", own, carla)
     rest = company.balance()
     out = company.plan([("the company itself", "OUT-1", rest)])
     company.approve(out, ana)

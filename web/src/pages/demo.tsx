@@ -7,7 +7,6 @@ import {
   CopyIcon,
   EyeIcon,
   FileUpIcon,
-  FingerprintIcon,
   FishIcon,
   HandCoinsIcon,
   LinkIcon,
@@ -26,8 +25,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Do, Ledger, money, Notice, Rows, Sign, State, Task, Title, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { isMyOrder, keep, kept, newSecret, prepare, publicOf, signBytes, signCode, signOrder, takeThisPage, type Me } from "@/lib/keys"
-import { api, go, play, save, server, setToken, signedIn, type Json } from "@/lib/server"
+import { isMyOrder, keep, kept, newSecret, prepare, publicOf, signBytes, signOrder, takeThisPage, type Me } from "@/lib/keys"
+import { api, go, play, save, setToken, signedIn, type Json } from "@/lib/server"
 import { makeLink } from "@/pages/orders"
 import { aboutBill, sayWhere } from "@/pages/supplier"
 
@@ -71,10 +70,8 @@ const as = async (name: string, path: string, body?: Json) => {
 export default function Demo({ about }: { about: Json }) {
   const [memory, set] = useState(() => load(about.id)),
     [state, look] = useState<Json>(),
-    [touch, offer] = useState(false),
     [alone, playAlone] = useState(false)
-  const now = useRef<HTMLDivElement>(null),
-    wallet = useRef<Json>(null)
+  const now = useRef<HTMLDivElement>(null)
   const change = (more: Partial<Memory>) =>
     set((old) => {
       const next = { ...old, ...more }
@@ -94,15 +91,9 @@ export default function Demo({ about }: { about: Json }) {
     const start = async () => {
       if (!signedIn()) setToken((await api("demo/start", {})).token)
       await refresh()
-      const can =
-        !about.practice &&
-        !window.bankfileAsk &&
-        window.isSecureContext &&
-        (await window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.())
-      offer(!!can)
     }
     start().catch((error: Error) => look({ failed: error.message }))
-  }, []) // eslint-disable-line
+  }, [])
   const startAgain = async () => {
     await api("demo/again", {})
     for (;;) {
@@ -118,7 +109,6 @@ export default function Demo({ about }: { about: Json }) {
   // Only watch: stops at the cheats, or when something did not work.
   useEffect(() => {
     if (!alone) return
-    offer(false)
     const timer = setInterval(() => {
       const place = document.querySelector("[role=dialog]") ?? now.current,
         button = place?.querySelector<HTMLButtonElement>("[data-slot=button]")
@@ -196,24 +186,6 @@ export default function Demo({ about }: { about: Json }) {
       { steel: secret },
     )
   }
-  // A browser asks for a finger only right after a press, so making the wallet and signing are two.
-  const touched = async () => {
-    if (!wallet.current) {
-      const { SupplierWallet } = await import("@/wallet/wallet.js")
-      const made = new SupplierWallet(server, await api(`wallet/invite/${memory.token}`), memory.token)
-      await made.create()
-      wallet.current = made
-      return look({ ...state })
-    }
-    const info = await api(`supplier/${memory.token}`),
-      address = wallet.current.kit.contractId
-    await wallet.current.link(signCode(memory.code!, info.address, info.payee, address))
-    await wallet.current.backUpWithKey(wallet.current.newKey())
-    await done(
-      "Steel Ltd made a wallet with a fingerprint, face or screen lock, and signed. It installed nothing, and the company paid the fees.",
-      [["The wallet", `${site}/contract/${address}`]],
-    )
-  }
   const approved = async (hash: string, name: string) => {
     for (let tries = 0; ; tries++) {
       const { lines, batch } = (await refresh()).files[0]
@@ -277,26 +249,7 @@ export default function Demo({ about }: { about: Json }) {
       who: "Steel Ltd, supplier",
       title: "The supplier says where to be paid",
       icon: WalletIcon,
-      text: touch
-        ? "This browser offers a fingerprint, face or screen lock, so the demo uses it."
-        : "This browser offers no fingerprint, face or screen lock, so the demo uses a test wallet.",
-      button: () =>
-        touch ? (
-          <>
-            {simple(
-              wallet.current ? "Steel Ltd says: pay me here" : "Steel Ltd makes a wallet",
-              FingerprintIcon,
-              "Use your fingerprint, face or screen lock",
-              touched,
-            )}
-            <Button variant="ghost" onClick={() => offer(false)}>
-              <WalletIcon />
-              Use a test wallet
-            </Button>
-          </>
-        ) : (
-          simple("Steel Ltd signs with a test wallet", WalletIcon, "Signing", answer)
-        ),
+      button: () => simple("Steel Ltd signs with a test wallet", WalletIcon, "Signing", answer),
     },
     { who: "Ben, approver", title: "First approval", icon: CheckCheckIcon, button: () => approve("ben", "Ben") },
     { who: "Carla, approver", title: "Second approval, and payment", icon: BanknoteIcon, button: () => approve("carla", "Carla") },
@@ -311,16 +264,15 @@ export default function Demo({ about }: { about: Json }) {
           const wallets = memory.wallets ?? (await act("wallets")).wallets,
             what = { cents, to: wallets[memory.ore ? 1 : 0] },
             info = await api(`supplier/${memory.token}`)
-          const paid = await aboutBill(memory.token!, info, state.files[0].lines[4].id, what, memory.steel, wallet.current ?? undefined)
+          const paid = await aboutBill(memory.token!, info, state.files[0].lines[4].id, what, memory.steel)
           if (!memory.ore) return change({ wallets, ore: paid || "done" })
           await done(
-            "On its day the company sends 500.00 to Ore Ltd, 200.00 to Truck BV and 100.00 to Steel Ltd. The contract holds it to that, also if the approval is cancelled.",
-            site
-              ? [
-                  ["Ore Ltd's part", memory.ore],
-                  ["Truck BV's part", paid],
-                ]
-              : [],
+            "The contract set aside 500.00 for Ore Ltd and 200.00 for Truck BV. They come on the bill's day, and 100.00 to Steel Ltd. The company cannot use that money for anything else.",
+            [
+              ["What Ore Ltd sees", `#/part/${state.files[0].lines[4].key}/${wallets[0]}`],
+              ["Ore Ltd's part", site && memory.ore],
+              ["Truck BV's part", paid],
+            ],
           )
         })
       },
@@ -334,7 +286,7 @@ export default function Demo({ about }: { about: Json }) {
         simple("Steel Ltd offers, Ben pays", HandCoinsIcon, "Signing twice", async () => {
           const { id } = state.files[0].lines[3],
             info = await api(`supplier/${memory.token}`)
-          const offered = await aboutBill(memory.token!, info, id, { cents: 58800 }, memory.steel, wallet.current ?? undefined),
+          const offered = await aboutBill(memory.token!, info, id, { cents: 58800 }, memory.steel),
             paid = await (await prepare(memory.me.ben, "early", id, "", "ben")).send()
           await done("Steel Ltd has its money two months before the day, and the company keeps 12.00.", [
             ["The offer", offered],
