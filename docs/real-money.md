@@ -14,4 +14,4 @@ BankFile runs on Stellar's test network today. This is what has to happen before
 
 ## What a payment costs there
 
-On the test network [a payment of three invoices](https://stellar.expert/explorer/testnet/tx/3f61b4e389366f4a4137a0f46c66155623ab1e3cd13dae275b5511569ae9f95a) cost 0.018 lumens. On the main network the record of a paid bill is kept for 120 days and not 7, so it costs more: about 0.15 lumens for that payment and 0.11 to let its supplier in. That is worked out from the rent, not measured. How: [contract/INTERFACE.md](../contract/INTERFACE.md#limits-and-costs-measured-on-testnet-on-27-and-29-december-2026).
+On the test network [a payment of three invoices](https://stellar.expert/explorer/testnet/tx/3f61b4e389366f4a4137a0f46c66155623ab1e3cd13dae275b5511569ae9f95a) cost 0.018 lumens. On the main network the record of a paid bill is kept for 120 days and not 7, so it costs more: about 0.15 lumens for that payment and 0.11 to let its supplier in. That is worked out from the rent, not measured. How: [contract/INTERFACE.md](../contract/INTERFACE.md#limits-and-costs-measured-on-testnet-on-27-and-30-december-2026).
