@@ -24,6 +24,7 @@ FILES = ("bank-file-1.xml", "bank-file-2.xml")
 SUPPLIER = "DE89370400440532013000"  # Steel Ltd in both sample files
 CUSTOMER_REFERENCE, CUSTOMER_AMOUNT = "RF88 2026 0042", "480.00"  # as printed on invoice 2026-0042
 PEOPLE = ("ana", "ben", "carla", "dora")
+OWED = ("Ore Ltd", "Truck BV")  # whom Steel Ltd pays with a bill
 
 
 def add_demo(app, service, start_session, pages):
@@ -61,7 +62,7 @@ def add_demo(app, service, start_session, pages):
         return {}
 
     def sample(name):
-        """The file as the accounting system made it: its last bill is due in 60 days."""
+        """The file as the accounting system made it: its last two bills are due in 60 days."""
         later = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 60 * DAY)).encode()
         return (HERE / name).read_bytes().replace(b"2027-05-31", later)
 
@@ -195,6 +196,7 @@ def add_demo(app, service, start_session, pages):
     steps = {
         "open": open_account,
         "upload": upload,
+        "wallets": lambda: {"wallets": [ledger.other_wallet() for _ in OWED]},
         "customer-pays": customer_pays,
         "statement": statement,
         "pay-again": lambda: _refused(ledger.try_pay, *_first_payment()),

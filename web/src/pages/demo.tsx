@@ -10,6 +10,7 @@ import {
   FingerprintIcon,
   FishIcon,
   HandCoinsIcon,
+  LinkIcon,
   NotebookPenIcon,
   PlayIcon,
   ReceiptTextIcon,
@@ -42,6 +43,8 @@ type Memory = {
   token?: string
   code?: string
   steel?: string
+  wallets?: string[] // of the two that Steel Ltd pays with a bill
+  ore?: string
 }
 const SLOT = "bankfile-demo"
 
@@ -119,7 +122,7 @@ export default function Demo({ about }: { about: Json }) {
     const timer = setInterval(() => {
       const place = document.querySelector("[role=dialog]") ?? now.current,
         button = place?.querySelector<HTMLButtonElement>("[data-slot=button]")
-      if (at > 9 || place?.querySelector("[role=alert]")) playAlone(false)
+      if (at > 10 || place?.querySelector("[role=alert]")) playAlone(false)
       else if (!button?.disabled) button?.click()
     }, 2500)
     return () => clearInterval(timer)
@@ -217,7 +220,7 @@ export default function Demo({ about }: { about: Json }) {
       if (name === "ben") return done("Ben approved. It is above 1000.00, so nothing is paid yet.", [["Ben's approval", tx(hash)]])
       if (lines[0].state === "paid")
         return done(
-          "Steel Ltd is paid: 1730.00 for three invoices. The money left as soon as Carla approved. A fourth, of 600.00, waits for its day.",
+          "Steel Ltd is paid: 1730.00 for three invoices. The money left as soon as Carla approved. Two more, of 600.00 and 800.00, wait for their day.",
           [
             ["The payment", lines[0].tx],
             ["What Steel Ltd sees", `#/supplier/${memory.token}`],
@@ -297,6 +300,31 @@ export default function Demo({ about }: { about: Json }) {
     },
     { who: "Ben, approver", title: "First approval", icon: CheckCheckIcon, button: () => approve("ben", "Ben") },
     { who: "Carla, approver", title: "Second approval, and payment", icon: BanknoteIcon, button: () => approve("carla", "Carla") },
+    {
+      who: "Steel Ltd, supplier",
+      title: "The supplier pays two others with one of your bills",
+      icon: LinkIcon,
+      text: "Its bill of 800.00 is approved for a day in two months. Steel Ltd owes Ore Ltd 500.00 and Truck BV 200.00 today. Nobody lends it money.",
+      button: () => {
+        const [name, cents] = memory.ore ? ["Truck BV", 20000] : ["Ore Ltd", 50000]
+        return simple(`Steel Ltd pays ${name} ${money(cents)} with the bill`, LinkIcon, "Signing", async () => {
+          const wallets = memory.wallets ?? (await act("wallets")).wallets,
+            what = { cents, to: wallets[memory.ore ? 1 : 0] },
+            info = await api(`supplier/${memory.token}`)
+          const paid = await aboutBill(memory.token!, info, state.files[0].lines[4].id, what, memory.steel, wallet.current ?? undefined)
+          if (!memory.ore) return change({ wallets, ore: paid || "done" })
+          await done(
+            "On its day the company sends 500.00 to Ore Ltd, 200.00 to Truck BV and 100.00 to Steel Ltd. The contract holds it to that, also if the approval is cancelled.",
+            site
+              ? [
+                  ["Ore Ltd's part", memory.ore],
+                  ["Truck BV's part", paid],
+                ]
+              : [],
+          )
+        })
+      },
+    },
     {
       who: "Steel Ltd, supplier",
       title: "The supplier wants a later bill paid now",
@@ -423,10 +451,10 @@ export default function Demo({ about }: { about: Json }) {
     <>
       <div className="space-y-3 py-6">
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight md:text-5xl">
-          A bill is paid again only if a second person agrees, and only where the supplier said
+          Approve one bill, and it pays a whole chain of companies
         </h1>
         <p className="text-lg text-muted-foreground">
-          Play a company that pays its suppliers, in ten steps
+          Play a company that pays its suppliers, in eleven steps
           {about.practice ? "" : " on Stellar's test network"}. One bill is from a thief, and two were already paid. See which ones get
           money, and then try to cheat.
         </p>
