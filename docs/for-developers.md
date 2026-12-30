@@ -8,7 +8,7 @@
 | `server/bankfiles/` | reads payment files and writes the answers; [works without the rest](../server/bankfiles/README.md) | Python |
 | `contract/client/` | the contract for use in [your own contract](../contract/client/README.md) | Rust |
 | [`online/`](../online/README.md) | the whole demo in one web page, without a server | JavaScript, Python |
-| [`tests/attack/`](../tests/attack/README.md) | 82 attempts to make the whole system pay wrongly | Python |
+| [`tests/attack/`](../tests/attack/README.md) | 87 attempts to make the whole system pay wrongly | Python |
 | [`tests/accounting/`](../tests/accounting/README.md) | the proof with two real accounting systems, downloaded unedited | Python |
 | [`tests/files/`](../tests/files/SOURCES.md) | 20 public payment files with their sources, read by our server and by a second reader | Python |
 
@@ -19,6 +19,7 @@ Practice mode has the payment rules a second time, in `server/bankfile/ledger/pr
 ## Run the tests
 
 ```
+./start.sh check                         # every claim of README.md, about 8 minutes: the linked transactions, the tests and the attacks
 ./start.sh test                          # server, no network, 2 to 4 minutes. Part of it needs Node.js, else it is skipped
 cd contract && cargo test                # contract, no network. The first build takes some minutes
 cd contract && ./build.sh                # builds the contract file; needs stellar-cli 30.0.1 and: rustup target add wasm32v1-none
@@ -27,10 +28,11 @@ python tests/wallet/run.py FOLDER        # approvers and a supplier with the rea
 python tests/passkey/run.py CHROME DIR   # suppliers with a fingerprint wallet, on testnet, about 7 minutes
 python tests/passkey/run.py CHROME DIR bank  # a paid invoice ends at the supplier's bank (a test service), about 2 minutes
 python tests/passkey/approvers.py        # approvers and a supplier with a fingerprint, on testnet, about 3 minutes
+python tests/passkey/approvers.py key    # the same people on devices without a fingerprint, about 3 minutes
 python3 docs/check_claims.py             # does README.md still tell the truth?
 ```
 
-The four with `tests/passkey` and `tests/wallet` in their name need the server's packages and Playwright: `server/.venv/bin/pip install playwright && server/.venv/bin/playwright install chromium`, then use `server/.venv/bin/python`. `.github/workflows/network-tests.yml` runs them every Monday and at the press of a button. After a change in `web/`: `cd web && npm ci && npm run build`, then `npm test` (after a first `./start.sh test`), which fetches a browser, plays the demo and opens every page.
+Those with `tests/passkey` and `tests/wallet` in their name need the server's packages and Playwright: `server/.venv/bin/pip install playwright && server/.venv/bin/playwright install chromium`, then use `server/.venv/bin/python`. `.github/workflows/network-tests.yml` runs them every Monday and at the press of a button. After a change in `web/`: `cd web && npm ci && npm run build`, then `npm test` (after a first `./start.sh test`), which fetches a browser, plays the demo and opens every page.
 
 With two real accounting systems, on testnet: [tests/accounting](../tests/accounting/README.md). Attacks: [tests/attack](../tests/attack/README.md).
 
@@ -87,7 +89,7 @@ sys.path.insert(0, "contract/testnet")
 import bankfile_client as bf
 from stellar_sdk import Keypair, scval
 
-CONTRACT = "CDVYP6CCWDAGGQHZGOPBC4YGPYFC3RXYTYBPCSAVQRW2X4Z76Q36CD5E"   # the one linked in README.md
+CONTRACT = "CCTKD3OXHUW5GGT4DTO56U72O2KJQOQ64BPGHVZWDGSPIBQ6HTHCBXYC"   # the one linked in README.md
 net, me = bf.Testnet(), Keypair.random()
 net.fund(me)                                   # free test money, only to be allowed to ask
 

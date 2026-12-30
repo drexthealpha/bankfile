@@ -5,6 +5,7 @@ they are added in the place where the first kind has them."""
 import copy
 import itertools
 import pathlib
+import re
 import time
 import xml.etree.ElementTree as ET
 from collections import namedtuple
@@ -68,3 +69,9 @@ def make(lines, template="with", msgid=None, ctrlsum=None, count=None, inner_sum
     for part in (head, block):
         part.find(Q + "NbOfTxs").text = str(count or len(lines))
     return b'<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root)
+
+
+def on_day(xml, days):
+    """The same file, to be paid that many days from now."""
+    day = time.strftime("%Y-%m-%d", time.gmtime(time.time() + days * 86400))
+    return re.sub(rb"[0-9-]{10}(?=</ReqdExctnDt>)", day.encode(), xml)

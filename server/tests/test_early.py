@@ -106,3 +106,31 @@ def test_the_supplier_pays_its_own_supplier_with_the_bill_at_full_value(service,
     service.recover()
     assert people.states(file_id) == [("paid", None)]
     assert (service.ledger.holds(own), service.ledger.holds(key.public_key)) == (1000_00, 0)
+
+
+def pass_on(service, token, key, line):
+    own = Keypair.random().public_key
+    service.ledger._do_accept_token(None, "", own)
+    request = service.supplier_page.about_bill(token, line, to=own)
+    service.supplier_page.signed_bill(token, request["id"], key.public_key, sign(key, request))
+    return own
+
+
+@pytest.mark.parametrize("what", ["the supplier moves", "an approver cancels", "an approver leaves"])
+def test_whoever_took_the_bill_is_paid_whatever_happens_after(service, people, monkeypatch, what):
+    file_id, token, key = bill(service, people)
+    own = pass_on(service, token, key, people.lines(file_id)[0]["id"])
+    batch, db = service.store.one("SELECT * FROM batches"), service.ledger.db
+    if what == "the supplier moves":
+        db.execute("UPDATE payee SET address=? WHERE address=?", (Keypair.random().public_key, key.public_key))
+    elif what == "an approver cancels":
+        people.signs("ben", "cancel", batch["id"])
+    else:
+        monkeypatch.setattr(service.ledger, "approvers", lambda: ())
+    service.recover()
+    assert people.states(file_id) == [("batched", None)] and service.ledger.holds(own) == 0
+    later = time.time() + 60 * DAY
+    monkeypatch.setattr(time, "time", lambda: later)
+    service.recover()
+    assert people.states(file_id) == [("paid", None)]
+    assert (service.ledger.holds(own), service.ledger.holds(key.public_key)) == (1000_00, 0)

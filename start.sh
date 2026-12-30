@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs the guided demo in your browser: ./start.sh
 #   ./start.sh practice   the same demo without a network, for when the test network is down
+#   ./start.sh check      checks everything that README.md says, about 8 minutes
 #   ./start.sh test       the server's tests, without network
 # It installs Python packages into server/.venv and nothing anywhere else.
 # Normal use, with a sign-in for each person: server/README.md.
@@ -14,8 +15,8 @@ stop() {
 
 mode=${1:-demo}
 case $mode in
-    demo | practice | test | server) ;;
-    *) stop "there is no '$mode' here." "Use ./start.sh, ./start.sh practice or ./start.sh test. For normal use see server/README.md." ;;
+    demo | practice | check | test | server) ;;
+    *) stop "there is no '$mode' here." "Use ./start.sh, ./start.sh practice, ./start.sh check or ./start.sh test. For normal use see server/README.md." ;;
 esac
 
 BANKFILE_VENV=${BANKFILE_VENV:-$PWD/server/.venv}
@@ -46,9 +47,10 @@ if [ ! -f "$BANKFILE_VENV/ready" ]; then
     touch "$BANKFILE_VENV/ready"
 fi
 
-if [ "$mode" = test ]; then
+if [ "$mode" = test ] || [ "$mode" = check ]; then
     "$BANKFILE_VENV/bin/pip" install --quiet --disable-pip-version-check -r server/requirements-test.txt ||
         stop "the test tool could not be installed." "It needs internet once. The lines above say more."
+    [ "$mode" = test ] || exec "$BANKFILE_VENV/bin/python" docs/check_all.py
     cd server
     exec "$BANKFILE_VENV/bin/python" -m pytest -q tests
 fi

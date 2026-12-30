@@ -5,7 +5,6 @@ import {
   Account,
   Address,
   Keypair,
-  Networks,
   Operation,
   StrKey,
   TransactionBuilder,
@@ -25,17 +24,16 @@ import {
   tokenAmountToRawUnits,
 } from "smart-account-kit"
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser"
+import network from "../../../server/bankfile/ledger/network.json"
 import { $, send as tell, whileBusy } from "./shared.js"
 
 const text = $("settings").textContent
 const settings = {
-  rpc: "https://soroban-testnet.stellar.org",
-  key_verifier: "CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4",
-  verifier: "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+  ...network,
   ...(text.startsWith("{/*") ? {} : JSON.parse(text)),
 }
 settings.server ??= new URLSearchParams(location.search).get("server") // the company's, which pays the fee for a passkey
-const passphrase = Networks.TESTNET
+const passphrase = network.passphrase
 const server = new rpc.Server(settings.rpc)
 const READER = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF" // reads need no real account
 const SIGN_LEDGERS = 120 // about 10 minutes

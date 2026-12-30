@@ -8,8 +8,8 @@ use soroban_sdk::{
 };
 
 use crate::{
-    approvers, early::assigned, merkle, store, suppliers::linked_payee, types::*, BankFile,
-    BankFileArgs, BankFileClient, MAX_APPROVAL_TIME, MAX_KEYS,
+    approvers, early, merkle, store, suppliers::linked_payee, types::*, BankFile, BankFileArgs,
+    BankFileClient, MAX_APPROVAL_TIME, MAX_KEYS,
 };
 
 #[contractimpl]
@@ -183,13 +183,14 @@ pub fn pay_lines(
     if now >= batch.expires {
         return Err(Error::BatchExpired);
     }
-    if !approvers::are_enough(config, &batch) {
+    let unagreed = |line| early::agreed(env, &batch_root, &line).is_none();
+    if !approvers::are_enough(config, &batch) && lines.iter().any(unagreed) {
         return Err(Error::SecondApprovalNeeded);
     }
     let people = approvers::of_batch(config, &batch);
     for line in lines.iter() {
         let supplier = check_line(env, config, &batch_root, &people, &line)?;
-        let owner = assigned(env, &line)?;
+        let owner = early::assigned(env, &line)?;
         if batch.cancelled && owner.is_none() {
             return Err(Error::BatchCancelled);
         }
@@ -224,9 +225,15 @@ pub fn check_line(
     if line.keys.len() > MAX_KEYS {
         return Err(Error::TooManyKeys);
     }
+    let in_batch = |payee: &Address| {
+        let leaf = merkle::leaf(env, line, payee, &config.token);
+        merkle::root(env, leaf, line) == *batch_root
+    };
+    if let Some(supplier) = early::agreed(env, batch_root, line) {
+        return Some(supplier).filter(in_batch).ok_or(Error::LineNotInBatch);
+    }
     let payee = linked_payee(env, &line.payee_hash)?;
-    let leaf = merkle::leaf(env, line, &payee.address, &config.token);
-    if merkle::root(env, leaf, line) != *batch_root {
+    if !in_batch(&payee.address) {
         return Err(Error::LineNotInBatch);
     }
     if !approvers::include_another(people, &payee) {

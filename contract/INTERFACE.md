@@ -118,7 +118,7 @@ The payee's address is inside the leaf. If the address changes after approval th
 * What was counted stays counted for the whole window, also if the batch is cancelled or a second person approves it too.
 * With `limit = 0` every batch needs two people. After 100 batches approved alone within a window, further ones need two.
 * **It is a limit per window, not per supplier.** One person can still pay `limit` in every window. Choose the limit as what the company can afford to lose in that time.
-* **Approvals count only while the signer is an approver**, checked at each `pay`. This holds for batches, `approve_repeat`, requested changes and votes to resume. If only one of two approvals is left, another approver calls `approve` with the same numbers. If none is left, the batch starts again and is counted again.
+* **Approvals count only while the signer is an approver**, checked at each `pay`, except for a bill that was passed on already. This holds for batches, `approve_repeat`, requested changes and votes to resume. If only one of two approvals is left, another approver calls `approve` with the same numbers. If none is left, the batch starts again and is counted again.
 * **Who vouched is not enough.** A line needs an approval by a present approver other than the one who vouched for its supplier last. Otherwise one person could let an own wallet in and pay it. Two approvals always satisfy this. It holds after the supplier moves to a new address too.
 * **The approval that completes a batch can pay it:** give it the `lines`. If one of them cannot be paid the whole call is refused, so simulate first and approve alone if need be.
 * The contract knows keys, not people. An approver who was given a new wallet counts as another person, so review the suppliers they vouched for.
@@ -164,8 +164,8 @@ The server cannot use an approver's signature for another batch, or a second tim
 * **After a crash:** a key counts as paid at `seq` when `paid(key).last_seq >= seq`. Never decide from the server's own records. If every key of a line is paid, do not send the line. If only some are, another line paid them: hold it. Sending a paid line again is refused.
 * **A resource fee can pass 429 lumens**, the most a plain transaction can carry. Such a transaction must be sent inside a fee bump; `Testnet.send` in `testnet/bankfile_client.py` shows how.
 * **Signing with two keys:** testnet simulation returns credentials of type `ADDRESS_V2`. Read them from `credentials.address_v2`, not only `credentials.address`, or the entry goes out unsigned and fails with `Error(Auth, InvalidAction)`.
-* **`assign` passes a bill on, once.** The supplier signs. Every invoice of the line then pays `to`, in this batch or in a later one, and nobody can pass it on again. A second payment that two people allow (`approve_repeat`) goes to the supplier.
-* **`will_pay` is an answer for now, and so is `assign`.** A cancel does not stop a bill that was passed on. A pause stops everything for a while, and the approval ends at its date. It also counts no more when an approver who gave it leaves, or when the supplier moves to another address. Then its new owner is paid when the company approves that invoice again.
+* **`assign` passes a bill on, once.** The supplier signs. Every invoice of the line then pays `to`, in this batch or in a later one, and nobody can pass it on again. The contract keeps the root and the address that it was approved with, so that `pay` pays this line under that root also when the approval is cancelled, an approver who gave it leaves, or the supplier moves. A second payment that two people allow (`approve_repeat`) goes to the supplier.
+* **`will_pay` is an answer for now, and so is `assign`.** Two things still stop a bill that was passed on: a pause, for a while, and the end of its approval. After that its new owner is paid when the company approves that invoice again.
 * **A bill can be paid before its day, for less.** The supplier signs `offer`, for that bill and that sum. An approver signs `pay_early` with the same sum. The bill is then paid for good, and `payment` and `paid` show what was really paid. A new offer replaces the old one. The company and the supplier are alone in it: nobody else gets a part.
 * **Ask `paid`, never read the ledger entry yourself.** An archived record can look missing to a program that reads entries directly. The contract and its views always see it.
 * Unspent money leaves only as a payment. To take it back, let the company's own address in as a payee and pay it.
@@ -232,9 +232,9 @@ A refused call changes nothing, so it leaves no event: the error code is the rec
 | | |
 |---|---|
 | Network | Stellar testnet |
-| Contract | `CDVYP6CCWDAGGQHZGOPBC4YGPYFC3RXYTYBPCSAVQRW2X4Z76Q36CD5E` |
-| Token | the demo's test euro, `CC5E75SBHHADE53ALRTCPEO5AZDVK2M6IARATNGPDIO6UT2BM6O7PLLR` |
-| Code | `wasm/bankfile.wasm`, 35,339 bytes, SHA-256 `795d77be050a9dd7d1b5179926ccef18e5b6ce062c225d82328981163fe6f550` |
+| Contract | `CCTKD3OXHUW5GGT4DTO56U72O2KJQOQ64BPGHVZWDGSPIBQ6HTHCBXYC` |
+| Token | the demo's test euro, `CBT6BOMTH4KQFR6ZWHUBNJSIZEQ5BHXYO6GCWESLPEIFER6CPOM43HSP` |
+| Code | `wasm/bankfile.wasm`, 36,381 bytes, SHA-256 `a2df9fc096da5ace5fb42c4cc8ef28013ec19340f26386f3247b5e1bd5d3bcf3` |
 
 Its approvers were throwaway keys that no longer exist. Deploy your own copy to use it.
 

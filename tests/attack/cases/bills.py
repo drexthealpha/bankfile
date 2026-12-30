@@ -1,0 +1,57 @@
+"""An approved bill that waits for its day. The supplier may take less for it now, or pay its own supplier with it, once."""
+
+from decimal import Decimal
+
+from payment_files import BOLT, STEEL, Line, fresh, make, on_day
+
+from . import Watch, case, over, still_works
+
+
+def approved(t):
+    """The approved bill, its amount, and a file that asks for it today."""
+    amount, ref = over(t), "LATER-" + fresh()
+    bill = t.bill(on_day(make([Line(STEEL, amount, ref)]), 30))
+    return bill, Decimal(amount), make([Line(STEEL, amount, ref)])
+
+
+@case("B01", "1", "one bill passed on to two sellers: the second is refused")
+def _(t):
+    w, (bill, _, _) = Watch(t), approved(t)
+    assert t.pass_on(bill, BOLT).ok, "an approved bill could not be passed on"
+    assert not t.pass_on(bill, STEEL).ok and not t.pass_on(bill, BOLT).ok, "passed on twice"
+    w.is_(), still_works(t)
+
+
+@case("B02", "5", "a thief who read the private link passes the bill on, or offers it for less")
+def _(t):
+    w, (bill, _, _) = Watch(t), approved(t)
+    assert not t.pass_on(bill, BOLT, by="thief").ok, "a thief passed it on"
+    assert not t.offer(bill, "1", by="thief").ok, "a thief offered it"
+    assert not t.pay_early(bill, "A").ok, "paid on a thief's offer"
+    w.is_(), still_works(t)
+
+
+@case("B03", "1", "offered for less, then passed on: the supplier gets nothing for the old offer")
+def _(t):
+    w, (bill, _, _) = Watch(t), approved(t)
+    assert t.offer(bill, "5").ok and t.pass_on(bill, BOLT).ok
+    assert not t.offer(bill, "4").ok, "offered after it was passed on"
+    assert not t.pay_early(bill, "A").ok, "paid to the supplier who gave the bill away"
+    w.is_(), still_works(t)
+
+
+@case("B04", "4", "paid early only when the supplier offers, never for more than the bill")
+def _(t):
+    w, (bill, amount, _) = Watch(t), approved(t)
+    assert not t.pay_early(bill, "A").ok, "paid early without an offer"
+    assert not t.offer(bill, str(amount + 1)).ok, "offered for more than the bill"
+    assert not t.pay_early(bill, "A").ok
+    w.is_(), still_works(t)
+
+
+@case("B05", "1", "paid early for less, then the same bill comes again: paid once")
+def _(t):
+    w, (bill, _, again) = Watch(t), approved(t)
+    assert t.offer(bill, "5").ok and t.pay_early(bill, "A").ok
+    t.pay_early(bill, "B"), t.submit(again)
+    w.is_((STEEL, "5")), still_works(t)

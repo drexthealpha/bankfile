@@ -14,7 +14,7 @@ import {
   SendIcon,
   WalletIcon,
 } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Address, Ask, day, dayOnly, Do, Facts, Ledger, money, Notice, Rows, Task, Title, Waiting } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import {
@@ -108,32 +108,46 @@ function Backup({ wallet, info, done }: { wallet: Json; info: Json; done: () => 
       />
     )
   return (
+    <KeepKey
+      secret={key.secret()}
+      also={[
+        ["Wallet", <Address>{info.wallet}</Address>],
+        ["Token", <Address>{info.token}</Address>],
+      ]}
+      more={
+        <Do variant="outline" icon={DownloadIcon} act={recover}>
+          Save the page that uses it
+        </Do>
+      }
+      label="I kept it. Turn it on"
+      then={async () => {
+        await wallet.open(info.wallet)
+        await wallet.backUpWithKey(key)
+        await done()
+      }}
+    />
+  )
+}
+
+/** Shows a key once, and goes on when its last letters show that it was kept. */
+function KeepKey(of: { secret: string; also?: [string, ReactNode][]; more?: ReactNode; label: string; then: () => Promise<unknown> }) {
+  return (
     <Task icon={KeyRoundIcon} title="Keep this on paper" text="It is shown once. Who has this key can take the money.">
-      <Facts
-        of={[
-          ["Recovery key", <Address>{key.secret()}</Address>],
-          ["Wallet", <Address>{info.wallet}</Address>],
-          ["Token", <Address>{info.token}</Address>],
-        ]}
-      />
+      <Facts of={[["Recovery key", <Address>{of.secret}</Address>], ...(of.also ?? [])]} />
       <div className="flex flex-wrap gap-2" data-no-print>
         <Button variant="outline" onClick={() => print()}>
           <PrinterIcon />
           Print it
         </Button>
-        <Do variant="outline" icon={DownloadIcon} act={recover}>
-          Save the page that uses it
-        </Do>
+        {of.more}
       </div>
       <Ask
-        label="I kept it. Turn it on"
+        label={of.label}
         icon={LifeBuoyIcon}
         fields={[{ name: "end", label: "The last 6 letters of the key, to show that you kept it" }]}
         send={async ({ end }) => {
-          if (end.trim().toUpperCase() !== key.secret().slice(-6)) throw new Error("Those are not the last 6 letters of the key.")
-          await wallet.open(info.wallet)
-          await wallet.backUpWithKey(key)
-          await done()
+          if (end.trim().toUpperCase() !== of.secret.slice(-6)) throw new Error("Those are not the last 6 letters of the key.")
+          await of.then()
         }}
       />
     </Task>
@@ -295,7 +309,7 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
                   label: "Pay me now, for",
                   mode: "decimal",
                   value: money(b.offer || b.cents),
-                  hint: "You decide. Nobody else gets a part.",
+                  hint: "You decide, and only now: a lower price for early payment is not agreed when you sell. Nobody else gets a part.",
                 },
               ]}
               send={async (said) => {
@@ -310,7 +324,7 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
                 {
                   name: `to${b.id}`,
                   label: "My supplier's address on Stellar",
-                  hint: `It counts for the whole ${money(b.cents)}, and you cannot take it back. Until ${info.company} pays, you still owe your supplier.`,
+                  hint: `Use it for a debt of ${money(b.cents)} or more: it counts for all of that, and you cannot take it back. Until ${info.company} pays, you still owe your supplier.`,
                 },
               ]}
               send={async (said) => {
@@ -359,6 +373,7 @@ export default function Supplier({ link, about }: { link: string; about: Json })
     wallet = useRef<Json>(null)
   const [info, set] = useState<Json>(),
     [open, setOpen] = useState<Json>(),
+    [plain, makePlain] = useState(""), // the key of a wallet that needs no fingerprint
     [done, finish] = useState(false)
   const passkeys = info?.passkeys && canTouch()
   const look = async () => {
@@ -419,6 +434,17 @@ export default function Supplier({ link, about }: { link: string; about: Json })
         Keep your link. It shows your bills, and you can ask there for money before its day.
       </Notice>
     )
+  if (plain)
+    return (
+      <KeepKey
+        secret={plain}
+        label="I kept it. Pay me here"
+        then={async () => {
+          await sayWhere(token, info, code, publicOf(plain), plain)
+          finish(true)
+        }}
+      />
+    )
   const ways = info.step === "link" || info.step === "making"
   return (
     <>
@@ -466,6 +492,19 @@ export default function Supplier({ link, about }: { link: string; about: Json })
             }
           />
         ))}
+      {!ways && !about.practice && (
+        <Task
+          icon={KeyRoundIcon}
+          title={passkeys ? "No fingerprint or face on this device?" : "Get paid without a wallet app"}
+          text="This page makes a wallet with a key that you write down. It works in every browser, with nothing to install. The key also opens your money in any Stellar wallet app."
+          action={
+            <Button variant={passkeys ? "outline" : "default"} onClick={() => makePlain(newSecret())}>
+              <KeyRoundIcon />
+              Make a wallet with a key
+            </Button>
+          }
+        />
+      )}
       {!ways && (
         <Task
           icon={WalletIcon}
@@ -485,7 +524,7 @@ export default function Supplier({ link, about }: { link: string; about: Json })
               </Do>
             ) : (
               <Do
-                variant={passkeys ? "outline" : "default"}
+                variant="outline"
                 icon={WalletIcon}
                 busy="Look at your wallet"
                 act={async () => {

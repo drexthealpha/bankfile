@@ -98,6 +98,7 @@ def evidence_links(evidence):
     yield "the payment", evidence["paid"]["tx"]
     yield "the customer's payment", evidence["customer_paid"]["tx"]
     yield from evidence["refused"].items()
+    yield from evidence["also"].items()
 
 
 def ask(address):
@@ -130,6 +131,8 @@ def check_ledger(evidence):
             (payment["amount"], unpack(int(payment["destination_muxed_id"])))
             == (customer["amount"], customer["reference"]),
         )
+        for label, tx in evidence["also"].items():
+            check(f"ledger: {label}", ask(LEDGER + tx)["successful"] is True)
         for label, tx in evidence["refused"].items():
             check(f"ledger: refused, {label}", ask(LEDGER + tx)["successful"] is False)
     except urllib.error.HTTPError as error:

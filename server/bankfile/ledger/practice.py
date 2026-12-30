@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS removed(address TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS repeat(key TEXT, seq INTEGER, cents INTEGER, payee TEXT, approver TEXT, PRIMARY KEY(key, seq));
 CREATE TABLE IF NOT EXISTS payment(key TEXT, seq INTEGER, cents INTEGER, payee TEXT, tx TEXT, joined INTEGER, first INTEGER,
   PRIMARY KEY(key, seq));
-CREATE TABLE IF NOT EXISTS assigned(key TEXT PRIMARY KEY, address TEXT);
+CREATE TABLE IF NOT EXISTS assigned(key TEXT PRIMARY KEY, address TEXT, root TEXT);
 CREATE TABLE IF NOT EXISTS offer(key TEXT PRIMARY KEY, cents INTEGER);
 CREATE TABLE IF NOT EXISTS received(id INTEGER PRIMARY KEY, units INTEGER, tx TEXT, payer TEXT, memo TEXT);
 CREATE TABLE IF NOT EXISTS tx(hash TEXT PRIMARY KEY, ok INTEGER);
@@ -413,7 +413,8 @@ class PracticeLedger(Ledger):
         _refuse(not row or row[4] and not all(self._assigned(seq, keys)[0] for keys, seq, *_ in lines), "BatchNotFound")
         _refuse(row[2] <= time.time(), "BatchExpired")
         approvers = [a for a in json.loads(row[3]) if a in self.approvers()]
-        _refuse(len(approvers) < (2 if row[5] else 1), "SecondApprovalNeeded")
+        changed = [line for line in lines if not self._agreed(root, *line[:2])]
+        _refuse(changed and len(approvers) < (2 if row[5] else 1), "SecondApprovalNeeded")
         frozen = [
             PayLine(tuple(_raw(k) for k in keys), seq, _raw(payee), cents, address, due)
             for keys, seq, payee, cents, address, due in batch
@@ -422,7 +423,7 @@ class PracticeLedger(Ledger):
             self.batch_root(frozen).hex() != root or any(line not in batch for line in lines),
             "LineNotInBatch",
         )
-        for _, _, payee, _, address, _ in lines:
+        for _, _, payee, _, address, _ in changed:
             _refuse(
                 self.payee(_raw(payee)) != address,
                 "The supplier's address changed after approval. Approve it again.",
@@ -432,6 +433,10 @@ class PracticeLedger(Ledger):
                 "OnlyLinkerApproved",
             )
         return approvers
+
+    def _agreed(self, root, keys, seq):
+        """The line was passed on in this batch, so what was approved then stays good for it."""
+        return seq == 1 and self._one("SELECT 1 FROM assigned WHERE key=? AND root=?", keys[0], root)
 
     def _assigned(self, seq, keys):
         to = {self._one("SELECT address FROM assigned WHERE key=? AND ?=1", key, seq) or ("",) for key in keys}
@@ -470,7 +475,7 @@ class PracticeLedger(Ledger):
         _refuse(address == TOKEN, "BadAddress")
         keys, _, _, supplier = self._unpaid_bill(root, lines, batch)
         _refuse(op["signers"] != [supplier], "The supplier did not sign.")
-        self.db.executemany("INSERT INTO assigned VALUES(?,?)", [(key, address) for key in keys])
+        self.db.executemany("INSERT INTO assigned VALUES(?,?,?)", [(key, address, root) for key in keys])
         self.db.execute("UPDATE batch SET signed_over=1 WHERE root=?", (root,))
 
     def _do_pay(self, op, tx, root, lines, batch):

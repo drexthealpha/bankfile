@@ -23,7 +23,7 @@ impl BankFile {
         let new = |key: BytesN<32>| {
             line.seq == 1
                 && paid_record(&env, &key).count == 0
-                && store::get::<Address>(&env, &DataKey::Assigned(key)).is_none()
+                && store::get::<PassedOn>(&env, &DataKey::Assigned(key)).is_none()
         };
         if !open || !approvers::are_enough(&config, &batch) || !line.keys.iter().all(new) {
             return None;
@@ -47,7 +47,7 @@ impl BankFile {
         let supplier = Self::will_pay(env.clone(), batch_root.clone(), line.clone());
         let supplier = supplier.ok_or(Error::NothingToAssign)?;
         supplier.require_auth();
-        let batch = DataKey::Batch(batch_root);
+        let batch = DataKey::Batch(batch_root.clone());
         let open: Batch = store::get(&env, &batch).ok_or(Error::BatchNotFound)?;
         let signed_over = true;
         store::set(
@@ -58,8 +58,13 @@ impl BankFile {
                 ..open
             },
         );
+        let passed = PassedOn {
+            to: to.clone(),
+            batch_root,
+            from: supplier.clone(),
+        };
         for key in line.keys.iter() {
-            store::set(&env, &DataKey::Assigned(key), &to);
+            store::set(&env, &DataKey::Assigned(key), &passed);
         }
         let keys = line.keys;
         Assigned { to, keys }.publish(&env);
@@ -117,10 +122,18 @@ pub fn assigned(env: &Env, line: &Line) -> Result<Option<Address>, Error> {
     if line.seq != 1 {
         return Ok(None); // a second payment is not passed on
     }
-    let to = |key| store::get::<Address>(env, &DataKey::Assigned(key));
+    let to = |key| store::get::<PassedOn>(env, &DataKey::Assigned(key)).map(|passed| passed.to);
     let first = to(line.keys.get_unchecked(0));
     if line.keys.iter().any(|key| to(key) != first) {
         return Err(Error::AssignedApart);
     }
     Ok(first)
+}
+
+/// Where the supplier was paid when it passed this line on, if that was done in
+/// this batch. The approvals of that moment then stay good for the line.
+pub fn agreed(env: &Env, batch_root: &BytesN<32>, line: &Line) -> Option<Address> {
+    let key = DataKey::Assigned(line.keys.first()?);
+    let passed: PassedOn = store::get(env, &key)?;
+    (line.seq == 1 && passed.batch_root == *batch_root).then_some(passed.from)
 }

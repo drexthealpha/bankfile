@@ -59,6 +59,11 @@ MUTANTS = {
     "same_amount_any_supplier": "R04",
     "expected_ignored": "R05",
     "expected_beats_key": "R06",
+    "passed_on_twice": "B01",
+    "anyone_passes_on": "B02",
+    "offer_outlives": "B03",
+    "early_without_offer": "B04",
+    "early_not_remembered": "B05",
     "statement_repeats": "S01",
     "opening_fixed": "S01",
     "statement_again": "S03",
@@ -102,7 +107,7 @@ class Model(Target):
         self.owner = {v: k for k, v in self.address.items()}
         self.nets = bug is None or bug in NETS  # other faults are tested without the later rules in front of them
         self.texts, self.expected, self.told, self.closing = [], False, 0, D0
-        self.links = {}
+        self.links, self.bills = {}, {}
         self.pending, self.first, self.down, self.n = {}, {}, False, 0
 
     def start(self):
@@ -274,6 +279,41 @@ class Model(Target):
         self.expected = self.bug != "expected_ignored"
         self.submit(xml)
         self.expected = False
+
+    def bill(self, xml):
+        self.n += 1
+        self.bills[self.n] = {"line": self.read(xml)[0][0], "to": None, "offer": None}
+        return self.n
+
+    def _signs(self, bill, by):
+        free = not self.bills[bill]["to"] or self.bug == "passed_on_twice"
+        return free and (by == "supplier" or self.bug == "anyone_passes_on")
+
+    def pass_on(self, bill, iban, by="supplier"):
+        ok = self._signs(bill, by)
+        if ok:
+            self.bills[bill]["to"] = iban
+        return Reply(ok, "")
+
+    def offer(self, bill, amount, by="supplier"):
+        ok = self._signs(bill, by) and 0 < Decimal(amount) <= self.bills[bill]["line"][1]
+        if ok:
+            self.bills[bill]["offer"] = Decimal(amount)
+        return Reply(ok, "")
+
+    def pay_early(self, bill, who):
+        b = self.bills[bill]
+        iban, amount, ref, _ = b["line"]
+        key = self.key(b["line"], None)
+        less = b["offer"] or (self.bug == "early_without_offer" and amount)
+        if not less or key in self.paid or (b["to"] and self.bug != "offer_outlives"):
+            return Reply(False, "")
+        if self.bug != "early_not_remembered":
+            self.paid[key] = who
+            self.texts.append((iban, named(ref)[0], ref, less))
+        b["offer"], self.n = None, self.n + 1
+        self.chain.append(Entry(self.n, self.address[iban], iban, less))
+        return Reply(True, "")
 
     def statement(self):
         new = self.chain[0 if self.bug == "statement_repeats" else self.told :]

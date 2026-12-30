@@ -31,12 +31,13 @@ class Paying(Part):
         with self.shared.one_at_a_time:
             self.settle_open_sends()
             batch = self.batches.read(batch_id)
-            if batch["state"] != "approved":
+            only = None if batch["state"] == "approved" else self.batches.promised(batch_id)
+            if only == []:
                 return
             self.store.run("UPDATE batches SET problem=NULL WHERE id=?", batch_id)
             frozen = self.batches.lines(batch_id)
             try:
-                while waiting := self.next_lines(batch_id):
+                while waiting := self.next_lines(batch_id, only):
                     self._pay_lines(batch, waiting, frozen)
                     if self.store.one("SELECT 1 FROM sends WHERE state='sending'"):
                         break  # no final answer yet; the next round asks again
@@ -50,14 +51,17 @@ class Paying(Part):
                 self.store.run("UPDATE batches SET problem=? WHERE id=?", f"The ledger refused: {e}", batch_id)
             self._finish_batch(batch_id)
 
-    def next_lines(self, batch_id):
-        """The next lines to send together. Each transaction that the ledger could not carry out halves the number."""
+    def next_lines(self, batch_id, only=None):
+        """The next lines to send together, of `only` when given. Each transaction that the ledger could not carry out halves the number."""
         failed = self.store.one("SELECT COUNT(*) AS n FROM sends WHERE batch_id=? AND state='failed'", batch_id)["n"]
         rows = self.store.all(  # a little later than the hour, because the ledger's clock may be behind
             "SELECT id, keys FROM lines WHERE batch_id=? AND state='batched' AND COALESCE(date,'')<=?"
+            " AND (? OR id IN (SELECT value FROM json_each(?)))"
             " ORDER BY number, part LIMIT ?",
             batch_id,
             time.strftime("%Y-%m-%d", time.gmtime(time.time() - 30)),
+            only is None,
+            json.dumps(only or []),
             max(1, LINES_PER_PAYMENT >> failed),
         )
         chosen, keys = [], 0

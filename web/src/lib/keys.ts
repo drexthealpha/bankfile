@@ -2,11 +2,12 @@
 //
 // The page's key is made here and stays here. The contract wants it next to the wallet. So a signature that a wallet
 // gives on any other page is worth nothing.
+import network from "../../../server/bankfile/ledger/network.json"
 import { api, play, server, type Json } from "./server"
 
 declare const StellarSdk: Json, BankfileCheck: Json, freighterApi: Json
 const { Keypair } = StellarSdk
-export const NETWORK = "Test SDF Network ; September 2015"
+export const NETWORK = network.passphrase
 type Kept = { page?: string; own?: string; finger?: Json; known?: Json; codes?: Record<string, string>; seen?: Record<string, number> }
 export type Me = { name: string; role: string; address: string; page: string; known: boolean; page_words: string }
 

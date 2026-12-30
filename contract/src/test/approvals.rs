@@ -420,6 +420,44 @@ fn a_bill_is_paid_when_it_is_due_and_not_before() {
 }
 
 #[test]
+fn a_passed_on_bill_is_paid_after_its_supplier_moves_and_an_approver_leaves() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let [owner, new] = [(); 2].map(|_| Address::generate(&c.env));
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 1500), c.line(11, 1, 1, 7)]);
+    let approve = |by: &Address| {
+        c.contract
+            .try_approve(&root, &1507, &2, &EXPIRES, by, &c.later())
+    };
+    assert!(approve(&c.bob).is_ok());
+    let (passed, rest) = (lines.get_unchecked(0), lines.get_unchecked(1));
+    c.contract.assign(&root, &passed, &owner);
+    c.contract.request_change(&c.hash(1), &new);
+    let leaves = Some(c.bob.clone());
+    for by in [&c.alice, &c.carol] {
+        c.contract.request_approver_change(&leaves, &None, by);
+    }
+    let now = c.env.ledger().timestamp();
+    c.env.ledger().set_timestamp(now + WAIT);
+    c.contract.apply_change(&c.hash(1));
+    c.contract.apply_approver_change(&leaves, &None);
+    let pay = |line: &Line| c.contract.try_pay(&root, &vec![&c.env, line.clone()]);
+    // The other bill needs both again: a second approver, and the new address.
+    assert_eq!(pay(&rest), Err(Ok(Error::SecondApprovalNeeded)));
+    let more = Line {
+        amount: 1507,
+        ..passed.clone()
+    };
+    assert_eq!(pay(&more), Err(Ok(Error::LineNotInBatch)));
+    assert_eq!(pay(&passed), Ok(Ok(())));
+    assert_eq!(pay(&passed), Err(Ok(Error::AlreadyPaid)));
+    assert!(approve(&c.carol).is_ok());
+    assert_eq!(pay(&rest), Err(Ok(Error::LineNotInBatch)));
+    let has = [&owner, &supplier, &new].map(|who| c.balance(who));
+    assert_eq!(has, [1500, 0, 0]);
+}
+
+#[test]
 fn a_cancel_does_not_stop_a_bill_that_was_signed_over() {
     let c = Company::new();
     let supplier = c.supplier(1);

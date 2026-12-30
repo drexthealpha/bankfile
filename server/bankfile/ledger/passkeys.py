@@ -4,11 +4,11 @@ from stellar_sdk import Address, InvokeHostFunction, Keypair, scval
 from stellar_sdk import xdr as X
 
 from . import LedgerRefused
-from .testnet import LUMEN
+from .testnet import LUMEN, NETWORK
 
 WALLET_CODE = "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1"
-PASSKEY_VERIFIER = "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F"
-KEY_VERIFIER = "CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4"
+PASSKEY_VERIFIER = NETWORK["verifier"]
+KEY_VERIFIER = NETWORK["key_verifier"]
 MAX_RULES = 15
 NO_SUCH_RULE = 3000  # the wallet's own error number
 MAX_SPONSORED_FEE = 1_000 * LUMEN  # for one call of a supplier; storage prices jump

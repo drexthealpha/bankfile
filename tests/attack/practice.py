@@ -3,6 +3,7 @@
 BANKFILE_SERVER may name a copy to test, BANKFILE_VENV an installed environment, TEST_PORT a port. The approvers' and
 suppliers' keys are made for each run and never printed or saved."""
 
+import base64
 import json
 import os
 import pathlib
@@ -21,6 +22,7 @@ import requests
 
 SERVER = pathlib.Path(os.environ.get("BANKFILE_SERVER") or pathlib.Path(__file__).resolve().parents[2] / "server")
 sys.path[:0] = [str(SERVER), str(SERVER / "tests")]
+from helpers import sign
 from over_http import Browser, enrol
 from payment_files import BOLT, STEEL, Line, make
 from stellar_sdk import Keypair
@@ -49,7 +51,7 @@ class Practice(Target):
         """A new company with two approvers and two suppliers that are paid."""
         self.halt()
         self.dir = pathlib.Path(tempfile.mkdtemp(dir=self.work.name))
-        self.wallet, self.owner, self.released = {}, {}, []
+        self.wallet, self.owner, self.released, self.tokens = {}, {}, [], {}
         self.keys, self.links = {who: (Keypair.random(), Keypair.random()) for who in "ABPDX"}, {}
         self.run()
         self.sign_in()
@@ -301,7 +303,8 @@ class Practice(Target):
             token = person.post(f"orders/{order}/link", account=iban)["token"]
             return self.answer(iban, token, Keypair.random(), key)
         self.wallet[iban] = key
-        return self.answer(iban, *person.sends_link(iban, wrote=self.long_ago), key)
+        self.tokens[iban], code = person.sends_link(iban, wrote=self.long_ago)
+        return self.answer(iban, self.tokens[iban], code, key)
 
     def long_ago(self, order):
         self.change("UPDATE orders SET last_file=0 WHERE id=?", order)
@@ -323,6 +326,33 @@ class Practice(Target):
             page = self.people[by].ask("POST", "orders/1/link", json={"account": iban})
             self.answer(iban, page.json().get("token", "none"), code, new, lost=True)
         return new.public_key
+
+    # ---- a bill that waits for its day ----
+    def bill(self, xml):
+        batch = self.upload(xml).batch
+        self.approve(batch, "A"), self.approve(batch, "B")
+        return self.row("SELECT id FROM lines WHERE batch_id=?", batch)[0]
+
+    def _supplier_signs(self, bill, by, **what):
+        """On the page behind the private link, which a thief may have read too."""
+        key = self.wallet[STEEL] if by == "supplier" else Keypair.random()
+        page = f"{self.url}/api/supplier/{self.tokens[STEEL]}/bill"
+        asked = requests.post(page, json={"line": bill} | what, timeout=300)
+        if not asked.ok:
+            return Reply(False, asked.text)
+        said = base64.b64encode(sign(key, asked.json())).decode()
+        said = {"id": asked.json()["id"], "address": key.public_key, "signature": said}
+        answer = requests.post(page + "-signed", json=said, timeout=300)
+        return Reply(answer.ok, answer.text)
+
+    def pass_on(self, bill, iban, by="supplier"):
+        return self._supplier_signs(bill, by, to=self.wallet[iban].public_key)
+
+    def offer(self, bill, amount, by="supplier"):
+        return self._supplier_signs(bill, by, cents=int(Decimal(amount) * 100))
+
+    def pay_early(self, bill, who):
+        return self.sign(who, "early", bill)
 
     # ---- a thief's bill, and what people do about it ----
     def ordered(self, iban, contact, first=True, who="D"):

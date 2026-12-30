@@ -1,0 +1,7 @@
+{
+  "rpc": "https://soroban-testnet.stellar.org",
+  "friendbot": "https://friendbot.stellar.org",
+  "passphrase": "Test SDF Network ; September 2015",
+  "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+  "key_verifier": "CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4"
+}

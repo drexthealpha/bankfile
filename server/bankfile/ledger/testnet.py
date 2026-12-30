@@ -1,12 +1,16 @@
-"""Where the test network is, and the numbers every part of the Stellar code shares."""
+"""Where the test network is, and the numbers every part of the Stellar code shares. network.json is the one place for the
+addresses of the network; the pages are built with it too."""
 
-from stellar_sdk import Network
+import json
+from pathlib import Path
 
 from . import merkle
 
-RPC = "https://soroban-testnet.stellar.org"
-FRIENDBOT = "https://friendbot.stellar.org"  # gives free test lumens; exists only on the test network
-PASSPHRASE = Network.TESTNET_NETWORK_PASSPHRASE
+NETWORK = json.loads(Path(__file__).with_name("network.json").read_text())
+
+RPC = NETWORK["rpc"]
+FRIENDBOT = NETWORK["friendbot"]  # gives free test lumens; exists only on the test network
+PASSPHRASE = NETWORK["passphrase"]
 UNITS_PER_CENT = merkle.UNITS_PER_CENT
 LUMEN = 10**7  # stroops
 BASE_FEE = 10_000

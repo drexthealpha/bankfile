@@ -75,7 +75,7 @@ fn rule7_an_expired_approval_does_not_count_as_the_first_of_two() {
 }
 
 #[test]
-fn rule7_an_approval_must_expire_within_thirty_days() {
+fn rule7_an_approval_must_expire_within_180_days() {
     let c = Company::new();
     let approve = |expires: u64| {
         c.contract

@@ -66,8 +66,7 @@ class Service:
             except Problem as e:  # money that comes in must not hold up money that goes out
                 print(f"Will look for received money again: {e}", flush=True)
             for batch in self.store.all("SELECT id FROM batches WHERE state IN ('waiting','approved') ORDER BY id"):
-                if self.batches.read(batch["id"])["state"] == "approved":
-                    self.paying.pay(batch["id"])
+                self.paying.pay(batch["id"])
             self.supplier_page.finish_changes()
             self.people.finish_changes()
         self.judging.check_lines()

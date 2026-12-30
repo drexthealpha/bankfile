@@ -12,13 +12,14 @@ from decimal import Decimal
 from urllib.parse import urlsplit
 
 import requests
-from practice import Practice
-from stellar_sdk import Keypair, Network, SorobanServer, scval, soroban_rpc
+from practice import Practice  # makes the server's folder known
+from stellar_sdk import Keypair, SorobanServer, scval, soroban_rpc
 from stellar_sdk import xdr as X
 from stellar_sdk.contract import ContractClient
 from target import Entry, Reply
 
-RPC = "https://soroban-testnet.stellar.org"
+from bankfile.ledger.testnet import FRIENDBOT, PASSPHRASE, RPC
+
 UNITS_PER_CENT = 10**5
 
 
@@ -108,10 +109,8 @@ class Testnet(Practice):
     def direct(self, function, who, *args):
         if not self.stranger:
             self.stranger = Keypair.random()
-            requests.get(
-                "https://friendbot.stellar.org", params={"addr": self.stranger.public_key}, timeout=90
-            ).raise_for_status()
-        client = ContractClient(self.state()["contract"], RPC, Network.TESTNET_NETWORK_PASSPHRASE)
+            requests.get(FRIENDBOT, params={"addr": self.stranger.public_key}, timeout=90).raise_for_status()
+        client = ContractClient(self.state()["contract"], RPC, PASSPHRASE)
         try:
             how = {"signer": self.stranger, "base_fee": 10_000, "submit_timeout": 100}  # a busy test network is slow
             tx = client.invoke(function, list(args), source=self.stranger.public_key, **how)

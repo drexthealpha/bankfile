@@ -13,6 +13,7 @@ import {
   PlayIcon,
   UserCheckIcon,
   VaultIcon,
+  WalletIcon,
 } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { day, Do, money, Notice, Rows, Sign, Task, Title } from "@/components/parts"
@@ -57,8 +58,8 @@ export function MyKeys({ home, about, reload }: Omit<Props, "at">) {
             "Practice has no network, so it plays with a key that is made in this browser."
           ) : (
             <>
-              With your fingerprint, face or screen lock there is nothing to install. It works in this browser only. Or use a Stellar
-              wallet, such as{" "}
+              There is nothing to install: use your fingerprint, face or screen lock, or a key that this browser keeps. Both work in this
+              browser only. Or connect a Stellar wallet, such as{" "}
               <a className="underline" href={VARIAL} target="_blank" rel="noopener">
                 Varial
               </a>{" "}
@@ -83,14 +84,26 @@ export function MyKeys({ home, about, reload }: Omit<Props, "at">) {
             <Do
               icon={KeyRoundIcon}
               variant={about.practice || !canTouch() ? "default" : "outline"}
-              busy="Look at your wallet"
               act={async () => {
-                await takeThisPage(me, about.practice ? { secret: kept(me.name).own ?? newSecret() } : { address: await walletAddress() })
+                await takeThisPage(me, { secret: kept(me.name).own ?? newSecret() })
                 await reload()
               }}
             >
-              {about.practice ? "Make a practice key" : "Connect my wallet"}
+              {about.practice ? "Make a practice key" : "Approve with this browser"}
             </Do>
+            {!about.practice && (
+              <Do
+                icon={WalletIcon}
+                variant="outline"
+                busy="Look at your wallet"
+                act={async () => {
+                  await takeThisPage(me, { address: await walletAddress() })
+                  await reload()
+                }}
+              >
+                Connect my wallet
+              </Do>
+            )}
           </>
         }
       />

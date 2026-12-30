@@ -188,6 +188,8 @@ class Story:
         if self.often(0.1):
             self.step("cancel", batch, self.person())
             self.step("approve", batch, self.person())
+        if self.often(0.15):  # a bill that was passed on is still paid after this, the others are not
+            self.pick(self.moving, self.people)()
         if self.often(0.1):
             self.step("wait", 60)
         self.step("pay", batch)

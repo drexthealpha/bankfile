@@ -128,6 +128,11 @@ class Batches(Part):
         """The address that the supplier passed this bill on to, or ""."""
         return self.store.get(f"passed on {line_id}", "")
 
+    def promised(self, batch_id):
+        """Unpaid bills of a batch that were passed on. Their new owners are paid whatever happens to the batch."""
+        rows = self.store.all("SELECT id FROM lines WHERE batch_id=? AND state='batched'", batch_id)
+        return [row["id"] for row in rows if self.passed_on(row["id"])]
+
     def get(self, batch_id):
         batch = self.store.one("SELECT * FROM batches WHERE id=?", batch_id)
         if not batch:
@@ -177,11 +182,14 @@ class Batches(Part):
         """End a batch. Lines that were not sent go back to be judged again."""
         if self.store.one("SELECT 1 FROM lines WHERE batch_id=? AND state='sending'", batch_id):
             return
+        kept = self.promised(batch_id) if state == "cancelled" else []
         self.store.run(
-            "UPDATE lines SET state='held', hold=NULL, reason='', batch_id=NULL WHERE batch_id=? AND state='batched'",
+            "UPDATE lines SET state='held', hold=NULL, reason='', batch_id=NULL WHERE batch_id=? AND state='batched'"
+            " AND id NOT IN (SELECT value FROM json_each(?))",
             batch_id,
+            json.dumps(kept),
         )
-        self.store.run("UPDATE batches SET state=? WHERE id=?", state, batch_id)
+        self.store.run("UPDATE batches SET state=? WHERE id=?", "approved" if kept else state, batch_id)
 
     def withdraw(self, who, batch_id):
         """Take back a batch that nobody approved yet. Later an approver must cancel it on the ledger."""
