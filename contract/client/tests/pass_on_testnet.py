@@ -1,5 +1,5 @@
 """The seller of the README on Stellar's test network, with a company of its own. Two people approve a bill, and its supplier
-pays two sellers with parts of it. More than what is left is refused, and so is a bill that somebody made up. The company
+pays two sellers with parts of it. One of them pays a third company with its part. More than what is left is refused, and so is a bill that somebody made up. The company
 pays each seller its part. Then it takes the rest of its money out. Prints every transaction.
 
     pip install ./contract/testnet && python contract/client/tests/pass_on_testnet.py"""
@@ -17,13 +17,14 @@ LUMEN = 10**7
 
 def main():
     net = Testnet()
-    ana, ben, carla, runner, supplier, owner, second, own = (Keypair.random() for _ in range(8))
-    net.fund(ana, ben, carla, runner, supplier, owner, second, own)
+    ana, ben, carla, runner, supplier, owner, second, mine, own = (Keypair.random() for _ in range(9))
+    net.fund(ana, ben, carla, runner, supplier, owner, second, mine, own)
     wasm = (HERE.parents[1] / "wasm/bankfile.wasm").read_bytes()
     company = Payouts.create(wasm, "A company", os.urandom(32), runner, [ana, ben, carla])
     print("company", company.contract)
     company.fund(100 * LUMEN, runner)
     company.link("supplier", supplier, carla)
+    print("two approvers let bills pay others, up to 50", company.allow_set_aside(50 * LUMEN, ana, ben))
     wasm, lumens = (HERE / "seller/seller.wasm").read_bytes(), Asset.native().contract_id(PASSPHRASE)
     seller, other = (
         net.deploy(runner, wasm, [scval.to_address(company.contract), scval.to_address(who.public_key)])[1]
@@ -69,6 +70,9 @@ def main():
     print(
         "the supplier paid another seller 10 with it", net.send(net.prepare(ask(other, bill, 10).build()), supplier)[0]
     )
+    keys = scval.to_vec([scval.to_bytes(key) for key in bill["keys"]])
+    words = [keys, scval.to_address(owner.public_key), scval.to_address(mine.public_key), scval.to_int128(15 * LUMEN)]
+    print("the seller paid a third company 15 with its part", net.call(owner, company.contract, "pass_on", words)[0])
     company.link("the company itself", own, carla)
     everything = company.plan([("the company itself", "OUT-0", company.balance())])
     company.approve(everything, ana)
@@ -78,12 +82,13 @@ def main():
         raise SystemExit("The company took out the money that is set aside.")
     except Refused as no:
         print("two approvers try to take everything out:", no.name)
-    people = [who.public_key for who in (owner, second, supplier)]
+    people = [who.public_key for who in (owner, mine, second, supplier)]
     before = [has(who) for who in people]
+    print("the third company's part, paid alone", net.call(runner, company.contract, "pay_part", [keys, words[2]])[0])
     print("the company pays the bill", company.pay(plan))
     got = [round(has(who) - was, 7) for who, was in zip(people, before)]
-    print("the two sellers and the supplier got", got)
-    if got != [25, 10, 5]:
+    print("the seller, the third company, the other seller and the supplier got", got)
+    if got != [10, 15, 10, 5]:
         raise SystemExit("Somebody did not get the right money.")
     print("refused: a paid bill", *refused(seller, bill, 1, "NothingToAssign"))
 

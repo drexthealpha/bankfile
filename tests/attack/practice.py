@@ -329,6 +329,8 @@ class Practice(Target):
 
     # ---- a bill that waits for its day ----
     def bill(self, xml):
+        for who in "AB":
+            self.allow("9000", who)
         batch = self.upload(xml).batch
         self.approve(batch, "A"), self.approve(batch, "B")
         return self.row("SELECT id FROM lines WHERE batch_id=?", batch)[0]
@@ -337,13 +339,26 @@ class Practice(Target):
         """On the page behind the private link, which a thief may have read too."""
         key = self.wallet[STEEL] if by == "supplier" else Keypair.random()
         page = f"{self.url}/api/supplier/{self.tokens[STEEL]}/bill"
-        asked = requests.post(page, json={"line": bill} | what, timeout=300)
+        return self._signs(key, key.public_key, page, page + "-signed", line=bill, **what)
+
+    @staticmethod
+    def _signs(key, who, ask, answer, **what):
+        asked = requests.post(ask, json=what, timeout=300)
         if not asked.ok:
             return Reply(False, asked.text)
         said = base64.b64encode(sign(key, asked.json())).decode()
-        said = {"id": asked.json()["id"], "address": key.public_key, "signature": said}
-        answer = requests.post(page + "-signed", json=said, timeout=300)
-        return Reply(answer.ok, answer.text)
+        said = requests.post(answer, json={"id": asked.json()["id"], "address": who, "signature": said}, timeout=300)
+        return Reply(said.ok, said.text)
+
+    def hand_on(self, bill, iban, other, amount, by="owner"):
+        """On the page that everybody sees who knows the link of that part."""
+        owner, page = self.wallet[iban], f"{self.url}/api/part/{self.row('SELECT key FROM lines WHERE id=?', bill)[0]}"
+        what = {"address": owner.public_key, "to": self.wallet[other].public_key, "cents": int(Decimal(amount) * 100)}
+        key = owner if by == "owner" else Keypair.random()
+        return self._signs(key, owner.public_key, page + "/pass", page + "/signed", **what)
+
+    def allow(self, amount, who):
+        return self.sign(who, "allow", int(Decimal(amount) * 100))
 
     def pass_on(self, bill, iban, amount=0, by="supplier"):
         return self._supplier_signs(bill, by, to=self.wallet[iban].public_key, cents=int(Decimal(amount) * 100))
@@ -399,10 +414,15 @@ class Practice(Target):
 
     def ledger(self):
         """A payment of several invoices has one row for each; the first of them stands for the money."""
-        now = dict(self.on_ledger("SELECT hash, address FROM payee"))
+        sql = "SELECT tx || key, s.address, p.rest FROM payment p JOIN payee s ON s.hash=p.payee WHERE p.first=1 AND p.rest>0"
+        parts = [
+            (key + to, to, cents)
+            for key, sent in self.on_ledger("SELECT key, sent FROM assigned WHERE first=1")
+            for to, cents in json.loads(sent).items()
+        ]
         return [
-            Entry(i, now[p], self.owner.get(now[p], "?"), Decimal(c) / 100)
-            for i, p, c in self.on_ledger("SELECT tx || key, payee, cents FROM payment WHERE first=1")
+            Entry(i, to, self.owner.get(to, "?"), Decimal(cents) / 100)
+            for i, to, cents in [*self.on_ledger(sql), *parts]
         ]
 
     def cut_network(self):

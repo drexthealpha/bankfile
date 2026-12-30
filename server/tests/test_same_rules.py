@@ -1,6 +1,6 @@
 """The contract and the practice ledger follow the same payment rules.
 
-40 companies do 60 random things each. The practice ledger's answers stand in contract/src/test/same_rules.txt, and
+40 companies do 90 random things each. The practice ledger's answers stand in contract/src/test/same_rules.txt, and
 contract/src/test/same_rules.rs does the same things with the contract and wants the same answers. After a change of a
 rule in one place: `python server/tests/test_same_rules.py`, then `cargo test`, which names the first difference."""
 
@@ -30,12 +30,12 @@ def _hash(n):
 
 
 class Company:
-    """One company on the practice ledger. Every argument is a number: 0 to 5 are people, 6 to 10 suppliers' addresses, 11 who gets a bill that is passed on."""
+    """One company on the practice ledger. Every argument is a number: 0 to 5 are people, 6 to 10 suppliers' addresses, 11 and 12 who get parts of bills."""
 
     def __init__(self, path, clock, money):
         self.clock = clock
         clock.now = START
-        self.keys = [_address(n + 1) for n in range(12)]
+        self.keys = [_address(n + 1) for n in range(13)]
         self.pages = [_address(n + 101) for n in range(5)] + [self.keys[5]]  # person 5 has no wallet
         self.ledger = practice.PracticeLedger(path)
         self.money = money
@@ -113,6 +113,17 @@ class Company:
         args = {"lines": self.ledger._rows([first]), "batch": self.ledger._rows(lines), "address": self.keys[11]}
         self.do("assign", [self.ledger.payee(first.payee)], root=root, cents=cents, **args)
 
+    def allow(self, cents, by):
+        self.do("allow", self.by(by), cents=cents)
+
+    def hand_on(self, batch, owner, to, cents):
+        """Who has a part of the first bill pays with it."""
+        keys = [key.hex() for key in self.batches[batch][0][0].keys]
+        self.do("pass_on", [self.keys[owner]], keys=keys, address=self.keys[to], cents=cents)
+
+    def pay_part(self, batch, to):
+        self.do("pay_part", [], keys=[key.hex() for key in self.batches[batch][0][0].keys], address=self.keys[to])
+
     def repeat(self, invoice, seq, cents, supplier, by):
         args = {"key": _hash(invoice).hex(), "seq": seq, "cents": cents, "payee": _hash(supplier).hex()}
         self.do("repeat", self.by(by), **args)
@@ -125,7 +136,7 @@ class Company:
 
 
 class Story:
-    """60 random steps, as lines of text: what is done, + or - for the answer, and what one person may still approve."""
+    """90 random steps, as lines of text: what is done, + or - for the answer, and what one person may still approve."""
 
     def __init__(self, company, seed):
         self.company, self.luck, self.told = company, random.Random(seed), [f"company {company.money}"]
@@ -188,6 +199,16 @@ class Story:
         while self.often(0.3):
             whole = self.company.batches[batch][0][0].cents
             self.step("pass_on", batch, self.pick(whole, whole, whole // 2, whole // 3, whole + 1, 0))
+            if self.often(0.4):
+                self.step(
+                    "hand_on",
+                    batch,
+                    self.pick(11, 11, 12),
+                    self.pick(12, 12, 11),
+                    self.pick(whole // 2, whole // 3, whole),
+                )
+            if self.often(0.3):
+                self.step("pay_part", batch, self.pick(11, 12))
         if self.often(0.1):
             self.step("cancel", batch, self.person())
             self.step("approve", batch, self.person())
@@ -196,6 +217,28 @@ class Story:
         if self.often(0.1):
             self.step("wait", 60)
         self.step("pay", batch)
+
+    def chaining(self):
+        """A new bill that pays others all the way down, and one of them alone."""
+        invoices = [20 + len(self.company.batches)] + ([100 + len(self.company.batches)] if self.often(0.3) else [])
+        whole = self.pick(100, 300, 700)
+        batch = self.batch([self.line(invoices, 1, self.pick(1, 2), whole)], 3600)
+        for who in self.company.ledger.approvers()[:2]:
+            self.step("approve", batch, self.company.keys.index(who))
+        for _ in range(self.pick(1, 2)):
+            self.step("pass_on", batch, self.pick(whole // 2, whole // 3, whole))
+        for owner, to in ((11, 12), (self.pick(11, 12), self.pick(11, 12))):
+            self.step("hand_on", batch, owner, to, self.pick(whole // 2, whole // 3, whole // 6))
+        if self.often(0.3):
+            self.step("pause", self.person())
+        if self.often(0.4):
+            self.step("wait", self.pick(600, 7 * 86_400))
+        for _ in range(self.pick(1, 2)):
+            self.step("pay_part", batch, self.pick(11, 12))
+        self.step("resume", self.person())
+        self.step("resume", self.person())
+        if self.often(0.7):
+            self.step("pay", batch)
 
     def repeating(self):
         used = [n for n in range(1, 11) if self.last_seq(n)] or [1]
@@ -235,8 +278,16 @@ class Story:
         self.step("wait", self.pick(1, 60, 60))
         self.step("replace", remove, add)
 
+    def allowing(self):
+        for cents in (self.pick(0, 500, 5000), self.pick(500, 5000)):
+            self.step("allow", cents, self.person())
+
     def stopping(self):
         self.step(self.pick("pause", "resume"), self.person())
+        if self.often(0.4):
+            self.step("wait", 7 * 86_400)
+        if old := len(self.company.batches):
+            self.step("pay_part", int(self.luck.random() * old), self.pick(11, 12))
         self.paying()
         self.step("resume", self.person())
         self.step("resume", self.person())
@@ -248,19 +299,24 @@ class Story:
         for supplier in (1, 2):
             self.step("vouch", supplier, self.pick(0, 1, 2))
             self.step("link", supplier, 5 + supplier)
-        while len(self.told) < 60:
+        for person in (0, 1, 0):  # the last one says it again
+            self.step("allow", 5000, person)
+        while len(self.told) < 90:
             parts = (
                 [self.paying] * 8
                 + [self.repeating] * 3
+                + [self.chaining] * 3
                 + [self.moving] * 3
                 + [self.people] * 3
-                + [self.stopping, self.waiting]
+                + [self.stopping, self.stopping, self.waiting, self.allowing]
             )
             self.pick(*parts)()
         for invoice in range(1, 11):
             paid = self.company.ledger.paid(_hash(invoice))
             self.told.append(f"paid {invoice} {paid.total} {paid.count} {paid.last_seq} {paid.joined}")
-        self.told.append(f"owner {self.company.ledger.holds(self.company.keys[11])}")
+        for owner in (11, 12):
+            self.told.append(f"owner {owner} {self.company.ledger.holds(self.company.keys[owner])}")
+        self.told.append(f"aside {self.company.ledger.all_aside()[0]}")
         return self.told
 
 

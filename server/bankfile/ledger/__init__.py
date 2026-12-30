@@ -67,6 +67,14 @@ class Paid:
 
 
 @dataclass(frozen=True)
+class Aside:
+    """What a supplier paid others with one bill."""
+
+    sent: int  # cents that they got already
+    parts: dict  # {address: cents} that the contract keeps for them
+
+
+@dataclass(frozen=True)
 class BatchView:
     total: int  # cents
     count: int
@@ -131,7 +139,8 @@ class Ledger:
 
     # People sign: approve, repeat, cancel, pause, resume, vouch, cancel_change, approver_request, approver_cancel, and
     # approver_apply (signed by the new person). They sign with two keys: their own, and the one of their page.
-    # Suppliers sign: accept_token, link, request_change, offer, assign.
+    # `allow` says how much money may be set aside for bills; two approvers sign to raise it.
+    # Suppliers sign: accept_token, link, request_change, offer, assign. Whoever got a part of a bill signs: pass_on.
     def draft(self, action, signers, **args) -> dict:
         raise NotImplementedError
 
@@ -160,6 +169,9 @@ class Ledger:
     def prepare_pay(self, root, lines, batch) -> Prepared:
         raise NotImplementedError
 
+    def prepare_pay_part(self, keys, to) -> Prepared:
+        raise NotImplementedError  # pays `to` its part of a bill, whatever happens to the rest of the bill
+
     def prepare_apply_change(self, payee) -> Prepared:
         raise NotImplementedError
 
@@ -187,9 +199,11 @@ class Ledger:
     def paid(self, key) -> Paid:
         raise NotImplementedError
 
-    def set_aside(self, key) -> bool:
-        """True while the contract keeps money for those whom a supplier paid with this unpaid bill."""
-        raise NotImplementedError
+    def set_aside(self, key) -> Aside | None:
+        raise NotImplementedError  # None: nobody was paid with this bill
+
+    def all_aside(self) -> tuple:
+        raise NotImplementedError  # cents set aside for all bills now, and the most that is allowed
 
     def payee(self, payee) -> str | None:
         raise NotImplementedError

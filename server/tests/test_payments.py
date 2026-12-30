@@ -229,6 +229,7 @@ def test_a_used_link_shows_the_supplier_the_paid_bills_with_the_number_in_the_wa
         "company": service.company.name,
         "bills": [],
         "waiting": [],
+        "room": 0,
         "address": service.ledger.address,
         "bank": None,
     }

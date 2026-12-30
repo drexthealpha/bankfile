@@ -80,6 +80,11 @@ class Signatures:
         if action == "assign":
             much = scval.to_int128(a["cents"] * UNITS_PER_CENT)
             return action, [b32(a["root"]), a["line"], scval.to_address(a["address"]), much]
+        if action == "pass_on":
+            keys = scval.to_vec([b32(bytes.fromhex(k)) for k in a["keys"]])
+            return action, [keys, who, scval.to_address(a["address"]), scval.to_int128(a["cents"] * UNITS_PER_CENT)]
+        if action == "allow":
+            return "allow_set_aside", [scval.to_int128(a["cents"] * UNITS_PER_CENT), who]
         if action == "cancel":
             return "cancel", [b32(a["root"]), who]
         if action in ("pause", "resume"):

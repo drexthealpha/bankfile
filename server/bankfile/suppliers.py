@@ -1,6 +1,7 @@
 """Suppliers, their private links and their addresses."""
 
 import hashlib
+import json
 import secrets
 import time
 
@@ -70,8 +71,8 @@ class Suppliers(Part):
         """What a supplier whose link was used has been paid. None while the link still waits."""
         invite = self.store.one("SELECT supplier_id FROM invites WHERE token=? AND used=1", _hash(token))
         return invite and self.store.all(
-            "SELECT l.id, l.reference, m.cents, l.keys, m.at, m.tx FROM lines l JOIN movements m ON m.line_id=l.id"
-            " WHERE l.supplier_id=? ORDER BY m.id DESC",
+            "SELECT l.id, l.reference, SUM(m.cents) AS cents, l.keys, MAX(m.at) AS at, l.tx FROM lines l JOIN movements m"
+            " ON m.line_id=l.id WHERE l.supplier_id=? AND l.state='paid' GROUP BY l.id ORDER BY MAX(m.id) DESC",
             invite["supplier_id"],
         )
 
@@ -149,6 +150,10 @@ class SupplierPage(Part):
             left = bill["cents"] - sum(part["cents"] for part in self.batches.passed_on(line_id))
             if left and not 0 <= cents <= left:
                 raise Problem(f"At most {rules.money(left)} of this bill is left.")
+            if left and (cents or left) > (room := self.batches.room()):
+                raise Problem(
+                    f"{self.company.name} lets its suppliers use at most {rules.money(room)} of its bills now."
+                )
             action, said = "assign", f"{to} {cents or left}"
             what = {"address": to, "cents": cents or left}
         operation = self.batches.draft_bill(action, None, line_id, **what)
@@ -165,9 +170,33 @@ class SupplierPage(Part):
             self.store.note("a supplier", f"offered to take {rules.money(int(said))} now, line {line_id}")
         else:
             to, cents = said.split()
-            parts = [*self.batches.passed_on(line_id), {"to": to, "cents": int(cents)}]
-            self.store.put(f"passed on {line_id}", parts)
+            self.batches.read_parts(line_id)
             self.store.note("a supplier", f"paid {to} with {rules.money(int(cents))} of its bill, line {line_id}")
+        return tx
+
+    def about_part(self, key, owner, to, cents):
+        """Whoever got a part of a bill pays `to` with `cents` of it, for the owner to sign."""
+        line = self.batches.of_key(key)
+        if not line:
+            raise Problem("There is no such bill.")
+        to = rules.stellar_address(to)
+        if not to:
+            raise Problem("This is not a Stellar address. It starts with G or C.")
+        if ask_ledger(self.ledger.needs_token, to):
+            raise Problem("That wallet does not accept this money yet. Its owner must add it first.")
+        operation = ask_ledger(
+            self.ledger.draft, "pass_on", [owner], keys=json.loads(line["keys"]), address=to, cents=cents
+        )
+        return self.requests.make("pass_on", f"{line['id']}|{to}|{cents}", operation, owner)
+
+    def signed_part(self, signing_id, address, signature):
+        asked = self.store.one("SELECT * FROM signings WHERE id=? AND purpose='pass_on'", signing_id)
+        if not asked:
+            raise Problem("This request is too old. Start again.")
+        tx = self.sending.send_and_wait(self.requests.take(signing_id, {address: signature})[1])
+        line_id, to, cents = asked["subject"].split("|")
+        self.batches.read_parts(int(line_id))
+        self.store.note(address, f"paid {to} with {rules.money(int(cents))} of its part, line {line_id}")
         return tx
 
     def attach_account(self, who, account, supplier_id):

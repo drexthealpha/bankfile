@@ -12,6 +12,7 @@
 mod approvers;
 mod early;
 mod merkle;
+mod parts;
 mod payments;
 mod people;
 mod store;
@@ -34,8 +35,11 @@ pub const MAX_APPROVAL_TIME: u64 = 180 * 24 * 60 * 60;
 
 /// Most invoices one payment line may cover.
 pub const MAX_KEYS: u32 = 20;
-/// The most parts that a supplier can pay with out of one bill.
-pub const MAX_PARTS: u32 = 10;
+/// The most unpaid parts that one bill can have.
+pub const MAX_PARTS: u32 = 20;
+/// Longest that a pause holds back a part of a bill after its day, in seconds
+/// (7 days): it is not the company's money any more.
+pub const MAX_PAUSE: u64 = 7 * 24 * 60 * 60;
 
 #[contract]
 pub struct BankFile;
@@ -63,6 +67,7 @@ impl BankFile {
             change_wait,
             window,
             paused: false,
+            most_aside: 0,
         };
         store::save_config(&env, &config);
         Ok(())
@@ -92,11 +97,15 @@ impl BankFile {
         store::get(&env, &DataKey::Vouch(payee_hash))
     }
 
-    /// The parts of an unpaid bill that its supplier paid others with. The
-    /// contract keeps that money for them, and for nothing else.
+    /// The parts of a bill that its supplier paid others with. The contract
+    /// keeps the money of the unpaid ones for them, and for nothing else.
     pub fn set_aside(env: Env, key: BytesN<32>) -> Option<PassedOn> {
-        let paid = paid_record(&env, &key).count > 0;
-        store::get(&env, &DataKey::Assigned(key)).filter(|_| !paid)
+        store::get(&env, &DataKey::Assigned(key))
+    }
+
+    /// All the money that is set aside now.
+    pub fn all_set_aside(env: Env) -> i128 {
+        store::aside(&env)
     }
 
     pub fn batch(env: Env, batch_root: BytesN<32>) -> Option<Batch> {

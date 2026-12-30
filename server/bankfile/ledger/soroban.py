@@ -26,6 +26,7 @@ from stellar_sdk.exceptions import AccountNotFoundException, PrepareTransactionE
 
 from . import (
     ApproverChange,
+    Aside,
     BatchView,
     Change,
     Ledger,
@@ -266,9 +267,11 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
         except LedgerRefused as refusal:
             if len(lines) == 1 and self.needs_token(lines[0].address):
                 raise LedgerRefused("the supplier's wallet does not accept this token yet") from None
-            if len(lines) == 1 and self.holds(self.state["contract"]) < lines[0].cents:
-                raise LedgerRefused("there is not enough money in the account") from None
             raise refusal
+
+    def prepare_pay_part(self, keys, to):
+        arguments = [scval.to_vec([scval.to_bytes(k) for k in keys]), scval.to_address(to)]
+        return self._sign(self._key("sender"), self._invoke("pay_part", arguments))
 
     def prepare_apply_change(self, payee):
         return self._sign(self._key("sender"), self._invoke("apply_change", [scval.to_bytes(payee)]))
@@ -296,7 +299,11 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
         return Paid(_cents(record["total"]), record["count"], record["last_seq"], record["joined"])
 
     def set_aside(self, key):
-        return bool(self._own_view("set_aside", scval.to_bytes(key)))
+        found = self._own_view("set_aside", scval.to_bytes(key))
+        return found and Aside(_cents(found["sent"]), {p["to"].address: _cents(p["amount"]) for p in found["parts"]})
+
+    def all_aside(self):
+        return _cents(self._own_view("all_set_aside")), _cents(self._own_view("config")["most_aside"])
 
     def payee(self, payee):
         found = self._own_view("payee", scval.to_bytes(payee))

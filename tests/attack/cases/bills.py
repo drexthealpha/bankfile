@@ -67,3 +67,24 @@ def _(t):
     assert t.pass_on(bill, STEEL, "10").ok, "what was left could not be used"
     assert not t.pass_on(bill, BOLT, "1").ok, "used after all of it was gone"
     w.is_(), still_works(t)
+
+
+@case("B07", "5", "who got a part of a bill pays on with it: not a thief, not twice, never more than the part")
+def _(t):
+    w, (bill, _, _) = Watch(t), approved(t)
+    assert t.pass_on(bill, BOLT, "10").ok, "a part of an approved bill was not taken"
+    assert not t.hand_on(bill, BOLT, STEEL, "10", by="thief").ok, "a thief paid with it"
+    assert not t.hand_on(bill, BOLT, STEEL, "11").ok, "more than the part"
+    assert t.hand_on(bill, BOLT, STEEL, "7").ok, "the owner of a part could not pay with it"
+    assert not t.hand_on(bill, BOLT, STEEL, "4").ok, "the same money was used twice"
+    w.is_(), still_works(t)
+
+
+@case("B08", "5", "one approver alone lets suppliers use more of the account")
+def _(t):
+    w, (bill, _, _) = Watch(t), approved(t)
+    assert t.allow("5", "A").ok and not t.pass_on(bill, BOLT, "6").ok, "more was set aside than allowed"
+    t.allow("9000", "A"), t.allow("9000", "A")
+    assert not t.pass_on(bill, BOLT, "6").ok, "one approver allowed it alone"
+    assert t.allow("9000", "B").ok and t.pass_on(bill, BOLT, "6").ok, "two approvers could not allow it"
+    w.is_(), still_works(t)

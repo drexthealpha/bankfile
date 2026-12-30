@@ -62,6 +62,9 @@ MUTANTS = {
     "passed_on_twice": "B01",
     "parts_over_the_bill": "B06",
     "anyone_passes_on": "B02",
+    "anyone_hands_on": "B07",
+    "part_used_twice": "B07",
+    "one_allows": "B08",
     "offer_outlives": "B03",
     "early_without_offer": "B04",
     "early_not_remembered": "B05",
@@ -108,7 +111,7 @@ class Model(Target):
         self.owner = {v: k for k, v in self.address.items()}
         self.nets = bug is None or bug in NETS  # other faults are tested without the later rules in front of them
         self.texts, self.expected, self.told, self.closing = [], False, 0, D0
-        self.links, self.bills = {}, {}
+        self.links, self.bills, self.allowed, self.asked = {}, {}, Decimal(9000), None
         self.pending, self.first, self.down, self.n = {}, {}, False, 0
 
     def start(self):
@@ -283,7 +286,7 @@ class Model(Target):
 
     def bill(self, xml):
         self.n += 1
-        self.bills[self.n] = {"line": self.read(xml)[0][0], "used": Decimal(0), "offer": None}
+        self.bills[self.n] = {"line": self.read(xml)[0][0], "used": Decimal(0), "offer": None, "parts": {}}
         return self.n
 
     def _signs(self, bill, by):
@@ -296,9 +299,27 @@ class Model(Target):
         left = whole - b["used"]
         ok = self._signs(bill, by) and (amount <= left or self.bug == "passed_on_twice" and amount == whole)
         ok = ok or self._signs(bill, by) and self.bug == "parts_over_the_bill" and amount < whole
+        ok = ok and (b["used"] + amount <= self.allowed or self.bug == "parts_over_the_bill")
         if ok:
             b["used"] += amount
+            b["parts"][iban] = b["parts"].get(iban, 0) + amount
         return Reply(ok, "")
+
+    def hand_on(self, bill, iban, other, amount, by="owner"):
+        parts, amount = self.bills[bill]["parts"], Decimal(amount)
+        ok = (by == "owner" or self.bug == "anyone_hands_on") and 0 < amount <= parts.get(iban, 0)
+        if ok:
+            parts[iban] -= 0 if self.bug == "part_used_twice" else amount
+            parts[other] = parts.get(other, 0) + amount
+        return Reply(ok, "")
+
+    def allow(self, amount, who):
+        amount = Decimal(amount)
+        if amount <= self.allowed or self.bug == "one_allows" or self.asked not in (None, (amount, who)):
+            self.allowed, self.asked = amount, None
+        else:
+            self.asked = (amount, who)
+        return Reply(True, "")
 
     def offer(self, bill, amount, by="supplier"):
         ok = self._signs(bill, by) and 0 < Decimal(amount) <= self.bills[bill]["line"][1]

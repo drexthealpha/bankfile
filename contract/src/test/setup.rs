@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn setup_is_stored() {
-    let c = Company::new();
+    let c = Company::just_opened(FUNDS);
     let expected = Config {
         people: vec![
             &c.env,
@@ -17,6 +17,7 @@ fn setup_is_stored() {
         change_wait: WAIT,
         window: WINDOW,
         paused: false,
+        most_aside: 0,
     };
     assert_eq!(c.contract.config(), expected);
 }

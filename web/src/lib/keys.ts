@@ -69,6 +69,15 @@ const plain = (made: Json) => JSON.parse(JSON.stringify(made))
 export const callIn = ({ payload }: Json): Json =>
   Object.values<Json>(plain(StellarSdk.xdr.HashIdPreimage.fromXDR(payload, "base64")))[0].invocation
 
+/** Stops when a request is not for this call of this contract. `last`: its last words, as text. */
+export function sureOf(request: Json, contract: string, name: string, last: string[]) {
+  if (request.practice) return
+  const call = callIn(request).function.contract_fn,
+    asked = call && [call.function_name, ...call.args.slice(-last.length).map((a: Json) => `${Object.values(a)[0]}`)]
+  if (call?.contract_address !== contract || `${asked}` !== `${[name, ...last]}`)
+    throw new Error("The request does not match. Nothing was signed.")
+}
+
 // ---- the keys of a person of the company ----
 
 /** Makes this page's key if there is none, and tells the server. `own`: a wallet's address or, in practice and in the

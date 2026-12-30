@@ -104,6 +104,7 @@ def add_suppliers(app, service, needs, pages):
                 "company": service.company.name,
                 "bills": bills,
                 "waiting": waiting,
+                "room": service.batches.room() if waiting else 0,
                 "address": ledger.address,
                 "bank": ledger.bank,
             }
@@ -118,20 +119,28 @@ def add_suppliers(app, service, needs, pages):
 
     @app.get("/api/part/<key>")
     def part_of_a_bill(key):
-        """What the one sees whom a supplier paid with a bill. The key is on the ledger, and names no supplier."""
-        line = store.one("SELECT id, cents, date, state, tx FROM lines WHERE key=? AND state<>'held' ORDER BY id", key)
-        parts = line and service.batches.passed_on(line["id"])
-        if not parts:
-            abort(404)
+        """What the one sees who is paid with a bill. The key is on the ledger, and names no supplier."""
+        line = service.batches.of_key(key) or abort(404)
         return {
             "company": service.company.name,
-            "parts": parts,
+            "address": ledger.address,
+            "paid": [p | {"link": ledger.explorer(p["tx"])} for p in service.batches.passed_on(line["id"]) if p["tx"]],
             "date": line["date"],
-            "aside": ask_ledger(ledger.set_aside, bytes.fromhex(key)),
-            "tx": ledger.explorer(line["tx"]) if line["state"] == "paid" else "",
-            "paid": line["state"] == "paid",
+            "aside": ask_ledger(ledger.set_aside, bytes.fromhex(key)).parts,
             "contract": f"{ledger.explorer_site}/contract/{ledger.address}" if ledger.explorer_site else "",
         }
+
+    @app.post("/api/part/<key>/<step>")
+    def part_step(key, step):
+        """Who has a part pays on with it. Only a signature with its own wallet counts."""
+        body = request.get_json()
+        owner = str(body.get("address", ""))
+        if step == "pass":
+            return service.supplier_page.about_part(key, owner, str(body.get("to", "")), int(body.get("cents", 0)))
+        if step == "signed":
+            tx = service.supplier_page.signed_part(str(body.get("id", "")), owner, signature_in(body))
+            return {"tx": ledger.explorer(tx)}
+        abort(404)
 
     @app.post("/api/supplier/<token>/<step>")
     def supplier_step(token, step):

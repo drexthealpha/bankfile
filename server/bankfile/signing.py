@@ -16,6 +16,7 @@ SAID = {
     "vouch": "confirmed the order from supplier",
     "repeat": "let a bill be paid again, line",
     "early": "paid a bill before its day for what the supplier offered, line",
+    "allow": "agreed how much suppliers may use of our bills, in cents:",
     "pause": "stopped all payments",
     "resume": "agreed to start payments again",
     "approver_apply": "agreed to the new people",
@@ -205,6 +206,8 @@ class Signing(Part):
             return self.batches.draft_bill("early", signers, int(subject), cents=self.batches.offered(int(subject)))
         if purpose in ("pause", "resume"):
             return self.ledger.draft(purpose, signers)
+        if purpose == "allow":
+            return self.ledger.draft("allow", signers, cents=int(subject))
         if purpose.startswith("approver_"):
             return self.ledger.draft(purpose, signers, **self.people.named_in(subject))
         if purpose == "cancel_change":
@@ -239,6 +242,9 @@ class Signing(Part):
                 self.pay_soon(int(subject))
         elif purpose == "cancel":
             self.batches.read(int(subject))
+        elif purpose == "allow":
+            waits = ask_ledger(self.ledger.all_aside)[1] != int(subject)
+            self.store.put("asked to allow", {"cents": int(subject), "who": user["name"]} if waits else None)
         elif purpose == "repeat":
             self.store.run("UPDATE lines SET repeat_by=? WHERE id=?", user["address"], int(subject))
         elif purpose.startswith("approver_"):

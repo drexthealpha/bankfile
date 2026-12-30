@@ -8,7 +8,7 @@ use soroban_sdk::{
 };
 
 use crate::{
-    approvers, early, merkle, store, suppliers::linked_payee, types::*, BankFile, BankFileArgs,
+    approvers, merkle, parts, store, suppliers::linked_payee, types::*, BankFile, BankFileArgs,
     BankFileClient, MAX_APPROVAL_TIME, MAX_KEYS,
 };
 
@@ -188,7 +188,7 @@ pub fn pay_lines(
 ) -> Result<(), Error> {
     let now = env.ledger().timestamp();
     // The approvals of a bill that paid somebody stay good.
-    let unagreed = |line| early::agreed(env, &batch_root, &line).is_none();
+    let unagreed = |line| parts::agreed(env, &batch_root, &line).is_none();
     if lines.iter().any(unagreed) {
         if now >= batch.expires {
             return Err(Error::BatchExpired);
@@ -198,21 +198,30 @@ pub fn pay_lines(
         }
     }
     let people = approvers::of_batch(config, &batch);
+    let mut rest = 0i128;
     for line in lines.iter() {
-        let supplier = check_line(env, config, &batch_root, &people, &line)?;
-        let passed = early::passed_on(env, &line)?;
+        check_line(env, config, &batch_root, &people, &line)?;
+        let passed = parts::passed_on(env, &line)?;
         if batch.cancelled && passed.is_none() {
             return Err(Error::BatchCancelled);
         }
         if now < line.due {
             return Err(Error::TooEarly);
         }
+        let used = passed.map_or(0, |passed| passed.used());
+        if used > line.amount {
+            return Err(Error::BadAmount); // approved again, for less than was promised
+        }
         record_payment(env, config, &batch, &line)?;
         add_to_batch(&mut batch, line.amount)?;
-        send(env, config, &supplier, passed, line)?;
+        rest += line.amount - used; // within the total of the batch
     }
     store::set(env, &DataKey::Batch(batch_root), &batch);
-    store::set_aside(env, &config.token, 0) // no payment took the money of others
+    store::cover(env, &config.token, rest)?;
+    for line in lines.iter() {
+        send(env, config, line)?;
+    }
+    Ok(())
 }
 
 /// Checks that a line is exactly what was approved, and not only by the person
@@ -238,7 +247,7 @@ pub fn check_line(
         let leaf = merkle::leaf(env, line, payee, &config.token);
         merkle::root(env, leaf, line) == *batch_root
     };
-    if let Some(supplier) = early::agreed(env, batch_root, line) {
+    if let Some(supplier) = parts::agreed(env, batch_root, line) {
         return Some(supplier).filter(in_batch).ok_or(Error::LineNotInBatch);
     }
     let payee = linked_payee(env, &line.payee_hash)?;
@@ -253,11 +262,11 @@ pub fn check_line(
 
 /// The supplier's address with the bill's number inside: the start of its keyed
 /// hash, which tells others nothing. Written down, an address ends in 32 bytes.
-pub fn with_bill(env: &Env, to: &Address, line: &Line) -> Result<MuxedAddress, Error> {
+pub fn with_bill(env: &Env, to: &Address, key: &BytesN<32>) -> Result<MuxedAddress, Error> {
     let plain = to.to_xdr(env);
     let kind = if plain.get(7) == Some(1) { 5 } else { 2 };
     let mut numbered = Bytes::from_array(env, &[0, 0, 0, 18, 0, 0, 0, kind]);
-    let bill: Bytes = line.keys.get_unchecked(0).into();
+    let bill: Bytes = key.clone().into();
     numbered.append(&bill.slice(..8));
     numbered.append(&plain.slice(plain.len() - 32..));
     MuxedAddress::from_xdr(env, &numbered).map_err(|_| Error::BadAddress)
@@ -346,40 +355,16 @@ pub fn next_seq(paid: &Paid) -> Result<u32, Error> {
 }
 
 /// Moves the money of a line, which is recorded as paid: first the parts that
-/// the supplier paid with, in the order it signed them, then the rest to itself.
-pub fn send(
-    env: &Env,
-    config: &Config,
-    supplier: &Address,
-    passed: Option<PassedOn>,
-    line: Line,
-) -> Result<(), Error> {
-    let transfer = |to: &Address, amount: i128| {
-        if amount > 0 {
-            let to = with_bill(env, to, &line)?;
-            TokenClient::new(env, &config.token).transfer(
-                &env.current_contract_address(),
-                &to,
-                &amount,
-            );
-        }
-        Ok(())
-    };
-    match passed {
-        None => transfer(supplier, line.amount)?,
-        Some(passed) => {
-            let parts: i128 = passed.parts.iter().map(|part| part.amount).sum();
-            if parts > line.amount {
-                return Err(Error::NotCovered); // approved again, for less than was promised
-            }
-            for part in passed.parts.iter() {
-                transfer(&part.to, part.amount)?;
-            }
-            // The supplier may have moved since.
-            let now = linked_payee(env, &line.payee_hash)?.address;
-            transfer(&now, line.amount - parts)?;
-            store::set_aside(env, &config.token, -parts)?;
-        }
+/// the supplier paid with, then the rest to where the supplier is paid now.
+pub fn send(env: &Env, config: &Config, line: Line) -> Result<(), Error> {
+    let rest = parts::send_parts(env, config, &line)?;
+    if rest > 0 {
+        let supplier = linked_payee(env, &line.payee_hash)?.address;
+        TokenClient::new(env, &config.token).transfer(
+            &env.current_contract_address(),
+            with_bill(env, &supplier, &line.keys.get_unchecked(0))?,
+            &rest,
+        );
     }
     Payment {
         payee_hash: line.payee_hash,

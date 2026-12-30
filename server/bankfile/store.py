@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS sends(id INTEGER PRIMARY KEY, batch_id INTEGER NOT NU
   tx TEXT UNIQUE NOT NULL, body TEXT NOT NULL, valid_until INTEGER NOT NULL, line_ids TEXT NOT NULL,
   state TEXT NOT NULL CHECK(state IN ('sending','done','failed','lost')));
 CREATE TABLE IF NOT EXISTS movements(id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('payment','deposit')),
-  cents INTEGER NOT NULL CHECK(cents > 0), line_id INTEGER UNIQUE REFERENCES lines(id), tx TEXT NOT NULL,
+  cents INTEGER NOT NULL CHECK(cents > 0), line_id INTEGER REFERENCES lines(id), tx TEXT NOT NULL,
   event TEXT UNIQUE NOT NULL, at TEXT NOT NULL, statement_id INTEGER REFERENCES statements(id),
   payer TEXT NOT NULL DEFAULT '', memo TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS statements(id INTEGER PRIMARY KEY, opening INTEGER NOT NULL, closing INTEGER NOT NULL,
@@ -130,19 +130,29 @@ class Store:
         self.run("INSERT INTO log(at, who, what) VALUES(?,?,?)", now(), who, what)
 
 
-def record_paid(store, line_id, tx, paid=None):
-    """One paid line and one movement, together. `paid`: the ledger's record, as an early payment may be less. The unique event stops a second record of the same payment."""
+def _moved(db, line, cents, tx):
+    """The first payment of a bill and the parts of it that were paid before or after: `cents` is all of them together
+    until now. The unique event stops a second record of the same payment."""
+    first = line["seq"] in (None, 1)
+    same = "SELECT COALESCE(SUM(cents),0) FROM movements WHERE event=? OR event LIKE ?"
+    known = db.execute(same, (f"{line['key']}:1", f"{line['key']}:1:%")).fetchone()[0] if first else 0
+    if cents > known:
+        event = f"{line['key']}:1:{cents}" if first else f"{line['key']}:{line['seq']}"
+        row = (cents - known, line["id"], tx or "no longer listed by the ledger service", event, now())
+        db.execute("INSERT INTO movements(kind, cents, line_id, tx, event, at) VALUES('payment',?,?,?,?,?)", row)
+
+
+def record_part(store, line, cents, tx=""):
+    """A part of a bill was paid apart from the rest. `cents`: all that the bill took out of the account until now."""
+    with store.change() as db:
+        _moved(db, line, cents, tx)
+
+
+def record_paid(store, line_id, tx, paid=None, kept=0):
+    """One paid line and its movement, together. `paid`: the ledger's record, as an early payment may be less. `kept`: cents
+    that the contract still keeps for somebody whose wallet did not take its part."""
     with store.change() as db:
         line = db.execute("SELECT * FROM lines WHERE id=?", (line_id,)).fetchone()
         tx = tx or "no longer listed by the ledger service"
         db.execute("UPDATE lines SET state='paid', hold=NULL, code='', reason='', tx=? WHERE id=?", (tx, line_id))
-        db.execute(
-            "INSERT INTO movements(kind, cents, line_id, tx, event, at) VALUES('payment',?,?,?,?,?)",
-            (
-                paid.total if paid and line["seq"] == 1 else line["cents"],
-                line_id,
-                tx,
-                f"{line['key']}:{line['seq']}",
-                now(),
-            ),
-        )
+        _moved(db, line, (paid.total if paid and line["seq"] == 1 else line["cents"]) - kept, tx)

@@ -33,5 +33,7 @@ ERRORS = {
     33: ("NothingToAssign", "this bill is paid, not approved, or used up already"),
     34: ("AssignedApart", "a supplier paid with these invoices in another way; pay them as they were approved then"),
     35: ("NoOffer", "the supplier did not offer this amount, or offers another one now"),
-    36: ("NotCovered", "the account does not hold enough beside what is set aside for bills that suppliers paid with"),
+    36: ("NotCovered", "there is not enough money in the account, besides what is set aside for bills"),
+    37: ("OverAsideLimit", "the company does not allow so much to be set aside for bills"),
+    38: ("TooManyParts", "this bill has 20 parts already"),
 }

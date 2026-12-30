@@ -24,7 +24,6 @@ FILES = ("bank-file-1.xml", "bank-file-2.xml")
 SUPPLIER = "DE89370400440532013000"  # Steel Ltd in both sample files
 CUSTOMER_REFERENCE, CUSTOMER_AMOUNT = "RF88 2026 0042", "480.00"  # as printed on invoice 2026-0042
 PEOPLE = ("ana", "ben", "carla", "dora")
-OWED = ("Ore Ltd", "Truck BV")  # whom Steel Ltd pays with a bill
 
 
 def add_demo(app, service, start_session, pages):
@@ -170,6 +169,17 @@ def add_demo(app, service, start_session, pages):
         passed["asked"] = asked
         return {"sign": {who: base64.b64encode(ledger.payload(asked, who)).decode() for who in asked["signers"]}}
 
+    def wallets():
+        """Of Ore Ltd, whose key the page made and which signs that it accepts the money, of Truck BV and of Mine Co."""
+        said = request.get_json()
+        if "address" in said:
+            passed["wallet"] = ask_ledger(ledger.draft, "accept_token", [said["address"]], address=said["address"])
+            return {"payload": base64.b64encode(ledger.payload(passed["wallet"], said["address"])).decode()}
+        (own,) = passed["wallet"]["signers"]
+        signed = ask_ledger(ledger.add_signature, passed["wallet"], own, base64.b64decode(said["signature"]))
+        service.sending.send_and_wait(signed)
+        return {"wallets": [own, ledger.other_wallet(), ledger.other_wallet()]}
+
     def other_page():
         """Carla's wallet signs on a thief's page, which has a key of its own."""
         said, carla = request.get_json(), person("carla")
@@ -196,7 +206,7 @@ def add_demo(app, service, start_session, pages):
     steps = {
         "open": open_account,
         "upload": upload,
-        "wallets": lambda: {"wallets": [ledger.other_wallet() for _ in OWED]},
+        "wallets": wallets,
         "customer-pays": customer_pays,
         "statement": statement,
         "pay-again": lambda: _refused(ledger.try_pay, *_first_payment()),

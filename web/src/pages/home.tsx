@@ -4,6 +4,7 @@ import {
   CheckCheckIcon,
   FileUpIcon,
   FilesIcon,
+  HandshakeIcon,
   InboxIcon,
   KeyRoundIcon,
   LaptopIcon,
@@ -14,8 +15,8 @@ import {
   VaultIcon,
   WalletIcon,
 } from "lucide-react"
-import { useEffect, useRef } from "react"
-import { day, Do, money, Notice, Rows, Sign, Task, Title } from "@/components/parts"
+import { useEffect, useRef, useState } from "react"
+import { day, Do, Facts, money, Notice, Rows, Sign, Task, Title } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
@@ -184,6 +185,45 @@ function Upload() {
   )
 }
 
+/** How much of the account suppliers may use now, by paying others with their approved bills. */
+function SetAside({ home, about, reload }: Omit<Props, "at">) {
+  const { now, most, asked } = home.aside,
+    [much, say] = useState(money(asked?.cents ?? most)),
+    cents = Math.round(Number(much) * 100)
+  const me: Me = home.me,
+    may = me.role === "approver" && me.known
+  if (!may && !most && !now) return null
+  return (
+    <Task
+      icon={HandshakeIcon}
+      title={most || now ? `${about.currency} ${money(now)} is set aside for bills` : "Let suppliers pay with your bills"}
+      text="A supplier can pay its own suppliers with a bill that you approved, before its day. The money is then set aside for them, and you cannot use it for anything else. So you say how much that may be, all together. To allow more, two approvers sign the same amount. One can lower it."
+      action={
+        may && (
+          <Sign
+            me={me}
+            purpose="allow"
+            subject={cents >= 0 ? cents : ""}
+            icon={HandshakeIcon}
+            variant={asked && asked.who !== me.name ? "default" : "outline"}
+            title="Let suppliers use this much?"
+            label={asked && asked.who !== me.name && asked.cents === cents ? "Agree" : "Sign"}
+            done={reload}
+          />
+        )
+      }
+    >
+      <Facts
+        of={[
+          ["Allowed now", money(most)],
+          ...(asked ? [["Waits for another approver", `${money(asked.cents)}, asked by ${asked.who}`] as [string, string]] : []),
+        ]}
+      />
+      {may && <Input aria-label="The most that may be set aside" inputMode="decimal" value={much} onChange={(e) => say(e.target.value)} />}
+    </Task>
+  )
+}
+
 export function Home(props: Props) {
   const { home, about, reload } = props,
     me: Me = home.me
@@ -268,6 +308,7 @@ export function Home(props: Props) {
           </Empty>
         )}
       </Task>
+      <SetAside {...props} />
       {approver && me.known && (
         <div className="flex flex-wrap gap-2">
           {home.paused ? (

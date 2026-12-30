@@ -94,7 +94,7 @@
     approve: ["approve", "root", "total", "count", "expires", "by"], cancel: ["cancel", "root", "by"],
     early: ["pay_early", "key", "amount", "by"],
     repeat: ["approve_repeat", "key", "seq", "amount", "payee", "by"], pause: ["pause", "by"], resume: ["resume", "by"],
-    vouch: ["vouch", "payee", "code", "by"],
+    allow: ["allow_set_aside", "amount", "by"], vouch: ["vouch", "payee", "code", "by"],
     cancel_change: ["cancel_change", "payee", "by"], approver_request: ["request_approver_change", "remove", "add", "by"],
     approver_cancel: ["cancel_approver_change", "remove", "add", "by"], approver_apply: ["apply_approver_change", "remove", "add"],
   };
@@ -238,6 +238,7 @@
     const facts = [];
     if (supplier) facts.push(["Supplier", supplier.name], ["Bank account", supplier.account]);
     if (purpose === "early") facts.push(["Paid now", money(call.amount)], ["In place of", money(sum)]);
+    if (purpose === "allow") facts.push(["Suppliers may use at most", money(call.amount)]);
     if (call.total) facts.push(["Total", money(call.total)], ["Lines", call.count]);
     if (purpose === "cancel_change") facts.push(["Paid now at", paidAt[supplier.account] || "not checked"]);
     if (purpose.startsWith("approver_")) for (const [label, address] of [["Leaves", call.remove], ["Joins", call.add]])

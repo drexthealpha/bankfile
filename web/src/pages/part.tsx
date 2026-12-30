@@ -1,48 +1,101 @@
-// What the one sees whom a supplier paid with a bill: how much is kept for it, and when it comes.
-import { CopyIcon, HandCoinsIcon } from "lucide-react"
+// What the one sees who gets a part of a bill: how much is kept for it, and when it comes. It can pay on with that part.
+import { CopyIcon, ForwardIcon, HandCoinsIcon } from "lucide-react"
 import { useState } from "react"
-import { Address, dayOnly, Facts, Ledger, money, Notice, Task, useServer, Waiting } from "@/components/parts"
+import { Address, Ask, dayOnly, Facts, Ledger, money, Notice, Task, useServer, Waiting } from "@/components/parts"
 import { Button } from "@/components/ui/button"
-import type { Json } from "@/lib/server"
+import { kept, signBytes, sureOf, walletSigns } from "@/lib/keys"
+import { api, type Json } from "@/lib/server"
+
+/** The company that has a part of a bill pays `to` with some of it. It signs after a look that the request says just that. */
+export async function passOn(
+  bill: string,
+  contract: string,
+  owner: string,
+  to: string,
+  cents: number,
+  secret = kept(`wallet ${owner}`).own,
+) {
+  const request = await api(`part/${bill}/pass`, { address: owner, to, cents })
+  sureOf(request, contract, "pass_on", [owner, to, `${cents}00000`])
+  const signature = secret ? await signBytes(secret, request.payload) : await walletSigns(request.payload, owner)
+  return (await api(`part/${bill}/signed`, { id: request.id, address: owner, signature })).tx as string
+}
 
 export default function Part({ bill, to, about }: { bill: string; to: string; about: Json }) {
-  const [found] = useServer(`part/${bill}`, 20),
-    [copied, copy] = useState(false)
+  const [found, again] = useServer(`part/${bill}`, 20),
+    [copied, copy] = useState(false),
+    [passed, say] = useState<Json>()
   if (!found || found.failed) return <Waiting data={found} />
-  const cents = found.parts.filter((part: Json) => part.to === to).reduce((sum: number, part: Json) => sum + part.cents, 0)
-  if (!cents) return <Notice title="Nothing of this bill is for that address">Ask who sent you the link.</Notice>
-  const sum = `${money(cents)} ${about.currency}`
+  const cents: number = found.aside[to] ?? 0,
+    paid = found.paid.filter((part: Json) => part.to === to),
+    got = paid.reduce((sum: number, part: Json) => sum + part.cents, 0),
+    sum = `${money(cents || got)} ${about.currency}`
+  const told = passed && (
+    <Notice kind="good" title={`You paid with ${money(passed.cents)} ${about.currency} of it`}>
+      Send this link to the company that you paid. It shows what is set aside for it:{" "}
+      <a className="underline" href={`#/part/${bill}/${passed.to}`}>
+        what it sees
+      </a>
+      . <Ledger href={passed.tx}>The transaction</Ledger>
+    </Notice>
+  )
+  if (!cents && !got)
+    return told || <Notice title="Nothing of this bill is for that address now">Either it paid on with it, or the link is wrong.</Notice>
   return (
-    <Task
-      icon={HandCoinsIcon}
-      title={found.paid ? `${sum} was paid to you` : found.aside ? `${sum} is set aside for you` : `${sum} is not set aside`}
-      text={
-        found.paid
-          ? ""
-          : found.aside
-            ? `It comes on ${dayOnly(found.date)}. The account of ${found.company} holds it for you: no other payment can use it, and a cancel does not stop it. It comes later if ${found.company} pauses its account or lacks the rest of the bill. It also waits if another one with a part closes its wallet to this money.`
-            : "The contract does not confirm it. Do not send your goods for it."
-      }
-      action={
-        <Button
-          variant="outline"
-          onClick={async () => {
-            await navigator.clipboard.writeText(location.href)
-            copy(true)
-          }}
-        >
-          <CopyIcon />
-          {copied ? "Copied" : "Copy this link"}
-        </Button>
-      }
-    >
-      <Facts
-        of={[
-          ["Your address", <Address>{to}</Address>],
-          ["Paid by", found.company],
-        ]}
-      />
-      <Ledger href={found.tx || found.contract}>{found.paid ? "The payment" : "The contract that holds it"}</Ledger>
-    </Task>
+    <>
+      {told}
+      <Task
+        icon={HandCoinsIcon}
+        title={cents ? `${sum} is set aside for you` : `${sum} was paid to you`}
+        text={
+          cents
+            ? `It comes on ${dayOnly(found.date)}. The contract of ${found.company} holds it for you: no other payment can use it, and a cancel does not stop it. It is paid to you alone, also when ${found.company} lacks money for the rest of the bill. If ${found.company} stops its account, it comes 7 days after that day at the latest.`
+            : ""
+        }
+        action={
+          <Button
+            variant="outline"
+            onClick={async () => {
+              await navigator.clipboard.writeText(location.href)
+              copy(true)
+            }}
+          >
+            <CopyIcon />
+            {copied ? "Copied" : "Copy this link"}
+          </Button>
+        }
+      >
+        <Facts
+          of={[
+            ["Your address", <Address>{to}</Address>],
+            ["Paid by", found.company],
+          ]}
+        />
+        <Ledger href={cents ? found.contract : paid[0].link}>{cents ? "The contract that holds it" : "The payment"}</Ledger>
+      </Task>
+      {cents > 0 && (
+        <Task icon={ForwardIcon} title="Pay your own supplier with it, today" text="It counts in full, and nobody lends you money.">
+          <Ask
+            icon={ForwardIcon}
+            label="Pay with this bill"
+            fields={[
+              { name: "to", label: "Your supplier's address on Stellar" },
+              {
+                name: "cents",
+                label: "How much you owe it",
+                mode: "decimal",
+                value: money(cents),
+                hint: "You cannot take it back. What is left stays yours. Until the money comes, you still owe your supplier.",
+              },
+            ]}
+            send={async (said) => {
+              const what = { to: said.to.trim(), cents: Math.round(Number(said.cents) * 100) }
+              say({ ...what, tx: await passOn(bill, found.address, to, what.to, what.cents) })
+              await again()
+            }}
+          />
+        </Task>
+      )}
+    </>
   )
 }

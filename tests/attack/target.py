@@ -46,6 +46,8 @@ for _name in (
         "submit_expected "  # (xml) like submit; a person marks the held line as an expected equal payment
         "bill "  # (xml) an approved bill of STEEL that waits for its day -> its number
         "pass_on offer "  # (bill, iban, amount=all that is left / amount, by="supplier") the supplier, or a thief who read the link, signs -> Reply
+        "hand_on "  # (bill, iban, other, amount, by="owner") who got a part pays the other with it; "thief": without its key -> Reply
+        "allow "  # (amount, who) an approver says how much may be set aside for bills -> Reply
         "pay_early "  # (bill, who) an approver pays what was offered -> Reply
         "statement "  # () -> camt.053 bytes, or None when nothing is new
         "cut_network restore_network"  # the server cannot reach the ledger

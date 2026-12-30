@@ -143,7 +143,7 @@ class Files(Part):
             raise Problem("Only a CSV or Excel file can be given back with results.")
         rows = {}
         for line in self.store.all(
-            "SELECT l.*, m.at FROM lines l LEFT JOIN movements m ON m.line_id=l.id WHERE l.file_id=?"
+            "SELECT l.*, (SELECT MAX(at) FROM movements WHERE line_id=l.id) AS at FROM lines l WHERE l.file_id=?"
             " ORDER BY l.number, l.part",
             file_id,
         ):

@@ -1,0 +1,508 @@
+//! Paying with parts of an approved bill: what is set aside, who can pass it on, and when it is paid.
+
+use super::*;
+
+#[test]
+fn a_bill_is_passed_on_once_and_then_pays_its_new_owner() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let [owner, other] = [(); 2].map(|_| Address::generate(&c.env));
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 1500), c.line(11, 1, 1, 7)]);
+    let (bill, rest) = (lines.get_unchecked(0), lines.get_unchecked(1));
+    let sign = |line: &Line, to: &Address| c.contract.try_assign(&root, line, to, &line.amount);
+    assert_eq!(sign(&bill, &owner), Err(Ok(Error::NothingToAssign))); // one of two approvals
+    c.contract
+        .approve(&root, &1507, &2, &EXPIRES, &c.bob, &c.later());
+    assert_eq!(sign(&bill, &owner), Ok(Ok(supplier.clone())));
+    // The supplier signed, and nobody else had to.
+    assert_eq!(c.env.auths().len(), 1);
+    assert_eq!(c.env.auths()[0].0, supplier);
+    for to in [&owner, &other] {
+        assert_eq!(sign(&bill, to), Err(Ok(Error::NothingToAssign)));
+    }
+    assert_eq!(c.contract.will_pay(&root, &bill), None);
+    c.contract.pay(&root, &lines);
+    assert_eq!((c.balance(&owner), c.balance(&supplier)), (1500, 7));
+    assert_eq!(sign(&rest, &other), Err(Ok(Error::NothingToAssign))); // paid
+}
+
+#[test]
+fn a_supplier_pays_several_debts_with_parts_of_one_bill() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let [steel, paint, late, new] = [(); 4].map(|_| Address::generate(&c.env));
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 900), c.line(11, 1, 1, 7)]);
+    let bill = lines.get_unchecked(0);
+    let pay_with = |to: &Address, amount: i128| c.contract.try_assign(&root, &bill, to, &amount);
+    for amount in [0, -1, 901] {
+        assert_eq!(pay_with(&steel, amount), Err(Ok(Error::BadAmount)));
+    }
+    c.contract.offer(&root, &bill, &800);
+    assert_eq!(pay_with(&steel, 300), Ok(Ok(supplier.clone())));
+    // What is left cannot be asked for early any more, and no part is used twice.
+    assert_eq!(c.contract.will_pay(&root, &bill), None);
+    let early = c.contract.try_pay_early(&root, &bill, &800, &c.bob);
+    assert_eq!(early, Err(Ok(Error::NothingToAssign)));
+    assert_eq!(pay_with(&paint, 601), Err(Ok(Error::BadAmount)));
+    // The supplier moves and the company cancels. The bill is agreed, so what is left still counts, for
+    // the supplier's new address, which signs from now on.
+    c.contract.request_change(&c.hash(1), &new);
+    let now = c.env.ledger().timestamp();
+    c.env.ledger().set_timestamp(now + WAIT);
+    c.contract.apply_change(&c.hash(1));
+    c.contract.cancel(&root, &c.bob);
+    assert_eq!(pay_with(&paint, 250), Ok(Ok(new.clone())));
+    assert_eq!(c.env.auths()[0].0, new);
+    c.contract.pay(&root, &vec![&c.env, bill.clone()]);
+    let has = [&steel, &paint, &new, &supplier].map(|who| c.balance(who));
+    assert_eq!(has, [300, 250, 350, 0]);
+    let paid = c.contract.paid(&c.hash(10));
+    assert_eq!((paid.total, paid.count), (900, 1));
+    assert_eq!(pay_with(&late, 1), Err(Ok(Error::NothingToAssign)));
+}
+
+#[test]
+fn a_bill_has_twenty_parts_at_most_and_all_of_them_are_paid() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 200)]);
+    let bill = lines.get_unchecked(0);
+    let most = MAX_PARTS as usize;
+    let owners: StdVec<_> = (0..=most).map(|_| Address::generate(&c.env)).collect();
+    for owner in &owners[..most] {
+        c.contract.assign(&root, &bill, owner, &9);
+    }
+    let keys = &bill.keys;
+    let one_more = c.contract.try_assign(&root, &bill, &owners[most], &1);
+    assert_eq!(one_more, Err(Ok(Error::TooManyParts)));
+    let split = c.contract.try_pass_on(keys, &owners[0], &owners[most], &1);
+    assert_eq!(split, Err(Ok(Error::TooManyParts)));
+    // All of a part can still go on, and so can money for somebody who has a part.
+    c.contract.pass_on(keys, &owners[0], &owners[most], &9);
+    c.contract.assign(&root, &bill, &owners[most], &1);
+    c.contract.pay(&root, &lines);
+    assert!(owners[1..most].iter().all(|owner| c.balance(owner) == 9));
+    assert_eq!((c.balance(&owners[0]), c.balance(&owners[most])), (0, 10));
+    assert_eq!(c.balance(&supplier), 19);
+}
+
+#[test]
+fn parts_of_a_joined_bill_are_paid_once_and_only_together() {
+    let c = Company::new();
+    c.supplier(1);
+    let owner = Address::generate(&c.env);
+    let (root, lines) = c.approved(std::vec![c.joined_line(&[10, 11], 1, 500)]);
+    c.contract
+        .assign(&root, &lines.get_unchecked(0), &owner, &200);
+    c.contract.cancel(&root, &c.bob);
+    // One of its invoices alone would pay the part, and the other one would pay it again.
+    let (alone, one) = c.approved(std::vec![c.line(10, 1, 1, 250)]);
+    let paid = c.contract.try_pay(&alone, &one);
+    assert_eq!(paid, Err(Ok(Error::AssignedApart)));
+    c.contract.pay(&root, &lines);
+    assert_eq!(c.balance(&owner), 200);
+}
+
+#[test]
+fn an_invoice_passed_on_pays_its_new_owner_in_another_batch_too() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let owner = Address::generate(&c.env);
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 300)]);
+    c.contract.assign(
+        &root,
+        &lines.get_unchecked(0),
+        &owner,
+        &lines.get_unchecked(0).amount,
+    );
+    c.contract.cancel(&root, &c.bob);
+    // Together with an invoice that is not signed over nobody could say who gets what.
+    let (joined, both) = c.approved(std::vec![c.joined_line(&[10, 11], 1, 500)]);
+    assert_eq!(
+        c.contract.try_pay(&joined, &both),
+        Err(Ok(Error::AssignedApart))
+    );
+    // For less than was promised it is not paid at all, so nobody gets out of the promise like that.
+    let (less, small) = c.approved(std::vec![c.line(10, 1, 1, 1)]);
+    let paid = c.contract.try_pay(&less, &small);
+    assert_eq!(paid, Err(Ok(Error::BadAmount)));
+    let (again, alone) = c.approved(std::vec![c.line(10, 1, 1, 310)]);
+    c.again(&again, &c.bob);
+    c.contract.pay(&again, &alone);
+    assert_eq!((c.balance(&owner), c.balance(&supplier)), (300, 10));
+}
+
+#[test]
+fn the_company_cannot_take_out_what_is_set_aside() {
+    let c = Company::with(1000);
+    let supplier = c.supplier(1);
+    let itself = c.supplier(2);
+    let owner = Address::generate(&c.env);
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 300)]);
+    let bill = lines.get_unchecked(0);
+    c.contract.assign(&root, &bill, &owner, &250);
+    let aside = c.contract.set_aside(&c.hash(10)).unwrap();
+    assert_eq!(aside.parts.get_unchecked(0).amount, 250);
+    let out = |key: u8, amount: i128| {
+        let (root, lines) = c.approved(std::vec![c.line(key, 1, 2, amount)]);
+        c.again(&root, &c.bob);
+        c.contract.try_pay(&root, &lines)
+    };
+    for (key, all) in [(20, 1000), (21, 751)] {
+        assert_eq!(out(key, all), Err(Ok(Error::NotCovered)));
+    }
+    assert_eq!(out(22, 750), Ok(Ok(())));
+    // Nor by paying another bill before its day.
+    let (soon, other) = c.approved(std::vec![c.line(30, 1, 2, 100)]);
+    c.contract.offer(&soon, &other.get_unchecked(0), &90);
+    let early = c
+        .contract
+        .try_pay_early(&soon, &other.get_unchecked(0), &90, &c.bob);
+    assert_eq!(early, Err(Ok(Error::NotCovered)));
+    // The bill itself needs 50 more for the supplier. Then everybody is paid, and nothing is set aside.
+    StellarAssetClient::new(&c.env, &c.token.address).mint(&c.contract.address, &50);
+    c.contract.pay(&root, &lines);
+    let has = [&owner, &supplier, &itself].map(|who| c.balance(who));
+    assert_eq!(has, [250, 50, 750]);
+    let aside = c.contract.set_aside(&c.hash(10)).unwrap();
+    assert_eq!((aside.parts.len(), aside.sent), (0, 250));
+    assert_eq!(c.contract.set_aside(&c.hash(20)), None);
+}
+
+#[test]
+fn nobody_pays_with_a_bill_that_the_company_has_no_money_for() {
+    let c = Company::with(100);
+    c.supplier(1);
+    let owner = Address::generate(&c.env);
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 90), c.line(11, 1, 1, 90)]);
+    let pay_with = |n: u32, amount: i128| {
+        let bill = lines.get_unchecked(n);
+        c.contract.try_assign(&root, &bill, &owner, &amount)
+    };
+    assert!(pay_with(0, 60).is_ok());
+    assert_eq!(pay_with(1, 41), Err(Ok(Error::NotCovered)));
+    assert!(pay_with(1, 40).is_ok());
+}
+
+#[test]
+fn a_bill_that_paid_somebody_is_paid_after_its_approval_ends() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let owner = Address::generate(&c.env);
+    let due = EXPIRES + 10;
+    let late = |key: u8| Line {
+        due,
+        ..c.line(key, 1, 1, 100)
+    };
+    let (root, lines) = c.approved(std::vec![late(10), late(11)]);
+    let (promised, rest) = (lines.get_unchecked(0), lines.get_unchecked(1));
+    c.contract.assign(&root, &promised, &owner, &60);
+    c.env.ledger().set_timestamp(due);
+    let pay = |line: &Line| c.contract.try_pay(&root, &vec![&c.env, line.clone()]);
+    assert_eq!(pay(&rest), Err(Ok(Error::BatchExpired)));
+    // Approving it again with a smaller total would stop it.
+    let smaller = c
+        .contract
+        .try_approve(&root, &1, &1, &(due + 100), &c.bob, &c.later());
+    assert_eq!(smaller, Err(Ok(Error::BatchMismatch)));
+    assert_eq!(pay(&promised), Ok(Ok(())));
+    assert_eq!((c.balance(&owner), c.balance(&supplier)), (60, 40));
+}
+
+#[test]
+fn nobody_passes_a_bill_on_to_the_company_itself() {
+    let c = Company::new();
+    c.supplier(1);
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 100)]);
+    let bill = lines.get_unchecked(0);
+    let itself = c
+        .contract
+        .try_assign(&root, &bill, &c.contract.address, &100);
+    assert_eq!(itself, Err(Ok(Error::BadAddress)));
+    assert!(c.contract.will_pay(&root, &bill).is_some());
+}
+
+#[test]
+fn a_passed_on_bill_is_paid_after_its_supplier_moves_and_an_approver_leaves() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let [owner, new] = [(); 2].map(|_| Address::generate(&c.env));
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 1500), c.line(11, 1, 1, 7)]);
+    let approve = |by: &Address| {
+        c.contract
+            .try_approve(&root, &1507, &2, &EXPIRES, by, &c.later())
+    };
+    assert!(approve(&c.bob).is_ok());
+    let (passed, rest) = (lines.get_unchecked(0), lines.get_unchecked(1));
+    c.contract.assign(&root, &passed, &owner, &passed.amount);
+    c.contract.request_change(&c.hash(1), &new);
+    let leaves = Some(c.bob.clone());
+    for by in [&c.alice, &c.carol] {
+        c.contract.request_approver_change(&leaves, &None, by);
+    }
+    let now = c.env.ledger().timestamp();
+    c.env.ledger().set_timestamp(now + WAIT);
+    c.contract.apply_change(&c.hash(1));
+    c.contract.apply_approver_change(&leaves, &None);
+    let pay = |line: &Line| c.contract.try_pay(&root, &vec![&c.env, line.clone()]);
+    // The other bill needs both again: a second approver, and the new address.
+    assert_eq!(pay(&rest), Err(Ok(Error::SecondApprovalNeeded)));
+    let more = Line {
+        amount: 1507,
+        ..passed.clone()
+    };
+    assert_eq!(pay(&more), Err(Ok(Error::LineNotInBatch)));
+    assert_eq!(pay(&passed), Ok(Ok(())));
+    assert_eq!(pay(&passed), Err(Ok(Error::AlreadyPaid)));
+    assert!(approve(&c.carol).is_ok());
+    assert_eq!(pay(&rest), Err(Ok(Error::LineNotInBatch)));
+    let has = [&owner, &supplier, &new].map(|who| c.balance(who));
+    assert_eq!(has, [1500, 0, 0]);
+}
+
+#[test]
+fn a_cancel_does_not_stop_a_bill_that_was_signed_over() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let owner = Address::generate(&c.env);
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 100), c.line(11, 1, 1, 7)]);
+    c.again(&root, &c.bob);
+    let (passed, rest) = (lines.get_unchecked(0), lines.get_unchecked(1));
+    c.contract.assign(&root, &passed, &owner, &passed.amount);
+    c.contract.cancel(&root, &c.bob);
+    // One person alone cannot start the approvals from zero either.
+    let restart = c
+        .contract
+        .try_approve(&root, &107, &2, &EXPIRES, &c.bob, &c.later());
+    assert_eq!(restart, Err(Ok(Error::BatchCancelled)));
+    let pay = |line: &Line| c.contract.try_pay(&root, &vec![&c.env, line.clone()]);
+    assert_eq!(pay(&rest), Err(Ok(Error::BatchCancelled)));
+    assert_eq!(pay(&passed), Ok(Ok(())));
+    assert_eq!((c.balance(&owner), c.balance(&supplier)), (100, 0));
+}
+
+/// A bill of `amount` that is due at `due`, approved by two people. Its supplier paid `owner` with `part`.
+fn part_of(c: &Company, amount: i128, due: u64, owner: &Address, part: i128) -> (BytesN<32>, Line) {
+    let line = Line {
+        due,
+        ..c.line(10, 1, 1, amount)
+    };
+    let (root, lines) = c.approved(std::vec![line]);
+    if amount > LIMIT {
+        c.again(&root, &c.bob);
+    }
+    let bill = lines.get_unchecked(0);
+    c.contract.assign(&root, &bill, owner, &part);
+    (root, bill)
+}
+
+#[test]
+fn one_bill_pays_debts_all_the_way_down_the_chain() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let firms: StdVec<_> = (0..9).map(|_| Address::generate(&c.env)).collect();
+    let (root, bill) = part_of(&c, 1000, 0, &firms[0], 900);
+    // Each firm keeps 100 and pays the next one with the rest.
+    for (n, pair) in firms.windows(2).enumerate() {
+        let rest = 800 - 100 * n as i128;
+        c.contract.pass_on(&bill.keys, &pair[0], &pair[1], &rest);
+        // Only who had it signs. Nobody of the company does.
+        assert_eq!(c.env.auths().len(), 1);
+        assert_eq!(c.env.auths()[0].0, pair[0]);
+    }
+    assert_eq!(c.contract.all_set_aside(), 900);
+    c.contract.pay(&root, &vec![&c.env, bill]);
+    assert!(firms.iter().all(|firm| c.balance(firm) == 100));
+    assert_eq!((c.balance(&supplier), c.contract.all_set_aside()), (100, 0));
+}
+
+#[test]
+fn nobody_passes_on_more_than_its_own_part() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let [owner, next] = [(); 2].map(|_| Address::generate(&c.env));
+    let (root, bill) = part_of(&c, 100, 0, &owner, 60);
+    let pass = |from: &Address, to: &Address, amount: i128| {
+        c.contract.try_pass_on(&bill.keys, from, to, &amount)
+    };
+    for amount in [0, -1, 61] {
+        assert_eq!(pass(&owner, &next, amount), Err(Ok(Error::BadAmount)));
+    }
+    for stranger in [&next, &supplier, &c.alice] {
+        let refused = pass(stranger, &c.bob, 1);
+        assert_eq!(refused, Err(Ok(Error::NothingToAssign)));
+    }
+    for nowhere in [&owner, &c.contract.address] {
+        assert_eq!(pass(&owner, nowhere, 60), Err(Ok(Error::BadAddress)));
+    }
+    let other_bill = vec![&c.env, c.hash(11)];
+    let refused = c.contract.try_pass_on(&other_bill, &owner, &next, &1);
+    assert_eq!(refused, Err(Ok(Error::NothingToAssign)));
+    // The same money is not used twice.
+    assert_eq!(pass(&owner, &next, 60), Ok(Ok(())));
+    assert_eq!(pass(&owner, &next, 1), Err(Ok(Error::NothingToAssign)));
+    c.contract.pay(&root, &vec![&c.env, bill.clone()]);
+    assert_eq!(pass(&next, &owner, 1), Err(Ok(Error::NothingToAssign)));
+    let has = [&owner, &next, &supplier].map(|who| c.balance(who));
+    assert_eq!(has, [0, 60, 40]);
+}
+
+#[test]
+fn a_part_of_a_joined_bill_is_passed_on_with_all_its_invoices() {
+    let c = Company::new();
+    c.supplier(1);
+    let [owner, next] = [(); 2].map(|_| Address::generate(&c.env));
+    let (root, lines) = c.approved(std::vec![c.joined_line(&[10, 11], 1, 500)]);
+    let bill = lines.get_unchecked(0);
+    c.contract.assign(&root, &bill, &owner, &200);
+    let none = c
+        .contract
+        .try_pass_on(&c_keys(&c, &[]), &owner, &next, &200);
+    assert_eq!(none, Err(Ok(Error::NoReference)));
+    for some in [&[10][..], &[10, 12]] {
+        let refused = c
+            .contract
+            .try_pass_on(&c_keys(&c, some), &owner, &next, &200);
+        assert_eq!(refused, Err(Ok(Error::AssignedApart)));
+        let refused = c.contract.try_pay_part(&c_keys(&c, some), &owner);
+        assert_eq!(refused, Err(Ok(Error::AssignedApart)));
+    }
+    c.contract.pass_on(&bill.keys, &owner, &next, &200);
+    c.contract.pay_part(&bill.keys, &next);
+    c.contract.pay(&root, &lines);
+    assert_eq!((c.balance(&owner), c.balance(&next)), (0, 200));
+}
+
+fn c_keys(c: &Company, keys: &[u8]) -> Vec<BytesN<32>> {
+    c.joined_line(keys, 1, 1).keys
+}
+
+#[test]
+fn a_part_is_paid_alone_when_the_rest_of_the_bill_cannot_be() {
+    let c = Company::with(30);
+    let supplier = c.supplier(1);
+    let [owner, other] = [(); 2].map(|_| Address::generate(&c.env));
+    let due = START + 500;
+    let (root, bill) = part_of(&c, 40, due, &owner, 15);
+    c.contract.assign(&root, &bill, &other, &10);
+    let part = |to: &Address| c.contract.try_pay_part(&bill.keys, to);
+    assert_eq!(part(&owner), Err(Ok(Error::TooEarly)));
+    c.env.ledger().set_timestamp(due);
+    // The supplier's 15 are not all there: 30 minus the 25 that are set aside.
+    let whole = c.contract.try_pay(&root, &vec![&c.env, bill.clone()]);
+    assert_eq!(whole, Err(Ok(Error::NotCovered)));
+    assert_eq!(part(&owner), Ok(Ok(())));
+    assert!(c.env.auths().is_empty()); // anyone may call
+    assert_eq!(part(&owner), Err(Ok(Error::NothingToAssign)));
+    assert_eq!(part(&supplier), Err(Ok(Error::NothingToAssign)));
+    assert_eq!((c.balance(&owner), c.contract.all_set_aside()), (15, 10));
+    // The supplier cannot use the paid part again.
+    let more = c.contract.try_assign(&root, &bill, &other, &16);
+    assert_eq!(more, Err(Ok(Error::BadAmount)));
+    // With more money the rest is paid, and nobody is paid twice.
+    StellarAssetClient::new(&c.env, &c.token.address).mint(&c.contract.address, &10);
+    c.contract.pay(&root, &vec![&c.env, bill.clone()]);
+    let has = [&owner, &other, &supplier, &c.contract.address].map(|who| c.balance(who));
+    assert_eq!(has, [15, 10, 15, 0]);
+    assert_eq!(part(&other), Err(Ok(Error::NothingToAssign)));
+}
+
+#[test]
+fn a_part_that_is_paid_counts_when_the_bill_is_approved_again() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let owner = Address::generate(&c.env);
+    let (root, bill) = part_of(&c, 100, 0, &owner, 60);
+    c.contract.pay_part(&bill.keys, &owner);
+    c.contract.cancel(&root, &c.bob);
+    let (less, small) = c.approved(std::vec![c.line(10, 1, 1, 59)]);
+    let paid = c.contract.try_pay(&less, &small);
+    assert_eq!(paid, Err(Ok(Error::BadAmount)));
+    c.pay_one(c.line(10, 1, 1, 90));
+    assert_eq!((c.balance(&owner), c.balance(&supplier)), (60, 30));
+}
+
+#[test]
+fn a_pause_holds_a_part_back_for_seven_days_at_most() {
+    let c = Company::new();
+    c.supplier(1);
+    let [owner, next] = [(); 2].map(|_| Address::generate(&c.env));
+    let due = START + 500;
+    let (root, bill) = part_of(&c, 100, due, &owner, 60);
+    c.contract.pause(&c.carol);
+    let part = |to: &Address| c.contract.try_pay_part(&bill.keys, to);
+    let pass = || c.contract.try_pass_on(&bill.keys, &owner, &next, &60);
+    c.env.ledger().set_timestamp(due + MAX_PAUSE - 1);
+    assert_eq!(part(&owner), Err(Ok(Error::Paused)));
+    assert_eq!(pass(), Err(Ok(Error::Paused)));
+    c.contract.pause(&c.bob); // again does not make it longer
+    c.env.ledger().set_timestamp(due + MAX_PAUSE);
+    assert_eq!(pass(), Ok(Ok(())));
+    assert_eq!(part(&next), Ok(Ok(())));
+    assert_eq!(c.balance(&next), 60);
+    // Everything else stays stopped.
+    let whole = c.contract.try_pay(&root, &vec![&c.env, bill.clone()]);
+    assert_eq!(whole, Err(Ok(Error::Paused)));
+}
+
+#[test]
+fn a_wallet_that_stopped_accepting_the_money_holds_nobody_else_back() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let [closed, owner] = [(); 2].map(|_| Address::generate(&c.env));
+    let (root, bill) = part_of(&c, 100, 0, &closed, 60);
+    c.contract.assign(&root, &bill, &owner, &10);
+    let token = StellarAssetClient::new(&c.env, &c.token.address);
+    token.set_authorized(&closed, &false);
+    c.contract.pay(&root, &vec![&c.env, bill.clone()]);
+    let has = [&closed, &owner, &supplier].map(|who| c.balance(who));
+    assert_eq!(has, [0, 10, 30]);
+    // Its money stays set aside until the wallet takes it.
+    assert_eq!(c.contract.all_set_aside(), 60);
+    assert!(c.contract.try_pay_part(&bill.keys, &closed).is_err());
+    token.set_authorized(&closed, &true);
+    c.contract.pay_part(&bill.keys, &closed);
+    assert_eq!((c.balance(&closed), c.contract.all_set_aside()), (60, 0));
+}
+
+#[test]
+fn nothing_is_set_aside_before_two_people_allow_it() {
+    let c = Company::just_opened(FUNDS);
+    c.supplier(1);
+    let owner = Address::generate(&c.env);
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 100)]);
+    let bill = lines.get_unchecked(0);
+    let assign = |amount: i128| c.contract.try_assign(&root, &bill, &owner, &amount).is_ok();
+    let allow = |most: i128, who: &Address| c.contract.try_allow_set_aside(&most, who);
+    let first = c.contract.try_assign(&root, &bill, &owner, &1);
+    assert_eq!(first, Err(Ok(Error::OverAsideLimit)));
+    assert_eq!(allow(50, &c.alice), Ok(Ok(false)));
+    assert_eq!(allow(50, &c.alice), Err(Ok(Error::SamePerson)));
+    assert_eq!(allow(-1, &c.bob), Err(Ok(Error::BadAmount)));
+    assert_eq!(allow(50, &owner), Err(Ok(Error::NotApprover)));
+    assert!(!assign(1));
+    // Another amount is a new question.
+    assert_eq!(allow(60, &c.bob), Ok(Ok(false)));
+    assert_eq!(allow(60, &c.alice), Ok(Ok(true)));
+    assert_eq!(c.contract.config().most_aside, 60);
+    assert!(assign(60) && !assign(1));
+    // One person lowers it. What is set aside stays.
+    assert_eq!(allow(0, &c.carol), Ok(Ok(true)));
+    assert!(!assign(1));
+    assert_eq!(c.contract.all_set_aside(), 60);
+    c.contract.pay_part(&bill.keys, &owner);
+    assert_eq!(c.balance(&owner), 60);
+}
+
+#[test]
+fn only_who_signs_can_pass_on_or_allow() {
+    let c = Company::new();
+    c.supplier(1);
+    let [owner, next] = [(); 2].map(|_| Address::generate(&c.env));
+    let (_, bill) = part_of(&c, 100, 0, &owner, 60);
+    c.env.set_auths(&[]);
+    let pass = c.contract.try_pass_on(&bill.keys, &owner, &next, &60);
+    assert!(pass.is_err());
+    assert!(c.contract.try_allow_set_aside(&0, &c.alice).is_err());
+    assert_eq!(c.contract.set_aside(&c.hash(10)).unwrap().parts.len(), 1);
+}

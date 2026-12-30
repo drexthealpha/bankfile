@@ -127,8 +127,32 @@ class Batches(Part):
         return 0 if self.passed_on(line_id) else self.store.get(f"offer {line_id}", 0)
 
     def passed_on(self, line_id):
-        """What the supplier paid with this bill: [{"to": address, "cents": how much}]."""
+        """Who is paid with this bill: [{"to": address, "cents": how much, "tx": the payment, "" before it}]."""
         return self.store.get(f"passed on {line_id}", [])
+
+    def of_key(self, key):
+        """The line of a bill that paid somebody, if there is one."""
+        rows = self.store.all("SELECT * FROM lines WHERE key=? ORDER BY id DESC", key)
+        return next((row for row in rows if self.passed_on(row["id"])), None)
+
+    def read_parts(self, line_id, tx=""):
+        """Copy from the ledger who gets a part of a bill. `tx`: the payment of those that were just paid."""
+        line = self.store.one("SELECT * FROM lines WHERE id=?", line_id)
+        aside = ask_ledger(self.ledger.set_aside, bytes.fromhex(line["key"]))
+        known = self.passed_on(line_id)
+        paid = [part for part in known if part["tx"]]
+        if aside.sent > sum(part["cents"] for part in paid):
+            tx = tx or (line["state"] == "paid" and line["tx"]) or "asked for by somebody else"
+            paid += [part | {"tx": tx} for part in known if not part["tx"] and part["to"] not in aside.parts]
+        self.store.put(
+            f"passed on {line_id}", paid + [{"to": to, "cents": cents, "tx": ""} for to, cents in aside.parts.items()]
+        )
+        return line, aside
+
+    def room(self):
+        """Cents that suppliers can still pay others with, for all bills together."""
+        now, most = ask_ledger(self.ledger.all_aside)
+        return max(0, min(most, ask_ledger(self.ledger.balance)) - now)
 
     def promised(self, batch_id):
         """Unpaid bills of a batch that a supplier paid with. They are paid whatever happens to the batch."""
@@ -184,7 +208,7 @@ class Batches(Part):
         """End a batch. Lines that were not sent go back to be judged again."""
         if self.store.one("SELECT 1 FROM lines WHERE batch_id=? AND state='sending'", batch_id):
             return
-        kept = self.promised(batch_id) if state == "cancelled" else []
+        kept = self.promised(batch_id)
         self.store.run(
             "UPDATE lines SET state='held', hold=NULL, reason='', batch_id=NULL WHERE batch_id=? AND state='batched'"
             " AND id NOT IN (SELECT value FROM json_each(?))",

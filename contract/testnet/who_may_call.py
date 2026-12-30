@@ -122,6 +122,22 @@ c.note("pay as stranger, approved: goes to the supplier and nowhere else", c.bal
 pay_all("already paid", "AlreadyPaid", root, sealed)
 not_yet("assign", over, "NothingToAssign", "already paid", root=root, lines=sealed, auth=[])
 
+passed = c.line(0, "PASSED", UNIT // 10) | {"due": c.time() + 3600}
+root, sealed = c.batch([passed], people=[carol])
+keys, owner = scval.to_vec([scval.to_bytes(k) for k in sealed[0]["keys"]]), c.suppliers[1]
+hand_on = [keys, address(owner), address(stranger), scval.to_int128(1)]
+not_yet("pass_on", hand_on, "NothingToAssign", "nobody was paid with the bill", lines=sealed, auth=[])
+c.call(
+    c.suppliers[0],
+    "assign",
+    scval.to_bytes(root),
+    bf.line_value(sealed[0]),
+    address(owner),
+    scval.to_int128(UNIT // 10),
+)
+not_yet("pass_on", hand_on, NO_SIGNATURE, "the owner of the part did not sign", lines=sealed, auth=[])
+not_yet("pay_part", [keys, address(owner)], "TooEarly", "before its day", lines=sealed)
+
 late = c.line(0, "LATE", UNIT // 4) | {"due": c.time() + 3600}
 root, sealed = c.batch([late], people=[carol])
 less = [scval.to_bytes(root), bf.line_value(sealed[0]), scval.to_int128(UNIT // 8)]
@@ -219,6 +235,7 @@ views = {
     "linked_by": [payee],
     "vouched": [payee],
     "set_aside": [key],
+    "all_set_aside": [],
     "batch": [root],
     "change": [payee],
     "approver_change": swap,
@@ -230,6 +247,12 @@ views = {
 for name, args in views.items():
     answers = [c.net.view(who, c.contract, name, args) for who in CALLERS.values()]
     c.note(f"{name}: read-only, the same answer for all four", all(a == answers[0] for a in answers))
+approvers_only(
+    "allow_set_aside",
+    scval.to_int128(50 * UNIT),
+    writes_instance=True,
+    then=("asked, needs a second", lambda: c.view("config")["most_aside"] == 5 * UNIT),
+)
 approvers_only("pause", writes_instance=True, then=("paused", lambda: c.view("config")["paused"]))
 approvers_only(
     "resume", writes_instance=True, then=("still paused, needs a second", lambda: c.view("config")["paused"])

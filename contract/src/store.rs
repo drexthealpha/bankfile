@@ -37,16 +37,25 @@ pub fn remove(env: &Env, key: &DataKey) {
     env.storage().persistent().remove(key);
 }
 
-/// Changes how much money is set aside, and refuses it when the contract holds
-/// less than that.
-pub fn set_aside(env: &Env, token: &Address, more: i128) -> Result<(), Error> {
-    let all = get(env, &DataKey::SetAside).unwrap_or(0i128);
-    let all = all.checked_add(more).ok_or(Error::Overflow)?;
+/// Changes how much money is set aside, and returns all of it.
+pub fn add_aside(env: &Env, more: i128) -> Result<i128, Error> {
+    let all = aside(env).checked_add(more).ok_or(Error::Overflow)?;
     if more != 0 {
         set(env, &DataKey::SetAside, &all);
     }
+    Ok(all)
+}
+
+pub fn aside(env: &Env) -> i128 {
+    get(env, &DataKey::SetAside).unwrap_or(0)
+}
+
+/// Refuses to take `amount` out when the contract does not hold that much
+/// besides what is set aside.
+pub fn cover(env: &Env, token: &Address, amount: i128) -> Result<(), Error> {
+    let needed = aside(env).checked_add(amount).ok_or(Error::Overflow)?;
     let here = env.current_contract_address();
-    if all > 0 && TokenClient::new(env, token).balance(&here) < all {
+    if TokenClient::new(env, token).balance(&here) < needed {
         return Err(Error::NotCovered);
     }
     Ok(())

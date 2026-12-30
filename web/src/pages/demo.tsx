@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button"
 import { isMyOrder, keep, kept, newSecret, prepare, publicOf, signBytes, signOrder, takeThisPage, type Me } from "@/lib/keys"
 import { api, go, play, save, setToken, signedIn, type Json } from "@/lib/server"
 import { makeLink } from "@/pages/orders"
+import { passOn } from "@/pages/part"
 import { aboutBill, sayWhere } from "@/pages/supplier"
 
 const STEEL = "DE89370400440532013000"
@@ -42,8 +43,10 @@ type Memory = {
   token?: string
   code?: string
   steel?: string
-  wallets?: string[] // of the two that Steel Ltd pays with a bill
+  allowed?: boolean
+  wallets?: string[] // of Ore Ltd, Truck BV and Mine Co
   ore?: string
+  truck?: string
 }
 const SLOT = "bankfile-demo"
 
@@ -255,23 +258,42 @@ export default function Demo({ about }: { about: Json }) {
     { who: "Carla, approver", title: "Second approval, and payment", icon: BanknoteIcon, button: () => approve("carla", "Carla") },
     {
       who: "Steel Ltd, supplier",
-      title: "The supplier pays two others with one of your bills",
+      title: "One bill pays three companies in a row",
       icon: LinkIcon,
-      text: "Its bill of 800.00 is approved for a day in two months. Steel Ltd owes Ore Ltd 500.00 and Truck BV 200.00 today. Nobody lends it money.",
+      text: "The bill of 800.00 is approved for a day in two months. Steel Ltd owes Ore Ltd 500.00 and Truck BV 200.00 today. Ore Ltd owes Mine Co 300.00. All are paid with this one bill, and nobody lends them money.",
       button: () => {
-        const [name, cents] = memory.ore ? ["Truck BV", 20000] : ["Ore Ltd", 50000]
-        return simple(`Steel Ltd pays ${name} ${money(cents)} with the bill`, LinkIcon, "Signing", async () => {
-          const wallets = memory.wallets ?? (await act("wallets")).wallets,
-            what = { cents, to: wallets[memory.ore ? 1 : 0] },
-            info = await api(`supplier/${memory.token}`)
-          const paid = await aboutBill(memory.token!, info, state.files[0].lines[4].id, what, memory.steel)
-          if (!memory.ore) return change({ wallets, ore: paid || "done" })
+        const bill = state.files[0].lines[4],
+          wallets = memory.wallets ?? []
+        const pays = async (to: string, cents: number) =>
+          (await aboutBill(memory.token!, await api(`supplier/${memory.token}`), bill.id, { cents, to }, memory.steel)) || "done"
+        if (!memory.allowed)
+          return simple("Ben and Carla let suppliers use up to 1000.00", CheckCheckIcon, "Signing twice", async () => {
+            for (const name of ["ben", "carla"]) await (await prepare(memory.me[name], "allow", 100000, "", name)).send()
+            change({ allowed: true })
+          })
+        if (!memory.ore)
+          return simple("Steel Ltd pays Ore Ltd 500.00 with the bill", LinkIcon, "Signing", async () => {
+            const own = newSecret(),
+              asked = await act("wallets", { address: publicOf(own) })
+            const { wallets } = await act("wallets", { signature: await signBytes(own, asked.payload) })
+            keep(`wallet ${wallets[0]}`, { own }) // so that its page can sign
+            change({ wallets, ore: await pays(wallets[0], 50000) })
+          })
+        if (!memory.truck)
+          return simple("Steel Ltd pays Truck BV 200.00 with it", LinkIcon, "Signing", async () =>
+            change({ truck: await pays(wallets[1], 20000) }),
+          )
+        return simple("Ore Ltd pays Mine Co 300.00 with its part", LinkIcon, "Signing", async () => {
+          const { address } = await api(`part/${bill.key}`),
+            paid = await passOn(bill.key, address, wallets[0], wallets[2], 30000)
           await done(
-            "The contract set aside 500.00 for Ore Ltd and 200.00 for Truck BV. They come on the bill's day, and 100.00 to Steel Ltd. The company cannot use that money for anything else.",
+            "The contract keeps 200.00 for Ore Ltd, 300.00 for Mine Co and 200.00 for Truck BV until the bill's day. 100.00 then goes to Steel Ltd. The company cannot use that money for anything else.",
             [
-              ["What Ore Ltd sees", `#/part/${state.files[0].lines[4].key}/${wallets[0]}`],
-              ["Ore Ltd's part", site && memory.ore],
-              ["Truck BV's part", paid],
+              ["What Ore Ltd sees", `#/part/${bill.key}/${wallets[0]}`],
+              ["What Mine Co sees", `#/part/${bill.key}/${wallets[2]}`],
+              ["Ore Ltd's part", site && memory.ore!],
+              ["Truck BV's part", site && memory.truck!],
+              ["Mine Co's part", paid],
             ],
           )
         })

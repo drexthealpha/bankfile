@@ -6,7 +6,7 @@ import time
 
 from .core import Part, Problem, ask_ledger
 from .ledger import LedgerDown, LedgerRefused, Prepared
-from .store import record_paid
+from .store import record_paid, record_part
 
 LINES_PER_PAYMENT = 25  # measured on testnet: 33 lines fit with one invoice each, 31 with two, 9 with twenty
 KEYS_PER_PAYMENT = 60
@@ -67,7 +67,9 @@ class Paying(Part):
         chosen, keys, parts = [], 0, 0
         for row in rows:
             keys += len(json.loads(row["keys"]))
-            parts += 2 * len(self.batches.passed_on(row["id"]))  # each is a transfer more, counted as two lines
+            parts += 2 * sum(
+                not part["tx"] for part in self.batches.passed_on(row["id"])
+            )  # each is a transfer more, counted as two lines
             if chosen and (keys > KEYS_PER_PAYMENT or len(chosen) + parts >= LINES_PER_PAYMENT):
                 break
             chosen.append(row["id"])
@@ -125,6 +127,32 @@ class Paying(Part):
                 return prepared.tx
             return self.sending.send_and_wait(operation)
 
+    def pay_parts(self):
+        """Pay each part of a bill whose day has come and that is not paid as a whole, one by one: also when there is no
+        money for the rest, or when a pause lasts. What the ledger refuses is asked again in the next round."""
+        today = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 30))
+        for row in self.store.all("SELECT * FROM settings WHERE name LIKE 'passed on %'"):
+            if all(part["tx"] for part in json.loads(row["value"])):
+                continue
+            line, aside = self.batches.read_parts(int(row["name"].split()[-1]))
+            if line["state"] != "sending" and (line["date"] or "") <= today:
+                self._record_parts(line, aside)  # what somebody else asked the contract to pay
+                for to in aside.parts:
+                    self._pay_part(line, to)
+
+    def _record_parts(self, line, aside, tx=""):
+        whole = line["cents"] - sum(aside.parts.values())
+        record_part(self.store, line, whole if line["state"] == "paid" else aside.sent, tx)
+
+    def _pay_part(self, line, to):
+        keys = [bytes.fromhex(key) for key in json.loads(line["keys"])]
+        try:
+            tx = self.sending.send_and_wait(prepared=self.ledger.prepare_pay_part(keys, to), what="payment")
+        except (LedgerRefused, LedgerDown, Problem):
+            return
+        self._record_parts(*self.batches.read_parts(line["id"], tx), tx)
+        self.store.note("server", f"paid {to} its part of {line['reference']}, transaction {tx[:12]}")
+
     def send_early(self, operation, line_id):
         """An approver pays a bill before its day, for what the supplier offered."""
         with self.shared.one_at_a_time:
@@ -169,7 +197,10 @@ class Paying(Part):
         with self.store.change():
             for line_id in line_ids:
                 if self._is_paid(frozen[line_id], paid):
-                    record_paid(self.store, line_id, send["tx"], paid[frozen[line_id].keys[0]])
+                    kept = 0
+                    if self.batches.passed_on(line_id):
+                        kept = sum(self.batches.read_parts(line_id, send["tx"])[1].parts.values())
+                    record_paid(self.store, line_id, send["tx"], paid[frozen[line_id].keys[0]], kept)
                 elif result == "failed" and len(line_ids) == 1:
                     self.store.run(
                         "UPDATE lines SET state='held', hold='ledger', code='NARR', reason=? WHERE id=?",

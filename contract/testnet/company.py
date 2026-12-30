@@ -80,6 +80,9 @@ class Company:
             [address(self.runner), address(self.contract), scval.to_int128(funds * UNIT)],
         )
         self.note(f"company put {funds} test USDC in the contract", True, tx)
+        for who in self.approvers[:2]:
+            tx, _ = self.call(who, "allow_set_aside", scval.to_int128(funds * UNIT), address(who))
+        self.note("two approvers let suppliers pay with bills", True, tx)
         self.ids = [self.payee_id(f"S{i}") for i in range(suppliers)]
         self.addresses = {h: s.public_key for h, s in zip(self.ids, self.suppliers)}
         with ThreadPoolExecutor(5) as pool:

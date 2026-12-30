@@ -34,7 +34,7 @@ ERRORS = (
     "NoChange ChangePending TooEarly BadAddress BatchNotFound BatchExpired BatchCancelled BadExpiry "
     "BatchMismatch SecondApprovalNeeded LineNotInBatch AlreadyPaid RepeatNotApproved BadSequence "
     "OverBatchTotal NoLines NotPaused AlreadyApproved TooManyKeys RepeatedKey TooFewApprovers OnlyLinkerApproved "
-    "NotVouched NothingToAssign AssignedApart NoOffer NotCovered"
+    "NotVouched NothingToAssign AssignedApart NoOffer NotCovered OverAsideLimit TooManyParts"
 ).split()
 
 

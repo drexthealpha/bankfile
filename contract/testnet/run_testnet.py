@@ -9,7 +9,7 @@ import os
 import time
 
 import bankfile_client as bf
-from company import UNIT, WASM, Company, address, optional
+from company import UNIT, USDC, WASM, Company, address, optional
 from stellar_sdk import Keypair, scval
 
 LIMIT = 5 * UNIT
@@ -367,13 +367,54 @@ refuse(
     **said,
     auth=[bf.signed_by_source(c.contract, "assign", too_much)],
 )
+third, had_third = suppliers[8], balance(suppliers[8])
+
+
+def hand_on(amount):
+    keys = scval.to_vec([scval.to_bytes(k) for k in sealed[1]["keys"]])
+    return [keys, address(new_owner), address(third), scval.to_int128(amount)]
+
+
+touched = {"lines": sealed[1:2], "touches": [bf.balance_key(c.token, USDC, third.public_key)]}
+refuse("more than its own part", "BadAmount", "pass_on", hand_on(UNIT), new_owner, **touched)
+tx, _ = c.call(new_owner, "pass_on", *hand_on(UNIT // 2))
+note("that one pays a third company with its part", c.view("all_set_aside") == UNIT * 3 // 4, tx)
+refuse("the same part once more", "BadAmount", "pass_on", hand_on(UNIT // 2), new_owner, **touched)
 c.call(alice, "cancel", scval.to_bytes(root), address(alice))
 refuse_pay("cancelled", "BatchCancelled", root, sealed[2:])
 tx, _ = pay(root, sealed[1:2])
 note(
-    "a cancel does not stop a bill that paid somebody: that one has its part, and the supplier the rest",
-    (balance(new_owner), balance(suppliers[5])) == (had + UNIT * 3 // 4, rest + UNIT // 4),
+    "a cancel does not stop a bill that paid somebody: two have their parts, and the supplier the rest",
+    (balance(new_owner), balance(third), balance(suppliers[5]))
+    == (had + UNIT // 4, had_third + UNIT // 2, rest + UNIT // 4),
     tx,
+)
+
+# ---- A part is paid alone when there is no money for the rest of the bill ----
+
+holds, day = c.balance(c.contract), c.time() + 45
+root, sealed = batch([line(5, "LARGE", holds + UNIT) | {"due": day}])
+alone = [scval.to_bytes(root), bf.line_value(sealed[0]), address(third), scval.to_int128(UNIT)]
+c.call(suppliers[5], "assign", *alone)
+part = [scval.to_vec([scval.to_bytes(k) for k in sealed[0]["keys"]]), address(third)]
+touched = {"lines": sealed, "touches": [bf.balance_key(c.token, USDC, third.public_key)]}
+refuse("a part before its day", "TooEarly", "pay_part", part, **touched)
+c.wait_until(day + 5)
+refuse_pay("the bill, with less money than it needs", "NotCovered", root, sealed)
+had_third = balance(third)
+tx, _ = c.call(c.runner, "pay_part", *part)
+note("its part is paid alone", balance(third) == had_third + UNIT, tx)
+refuse("the part once more", "NothingToAssign", "pay_part", part, **touched)
+c.call(alice, "allow_set_aside", scval.to_int128(0), address(alice))
+refuse(
+    "a part after an approver ended it",
+    "OverAsideLimit",
+    "assign",
+    alone,
+    suppliers[5],
+    root=root,
+    **touched,
+    auth=[bf.signed_by_source(c.contract, "assign", alone)],
 )
 c.wait_until(due + 5)
 root, sealed = batch([line(5, "WAITS", UNIT) | {"due": due}])

@@ -320,6 +320,19 @@ def approvers(page):
     page.unroute("**/api/home")
 
 
+def pays_on(page, own, other):
+    """Ore Ltd pays Mine Co once more, on its own page behind the link."""
+    page.goto(f"{SITE}/{own}")
+    page.wait_for_selector("text=200.00 EUR is set aside for you")
+    page.get_by_label("Your supplier's address on Stellar").fill(other.split("/")[-1])
+    page.get_by_label("How much you owe it").fill("50.00")
+    page.get_by_role("button", name="Pay with this bill").click()
+    page.locator("text=You paid with 50.00 EUR of it").wait_for(timeout=5_000)
+    page.get_by_role("link", name="what it sees").click()
+    page.wait_for_selector("text=350.00 EUR is set aside for you")
+    print("a company paid on with its part of a bill, on its own page")
+
+
 def main(folder=""):
     faults, seen = [], 0
     with tempfile.TemporaryDirectory() as data, sync_playwright() as playwright:
@@ -348,6 +361,7 @@ def main(folder=""):
                     print("the demo ended after", demo(page), "presses, and refused every cheat")
                     look("demo")
                     part = page.get_by_text("What Ore Ltd sees").first.get_attribute("href")
+                    pays_on(page, part, page.get_by_text("What Mine Co sees").first.get_attribute("href"))
                     known_suppliers(page)
                     orders(page)
                     lists(page)
@@ -362,7 +376,7 @@ def main(folder=""):
                     page.wait_for_selector("text=Look at the normal pages")
                     look("demo")
                 page.goto(f"{SITE}/{part}")  # what Ore Ltd sees, who gets a part of the bill
-                page.wait_for_selector("text=500.00 EUR is set aside for you")
+                page.wait_for_selector("text=150.00 EUR is set aside for you")
                 look("part")
                 for name, places in PAGES.items():
                     page.goto(f"{SITE}/#/demo")

@@ -10,7 +10,7 @@ const TOLD: &str = include_str!("same_rules.txt");
 /// A company whose people, addresses and batches are known by number.
 struct Story {
     company: Company,
-    // 0 to 5 are people, 6 to 10 are addresses of suppliers, 11 who gets a bill that is passed on.
+    // 0 to 5 are people, 6 to 10 are addresses of suppliers, 11 and 12 who get parts of bills.
     addresses: StdVec<Address>,
     batches: StdVec<(BytesN<32>, Vec<Line>, u64)>,
     lines: StdVec<(Line, Address)>,
@@ -18,13 +18,13 @@ struct Story {
 
 impl Story {
     fn new(funds: i64) -> Self {
-        let company = Company::with(funds.into());
+        let company = Company::just_opened(funds.into());
         let mut addresses = std::vec![
             company.alice.clone(),
             company.bob.clone(),
             company.carol.clone()
         ];
-        addresses.resize_with(12, || Address::generate(&company.env));
+        addresses.resize_with(13, || Address::generate(&company.env));
         Story {
             company,
             addresses,
@@ -146,6 +146,19 @@ impl Story {
                     .try_assign(root, &lines.get_unchecked(0), self.who(11), &n[1].into())
                     .is_ok()
             }
+            "allow" => contract
+                .try_allow_set_aside(&n[0].into(), self.who(n[1]))
+                .is_ok(),
+            "hand_on" => {
+                let keys = &self.batches[n[0] as usize].1.get_unchecked(0).keys;
+                contract
+                    .try_pass_on(keys, self.who(n[1]), self.who(n[2]), &n[3].into())
+                    .is_ok()
+            }
+            "pay_part" => {
+                let keys = &self.batches[n[0] as usize].1.get_unchecked(0).keys;
+                contract.try_pay_part(keys, self.who(n[1])).is_ok()
+            }
             "repeat" => contract
                 .try_approve_repeat(
                     &hash(n[0]),
@@ -176,8 +189,13 @@ fn the_practice_ledger_gives_the_same_answers() {
             "line" => story.add_line(words[1], &numbers(&words[2..])),
             "batch" => story.add_batch(numbers(&words[1..])[0]),
             "owner" => {
-                let has = story.company.balance(story.who(11));
-                assert_eq!(has as i64, numbers(&words[1..])[0], "line {at}: {told}");
+                let n = numbers(&words[1..]);
+                let has = story.company.balance(story.who(n[0]));
+                assert_eq!(has as i64, n[1], "line {at}: {told}");
+            }
+            "aside" => {
+                let aside = story.company.contract.all_set_aside();
+                assert_eq!(aside as i64, numbers(&words[1..])[0], "line {at}: {told}");
             }
             "paid" => {
                 let n = numbers(&words[1..]);

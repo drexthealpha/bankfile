@@ -5,7 +5,7 @@ extern crate std;
 
 use ed25519_dalek::{Signer, SigningKey};
 use soroban_sdk::{
-    testutils::{Address as _, Events as _, Ledger as _},
+    testutils::{Address as _, Events as _, IssuerFlags, Ledger as _},
     token::{StellarAssetClient, TokenClient},
     vec,
     xdr::{self, ScVal, ToXdr as _},
@@ -15,7 +15,7 @@ use std::vec::Vec as StdVec;
 
 use crate::{
     approvers::MAX_ALONE, merkle, BankFile, BankFileClient, Config, DataKey, Error, Line, Person,
-    MAX_APPROVAL_TIME,
+    MAX_APPROVAL_TIME, MAX_PARTS, MAX_PAUSE,
 };
 
 const START: u64 = 1_800_000_000;
@@ -34,6 +34,7 @@ macro_rules! assert_refused {
 
 mod approvals;
 mod approvers;
+mod parts;
 mod pay_once;
 mod payees;
 mod safety;
@@ -73,13 +74,22 @@ impl Company {
         Self::with(FUNDS)
     }
 
+    /// Two approvers let bills be passed on, up to all the money.
     fn with(funds: i128) -> Self {
+        let company = Self::just_opened(funds);
+        for who in [&company.alice, &company.bob] {
+            company.contract.allow_set_aside(&FUNDS, who);
+        }
+        company
+    }
+
+    fn just_opened(funds: i128) -> Self {
         let env = Env::default();
         env.mock_all_auths();
         env.ledger().set_timestamp(START);
-        let token = env
-            .register_stellar_asset_contract_v2(Address::generate(&env))
-            .address();
+        let asset = env.register_stellar_asset_contract_v2(Address::generate(&env));
+        asset.issuer().set_flag(IssuerFlags::RevocableFlag); // as USDC and EURC have it
+        let token = asset.address();
         let [alice, bob, carol] = [(); 3].map(|_| Address::generate(&env));
         let mut people = Vec::new(&env);
         for who in [&alice, &bob, &carol] {

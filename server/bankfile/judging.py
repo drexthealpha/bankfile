@@ -15,7 +15,7 @@ SAME_AMOUNT_DAYS = 90
 SAME_NUMBER = ("ledger:", "same:")  # doubts about the invoice number itself: one person alone cannot end them
 
 EARLIER = (
-    "SELECT l.*, m.at FROM lines l LEFT JOIN movements m ON m.line_id=l.id WHERE l.supplier_id{}?"
+    "SELECT l.*, (SELECT MAX(at) FROM movements WHERE line_id=l.id) AS at FROM lines l WHERE l.supplier_id{}?"
     " AND NOT (l.file_id=? AND l.number=?)"
     " AND (l.state IN ('paid','batched','sending') OR (l.state='ready' AND l.id<?)) ORDER BY l.id DESC"
 )

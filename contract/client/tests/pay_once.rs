@@ -84,24 +84,32 @@ fn an_invoice_is_paid_once_and_passed_on_once() {
         ..bill.clone()
     };
     assert!(!takes(&made_up, 300)); // no such bill in what they approved
+    assert!(!takes(&bill, 300)); // the company does not let its bills pay others yet
+    payouts.allow_set_aside(&400, &ana);
+    assert!(!takes(&bill, 300)); // one person asked for it
+    payouts.allow_set_aside(&400, &ben);
     assert!(takes(&bill, 300)); // approved and not paid yet: worth all of it
     assert_eq!(seller.paid(&supplier, &7), 300);
     assert!(!takes(&bill, 300)); // only 100 is left
     let other = |amount: i128| other.try_pay_order(&supplier, &1, &root, &bill, &amount);
     assert!(other(101).is_err()); // for another seller too
     assert!(other(60).is_ok());
+    // The first seller owes 200 to somebody too, and pays that with its part.
+    let mine = Address::generate(&env);
+    payouts.pass_on(&bill.keys, &wallets[0], &mine, &200);
+    payouts.pay_part(&bill.keys, &mine); // it can be paid alone
     payouts.pay(&root, &lines);
     assert_eq!(
-        [&wallets[0], &wallets[1], &supplier].map(|who| money.balance(who)),
-        [300, 60, 40]
-    ); // the company paid both sellers, and the supplier the rest
+        [&wallets[0], &wallets[1], &mine, &supplier].map(|who| money.balance(who)),
+        [100, 60, 200, 40]
+    ); // the company paid each its part, and the supplier the rest
     assert!(!takes(&bill, 1)); // paid: worth nothing any more
     assert_eq!(
         payouts.try_pay(&root, &lines),
         Err(Ok(Error::AlreadyPaid.into()))
     );
     // The same invoice again with another sum and a new approval of two people: still refused. Another one is paid.
-    for (number, amount, refused) in [(1u8, 300i128, true), (3, 400, false)] {
+    for (number, amount, refused) in [(1u8, 390i128, true), (3, 400, false)] {
         let line = Line {
             keys: vec![&env, BytesN::from_array(&env, &[number; 32])],
             amount,

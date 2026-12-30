@@ -39,7 +39,11 @@ def claims():
 
 def server_tests():
     fine, told = run([sys.executable, "-m", "pytest", "-q", "tests"], "server")
-    say("ok" if fine else "FAIL", "server tests", told.strip().splitlines()[-1])
+    passed, skipped = (int(n[0]) if (n := re.findall(rf"(\d+) {word}", told)) else 0 for word in ("passed", "skipped"))
+    say("ok" if fine else "FAIL", "server tests", f"{passed} passed")
+    if skipped:
+        how = "they use the test network, about 7 minutes: cd server && BANKFILE_TESTNET=1 python -m pytest tests/test_testnet.py"
+        say("SKIP", f"{skipped} server tests", how)
 
 
 def contract_tests():
@@ -71,7 +75,7 @@ def main():
         ("What README.md says, and its transactions on Stellar's test network", claims),
         ("The server", server_tests),
         ("The contract", contract_tests),
-        ("88 attacks on the whole system, driven like people drive it. About 7 minutes", attacks),
+        ("90 attacks on the whole system, driven like people drive it. About 7 minutes", attacks),
     ):
         print(f"\n{title}", flush=True)
         part()

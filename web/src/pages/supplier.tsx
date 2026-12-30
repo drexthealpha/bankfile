@@ -4,7 +4,6 @@ import { useEffect, useState } from "react"
 import { Address, Ask, day, dayOnly, Do, Facts, Ledger, money, Notice, Rows, Task, Title, Waiting } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import {
-  callIn,
   keep,
   kept,
   NETWORK,
@@ -12,6 +11,7 @@ import {
   publicOf,
   signBytes,
   signCode,
+  sureOf,
   walletAddress,
   walletSigns,
   walletSignsTransaction,
@@ -48,13 +48,7 @@ export async function aboutBill(
 ) {
   const request = await api(`supplier/${token}/bill`, { line, ...what }),
     { address } = request
-  if (!request.practice) {
-    const call = callIn(request).function.contract_fn,
-      wanted = [...(what.to ? ["assign", what.to] : ["offer"]), `${what.cents}00000`],
-      asked = call && [call.function_name, ...call.args.slice(1 - wanted.length).map((a: Json) => `${Object.values(a)[0]}`)]
-    if (call?.contract_address !== info.address || `${asked}` !== `${wanted}`)
-      throw new Error("The request does not match. Nothing was signed.")
-  }
+  sureOf(request, info.address, what.to ? "assign" : "offer", [...(what.to ? [what.to] : []), `${what.cents}00000`])
   const signature = secret ? await signBytes(secret, request.payload) : await walletSigns(request.payload, address)
   return (await api(`supplier/${token}/bill-signed`, { id: request.id, address, signature })).tx as string
 }
@@ -191,11 +185,11 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
             ? `${left(b) ? `${money(left(b))} of it is still yours.` : "You used all of it."} ${info.company} pays each part where you said.`
             : b.offer
               ? `You offered to take ${money(b.offer)} now. ${info.company} pays it when an approver agrees.`
-              : `${info.company} approved it. Until then you can ask for it now, or pay your own supplier with it.`
+              : `${info.company} approved it. Until then you can ask for it now${info.room > 0 ? ", or pay your own supplier with it" : ""}.`
         }
       >
         <Parts of={b.parts} bill={b.key} />
-        {left(b) > 0 && b.parts.length < 10 && (
+        {left(b) > 0 && b.parts.length < 20 && (
           <div className="grid gap-8 md:grid-cols-2">
             {!b.parts.length && (
               <Ask
@@ -216,27 +210,29 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
                 }}
               />
             )}
-            <Ask
-              icon={ForwardIcon}
-              label="Pay my own supplier with this bill"
-              fields={[
-                {
-                  name: `to${b.id}`,
-                  label: "My supplier's address on Stellar",
-                },
-                {
-                  name: `part${b.id}`,
-                  label: "How much you owe it",
-                  mode: "decimal",
-                  value: money(left(b)),
-                  hint: `It counts in full, and you cannot take it back. You can pay others with what is left. Until ${info.company} pays, you still owe your supplier.`,
-                },
-              ]}
-              send={async (said) => {
-                await aboutBill(token, info, b.id, { to: said[`to${b.id}`].trim(), cents: Math.round(Number(said[`part${b.id}`]) * 100) })
-                await again()
-              }}
-            />
+            {info.room > 0 && (
+              <Ask
+                icon={ForwardIcon}
+                label="Pay my own supplier with this bill"
+                fields={[
+                  {
+                    name: `to${b.id}`,
+                    label: "My supplier's address on Stellar",
+                  },
+                  {
+                    name: `part${b.id}`,
+                    label: "How much you owe it",
+                    mode: "decimal",
+                    value: money(Math.min(left(b), info.room)),
+                    hint: `It counts in full, and you cannot take it back. It can pay others with it too. Until ${info.company} pays, you still owe your supplier.`,
+                  },
+                ]}
+                send={async (said) => {
+                  await aboutBill(token, info, b.id, { to: said[`to${b.id}`].trim(), cents: Math.round(Number(said[`part${b.id}`]) * 100) })
+                  await again()
+                }}
+              />
+            )}
           </div>
         )}
       </Task>

@@ -80,7 +80,7 @@ pub struct Vouch {
     pub code: BytesN<32>,
 }
 
-/// What somebody gets of a bill that the supplier paid with.
+/// What somebody gets of a bill that was used to pay it.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Part {
@@ -98,7 +98,11 @@ pub struct PassedOn {
     pub from: Address,
     // How many invoices the bill covers. The parts are of all of them together.
     pub joined: u32,
-    // Never more than the bill. What is left is the supplier's.
+    // The day of the bill. Each part can be paid from then on.
+    pub due: u64,
+    // How much of the parts is paid.
+    pub sent: i128,
+    // The unpaid ones. With `sent` never more than the bill. The rest is the supplier's.
     pub parts: Vec<Part>,
 }
 
@@ -133,7 +137,7 @@ pub struct Repeat {
     pub approver: Address,
 }
 
-/// Company settings. Only `people` and `paused` can change after setup.
+/// Company settings. `token`, `limit` and the times never change after setup.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
@@ -147,6 +151,8 @@ pub struct Config {
     // Seconds over which `limit` is counted.
     pub window: u64,
     pub paused: bool,
+    // The most that may be set aside for parts of bills. Zero at setup.
+    pub most_aside: i128,
 }
 
 #[contracttype]
@@ -170,6 +176,8 @@ pub enum DataKey {
     Assigned(BytesN<32>),
     // All the money that unpaid parts of bills are owed. No other payment takes it.
     SetAside,
+    // The first approver who asked for a higher `most_aside`, and how much.
+    AsideVote,
     // What a supplier takes for an invoice that is paid now.
     Offer(BytesN<32>),
 }
@@ -213,6 +221,8 @@ pub enum Error {
     AssignedApart = 34,
     NoOffer = 35,
     NotCovered = 36,
+    OverAsideLimit = 37,
+    TooManyParts = 38,
 }
 
 #[contractevent]
@@ -324,6 +334,20 @@ pub struct Assigned {
     pub to: Address,
     pub keys: Vec<BytesN<32>>,
     pub amount: i128,
+}
+
+#[contractevent]
+pub struct PartPaid {
+    #[topic]
+    pub to: Address,
+    pub keys: Vec<BytesN<32>>,
+    pub amount: i128,
+}
+
+#[contractevent]
+pub struct AsideAllowed {
+    pub most: i128,
+    pub approver: Address,
 }
 
 #[contractevent]
