@@ -8,7 +8,7 @@ BankFile pays your accounting system's bank file on Stellar and gives back a ban
 
 ## How to run
 
-1. **Setup:** Python 3.11 or newer, on Linux (Windows: WSL; Mac: not tried).
+1. **Setup:** Python 3.11 or newer, on Linux or macOS 15 (Windows: WSL).
 2. **Environment variables:** none. Optional: `BANKFILE_PORT` (4310), `BANKFILE_OPEN=0` (no browser), `BANKFILE_DATA`.
 3. **Start:** `./start.sh`
 
