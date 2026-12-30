@@ -17,7 +17,7 @@ def read(data, name="a.xml"):
     return bankfiles.read(data, name, "EUR")
 
 
-@pytest.mark.parametrize("version", [f"{n:02d}" for n in range(3, 13)])
+@pytest.mark.parametrize("version", [f"{n:02d}" for n in range(3, 12)])
 def test_every_accepted_version_gives_the_same_lines(version):
     """The file is built for the version, fits its official schema, and is read the same way."""
     data = pain(ROWS, version=version)

@@ -1,5 +1,5 @@
-//! The example of the README, against the real built contract: a company pays an invoice once, and a lender
-//! who gave the supplier the money early gets it.
+//! The example of the README, against the real built contract: a company pays an invoice once, and its
+//! supplier pays a seller with that bill.
 use bankfile_client::{Client, Error, Line, Person, WASM};
 use ed25519_dalek::{Signer, SigningKey};
 use soroban_sdk::{
@@ -10,12 +10,12 @@ use soroban_sdk::{
     Address, BytesN, Env,
 };
 
-#[path = "lender/src/lib.rs"]
-mod lender;
-use lender::{Lender, LenderClient};
+#[path = "seller/src/lib.rs"]
+mod seller;
+use seller::{Seller, SellerClient};
 
 #[test]
-fn an_invoice_is_paid_once_and_lent_on_once() {
+fn an_invoice_is_paid_once_and_passed_on_once() {
     let env = Env::default();
     env.mock_all_auths();
     env.ledger().set_timestamp(1_800_000_000);
@@ -36,8 +36,11 @@ fn an_invoice_is_paid_once_and_lent_on_once() {
     StellarAssetClient::new(&env, &token).mint(&id, &1_000);
     let payouts = Client::new(&env, &id);
     let money = TokenClient::new(&env, &token);
-    let lender = LenderClient::new(&env, &env.register(Lender, (id.clone(),)));
-    StellarAssetClient::new(&env, &token).mint(&lender.address, &1_000);
+    let wallets = [(); 2].map(|_| Address::generate(&env));
+    let [seller, other] = [0, 1].map(|n: usize| {
+        let at = env.register(Seller, (id.clone(), wallets[n].clone()));
+        SellerClient::new(&env, &at)
+    });
 
     let (invoice, payee) = (
         BytesN::from_array(&env, &[1; 32]),
@@ -58,6 +61,7 @@ fn an_invoice_is_paid_once_and_lent_on_once() {
         seq: 1,
         payee_hash: payee,
         amount: 400,
+        due: 0,
         proof: vec![&env],
     };
     let root = payouts.line_hash(&line); // with one line, its hash is the root
@@ -69,26 +73,24 @@ fn an_invoice_is_paid_once_and_lent_on_once() {
         Err(Ok(Error::SecondApprovalNeeded.into()))
     );
     let bill = lines.get_unchecked(0);
-    let borrows = |bill: &Line| lender.try_lend(&supplier, &root, bill).is_ok();
-    assert!(!borrows(&bill)); // only Ana approved it
+    let takes = |bill: &Line| seller.try_pay_order(&supplier, &7, &root, bill).is_ok();
+    assert!(!takes(&bill)); // only Ana approved it
     payouts.approve(&root, &400, &1, &expires, &ben, &vec![&env]);
     let made_up = Line {
         keys: vec![&env, BytesN::from_array(&env, &[9; 32])],
         ..bill.clone()
     };
-    assert!(!borrows(&made_up)); // no such bill in what they approved
-    assert!(borrows(&bill)); // approved and not paid yet, so the lender gives all of it now
-    assert_eq!(money.balance(&supplier), 400);
-    assert!(!borrows(&bill)); // once
-    let other = LenderClient::new(&env, &env.register(Lender, (id.clone(),)));
-    StellarAssetClient::new(&env, &token).mint(&other.address, &1_000);
-    assert!(other.try_lend(&supplier, &root, &bill).is_err()); // nor from another lender
+    assert!(!takes(&made_up)); // no such bill in what they approved
+    assert!(takes(&bill)); // approved and not paid yet: worth all of it
+    assert_eq!(seller.paid(&supplier, &7), 400);
+    assert!(!takes(&bill)); // once
+    assert!(other.try_pay_order(&supplier, &1, &root, &bill).is_err()); // nor to another seller
     payouts.pay(&root, &lines);
     assert_eq!(
-        (money.balance(&lender.address), money.balance(&supplier)),
-        (1_000, 400)
-    ); // the company paid the lender
-    assert!(!borrows(&bill)); // paid: nobody can borrow on it any more
+        (money.balance(&wallets[0]), money.balance(&supplier)),
+        (400, 0)
+    ); // the company paid the seller
+    assert!(!takes(&bill)); // paid: worth nothing any more
     assert_eq!(
         payouts.try_pay(&root, &lines),
         Err(Ok(Error::AlreadyPaid.into()))
@@ -107,5 +109,5 @@ fn an_invoice_is_paid_once_and_lent_on_once() {
         let paid = payouts.try_pay(&root, &vec![&env, line]);
         assert_eq!(paid == Err(Ok(Error::AlreadyPaid.into())), refused);
     }
-    assert_eq!(money.balance(&supplier), 400 + 400);
+    assert_eq!(money.balance(&supplier), 400);
 }

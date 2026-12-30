@@ -70,9 +70,18 @@ class Suppliers(Part):
         """What a supplier whose link was used has been paid. None while the link still waits."""
         invite = self.store.one("SELECT supplier_id FROM invites WHERE token=? AND used=1", _hash(token))
         return invite and self.store.all(
-            "SELECT l.reference, l.cents, l.keys, m.at, m.tx FROM lines l JOIN movements m ON m.line_id=l.id"
+            "SELECT l.id, l.reference, m.cents, l.keys, m.at, m.tx FROM lines l JOIN movements m ON m.line_id=l.id"
             " WHERE l.supplier_id=? ORDER BY m.id DESC",
             invite["supplier_id"],
+        )
+
+    def waiting_bills(self, token):
+        """The supplier's approved bills that are not due yet."""
+        return self.store.all(
+            "SELECT l.id, l.reference, l.cents, l.date FROM lines l JOIN batches b ON b.id=l.batch_id"
+            " JOIN invites i ON i.supplier_id=l.supplier_id WHERE i.token=? AND l.state='batched' AND b.state='approved'"
+            " ORDER BY l.date",
+            _hash(token),
         )
 
     def use_invite(self, token, supplier, what):
@@ -83,8 +92,9 @@ class Suppliers(Part):
 class SupplierPage(Part):
     """What a supplier says on the page behind the private link, and what becomes of it."""
 
-    def __init__(self, shared, suppliers, requests, sending, judging):
+    def __init__(self, shared, suppliers, requests, sending, judging, batches):
         super().__init__(shared)
+        self.batches = batches
         self.suppliers, self.requests, self.sending, self.judging = suppliers, requests, sending, judging
 
     def next(self, token, address, code, lost=False):
@@ -122,6 +132,36 @@ class SupplierPage(Part):
         self.store.run("UPDATE suppliers SET address=?, state='linked' WHERE id=?", now_paid_at, supplier["id"])
         self.judging.check_lines()
         return "done", tx
+
+    def about_bill(self, token, line_id, cents=0, to=""):
+        """What the supplier does with an approved bill before its day, for it to sign: take `cents` for it now, or pass
+        it on `to` its own supplier, at full value."""
+        if line_id not in [bill["id"] for bill in self.suppliers.waiting_bills(token)]:
+            raise Problem("This bill does not wait for its day any more.")
+        action, what, said = "offer", {"cents": cents}, cents
+        if to:
+            to = rules.stellar_address(to)
+            if not to:
+                raise Problem("This is not a Stellar address. It starts with G or C.")
+            if ask_ledger(self.ledger.needs_token, to):
+                raise Problem("That wallet does not accept this money yet. Its owner must add it first.")
+            action, what, said = "assign", {"address": to}, to
+        operation = self.batches.draft_bill(action, None, line_id, **what)
+        return self.requests.make(action, f"{_hash(token)}|{line_id}|{said}", operation, operation["signers"][0])
+
+    def signed_bill(self, token, signing_id, address, signature):
+        asked = self.store.one("SELECT * FROM signings WHERE id=? AND purpose IN ('offer','assign')", signing_id)
+        link, line_id, said = asked["subject"].split("|") if asked else ("", 0, 0)
+        if link != _hash(token):
+            raise Problem("This request is too old. Start again.")
+        tx = self.sending.send_and_wait(self.requests.take(signing_id, {address: signature})[1])
+        if asked["purpose"] == "offer":
+            self.store.put(f"offer {line_id}", int(said))
+            self.store.note("a supplier", f"offered to take {rules.money(int(said))} now, line {line_id}")
+        else:
+            self.store.put(f"passed on {line_id}", said)
+            self.store.note("a supplier", f"passed its bill on to {said}, line {line_id}")
+        return tx
 
     def attach_account(self, who, account, supplier_id):
         """A supplier we know now uses another bank account number. The Stellar address does not change."""

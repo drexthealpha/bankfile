@@ -17,7 +17,7 @@ WAIT = 40  # seconds before a change of address or approvers is used
 WINDOW = 150  # seconds over which the limit is counted
 SUPPLIERS = 50
 
-c = Company(approvers=3, suppliers=SUPPLIERS, limit=LIMIT, wait=WAIT, window=WINDOW, funds=39)
+c = Company(approvers=3, suppliers=SUPPLIERS, limit=LIMIT, wait=WAIT, window=WINDOW, funds=42)
 note, line, batch, pay, refuse, refuse_pay, balance, view = (
     c.note,
     c.line,
@@ -333,6 +333,37 @@ seconds = round(time.time() - began, 1)
 note(
     "approved and paid at once", balance(suppliers[5]) == before + UNIT, tx, seconds=seconds, fee_xlm=bf.fee_xlm(result)
 )
+
+# ---- A bill before its day, and one that is signed over ----
+
+due = c.time() + 45
+root, sealed = batch([line(5, "WAITS", UNIT) | {"due": due}, line(5, "SIGNED", UNIT), line(5, "NOT-SIGNED", UNIT)])
+refuse_pay("before the day that was approved", "TooEarly", root, sealed[:1])
+refuse_pay("the day changed", "LineNotInBatch", root, [{**sealed[0], "due": 0}])
+new_owner = suppliers[7]
+had = balance(new_owner)
+
+
+def assign(to):
+    return [scval.to_bytes(root), bf.line_value(sealed[1]), address(to)]
+
+
+said = {"root": root, "lines": sealed[1:2]}
+refuse("signed over to the company itself", "BadAddress", "assign", assign(c.contract), suppliers[5], auth=[], **said)
+tx, _ = c.call(suppliers[5], "assign", *assign(new_owner))
+note("passed on to another supplier", True, tx)
+c.call(alice, "cancel", scval.to_bytes(root), address(alice))
+refuse_pay("cancelled", "BatchCancelled", root, sealed[2:])
+tx, _ = pay(root, sealed[1:2])
+note(
+    "a cancel does not stop the bill that was passed on: its new owner has the money",
+    balance(new_owner) == had + UNIT,
+    tx,
+)
+c.wait_until(due + 5)
+root, sealed = batch([line(5, "WAITS", UNIT) | {"due": due}])
+tx, _ = pay(root, sealed)
+note("paid on its day", True, tx)
 
 # ---- 25 lines in one transaction ----
 

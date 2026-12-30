@@ -132,13 +132,19 @@ class Store:
         self.run("INSERT INTO log(at, who, what) VALUES(?,?,?)", now(), who, what)
 
 
-def record_paid(store, line_id, tx):
-    """One paid line and one movement, together. The unique event stops a second record of the same payment."""
+def record_paid(store, line_id, tx, paid=None):
+    """One paid line and one movement, together. `paid`: the ledger's record, as an early payment may be less. The unique event stops a second record of the same payment."""
     with store.change() as db:
         line = db.execute("SELECT * FROM lines WHERE id=?", (line_id,)).fetchone()
         tx = tx or "no longer listed by the ledger service"
         db.execute("UPDATE lines SET state='paid', hold=NULL, code='', reason='', tx=? WHERE id=?", (tx, line_id))
         db.execute(
             "INSERT INTO movements(kind, cents, line_id, tx, event, at) VALUES('payment',?,?,?,?,?)",
-            (line["cents"], line_id, tx, f"{line['key']}:{line['seq']}", now()),
+            (
+                paid.total if paid and line["seq"] == 1 else line["cents"],
+                line_id,
+                tx,
+                f"{line['key']}:{line['seq']}",
+                now(),
+            ),
         )

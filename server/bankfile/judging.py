@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from . import rules
 from .core import DAY, Part, ask_ledger
 from .orders import alike
-from .store import now, record_paid
+from .store import record_paid
 
 SAME_AMOUNT_DAYS = 90
 SAME_NUMBER = ("ledger:", "same:")  # doubts about the invoice number itself: one person alone cannot end them
@@ -19,12 +19,18 @@ EARLIER = (
     " AND NOT (l.file_id=? AND l.number=?)"
     " AND (l.state IN ('paid','batched','sending') OR (l.state='ready' AND l.id<?)) ORDER BY l.id DESC"
 )
-Case = namedtuple("Case", "line supplier keys paid address today risky doubts")
+MOST_DAYS = 170  # an approval lasts 180 days at most
+Case = namedtuple("Case", "line supplier keys paid address risky doubts")
 
 
 def plain(numbers):
     """Invoice numbers without zeros in front, and with one sign for those that look alike: INV-7O3 is INV-703."""
     return {re.sub(r"(?<!\d)0+(?=\d)", "", n.translate(str.maketrans("OIL", "011"))) for n in numbers}
+
+
+def due(line):
+    """The second at which the day begins that the file asks to pay on, and that approvers sign."""
+    return int(datetime.fromisoformat(line["date"] + "T00:00+00:00").timestamp()) if line["date"] else 0
 
 
 class Judging(Part):
@@ -47,7 +53,6 @@ class Judging(Part):
         paid = ask_ledger(self.ledger.paid_many, asked)
         linked = ask_ledger(self.ledger.payee_many, {bytes.fromhex(s["payee_hash"]) for _, s, _, _ in prepared})
         risky = ask_ledger(self.wallets.without_backup, set(linked.values()))
-        today = now()[:10]
         with self.store.change():
             for line, supplier, keys, hidden in prepared:
                 address = linked[bytes.fromhex(supplier["payee_hash"])]
@@ -62,14 +67,12 @@ class Judging(Part):
                     )
                     supplier = self.suppliers.get(supplier["id"])
                 inside = [r for k, r in hidden.items() if k not in keys and paid[k].count]
-                self._judge(
-                    line, supplier, keys, {k: paid[k] for k in keys}, address, today, inside, risky.get(address)
-                )
+                self._judge(line, supplier, keys, {k: paid[k] for k in keys}, address, inside, risky.get(address))
 
     def key(self, supplier, reference):
         return rules.payment_key(self.company.salt, self.company.id, supplier["id"], reference)
 
-    def _judge(self, line, supplier, keys, paid, address, today, inside, risky):
+    def _judge(self, line, supplier, keys, paid, address, inside, risky):
         """`keys` maps each payment key of the line to the invoice number it stands for, `paid` to the ledger's record.
         `risky`: the cents in the supplier's wallet if it has no backup, else None."""
         fresh = self.store.one("SELECT * FROM lines WHERE id=?", line["id"])
@@ -83,7 +86,7 @@ class Judging(Part):
         self.store.db.executemany("INSERT INTO line_keys VALUES(?,?)", [(line["id"], k) for k in names])
         if keys and self._recover_lost_record(line, supplier, paid):
             return
-        code, kind, reason = self._hold(line, supplier, keys, paid, address, today, inside, risky) or ("", None, "")
+        code, kind, reason = self._hold(line, supplier, keys, paid, address, inside, risky) or ("", None, "")
         seq = next(iter(paid.values())).last_seq + 1 if len(paid) == 1 else 1
         self.store.run(
             "UPDATE lines SET state=?, code=?, hold=?, reason=?, supplier_id=?, key=?, keys=?, seq=? WHERE id=?",
@@ -98,9 +101,9 @@ class Judging(Part):
             line["id"],
         )
 
-    def _hold(self, line, supplier, keys, paid, address, today, inside, risky):
+    def _hold(self, line, supplier, keys, paid, address, inside, risky):
         """The first rule that stops this line, as (ISO code, kind, plain reason), or None when it is ready."""
-        case = Case(line, supplier, keys, paid, address, today, risky, self.doubts(line, supplier, inside))
+        case = Case(line, supplier, keys, paid, address, risky, self.doubts(line, supplier, inside))
         # A repeat comes before the address, so that nobody is asked for a link because of a paid bill.
         rules_in_order = (
             self._unclear_number,
@@ -186,8 +189,8 @@ class Judging(Part):
         line, risky = case.line, case.risky
         if line["hold"] == "ledger" and line["reason"]:
             return "NARR", "ledger", line["reason"]
-        if line["date"] > case.today:
-            return "DT01", "date", f"The file asks to pay on {line['date']}. The line becomes ready on that day."
+        if due(line) > time.time() + MOST_DAYS * DAY:
+            return "DT01", "date", f"The file asks to pay on {line['date']}, too far ahead for an approval. It waits."
         if risky is not None:
             reason = self.wallets.held_reason(risky, line["cents"] + self._on_the_way(line, case.supplier))
             return reason and ("NARR", "backup", reason)

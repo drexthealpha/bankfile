@@ -30,7 +30,7 @@ def _hash(n):
 
 
 class Company:
-    """One company on the practice ledger. Every argument is a number: 0 to 5 are people, 6 to 10 suppliers' addresses, 11 a lender."""
+    """One company on the practice ledger. Every argument is a number: 0 to 5 are people, 6 to 10 suppliers' addresses, 11 who gets a bill that is passed on."""
 
     def __init__(self, path, clock):
         self.clock = clock
@@ -104,8 +104,8 @@ class Company:
         lines = self.ledger._rows(self.batches[batch][0])
         self.do("pay", [], root=self.ledger.batch_root(self.batches[batch][0]).hex(), lines=lines, batch=lines)
 
-    def lend(self, batch):
-        """The supplier of the first line signs it over to the lender."""
+    def pass_on(self, batch):
+        """The supplier of the first line signs it over."""
         lines = self.batches[batch][0]
         root, first = self.ledger.batch_root(lines).hex(), lines[0]
         args = {"lines": self.ledger._rows([first]), "batch": self.ledger._rows(lines), "address": self.keys[11]}
@@ -154,13 +154,14 @@ class Story:
 
     def line(self, invoices, seq, supplier, cents):
         address = self.company.ledger.payee(_hash(supplier)) or self.company.keys[6]
-        return PayLine(tuple(map(_hash, invoices)), seq, _hash(supplier), cents, address)
+        due = self.company.clock.now + self.pick(60, 600) if self.often(0.15) else 0
+        return PayLine(tuple(map(_hash, invoices)), seq, _hash(supplier), cents, address, due)
 
     def batch(self, lines, seconds):
         for x in lines:
             keys = "+".join(str(key[0]) for key in x.keys)
             address = self.company.keys.index(x.address)
-            self.told.append(f"line {keys} {x.seq} {x.payee[0]} {x.cents} {address}")
+            self.told.append(f"line {keys} {x.seq} {x.payee[0]} {x.cents} {address} {x.due}")
         expires = self.company.clock.now + seconds
         self.company.batches.append((lines, expires))
         self.told.append(f"batch {expires}")
@@ -183,7 +184,12 @@ class Story:
         if self.often(0.1):
             self.step("cancel", batch, self.person())
         while self.often(0.3):
-            self.step("lend", batch)
+            self.step("pass_on", batch)
+        if self.often(0.1):
+            self.step("cancel", batch, self.person())
+            self.step("approve", batch, self.person())
+        if self.often(0.1):
+            self.step("wait", 60)
         self.step("pay", batch)
 
     def repeating(self):
@@ -249,7 +255,7 @@ class Story:
         for invoice in range(1, 11):
             paid = self.company.ledger.paid(_hash(invoice))
             self.told.append(f"paid {invoice} {paid.total} {paid.count} {paid.last_seq} {paid.joined}")
-        self.told.append(f"lender {self.company.ledger.holds(self.company.keys[11])}")
+        self.told.append(f"owner {self.company.ledger.holds(self.company.keys[11])}")
         return self.told
 
 

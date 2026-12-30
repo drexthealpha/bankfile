@@ -15,6 +15,7 @@ SAID = {
     "cancel": "cancelled payment list",
     "vouch": "confirmed the order from supplier",
     "repeat": "let a bill be paid again, line",
+    "early": "paid a bill before its day for what the supplier offered, line",
     "pause": "stopped all payments",
     "resume": "agreed to start payments again",
     "approver_apply": "agreed to the new people",
@@ -104,7 +105,13 @@ class Signing(Part):
                     "SELECT l.* FROM lines l JOIN batch_lines b ON b.line_id=l.id WHERE b.batch_id=?", int(subject)
                 )
             }
-            return material | {"lines": [self._shown(lines[i], p.seq, p.cents, p.address) for i, p in frozen.items()]}
+            return material | {
+                "lines": [self._shown(lines[i], p.seq, p.cents, p.address) | {"due": p.due} for i, p in frozen.items()]
+            }
+        if purpose == "early":
+            line = self.batches.approved_line(int(subject))
+            frozen = self.batches.lines(line["batch_id"])[line["id"]]
+            return material | {"lines": [self._shown(line, 1, frozen.cents, frozen.address)]}
         if purpose == "repeat":
             line = self.releasing.held(int(subject), "repeat")
             return material | {
@@ -194,6 +201,8 @@ class Signing(Part):
                 cents=line["cents"],
                 payee=bytes.fromhex(supplier["payee_hash"]),
             )
+        if purpose == "early":
+            return self.batches.draft_bill("early", signers, int(subject), cents=self.batches.offered(int(subject)))
         if purpose in ("pause", "resume"):
             return self.ledger.draft(purpose, signers)
         if purpose.startswith("approver_"):
@@ -209,11 +218,12 @@ class Signing(Part):
         signatures = {user["address"] or user["page"]: signature, user["page"]: page_signature}
         row, operation = self.requests.take(signing_id, signatures)
         purpose, subject = row["purpose"], row["subject"]
-        tx = (
-            self.paying.send_approval(operation, int(subject))
-            if purpose == "approve"
-            else self.sending.send_and_wait(operation)
-        )
+        if purpose == "approve":
+            tx = self.paying.send_approval(operation, int(subject))
+        elif purpose == "early":
+            tx = self.paying.send_early(operation, int(subject))
+        else:
+            tx = self.sending.send_and_wait(operation)
         about = subject.split("|")[0]
         if purpose in ("vouch", "cancel_change"):
             about = self.suppliers.get(subject.split("|")[purpose == "vouch"])["name"]

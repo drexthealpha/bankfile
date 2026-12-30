@@ -75,8 +75,12 @@ export class SupplierWallet {
       path = `supplier/${this.token}`
     const request = await send(this.server, `${path}/next`, { address: wallet, code, lost: true })
     this.#checkLink(request.entry, wallet)
-    const signed = await this.kit.signAuthEntry(request.entry, { contextRuleIds: [0], expiration: request.until })
-    return send(this.server, `${path}/signed`, { id: request.id, address: wallet, signature: btoa(signed) })
+    return send(this.server, `${path}/signed`, { id: request.id, address: wallet, signature: await this.sign(request) })
+  }
+
+  /** The wallet's signature on a request that was checked before. */
+  async sign({ entry, until }) {
+    return btoa(await this.kit.signAuthEntry(entry, { contextRuleIds: [0], expiration: until }))
   }
 
   /** Refuses to sign anything but "link this wallet" on the company's contract. */

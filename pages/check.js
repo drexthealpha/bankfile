@@ -72,7 +72,7 @@
   const leaf = async (company, line, token) => {
     const keys = await Promise.all(line.invoices.map((i) => invoiceKey(company, line.account, i)));
     return sha256(join(number(0, 1), number(keys.length, 4), ...keys, number(line.seq, 4), await payeeHash(company, line.account),
-      number(BigInt(line.cents) * UNITS_PER_CENT, 16), addressBytes(line.address), addressBytes(token)));
+      number(BigInt(line.cents) * UNITS_PER_CENT, 16), number(line.due || 0, 8), addressBytes(line.address), addressBytes(token)));
   };
   const batchCode = async (company, lines, token) => {
     let row = [];
@@ -92,6 +92,7 @@
   const stop = (why) => { throw new Error(`${why} Nothing was signed.`); };
   const FUNCTIONS = {
     approve: ["approve", "root", "total", "count", "expires", "by"], cancel: ["cancel", "root", "by"],
+    early: ["pay_early", "key", "amount", "by"],
     repeat: ["approve_repeat", "key", "seq", "amount", "payee", "by"], pause: ["pause", "by"], resume: ["resume", "by"],
     vouch: ["vouch", "payee", "code", "by"],
     cancel_change: ["cancel_change", "payee", "by"], approver_request: ["request_approver_change", "remove", "add", "by"],
@@ -217,6 +218,10 @@
           || hex(await payeeHash(company, line.account)) !== call.payee || String(line.seq) !== call.seq || String(sum) !== call.amount)
         stop("The payment on your screen is not the one you would allow.");
     }
+    if (purpose === "early") {
+      const [line] = lines, first = line && hex(await invoiceKey(company, line.account, line.invoices[0]));
+      if (lines.length !== 1 || first !== call.key || BigInt(call.amount) > sum) stop("The bill on your screen is not the one you would pay.");
+    }
     if (supplier && hex(await payeeHash(company, supplier.account)) !== call.payee)
       stop("The supplier on your screen is not the one in the request.");
 
@@ -232,6 +237,7 @@
 
     const facts = [];
     if (supplier) facts.push(["Supplier", supplier.name], ["Bank account", supplier.account]);
+    if (purpose === "early") facts.push(["Paid now", money(call.amount)], ["In place of", money(sum)]);
     if (call.total) facts.push(["Total", money(call.total)], ["Lines", call.count]);
     if (purpose === "cancel_change") facts.push(["Paid now at", paidAt[supplier.account] || "not checked"]);
     if (purpose.startsWith("approver_")) for (const [label, address] of [["Leaves", call.remove], ["Joins", call.add]])

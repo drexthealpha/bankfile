@@ -5,6 +5,7 @@ import time
 
 from . import rules
 from .core import DAY, Part, Problem, ask_ledger
+from .judging import due
 from .ledger import PayLine
 
 APPROVAL_DAYS = 7
@@ -23,6 +24,7 @@ class Batches(Part):
             bytes.fromhex(supplier["payee_hash"]),
             line["cents"],
             supplier["address"],
+            due(line),
         )
 
     def make(self, who, file_id):
@@ -39,7 +41,11 @@ class Batches(Part):
             total = sum(p.cents for p in pay_lines)
             needed = 2 if total > ask_ledger(self.ledger.left_for_one) else 1
             seen = ask_ledger(self.ledger.batch, root)  # the same lines may still be approved from an earlier try
-            expires = seen.expires if seen and seen.live else int(time.time()) + APPROVAL_DAYS * DAY
+            expires = (
+                seen.expires
+                if seen and seen.live
+                else max(int(time.time()), *(p.due for p in pay_lines)) + APPROVAL_DAYS * DAY
+            )
             batch_id = self.store.run(
                 "INSERT INTO batches(file_id, root, total, count, expires, approvals_needed, created_by, state)"
                 " VALUES(?,?,?,?,?,?,?,'waiting')",
@@ -67,6 +73,7 @@ class Batches(Part):
                             pay_lines[position].payee.hex(),
                             line["cents"],
                             pay_lines[position].address,
+                            pay_lines[position].due,
                         ]
                     ),
                 )
@@ -90,11 +97,36 @@ class Batches(Part):
         """{line id: PayLine} exactly as frozen when the batch was made."""
         result = {}
         for row in self.store.all("SELECT * FROM batch_lines WHERE batch_id=? ORDER BY position", batch_id):
-            keys, seq, payee, cents, address = json.loads(row["frozen"])
+            keys, seq, payee, cents, address, day = json.loads(row["frozen"])
             result[row["line_id"]] = PayLine(
-                tuple(bytes.fromhex(k) for k in keys), seq, bytes.fromhex(payee), cents, address
+                tuple(bytes.fromhex(k) for k in keys), seq, bytes.fromhex(payee), cents, address, day
             )
         return result
+
+    def approved_line(self, line_id):
+        """A line that is approved and waits for its day."""
+        found = self.store.one(
+            "SELECT l.*, b.root FROM lines l JOIN batches b ON b.id=l.batch_id"
+            " WHERE l.id=? AND l.state='batched' AND b.state='approved'",
+            line_id,
+        )
+        if not found:
+            raise Problem("This bill does not wait for its day any more.")
+        return found
+
+    def draft_bill(self, action, signers, line_id, **what):
+        line, frozen = self.approved_line(line_id), self.lines(self.approved_line(line_id)["batch_id"])
+        signers = signers or [frozen[line_id].address]
+        root, all_lines = bytes.fromhex(line["root"]), list(frozen.values())
+        return ask_ledger(self.ledger.draft_bill, action, signers, root, frozen[line_id], all_lines, **what)
+
+    def offered(self, line_id):
+        """Cents that the supplier takes for this bill now, 0 without an offer."""
+        return 0 if self.passed_on(line_id) else self.store.get(f"offer {line_id}", 0)
+
+    def passed_on(self, line_id):
+        """The address that the supplier passed this bill on to, or ""."""
+        return self.store.get(f"passed on {line_id}", "")
 
     def get(self, batch_id):
         batch = self.store.one("SELECT * FROM batches WHERE id=?", batch_id)

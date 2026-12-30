@@ -14,15 +14,7 @@ from ..ledger.testnet import PASSPHRASE
 class DemoLedger(SorobanLedger):
     """The real ledger with the demo's tricks."""
 
-    def _arguments(self, action, signers, a):
-        return ("assign", a["words"]) if action == "assign" else super()._arguments(action, signers, a)
-
-    def sign_over(self, root, line, batch, lender):
-        """For the supplier to sign."""
-        root, lines = self._pay_arguments(root, [line], batch)
-        return self.draft("assign", [line.address], words=[root, lines.vec.sc_vec[0], scval.to_address(lender)])
-
-    def try_lend(self, root, line, batch):
+    def try_pass_on(self, root, line, batch):
         root, lines = self._pay_arguments(root, [line], batch)
         words = [root, lines.vec.sc_vec[0]]
         seen = X.SorobanTransactionData.from_xdr(self._simulate("will_pay", words).transaction_data)

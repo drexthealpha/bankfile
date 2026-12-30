@@ -251,13 +251,13 @@ class Practice(Target):
             return db.execute(sql, args).fetchall()
 
     def altered(self, batch, amount, iban):
-        """The first line of a batch with another amount or supplier, as [keys, seq, payee, cents, address]."""
-        keys, seq, payee, cents, address = json.loads(
+        """The first line of a batch with another amount or supplier, as [keys, seq, payee, cents, address, day]."""
+        keys, seq, payee, cents, address, day = json.loads(
             self.row("SELECT frozen FROM batch_lines WHERE batch_id=?", batch)[0]
         )
         if iban:
             payee, address = self.row("SELECT payee_hash, address FROM suppliers WHERE id=?", iban)
-        return [keys, seq, payee, int(Decimal(amount) * 100) if amount else cents, address]
+        return [keys, seq, payee, int(Decimal(amount) * 100) if amount else cents, address, day]
 
     def pay_altered(self, batch, amount=None, iban=None):
         """Someone changes the server's own records between the two approvals."""

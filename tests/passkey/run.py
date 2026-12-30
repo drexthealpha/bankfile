@@ -94,7 +94,7 @@ class Office:
             one.close()
         time.sleep(2)  # its thread lets go of the port only when it next looks up
 
-    def pay(self, supplier, amount):
+    def pay(self, supplier, amount, date="2026-01-02"):
         """One line through the whole server. Returns its state afterwards."""
         self.count = getattr(self, "count", 0) + 1
         file_id = self.service.files.upload(
@@ -103,6 +103,7 @@ class Office:
             pain(
                 [(supplier.id, supplier.name, f"{amount}.00", f"INV-{self.count}", self.service.company.currency)],
                 msg=f"M{self.count}",
+                date=date,
             ),
         )
         if self.people.states(file_id) == [("ready", None)]:
@@ -524,8 +525,23 @@ def to_the_bank(folder):
         asha.open_link()
         asha.create()
         asha.link()
-        paid = office.pay(asha, 8)
-        check("the company pays the invoice with 8.00 of Circle's test USDC", asha.balance() == 8 * UNIT, paid["tx"])
+        later = office.pay(asha, 2, time.strftime("%Y-%m-%d", time.gmtime(time.time() + 60 * 86400)))
+        check(
+            "a bill that is due in 60 days is approved, and waits", later["state"] == "batched" and not asha.balance()
+        )
+        asha.open(f"{office.url}/?later#/supplier/{asha.token}?server={office.api}")
+        page.locator("[id^=take]").fill("1")
+        asha.press("Get paid now")
+        office.people.signs("ben", "early", later["id"])
+        check("the supplier offers with a fingerprint to take 1.00 now, and has it", asha.balance() == UNIT)
+        later = office.pay(asha, 1, time.strftime("%Y-%m-%d", time.gmtime(time.time() + 60 * 86400)))
+        asha.open(f"{office.url}/?pass#/supplier/{asha.token}?server={office.api}")
+        own = "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F"  # any contract can hold the coin
+        page.locator("[id^=to]").fill(own)
+        asha.press("Pay my own supplier with this bill")
+        check("the supplier passes a bill on with a fingerprint", office.service.batches.passed_on(later["id"]) == own)
+        paid = office.pay(asha, 7)
+        check("the company pays the invoice with 7.00 of Circle's test USDC", asha.balance() == 8 * UNIT, paid["tx"])
         asha.open_wallet()
         check("the wallet says how much of what is in it", page.inner_text("h1") == "USD 8.00", page.inner_text("h1"))
         page.locator("#amount").first.fill("8")

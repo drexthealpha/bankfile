@@ -4,6 +4,8 @@ import {
   CheckCircle2Icon,
   DownloadIcon,
   FingerprintIcon,
+  ForwardIcon,
+  HandCoinsIcon,
   LandmarkIcon,
   KeyRoundIcon,
   LifeBuoyIcon,
@@ -13,9 +15,22 @@ import {
   WalletIcon,
 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { Address, Ask, day, Do, Facts, Ledger, money, Notice, Rows, Task, Title, Waiting } from "@/components/parts"
+import { Address, Ask, day, dayOnly, Do, Facts, Ledger, money, Notice, Rows, Task, Title, Waiting } from "@/components/parts"
 import { Button } from "@/components/ui/button"
-import { canTouch, NETWORK, newSecret, publicOf, signBytes, signCode, walletAddress, walletSigns, walletSignsTransaction } from "@/lib/keys"
+import {
+  callIn,
+  canTouch,
+  keep,
+  kept,
+  NETWORK,
+  newSecret,
+  publicOf,
+  signBytes,
+  signCode,
+  walletAddress,
+  walletSigns,
+  walletSignsTransaction,
+} from "@/lib/keys"
 import { api, server, type Json } from "@/lib/server"
 
 declare const StellarSdk: Json
@@ -23,6 +38,7 @@ const library = async (info: Json, token = "") => new (await import("@/wallet/wa
 
 /** Signs in a Stellar wallet that the supplier has, or with a test key: first the token, then where to be paid. */
 export async function sayWhere(token: string, info: Json, code: string, address: string, secret = "") {
+  if (secret) keep(`link ${token}`, { own: secret }) // the page may ask it for another signature later
   const said = { address, code: signCode(code, info.address, info.payee, address), lost: true }
   for (;;) {
     const request = await api(`supplier/${token}/next`, said)
@@ -35,6 +51,33 @@ export async function sayWhere(token: string, info: Json, code: string, address:
     const answer = await api(`supplier/${token}/signed`, { id: request.id, address, signature })
     if (answer.result === "done") return answer.tx as string
   }
+}
+
+/** What the supplier does with a bill before its day: take less now, or pass it on. It signs after a look that the request
+ *  says just that. */
+export async function aboutBill(
+  token: string,
+  info: Json,
+  line: number,
+  what: { cents: number } | { to: string },
+  secret = kept(`link ${token}`).own,
+  wallet?: Json,
+) {
+  const request = await api(`supplier/${token}/bill`, { line, ...what }),
+    { address } = request
+  if (!request.practice) {
+    const call = callIn(request).function.contract_fn,
+      [name, wanted] = "to" in what ? ["assign", what.to] : ["offer", `${what.cents}00000`]
+    if (call?.function_name !== name || call.contract_address !== info.address || `${Object.values(call.args.at(-1))[0]}` !== wanted)
+      throw new Error("The request does not match. Nothing was signed.")
+  }
+  let signature
+  if (address.startsWith("C")) {
+    wallet ??= await library(await api("wallet/settings"))
+    await wallet!.open(address)
+    signature = await wallet!.sign(request)
+  } else signature = secret ? await signBytes(secret, request.payload) : await walletSigns(request.payload, address)
+  return (await api(`supplier/${token}/bill-signed`, { id: request.id, address, signature })).tx as string
 }
 
 function Backup({ wallet, info, done }: { wallet: Json; info: Json; done: () => Promise<unknown> }) {
@@ -226,14 +269,75 @@ function Wallet({ wallet, info, currency, done }: { wallet: Json; info: Json; cu
 }
 
 /** What the link shows once it was used. */
-const Bills = ({ info, currency }: { info: Json; currency: string }) => (
+const Bills = ({ token, info, currency, again }: { token: string; info: Json; currency: string; again: () => Promise<unknown> }) => (
   <>
+    {info.waiting.map((b: Json) => (
+      <Task
+        key={b.id}
+        icon={HandCoinsIcon}
+        title={`${money(b.cents)} ${currency} for ${b.reference} comes on ${dayOnly(b.date)}`}
+        text={
+          b.to
+            ? `You paid ${b.to} with this bill. ${info.company} pays it there.`
+            : b.offer
+              ? `You offered to take ${money(b.offer)} now. ${info.company} pays it when an approver agrees.`
+              : `${info.company} approved it. Until then you can ask for it now, or pay your own supplier with it.`
+        }
+      >
+        {!b.to && (
+          <div className="grid gap-8 md:grid-cols-2">
+            <Ask
+              icon={HandCoinsIcon}
+              label="Get paid now"
+              fields={[
+                {
+                  name: `take${b.id}`,
+                  label: "Pay me now, for",
+                  mode: "decimal",
+                  value: money(b.offer || b.cents),
+                  hint: "You decide. Nobody else gets a part.",
+                },
+              ]}
+              send={async (said) => {
+                await aboutBill(token, info, b.id, { cents: Math.round(Number(said[`take${b.id}`]) * 100) })
+                await again()
+              }}
+            />
+            <Ask
+              icon={ForwardIcon}
+              label="Pay my own supplier with this bill"
+              fields={[
+                {
+                  name: `to${b.id}`,
+                  label: "My supplier's address on Stellar",
+                  hint: `It counts for the whole ${money(b.cents)}, and you cannot take it back. Until ${info.company} pays, you still owe your supplier.`,
+                },
+              ]}
+              send={async (said) => {
+                await aboutBill(token, info, b.id, { to: said[`to${b.id}`].trim() })
+                await again()
+              }}
+            />
+          </div>
+        )}
+      </Task>
+    ))}
     <Title icon={ReceiptTextIcon}>What {info.company} paid you</Title>
     {!info.bills.length && <Notice title="Nothing yet">Come back to this link when a bill is paid.</Notice>}
     <Rows
       heads={["Bill", "Amount", "When", "Number in your wallet", ""]}
       rows={info.bills.map((b: Json) => [
-        b.reference,
+        <>
+          {b.reference}
+          {b.to && (
+            <>
+              <br />
+              <span className="text-muted-foreground">
+                went to your supplier <Address short>{b.to}</Address>
+              </span>
+            </>
+          )}
+        </>,
         <b className="font-medium">
           {money(b.cents)} {currency}
         </b>,
@@ -257,6 +361,11 @@ export default function Supplier({ link, about }: { link: string; about: Json })
     [open, setOpen] = useState<Json>(),
     [done, finish] = useState(false)
   const passkeys = info?.passkeys && canTouch()
+  const look = async () => {
+    const found = await api(`supplier/${token}`)
+    if (found.bills) set(found)
+    return found
+  }
   useEffect(() => {
     const start = async () => {
       if (!token) {
@@ -264,20 +373,20 @@ export default function Supplier({ link, about }: { link: string; about: Json })
         wallet.current = await library(settings)
         return set({ passkeys: true })
       }
-      const found = await api(`supplier/${token}`)
+      const found = await look()
       if (found.bills || !found.passkeys || !canTouch()) return set(found)
       const mine = await api(`wallet/invite/${token}`)
       wallet.current = await library(mine, token)
       set({ ...found, step: mine.step, wallet: mine.wallet })
     }
     start().catch((error: Error) => set({ failed: error.message }))
-  }, [token])
+  }, [token]) // eslint-disable-line
   const show = async () => setOpen(await api(`wallet/passkey/${wallet.current.passkey()}`))
   useEffect(() => {
     ;(window as Json).supplierWallet = wallet.current
   }, [info]) // for the tests
   if (!info || info.failed) return <Waiting data={info} />
-  if (info.bills) return <Bills info={info} currency={about.currency} />
+  if (info.bills) return <Bills token={token} info={info} currency={about.currency} again={look} />
   if (open) return <Wallet wallet={wallet.current} info={open} currency={about.currency} done={show} />
   if (!token)
     return (
@@ -307,7 +416,7 @@ export default function Supplier({ link, about }: { link: string; about: Json })
   if (done)
     return (
       <Notice kind="good" title="Done. You are paid at your own wallet">
-        Keep your link. It shows every bill that {info.company} has paid you.
+        Keep your link. It shows your bills, and you can ask there for money before its day.
       </Notice>
     )
   const ways = info.step === "link" || info.step === "making"

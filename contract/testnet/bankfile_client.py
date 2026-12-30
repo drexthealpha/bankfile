@@ -34,7 +34,7 @@ ERRORS = (
     "NoChange ChangePending TooEarly BadAddress BatchNotFound BatchExpired BatchCancelled BadExpiry "
     "BatchMismatch SecondApprovalNeeded LineNotInBatch AlreadyPaid RepeatNotApproved BadSequence "
     "OverBatchTotal NoLines NotPaused AlreadyApproved TooManyKeys RepeatedKey TooFewApprovers OnlyLinkerApproved "
-    "NotVouched NothingToAssign AssignedApart"
+    "NotVouched NothingToAssign AssignedApart NoOffer"
 ).split()
 
 
@@ -76,6 +76,7 @@ def line_hash(line, address, token):
         + line["seq"].to_bytes(4, "big")
         + line["payee_hash"]
         + line["amount"].to_bytes(16, "big", signed=True)
+        + line.get("due", 0).to_bytes(8, "big")
         + scval.to_address(address).to_xdr_bytes()
         + scval.to_address(token).to_xdr_bytes()
     ).digest()
@@ -102,6 +103,7 @@ def line_value(line):
     return scval.to_struct(
         {
             "amount": scval.to_int128(line["amount"]),
+            "due": scval.to_uint64(line.get("due", 0)),
             "keys": scval.to_vec([scval.to_bytes(k) for k in line["keys"]]),
             "payee_hash": scval.to_bytes(line["payee_hash"]),
             "proof": scval.to_vec([scval.to_bytes(p) for p in line["proof"]]),

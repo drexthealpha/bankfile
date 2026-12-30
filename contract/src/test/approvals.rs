@@ -324,7 +324,7 @@ fn a_bill_will_be_paid_only_while_it_is_approved_and_open() {
 }
 
 #[test]
-fn a_cancelled_or_repeated_bill_is_nothing_to_lend_on() {
+fn a_cancelled_or_repeated_bill_is_nothing_to_pass_on() {
     let c = Company::new();
     c.supplier(1);
     c.pay_one(c.line(10, 1, 1, 300));
@@ -340,36 +340,36 @@ fn a_cancelled_or_repeated_bill_is_nothing_to_lend_on() {
 }
 
 #[test]
-fn a_bill_is_signed_over_once_and_then_pays_the_lender() {
+fn a_bill_is_passed_on_once_and_then_pays_its_new_owner() {
     let c = Company::new();
     let supplier = c.supplier(1);
-    let [lender, other] = [(); 2].map(|_| Address::generate(&c.env));
+    let [owner, other] = [(); 2].map(|_| Address::generate(&c.env));
     let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 1500), c.line(11, 1, 1, 7)]);
     let (bill, rest) = (lines.get_unchecked(0), lines.get_unchecked(1));
     let sign = |line: &Line, to: &Address| c.contract.try_assign(&root, line, to);
-    assert_eq!(sign(&bill, &lender), Err(Ok(Error::NothingToAssign))); // one of two approvals
+    assert_eq!(sign(&bill, &owner), Err(Ok(Error::NothingToAssign))); // one of two approvals
     c.contract
         .approve(&root, &1507, &2, &EXPIRES, &c.bob, &c.later());
-    assert_eq!(sign(&bill, &lender), Ok(Ok(supplier.clone())));
+    assert_eq!(sign(&bill, &owner), Ok(Ok(supplier.clone())));
     // The supplier signed, and nobody else had to.
     assert_eq!(c.env.auths().len(), 1);
     assert_eq!(c.env.auths()[0].0, supplier);
-    for to in [&lender, &other] {
+    for to in [&owner, &other] {
         assert_eq!(sign(&bill, to), Err(Ok(Error::NothingToAssign)));
     }
     assert_eq!(c.contract.will_pay(&root, &bill), None);
     c.contract.pay(&root, &lines);
-    assert_eq!((c.balance(&lender), c.balance(&supplier)), (1500, 7));
+    assert_eq!((c.balance(&owner), c.balance(&supplier)), (1500, 7));
     assert_eq!(sign(&rest, &other), Err(Ok(Error::NothingToAssign))); // paid
 }
 
 #[test]
-fn a_signed_over_invoice_pays_the_lender_in_another_batch_too() {
+fn an_invoice_passed_on_pays_its_new_owner_in_another_batch_too() {
     let c = Company::new();
     let supplier = c.supplier(1);
-    let lender = Address::generate(&c.env);
+    let owner = Address::generate(&c.env);
     let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 300)]);
-    c.contract.assign(&root, &lines.get_unchecked(0), &lender);
+    c.contract.assign(&root, &lines.get_unchecked(0), &owner);
     c.contract.cancel(&root, &c.bob);
     // Together with an invoice that is not signed over nobody could say who gets what.
     let (joined, both) = c.approved(std::vec![c.joined_line(&[10, 11], 1, 500)]);
@@ -380,5 +380,126 @@ fn a_signed_over_invoice_pays_the_lender_in_another_batch_too() {
     let (again, alone) = c.approved(std::vec![c.line(10, 1, 1, 290)]);
     c.again(&again, &c.bob);
     c.contract.pay(&again, &alone);
-    assert_eq!((c.balance(&lender), c.balance(&supplier)), (290, 0));
+    assert_eq!((c.balance(&owner), c.balance(&supplier)), (290, 0));
+}
+
+#[test]
+fn nobody_passes_a_bill_on_to_the_company_itself() {
+    let c = Company::new();
+    c.supplier(1);
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 100)]);
+    let bill = lines.get_unchecked(0);
+    let itself = c.contract.try_assign(&root, &bill, &c.contract.address);
+    assert_eq!(itself, Err(Ok(Error::BadAddress)));
+    assert!(c.contract.will_pay(&root, &bill).is_some());
+}
+
+#[test]
+fn a_bill_is_paid_when_it_is_due_and_not_before() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let due = EXPIRES - 10;
+    let early = Line {
+        due,
+        ..c.line(10, 1, 1, 100)
+    };
+    let (root, lines) = c.approved(std::vec![early]);
+    let bill = lines.get_unchecked(0);
+    // It can be passed on while it waits.
+    assert_eq!(c.contract.will_pay(&root, &bill), Some(supplier.clone()));
+    let pay = |line: &Line| c.contract.try_pay(&root, &vec![&c.env, line.clone()]);
+    assert_eq!(pay(&bill), Err(Ok(Error::TooEarly)));
+    let sooner = Line {
+        due: 0,
+        ..bill.clone()
+    };
+    assert_eq!(pay(&sooner), Err(Ok(Error::LineNotInBatch)));
+    c.env.ledger().set_timestamp(due);
+    assert_eq!(pay(&bill), Ok(Ok(())));
+    assert_eq!(c.balance(&supplier), 100);
+}
+
+#[test]
+fn a_cancel_does_not_stop_a_bill_that_was_signed_over() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let owner = Address::generate(&c.env);
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 100), c.line(11, 1, 1, 7)]);
+    c.again(&root, &c.bob);
+    let (passed, rest) = (lines.get_unchecked(0), lines.get_unchecked(1));
+    c.contract.assign(&root, &passed, &owner);
+    c.contract.cancel(&root, &c.bob);
+    // One person alone cannot start the approvals from zero either.
+    let restart = c
+        .contract
+        .try_approve(&root, &107, &2, &EXPIRES, &c.bob, &c.later());
+    assert_eq!(restart, Err(Ok(Error::BatchCancelled)));
+    let pay = |line: &Line| c.contract.try_pay(&root, &vec![&c.env, line.clone()]);
+    assert_eq!(pay(&rest), Err(Ok(Error::BatchCancelled)));
+    assert_eq!(pay(&passed), Ok(Ok(())));
+    assert_eq!((c.balance(&owner), c.balance(&supplier)), (100, 0));
+}
+
+#[test]
+fn a_supplier_takes_less_and_is_paid_before_the_day() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let early = Line {
+        due: EXPIRES - 10,
+        ..c.line(10, 1, 1, 1000)
+    };
+    let (root, lines) = c.approved(std::vec![early, c.line(11, 1, 1, 200)]);
+    let (bill, rest) = (lines.get_unchecked(0), lines.get_unchecked(1));
+    let pay = |amount: i128| c.contract.try_pay_early(&root, &bill, &amount, &c.bob);
+    let offer = |amount: i128| c.contract.try_offer(&root, &bill, &amount);
+    assert_eq!(offer(950), Err(Ok(Error::NothingToAssign))); // one of two approvals
+    c.again(&root, &c.bob);
+    assert_eq!(pay(950), Err(Ok(Error::NoOffer)));
+    for amount in [0, -1, 1001] {
+        assert_eq!(offer(amount), Err(Ok(Error::BadAmount)));
+    }
+    assert_eq!(offer(900), Ok(Ok(())));
+    // The supplier signs its own number, and nobody else has to.
+    assert_eq!(c.env.auths().len(), 1);
+    assert_eq!(c.env.auths()[0].0, supplier);
+    assert_eq!(offer(950), Ok(Ok(())));
+    // Not what an older offer said, and nothing else.
+    for amount in [900, 949, 1000] {
+        assert_eq!(pay(amount), Err(Ok(Error::NoOffer)));
+    }
+    let stranger = c
+        .contract
+        .try_pay_early(&root, &bill, &950, &Address::generate(&c.env));
+    assert_eq!(stranger, Err(Ok(Error::NotApprover)));
+    assert_eq!(pay(950), Ok(Ok(())));
+    assert_eq!(c.balance(&supplier), 950);
+    // The bill is paid for good, also on its day.
+    let paid = c.contract.paid(&c.hash(10));
+    assert_eq!((paid.total, paid.count), (950, 1));
+    assert_eq!(pay(950), Err(Ok(Error::NoOffer)));
+    assert_eq!(offer(900), Err(Ok(Error::NothingToAssign)));
+    c.env.ledger().set_timestamp(EXPIRES - 10);
+    let on_its_day = c.contract.try_pay(&root, &vec![&c.env, bill.clone()]);
+    assert_eq!(on_its_day, Err(Ok(Error::AlreadyPaid)));
+    c.contract.pay(&root, &vec![&c.env, rest]);
+    assert_eq!(c.balance(&supplier), 1150);
+}
+
+#[test]
+fn an_offer_ends_when_the_bill_is_cancelled_or_signed_over() {
+    let c = Company::new();
+    c.supplier(1);
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 100), c.line(11, 1, 1, 100)]);
+    let pay = |n: u32| {
+        c.contract
+            .try_pay_early(&root, &lines.get_unchecked(n), &90, &c.alice)
+    };
+    for line in lines.iter() {
+        c.contract.offer(&root, &line, &90);
+    }
+    let owner = Address::generate(&c.env);
+    c.contract.assign(&root, &lines.get_unchecked(0), &owner);
+    assert_eq!(pay(0), Err(Ok(Error::NothingToAssign)));
+    c.contract.cancel(&root, &c.bob);
+    assert_eq!(pay(1), Err(Ok(Error::NothingToAssign)));
 }

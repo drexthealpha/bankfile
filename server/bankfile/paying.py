@@ -4,7 +4,7 @@ import json
 import os
 import time
 
-from .core import Part, Problem
+from .core import Part, Problem, ask_ledger
 from .ledger import LedgerDown, LedgerRefused, Prepared
 from .store import record_paid
 
@@ -53,9 +53,11 @@ class Paying(Part):
     def next_lines(self, batch_id):
         """The next lines to send together. Each transaction that the ledger could not carry out halves the number."""
         failed = self.store.one("SELECT COUNT(*) AS n FROM sends WHERE batch_id=? AND state='failed'", batch_id)["n"]
-        rows = self.store.all(
-            "SELECT id, keys FROM lines WHERE batch_id=? AND state='batched' ORDER BY number, part LIMIT ?",
+        rows = self.store.all(  # a little later than the hour, because the ledger's clock may be behind
+            "SELECT id, keys FROM lines WHERE batch_id=? AND state='batched' AND COALESCE(date,'')<=?"
+            " ORDER BY number, part LIMIT ?",
             batch_id,
+            time.strftime("%Y-%m-%d", time.gmtime(time.time() - 30)),
             max(1, LINES_PER_PAYMENT >> failed),
         )
         chosen, keys = [], 0
@@ -118,6 +120,18 @@ class Paying(Part):
                 return prepared.tx
             return self.sending.send_and_wait(operation)
 
+    def send_early(self, operation, line_id):
+        """An approver pays a bill before its day, for what the supplier offered."""
+        with self.shared.one_at_a_time:
+            self.settle_open_sends()
+            batch = self.batches.get(self.batches.approved_line(line_id)["batch_id"])
+            prepared = ask_ledger(self.ledger.prepare, operation)
+            ask_ledger(self._send_lines, batch, prepared, [line_id])
+            if ask_ledger(self.ledger.outcome, prepared) != "done":
+                raise Problem("The ledger did not confirm this. Look again in a minute before you repeat it.")
+            self._finish_batch(batch["id"])
+            return prepared.tx
+
     def _send_lines(self, batch, prepared, line_ids):
         with self.store.change() as db:  # written before sending: after a crash we know what to look for
             send_id = db.execute(
@@ -150,7 +164,7 @@ class Paying(Part):
         with self.store.change():
             for line_id in line_ids:
                 if self._is_paid(frozen[line_id], paid):
-                    record_paid(self.store, line_id, send["tx"])
+                    record_paid(self.store, line_id, send["tx"], paid[frozen[line_id].keys[0]])
                 elif result == "failed" and len(line_ids) == 1:
                     self.store.run(
                         "UPDATE lines SET state='held', hold='ledger', code='NARR', reason=? WHERE id=?",

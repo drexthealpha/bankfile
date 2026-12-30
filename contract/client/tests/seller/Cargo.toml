@@ -1,9 +1,9 @@
 [package]
-name = "lender"
+name = "seller"
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "An example: lends on an approved bill that the supplier signs over"
+description = "An example: takes an approved bill of another company as payment"
 
 [lib]
 crate-type = ["cdylib"]

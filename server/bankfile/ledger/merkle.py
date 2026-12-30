@@ -7,7 +7,7 @@ from stellar_sdk import scval
 UNITS_PER_CENT = 100_000  # a Stellar asset has 7 decimals
 
 
-def leaf(keys, seq, payee, amount, payee_address_xdr, token_xdr):
+def leaf(keys, seq, payee, amount, payee_address_xdr, token_xdr, due=0):
     return hashlib.sha256(
         b"\0"
         + len(keys).to_bytes(4, "big")
@@ -15,6 +15,7 @@ def leaf(keys, seq, payee, amount, payee_address_xdr, token_xdr):
         + seq.to_bytes(4, "big")
         + payee
         + amount.to_bytes(16, "big", signed=True)
+        + due.to_bytes(8, "big")
         + payee_address_xdr
         + token_xdr
     ).digest()
@@ -29,6 +30,7 @@ def line_leaf(line, token):
         line.cents * UNITS_PER_CENT,
         scval.to_address(line.address).to_xdr_bytes(),
         scval.to_address(token).to_xdr_bytes(),
+        line.due,
     )
 
 

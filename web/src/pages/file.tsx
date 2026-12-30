@@ -12,7 +12,22 @@ import {
   UnlockIcon,
 } from "lucide-react"
 import { useEffect, useState } from "react"
-import { day, Do, Ledger, money, Notice, plainAmount, Rows, Sign, State, Task, Title, useServer, Waiting } from "@/components/parts"
+import {
+  Address,
+  day,
+  Do,
+  Ledger,
+  money,
+  Notice,
+  plainAmount,
+  Rows,
+  Sign,
+  State,
+  Task,
+  Title,
+  useServer,
+  Waiting,
+} from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -349,7 +364,18 @@ export function File({ home, about, at, reload }: Props) {
                       l.reference || "none",
                       <b className="font-medium">{l.cents ? money(l.cents) : l.amount_text}</b>,
                       <div className="space-y-2">
-                        <State of={l.state} />
+                        <State
+                          of={
+                            l.state === "batched" && batches.some((b: Json) => b.id === l.batch_id && b.state === "approved")
+                              ? "early"
+                              : l.state
+                          }
+                        />
+                        {l.to && (
+                          <p className="text-sm">
+                            The supplier passed it on: <Address short>{l.to}</Address>
+                          </p>
+                        )}
                         {l.state === "held" ? <Held line={l} me={me} done={done} /> : l.reason && <p className="text-sm">{l.reason}</p>}
                         {l.link && (
                           <p className="text-sm">

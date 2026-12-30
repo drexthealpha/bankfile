@@ -220,7 +220,7 @@ class Company:
         source, contract = source or self.runner, self.contract
         write = [*touches, bf.data_key(contract, "Alone")] + ([bf.data_key(contract, "Batch", root)] if root else [])
         for key in (k for l in lines for k in l["keys"]):
-            write += [bf.data_key(contract, kind, key) for kind in ("Paid", "Repeat", "Assigned")]
+            write += [bf.data_key(contract, kind, key) for kind in ("Paid", "Repeat", "Assigned", "Offer")]
         for payee in {l["payee_hash"] for l in lines} | set(payees):
             write += [bf.data_key(contract, "Payee", payee), bf.data_key(contract, "Change", payee)]
             write.append(bf.data_key(contract, "Vouch", payee))
@@ -237,6 +237,8 @@ class Company:
             auth is None and address(source) in args
         ):  # the sender's signature counts only for calls that name the sender
             said = args[:-1] if function == "approve" else args  # nobody signs for the lines that go with an approval
+            if function == "pay_early":  # the person signs which invoice, how much and who
+                said = [scval.to_bytes(lines[0]["keys"][0]), *args[2:]]
             auth = [bf.signed_by_source(contract, function, said)]
             if (page := self.net.page_keys.get(source.public_key)) and page is not source:
                 until = self.net.ask(self.net.rpc.get_latest_ledger).sequence + 200

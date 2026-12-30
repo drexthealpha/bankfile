@@ -88,10 +88,18 @@ def add_suppliers(app, service, needs, pages):
             bills = [
                 {k: b[k] for k in ("reference", "cents", "at")}
                 # as the contract sends it
-                | {"number": str(int(json.loads(b["keys"])[0][:16], 16)), "link": ledger.explorer(b["tx"])}
+                | {
+                    "number": str(int(json.loads(b["keys"])[0][:16], 16)),
+                    "link": ledger.explorer(b["tx"]),
+                    "to": service.batches.passed_on(b["id"]),
+                }
                 for b in paid
             ]
-            return {"company": service.company.name, "bills": bills}
+            waiting = [
+                dict(b) | {"offer": service.batches.offered(b["id"]), "to": service.batches.passed_on(b["id"])}
+                for b in service.suppliers.waiting_bills(token)
+            ]
+            return {"company": service.company.name, "bills": bills, "waiting": waiting, "address": ledger.address}
         _, supplier = service.suppliers.invited(token)
         return {
             "supplier": supplier["name"],
@@ -108,6 +116,12 @@ def add_suppliers(app, service, needs, pages):
         address = str(body.get("address", ""))
         if step == "next":
             return service.supplier_page.next(token, address, signature_in(body, "code"), bool(body.get("lost")))
+        if step == "bill":
+            cents, to = int(body.get("cents", 0)), str(body.get("to", ""))
+            return service.supplier_page.about_bill(token, int(body["line"]), cents, to)
+        if step == "bill-signed":
+            tx = service.supplier_page.signed_bill(token, str(body.get("id", "")), address, signature_in(body))
+            return {"tx": ledger.explorer(tx)}
         if step == "signed":
             result, tx = service.supplier_page.signed(token, str(body.get("id", "")), address, signature_in(body))
             if result == "done":

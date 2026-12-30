@@ -76,18 +76,24 @@ export async function makeFinger(me: Me): Promise<string> {
   keep(me.name, { finger: { info, address, id: wallet.kit.credentialId } })
   return address
 }
-/** Signs the entry, after a look that it holds the same call as the request that was checked. */
-async function fingerSigns(name: string, { entry, payload, until }: Json, address: string) {
-  const { finger } = kept(name),
-    plain = (made: Json) => JSON.parse(JSON.stringify(made)),
-    wanted = Object.values<Json>(plain(StellarSdk.xdr.HashIdPreimage.fromXDR(payload, "base64")))[0].invocation
-  if (finger?.address !== address) throw new Error(`Your fingerprint wallet is in another browser. ${NOTHING}`)
-  if (JSON.stringify(plain(StellarSdk.xdr.SorobanAuthorizationEntry.fromXDR(entry, "base64")).root_invocation) !== JSON.stringify(wanted))
+const plain = (made: Json) => JSON.parse(JSON.stringify(made))
+/** The contract call that a request asks to sign. A request to a fingerprint wallet holds it twice, and must say the same. */
+export function callIn({ entry, payload }: Json): Json {
+  const wanted = Object.values<Json>(plain(StellarSdk.xdr.HashIdPreimage.fromXDR(payload, "base64")))[0].invocation
+  if (
+    entry &&
+    JSON.stringify(plain(StellarSdk.xdr.SorobanAuthorizationEntry.fromXDR(entry, "base64")).root_invocation) !== JSON.stringify(wanted)
+  )
     throw new Error(`The two requests to sign are not the same. ${NOTHING}`)
-  const { kit } = await fingerWallet(finger.info)
-  await kit.connectWallet({ contractId: address, credentialId: finger.id })
-  const signed: Json = await kit.signAuthEntry(entry, { contextRuleIds: [0], expiration: until })
-  return btoa(signed)
+  return wanted
+}
+async function fingerSigns(name: string, request: Json, address: string) {
+  const { finger } = kept(name)
+  callIn(request)
+  if (finger?.address !== address) throw new Error(`Your fingerprint wallet is in another browser. ${NOTHING}`)
+  const wallet = await fingerWallet(finger.info)
+  await wallet.kit.connectWallet({ contractId: address, credentialId: finger.id })
+  return wallet.sign(request) as Promise<string>
 }
 
 // ---- the keys of a person of the company ----

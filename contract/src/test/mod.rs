@@ -149,6 +149,7 @@ impl Company {
             seq: 1,
             payee_hash: self.hash(payee),
             amount,
+            due: 0,
             proof: vec![&self.env],
         }
     }

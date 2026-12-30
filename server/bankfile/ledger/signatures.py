@@ -74,6 +74,11 @@ class Signatures:
                 b32(a["payee"]),
                 who,
             ]
+        if action in ("offer", "early"):
+            name, what = {"offer": ("offer", []), "early": ("pay_early", [who])}[action]
+            return name, [b32(a["root"]), a["line"], scval.to_int128(a["cents"] * UNITS_PER_CENT), *what]
+        if action == "assign":
+            return action, [b32(a["root"]), a["line"], scval.to_address(a["address"])]
         if action == "cancel":
             return "cancel", [b32(a["root"]), who]
         if action in ("pause", "resume"):
@@ -93,6 +98,10 @@ class Signatures:
         if action == "approver_apply":
             return "apply_approver_change", [optional(a["remove"]), person(a["add"], a["page"])]
         raise ValueError(action)
+
+    def draft_bill(self, action, signers, root, line, batch, **what):
+        line = self._pay_arguments(root, [line], batch)[1].vec.sc_vec[0]
+        return self.draft(action, signers, root=root, line=line, **what)
 
     def _draft_trustline(self, address):
         payer = Keypair.random()  # pays the fee: a supplier pays none, and an empty wallet does not warn about it

@@ -225,7 +225,12 @@ def test_a_used_link_shows_the_supplier_the_paid_bills_with_the_number_in_the_wa
     service.suppliers.of_account(OTHER, "New BV")
     client, token = create_app(service).test_client(), people.sends_link(OTHER)
     people.supplier_says(OTHER, token, Keypair.random())
-    assert client.get(f"/api/supplier/{token}").json == {"company": service.company.name, "bills": []}
+    assert client.get(f"/api/supplier/{token}").json == {
+        "company": service.company.name,
+        "bills": [],
+        "waiting": [],
+        "address": service.ledger.address,
+    }
     paid = people.lines(people.pay_file(pain([(OTHER, "New BV", "250.00", "INV-7")])))[0]
     bill = client.get(f"/api/supplier/{token}").json["bills"][0]
     assert (bill["reference"], bill["cents"]) == ("INV-7", 25_000)

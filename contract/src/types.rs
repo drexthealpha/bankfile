@@ -14,6 +14,8 @@ pub struct Line {
     // Keyed hash of the supplier.
     pub payee_hash: BytesN<32>,
     pub amount: i128,
+    // Not paid before this time.
+    pub due: u64,
     // Sibling hashes from this line up to the batch root.
     pub proof: Vec<BytesN<32>>,
 }
@@ -43,6 +45,8 @@ pub struct Batch {
     pub paid_total: i128,
     pub paid_count: u32,
     pub cancelled: bool,
+    // A supplier signed a bill of it over: a cancel no longer stops that bill.
+    pub signed_over: bool,
 }
 
 /// Someone of the company, and the key that only the company's own page has.
@@ -142,6 +146,8 @@ pub enum DataKey {
     Removed(Address),
     // Who a supplier signed an unpaid invoice over to.
     Assigned(BytesN<32>),
+    // What a supplier takes for an invoice that is paid now.
+    Offer(BytesN<32>),
 }
 
 #[contracterror]
@@ -181,6 +187,7 @@ pub enum Error {
     NotVouched = 32,
     NothingToAssign = 33,
     AssignedApart = 34,
+    NoOffer = 35,
 }
 
 #[contractevent]
@@ -291,4 +298,11 @@ pub struct Assigned {
     #[topic]
     pub to: Address,
     pub keys: Vec<BytesN<32>>,
+}
+
+#[contractevent]
+pub struct Offered {
+    #[topic]
+    pub key: BytesN<32>,
+    pub amount: i128,
 }

@@ -122,6 +122,25 @@ c.note("pay as stranger, approved: goes to the supplier and nowhere else", c.bal
 pay_all("already paid", "AlreadyPaid", root, sealed)
 not_yet("assign", over, "NothingToAssign", "already paid", root=root, lines=sealed, auth=[])
 
+late = c.line(0, "LATE", UNIT // 4) | {"due": c.time() + 3600}
+root, sealed = c.batch([late], people=[carol])
+less = [scval.to_bytes(root), bf.line_value(sealed[0]), scval.to_int128(UNIT // 8)]
+pay_all("before its day", "TooEarly", root, sealed)
+not_yet("offer", less, NO_SIGNATURE, "the supplier did not sign", root=root, lines=sealed, auth=[])
+early = [*less, address(carol)]
+c.refuse("pay_early as one approver, without an offer", "NoOffer", "pay_early", early, carol, root=root, lines=sealed)
+tx, _ = c.call(c.suppliers[0], "offer", *less)
+c.note("offer as the supplier: it takes half if it is paid now", True, tx)
+had = c.balance(c.suppliers[0])
+approvers_only(
+    "pay_early",
+    *less,
+    root=root,
+    lines=sealed,
+    then=("the supplier has what it offered", lambda: c.balance(c.suppliers[0]) == had + UNIT // 8),
+)
+pay_all("paid before its day, and the day has not come", "TooEarly", root, sealed)
+
 c.call(c.suppliers[1], "link_payee", *link)
 own_root, own = c.batch([c.line(new_id, "OWN", UNIT // 10)], people=[carol])
 pay_all("approved only by who linked the supplier", "OnlyLinkerApproved", own_root, own)

@@ -219,8 +219,8 @@ export function Home(props: Props) {
           </a>
         </Notice>
       )}
-      {approver && home.waiting.length > 0 && (
-        <Notice kind="todo" title={`${home.waiting.length} to approve`}>
+      {approver && home.waiting.length + home.offers.length > 0 && (
+        <Notice kind="todo" title={`${home.waiting.length + home.offers.length} to approve`}>
           <a className="underline" href="#/approve">
             <CheckCheckIcon className="mr-1 inline size-4" />
             Approve

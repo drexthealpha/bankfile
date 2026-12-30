@@ -1093,7 +1093,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "lender"
+name = "seller"
 version = "0.1.0"
 dependencies = [
  "bankfile-client",

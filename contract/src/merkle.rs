@@ -20,6 +20,7 @@ pub fn leaf(env: &Env, line: &Line, payee: &Address, token: &Address) -> BytesN<
     data.extend_from_array(&line.seq.to_be_bytes());
     data.extend_from_array(&line.payee_hash.to_array());
     data.extend_from_array(&line.amount.to_be_bytes());
+    data.extend_from_array(&line.due.to_be_bytes());
     data.append(&payee.to_xdr(env));
     data.append(&token.to_xdr(env));
     env.crypto().sha256(&data).to_bytes()

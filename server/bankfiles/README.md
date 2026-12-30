@@ -31,7 +31,7 @@ Path("statement.xml").write_bytes(xml)
 
 | | |
 |---|---|
-| Reads | pain.001 versions 03 to 12, the German 002.03 and 003.03, the Swiss 03.ch.02; CSV and .xlsx once a person has confirmed the columns (`table.look`, `table.confirm`) |
+| Reads | pain.001 versions 03 to 11, the German 002.03 and 003.03, the Swiss 03.ch.02; CSV and .xlsx once a person has confirmed the columns (`table.look`, `table.confirm`) |
 | Writes | camt.053.001.02 (`statement.bank_statement`), pain.002.001.03 (`statement.status_report`), and a CSV or .xlsx with Status, Date and Receipt columns added (`table_writer.write`) |
 
 Every entry carries the transaction code `STELLAR`. A salary is refused. Every answer is checked against the ISO 20022 schema before you get it.

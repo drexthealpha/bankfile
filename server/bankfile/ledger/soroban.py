@@ -240,6 +240,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Passkeys, Ledger):
                             "seq": scval.to_uint32(line.seq),
                             "payee_hash": scval.to_bytes(line.payee),
                             "amount": scval.to_int128((changed_cents or line.cents) * UNITS_PER_CENT),
+                            "due": scval.to_uint64(line.due),
                             "proof": scval.to_vec([scval.to_bytes(p) for p in merkle.proof(leaves, batch.index(line))]),
                         }
                     )

@@ -25,10 +25,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Do, Ledger, money, Notice, Rows, Sign, State, Task, Title, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { isMyOrder, keep, kept, newSecret, publicOf, signBytes, signCode, signOrder, takeThisPage, type Me } from "@/lib/keys"
+import { isMyOrder, keep, kept, newSecret, prepare, publicOf, signBytes, signCode, signOrder, takeThisPage, type Me } from "@/lib/keys"
 import { api, go, play, save, server, setToken, signedIn, type Json } from "@/lib/server"
 import { makeLink } from "@/pages/orders"
-import { sayWhere } from "@/pages/supplier"
+import { aboutBill, sayWhere } from "@/pages/supplier"
 
 const STEEL = "DE89370400440532013000"
 const ORDER = { supplier: "Steel Ltd", amount: "2000.00", contact: "office@steel.example" }
@@ -119,7 +119,7 @@ export default function Demo({ about }: { about: Json }) {
     const timer = setInterval(() => {
       const place = document.querySelector("[role=dialog]") ?? now.current,
         button = place?.querySelector<HTMLButtonElement>("[data-slot=button]")
-      if (at > 8 || place?.querySelector("[role=alert]")) playAlone(false)
+      if (at > 9 || place?.querySelector("[role=alert]")) playAlone(false)
       else if (!button?.disabled) button?.click()
     }, 2500)
     return () => clearInterval(timer)
@@ -216,10 +216,13 @@ export default function Demo({ about }: { about: Json }) {
       const { lines, batch } = (await refresh()).files[0]
       if (name === "ben") return done("Ben approved. It is above 1000.00, so nothing is paid yet.", [["Ben's approval", tx(hash)]])
       if (lines[0].state === "paid")
-        return done("Steel Ltd is paid: 1730.00 for three invoices. The money left as soon as Carla approved.", [
-          ["The payment", lines[0].tx],
-          ["What Steel Ltd sees", `#/supplier/${memory.token}`],
-        ])
+        return done(
+          "Steel Ltd is paid: 1730.00 for three invoices. The money left as soon as Carla approved. A fourth, of 600.00, waits for its day.",
+          [
+            ["The payment", lines[0].tx],
+            ["What Steel Ltd sees", `#/supplier/${memory.token}`],
+          ],
+        )
       if (tries > 90) throw new Error(batch.problem || "The payment is not confirmed yet.")
       await new Promise((next) => setTimeout(next, 1000))
     }
@@ -257,7 +260,7 @@ export default function Demo({ about }: { about: Json }) {
       button: () =>
         simple("Ana uploads the file", FileUpIcon, "Checking every line", async () => {
           await act("upload", { file: 1 })
-          await done("Three bills are on hold: we have never paid these accounts.", [["The file", "demo/files/bank-file-1.xml"]])
+          await done("All bills are on hold: we have never paid these accounts.", [["The file", "demo/files/bank-file-1.xml"]])
         }),
     },
     {
@@ -294,6 +297,23 @@ export default function Demo({ about }: { about: Json }) {
     },
     { who: "Ben, approver", title: "First approval", icon: CheckCheckIcon, button: () => approve("ben", "Ben") },
     { who: "Carla, approver", title: "Second approval, and payment", icon: BanknoteIcon, button: () => approve("carla", "Carla") },
+    {
+      who: "Steel Ltd, supplier",
+      title: "The supplier wants a later bill paid now",
+      icon: HandCoinsIcon,
+      text: "Its bill of 600.00 is approved for a day in two months. Steel Ltd offers to take 588.00 today, and Ben agrees. Nobody else gets a part.",
+      button: () =>
+        simple("Steel Ltd offers, Ben pays", HandCoinsIcon, "Signing twice", async () => {
+          const { id } = state.files[0].lines[3],
+            info = await api(`supplier/${memory.token}`)
+          const offered = await aboutBill(memory.token!, info, id, { cents: 58800 }, memory.steel, wallet.current ?? undefined),
+            paid = await (await prepare(memory.me.ben, "early", id, "", "ben")).send()
+          await done("Steel Ltd has its money two months before the day, and the company keeps 12.00.", [
+            ["The offer", offered],
+            ["The payment", tx(paid)],
+          ])
+        }),
+    },
     {
       who: "Ana, clerk",
       title: "Next week's file asks for a paid invoice again",
@@ -348,17 +368,12 @@ export default function Demo({ about }: { about: Json }) {
     ["let-in", "Let a thief in", "The server says that Steel Ltd is now paid at the server's own account.", ShieldXIcon],
     memory.steel
       ? [
-          "lend-twice",
-          "Borrow twice on one bill",
-          "Ben approves 100.00. Steel Ltd borrows it from one lender, and then from another.",
+          "pass-on-twice",
+          "Pay with one bill twice",
+          "Ben approves 100.00. Steel Ltd pays its own supplier with that bill, and then another one.",
           HandCoinsIcon,
         ]
-      : [
-          "lend",
-          "Borrow on a paid bill",
-          "Steel Ltd signs the paid bill over to a lender, to get money for it a second time.",
-          HandCoinsIcon,
-        ],
+      : ["pass-on", "Pay with a paid bill", "Steel Ltd pays its own supplier with a bill that was paid already.", HandCoinsIcon],
     ["approve-twice", "Approve twice", "1320.00 needs two people. Ben approves it, and then once more in Carla's place.", StampIcon],
   ]
   // What a thief's page gets: the real request, signed by Carla's wallet and by a key that the thief made.
@@ -373,7 +388,7 @@ export default function Demo({ about }: { about: Json }) {
     }
   }
   const cheat = async (id: string) => {
-    let said = await act(id, id === "other-page" ? await phished() : id === "lend-twice" ? {} : { batch: second?.id })
+    let said = await act(id, id === "other-page" ? await phished() : id === "pass-on-twice" ? {} : { batch: second?.id })
     while (said.sign) {
       const signed: Json = {}
       for (const key of [kept("ben").page!, kept("ben").own!, memory.steel!])
@@ -411,7 +426,7 @@ export default function Demo({ about }: { about: Json }) {
           Each invoice number is paid once, and only where the supplier said
         </h1>
         <p className="text-lg text-muted-foreground">
-          Play a company that pays its suppliers, in nine steps
+          Play a company that pays its suppliers, in ten steps
           {about.practice ? "" : " on Stellar's test network"}. One bill is from a thief, and two were already paid. See which ones get
           money, and then try to cheat.
         </p>

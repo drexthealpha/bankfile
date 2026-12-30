@@ -148,7 +148,7 @@ class Testnet(Practice):
 
     def pay_altered(self, batch, amount=None, iban=None):
         """A stranger sends the changed line to the contract, after two real approvals of the honest one."""
-        keys, seq, payee, cents, _ = self.altered(batch, amount, iban)
+        keys, seq, payee, cents, _, day = self.altered(batch, amount, iban)
         root = scval.to_bytes(bytes.fromhex(self.row("SELECT root FROM batches WHERE id=?", batch)[0]))
         self.halt()  # so that only the changed line is sent
         try:
@@ -159,6 +159,7 @@ class Testnet(Practice):
                     "seq": scval.to_uint32(seq),
                     "payee_hash": scval.to_bytes(bytes.fromhex(payee)),
                     "amount": scval.to_int128(cents * UNITS_PER_CENT),
+                    "due": scval.to_uint64(day),
                     "proof": scval.to_vec([]),
                 }
             )

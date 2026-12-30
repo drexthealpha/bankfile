@@ -36,6 +36,14 @@ const sureAmount = (sum: string) => {
   if (!/^\d+(\.\d\d?)?$/.test(plain)) throw new Error("Type the amount like this: 1250.00")
   return plain
 }
+/** A day without an hour, such as the one a bill is due on. */
+export const dayOnly = (at: string | number) =>
+  new Date(typeof at === "number" ? at * 1000 : at).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  })
 export const day = (at: string | number) =>
   new Date(typeof at === "number" ? at * 1000 : `${at}Z`).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
 
@@ -217,6 +225,7 @@ const states: Record<string, [string, LucideIcon, React.ComponentProps<typeof Ba
   held: ["On hold", HandIcon, "outline", amber],
   refused: ["Refused", XCircleIcon, "outline", "text-destructive"],
   batched: ["Waits for approval", ClockIcon, "secondary"],
+  early: ["Approved, waits for its day", ClockIcon, "secondary"],
   sending: ["Being paid", LoaderIcon, "secondary"],
   paid: ["Paid", CheckCircle2Icon, "default"],
 }
@@ -296,6 +305,12 @@ export function List({ lines, currency = "" }: { lines: Json[]; currency?: strin
         </>,
         <>
           {l.invoices.join(" and ")}
+          {l.due > Date.now() / 1000 && (
+            <>
+              <br />
+              <span className="text-muted-foreground">Paid on {dayOnly(l.due)}</span>
+            </>
+          )}
           {l.seq > 1 && (
             <>
               <br />

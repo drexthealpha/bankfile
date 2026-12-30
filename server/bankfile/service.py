@@ -36,7 +36,9 @@ class Service:
         self.batches = Batches(shared, self.judging)
         self.people = People(shared, self.sending, self.batches)
         self.orders = Orders(shared, self.suppliers)
-        self.supplier_page = SupplierPage(shared, self.suppliers, self.requests, self.sending, self.judging)
+        self.supplier_page = SupplierPage(
+            shared, self.suppliers, self.requests, self.sending, self.judging, self.batches
+        )
         self.paying = Paying(shared, self.sending, self.batches)
         self.books = Books(shared, self.paying, self.receiving)
         self.signing = Signing(

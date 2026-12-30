@@ -155,7 +155,7 @@ def test_an_address_the_contract_does_not_know_is_refused(office):
     frozen = service.store.one("SELECT frozen FROM batch_lines WHERE batch_id=? AND position=0", batch)["frozen"]
     service.store.run(
         "UPDATE batch_lines SET frozen=? WHERE batch_id=? AND position=0",
-        json.dumps(json.loads(frozen)[:4] + [thief]),
+        json.dumps(json.loads(frozen)[:4] + [thief, 0]),
         batch,
     )
     service.store.run(

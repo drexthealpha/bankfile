@@ -23,6 +23,7 @@ class PayLine:
     payee: bytes
     cents: int
     address: str
+    due: int = 0  # not paid before this second
 
 
 @dataclass(frozen=True)
@@ -131,7 +132,7 @@ class Ledger:
 
     # People sign: approve, repeat, cancel, pause, resume, vouch, cancel_change, approver_request, approver_cancel, and
     # approver_apply (signed by the new person). They sign with two keys: their own, and the one of their page.
-    # Suppliers sign: accept_token, link, request_change.
+    # Suppliers sign: accept_token, link, request_change, offer, assign.
     def draft(self, action, signers, **args) -> dict:
         raise NotImplementedError
 
@@ -146,6 +147,11 @@ class Ledger:
 
     def prepare(self, operation, root=b"", lines=(), batch=()) -> Prepared:
         """`lines`: with the approval that completes a batch, these lines of it are paid in the same step."""
+        raise NotImplementedError
+
+    def draft_bill(self, action, signers, root, line, batch, **what) -> dict:
+        """About an approved bill. `offer`: the supplier takes `cents` for it now. `early`: an approver pays that.
+        `assign`: the supplier passes the bill on to `address`."""
         raise NotImplementedError
 
     # The server sends: nobody signs, the contract checks the approval

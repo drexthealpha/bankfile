@@ -5,8 +5,8 @@
     <GrpHdr>
       <MsgId>RUN-1</MsgId>
       <CreDtTm>2026-12-14T09:00:00</CreDtTm>
-      <NbOfTxs>3</NbOfTxs>
-      <CtrlSum>2729.00</CtrlSum>
+      <NbOfTxs>4</NbOfTxs>
+      <CtrlSum>3329.00</CtrlSum>
       <InitgPty><Nm>Demo Company</Nm></InitgPty>
     </GrpHdr>
     <PmtInf>
@@ -36,6 +36,21 @@
         <Cdtr><Nm>Steel Limited</Nm></Cdtr>
         <CdtrAcct><Id><IBAN>IT60X0542811101000000123456</IBAN></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-2026/0433</Ustrd></RmtInf>
+      </CdtTrfTxInf>
+    </PmtInf>
+    <PmtInf>
+      <PmtInfId>RUN-1-2</PmtInfId>
+      <PmtMtd>TRF</PmtMtd>
+      <ReqdExctnDt>2027-05-31</ReqdExctnDt>
+      <Dbtr><Nm>Demo Company</Nm></Dbtr>
+      <DbtrAcct><Id><IBAN>NL91ABNA0417164300</IBAN></Id></DbtrAcct>
+      <DbtrAgt><FinInstnId><BIC>ABNANL2A</BIC></FinInstnId></DbtrAgt>
+      <CdtTrfTxInf>
+        <PmtId><EndToEndId>RUN1-4</EndToEndId></PmtId>
+        <Amt><InstdAmt Ccy="EUR">600.00</InstdAmt></Amt>
+        <Cdtr><Nm>Steel Ltd</Nm></Cdtr>
+        <CdtrAcct><Id><IBAN>DE89370400440532013000</IBAN></Id></CdtrAcct>
+        <RmtInf><Ustrd>INV-2026/0498</Ustrd></RmtInf>
       </CdtTrfTxInf>
     </PmtInf>
   </CstmrCdtTrfInitn>

@@ -10,7 +10,7 @@ from lxml import etree
 from . import BadFile, Line, PaymentFile, xmlsafe
 
 NAMESPACE = "urn:iso:std:iso:20022:tech:xsd:"
-ISO_VERSIONS = tuple(f"pain.001.001.{n:02d}" for n in range(3, 13))
+ISO_VERSIONS = tuple(f"pain.001.001.{n:02d}" for n in range(3, 12))
 # National forms of version 03, seen in real files. We ship no schema for them.
 NATIONAL = {
     "urn:iso:std:iso:20022:tech:xsd:pain.001.002.03": "pain.001.002.03",
@@ -130,7 +130,7 @@ def read(data: bytes, filename: str, currency: str) -> PaymentFile:
     version = VERSIONS.get(name.namespace)
     if name.localname != "Document" or not version:
         raise BadFile(
-            "This is not a payment file we read. We read pain.001 versions 001.03 to 001.12, 002.03, 003.03 "
+            "This is not a payment file we read. We read pain.001 versions 001.03 to 001.11, 002.03, 003.03 "
             "and the Swiss 001.03.ch.02.",
             "FF01",
         )

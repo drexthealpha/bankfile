@@ -15,7 +15,7 @@ from flask import abort, g, request
 from stellar_sdk import Keypair
 
 from ..api import download
-from ..core import Problem, ask_ledger
+from ..core import DAY, Problem, ask_ledger
 from ..ledger import PayLine
 
 HERE = Path(__file__).resolve().parent
@@ -29,7 +29,7 @@ PEOPLE = ("ana", "ben", "carla", "dora")
 def add_demo(app, service, start_session, pages):
     """Adds the steps of the demo to the web server."""
     store, ledger = service.store, service.ledger
-    loan = {}  # the bill that is lent on, and what was asked to be signed last
+    passed = {}  # the bill that is passed on, and what was asked to be signed last
 
     def person(name):
         return store.one("SELECT * FROM users WHERE name=?", name if name in PEOPLE else "ana")
@@ -60,9 +60,14 @@ def add_demo(app, service, start_session, pages):
         store.run("UPDATE sessions SET user_id=? WHERE token=?", person(name)["id"], g.session["token"])
         return {}
 
+    def sample(name):
+        """The file as the accounting system made it: its last bill is due in 60 days."""
+        later = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 60 * DAY)).encode()
+        return (HERE / name).read_bytes().replace(b"2027-05-31", later)
+
     @app.get("/api/demo/files/<name>")
     def demo_file(name):
-        return download((HERE / name).read_bytes(), name) if name in FILES else abort(404)
+        return download(sample(name), name) if name in FILES else abort(404)
 
     @app.get("/api/demo/state")
     def state():
@@ -83,7 +88,7 @@ def add_demo(app, service, start_session, pages):
             "id": file["id"],
             "name": file["filename"],
             "lines": [
-                {k: line[k] for k in ("name", "account", "reference", "cents", "state", "hold", "reason")}
+                {k: line[k] for k in ("id", "name", "account", "reference", "cents", "state", "hold", "reason")}
                 | {"tx": ledger.explorer(line["tx"])}
                 for line in lines
             ],
@@ -103,7 +108,7 @@ def add_demo(app, service, start_session, pages):
 
     def upload():
         name = FILES[int(request.get_json()["file"]) - 1]
-        file_id = service.files.upload("ana", name, (HERE / name).read_bytes())
+        file_id = service.files.upload("ana", name, sample(name))
         service.batches.send_ready(file_id)
         return {"file": file_id}
 
@@ -143,22 +148,23 @@ def add_demo(app, service, start_session, pages):
         root, line, batch_lines, sent = _first_payment()
         return _refused(ledger.try_pay, root, line, batch_lines, sent, line.cents * 10)
 
-    def lend_twice():
-        """Ben approves 100.00 alone. Steel Ltd signs that bill over to one lender, and then to another."""
+    def pass_on_twice():
+        """Ben approves 100.00 alone. Steel Ltd pays one supplier of its own with that bill, and then another."""
         for address, signature in request.get_json().get("signed", {}).items():
-            loan["asked"] = ask_ledger(ledger.add_signature, loan["asked"], address, base64.b64decode(signature))
-        if loan and request.get_json():
-            service.sending.send_and_wait(loan["asked"])
-            if loan["asked"]["action"] == "assign":
-                return _refused(ledger.try_lend, *loan["bill"])
-            asked = ask_ledger(ledger.sign_over, *loan["bill"], Keypair.random().public_key)
+            passed["asked"] = ask_ledger(ledger.add_signature, passed["asked"], address, base64.b64decode(signature))
+        if passed and request.get_json():
+            service.sending.send_and_wait(passed["asked"])
+            (root, line, lines), to = passed["bill"], Keypair.random().public_key
+            if passed["asked"]["action"] == "assign":
+                return _refused(ledger.try_pass_on, *passed["bill"])
+            asked = ask_ledger(ledger.draft_bill, "assign", [line.address], root, line, lines, address=to)
         else:
             ben, payee = person("ben"), bytes.fromhex(service.suppliers.get(SUPPLIER)["payee_hash"])
             line = PayLine((os.urandom(32),), 1, payee, 10_000, ask_ledger(ledger.payee, payee))
-            loan["bill"] = root, _, _ = ledger.batch_root([line]), line, [line]
+            passed["bill"] = root, _, _ = ledger.batch_root([line]), line, [line]
             sealed = {"root": root, "total": line.cents, "count": 1, "expires": int(time.time()) + 3600}
             asked = ask_ledger(ledger.draft, "approve", [ben["page"], ben["address"]], **sealed)
-        loan["asked"] = asked
+        passed["asked"] = asked
         return {"sign": {who: base64.b64encode(ledger.payload(asked, who)).decode() for who in asked["signers"]}}
 
     def other_page():
@@ -192,8 +198,8 @@ def add_demo(app, service, start_session, pages):
         "pay-again": lambda: _refused(ledger.try_pay, *_first_payment()),
         "change-amount": change_amount,
         "let-in": lambda: _refused(ledger.try_let_in, bytes.fromhex(service.suppliers.get(SUPPLIER)["payee_hash"])),
-        "lend-twice": lend_twice,
-        "lend": lambda: _refused(ledger.try_lend, *_first_payment()[:3]),
+        "pass-on-twice": pass_on_twice,
+        "pass-on": lambda: _refused(ledger.try_pass_on, *_first_payment()[:3]),
         "other-page": other_page,
         "approve-twice": approve_twice,
     }
