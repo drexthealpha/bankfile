@@ -90,10 +90,18 @@ def settle(page):
 def demo(page):
     """Presses what the demo offers until its end. Returns how often it had to press."""
     page.goto(SITE)
-    presses, waits = 0, 0
+    presses, waits, broken = 0, 0, False
     while not page.locator("text=Now cheat").count():
         waits = max(waits, page.locator("text=Approved, waits for its day").count())
-        page.locator("ol [data-slot=card-footer] button").first.click()
+        button = page.locator("ol [data-slot=card-footer] button").first
+        if (
+            not broken and "both pay with it" in button.inner_text()
+        ):  # the first try stops halfway: a second press goes on
+            page.route("**/api/supplier/*/bill", lambda route: route.fulfill(json={}), times=1)
+            button.click()
+            page.locator("[role=alert].text-destructive").wait_for()
+            broken = True
+        button.click()
         page.wait_for_timeout(150)
         settle(page)
         presses += 1
@@ -102,6 +110,7 @@ def demo(page):
             sign.wait_for(state="detached")
             settle(page)
             presses += 1
+    assert broken, "the step that a second press must repeat was not found"
     assert waits == 2, "two approved bills with a later day do not say so"
     for name in (*CHEATS, "Approve twice"):  # the last one once more: the results before it must stay
         page.get_by_role("button", name=name, exact=True).click()
@@ -289,7 +298,7 @@ def lists(page):
 
 def approvers(page):
     """What waits for an approver stands on the page Approve, with a warning when a bill is above its order."""
-    bills = [(STEEL, "Steel Ltd", "805.00", "INV-9500"), (STEEL, "Steel Ltd", "9.00", "inv 0417")]
+    bills = [(STEEL, "Steel Ltd", "715.00", "INV-9500"), (STEEL, "Steel Ltd", "9.00", "inv 0417")]
 
     def go(who, place):
         page.goto(f"{SITE}/#/demo")
@@ -310,8 +319,8 @@ def approvers(page):
     page.get_by_role("button", name="Release it").first.wait_for()
     assert not page.locator("text=such as rent").count(), "this doubt is about a number, not about an amount"
     page.go_back()
-    page.locator("[data-slot=card]", has_text="805.00").get_by_role("button", name="Approve", exact=True).click()
-    page.locator("text=You approved USD 805.00").wait_for(timeout=5_000)
+    page.locator("[data-slot=card]", has_text="715.00").get_by_role("button", name="Approve", exact=True).click()
+    page.locator("text=You approved USD 715.00").wait_for(timeout=5_000)
     print("the page Approve named everything that waits for an approver")
     go("Ana", "statements")
     page.locator("text=INV-9500").wait_for(timeout=25_000)

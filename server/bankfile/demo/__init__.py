@@ -146,6 +146,9 @@ def add_demo(app: Flask, service: Service, start_session: Callable, pages: str) 
         tried = store.one("SELECT COUNT(*) AS n FROM files WHERE filename=?", FILES[2])["n"]
         file = sample(FILES[2]).replace(b"RUN-SMALL", b"RUN-SMALL-%d" % tried)
         file_id = service.files.upload("ana", FILES[2], file.replace(b"/0511", b"/%04d" % (511 + tried)))
+        if tried:  # it looks like a repeat of the first one: an approver says that it is not, as on the normal pages
+            for line in store.all("SELECT id FROM lines WHERE file_id=? AND hold='doubt'", file_id):
+                service.releasing.clear_doubt(person("ben"), line["id"], "The first try was not signed in time.")
         service.batches.send_ready(file_id)
         return {"file": file_id}
 
