@@ -31,7 +31,7 @@ Offline: `./start.sh practice`.
 1. You approve a bill of 800, holding 270.
 2. Your supplier pays its own suppliers [500](https://stellar.expert/explorer/testnet/tx/106cddc44a16befd259afbbb70fd8207b35b66fd3fef24c34f789242e1e2bca8) and [200](https://stellar.expert/explorer/testnet/tx/b3182a1d1da6c96bab0df4d27b59ef45062d404d57c5d60b74b18a1ff12d73c8) with it, and the first [pays a third](https://stellar.expert/explorer/testnet/tx/89e3e1994f35c2ade9d09d3a54e27a027fcccfcb723d34da6aa2d30e434fcf53). All wait.
 3. [Your customer pays](https://stellar.expert/explorer/testnet/tx/cf4213f308640b36978371c53430614f45319bfff65ed8d62694c429eccf8c05). [One call](https://stellar.expert/explorer/testnet/tx/df7170707396be18436c8d26986ee7ab8eb9aace57d766309c5706b31054bcdb) locks 700 for the three. You [cannot take it out](https://stellar.expert/explorer/testnet/tx/f7f3c2a78b17b7077ec55d0254be95522a7b63e93a8944c49eae1f4e3312cf22).
-4. On its day, [one payment](https://stellar.expert/explorer/testnet/tx/c47467b5cbe3109ef9db209413ba618d4329c5e3c14ba9136086a55ce1bbc3ac) pays all three (here a smaller bill).
+4. On its day, each is paid ([40.00](https://stellar.expert/explorer/testnet/tx/c47467b5cbe3109ef9db209413ba618d4329c5e3c14ba9136086a55ce1bbc3ac) of a smaller bill).
 
 **Each customer invoice has its own address on one contract**, new in Protocol 30. [The server has no key](server/README.md) to that money.
 
