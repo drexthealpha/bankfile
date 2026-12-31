@@ -14,3 +14,7 @@ regexes = ['''^C[A-D][A-Z2-7]{54}$''']
 [[allowlists]]
 description = "Hash of an invoice that is already on the public test ledger"
 paths = ['''contract/testnet/archived_record\.json$''']
+
+[[allowlists]]
+description = "Code of one test invoice in server/testnet.json: it stands in the linked transactions on the public test ledger"
+regexes = ['''^7d178b5e49624deef0d32076f2610b597d30ba1af795b99762980a3c516f8755$''']
