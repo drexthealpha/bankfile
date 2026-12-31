@@ -39,9 +39,9 @@ Offline: `./start.sh practice`.
 
 **Importers that pay suppliers abroad in digital dollars, and whose own customer pays before the bill's day.** Companies paid each other [about $226 billion](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins in 2025.
 
-**Buyers already lock money for the companies below their supplier.** Scottish public bodies must put [project bank accounts](https://www.gov.scot/publications/construction-projects-implementing-project-bank-accounts/) in tenders for buildings from £2 million, to keep subcontractors' money apart. BankFile does it for one bill, across borders.
+**Buyers already lock money for the companies below their supplier.** Scottish public bodies must put [project bank accounts](https://www.gov.scot/publications/construction-projects-implementing-project-bank-accounts/) in tenders for buildings from £2 million, to keep subcontractors' money apart. BankFile does it for one bill, abroad too.
 
-In China, [12,000 companies](https://www.adb.org/sites/default/files/publication/828506/adb-brief-219-deep-tier-supply-chain-finance.pdf) passed bills down a chain by 2018.
+In China, [12,000 companies](https://www.adb.org/sites/default/files/publication/828506/adb-brief-219-deep-tier-supply-chain-finance.pdf) passed bills on by 2018.
 
 **Why not a deposit or a loan?** A deposit leaves you before the goods come, and a loan costs interest. Here it leaves on the bill's day.
 
