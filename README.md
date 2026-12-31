@@ -28,12 +28,12 @@ Offline: `./start.sh practice`.
 
 ## How the lock works
 
-1. You approve a bill of 800, holding 270.
-2. Your supplier pays its own suppliers [500](https://stellar.expert/explorer/testnet/tx/106cddc44a16befd259afbbb70fd8207b35b66fd3fef24c34f789242e1e2bca8) and [200](https://stellar.expert/explorer/testnet/tx/b3182a1d1da6c96bab0df4d27b59ef45062d404d57c5d60b74b18a1ff12d73c8) with it, and the first [pays a third](https://stellar.expert/explorer/testnet/tx/89e3e1994f35c2ade9d09d3a54e27a027fcccfcb723d34da6aa2d30e434fcf53). All wait.
-3. [Your customer pays](https://stellar.expert/explorer/testnet/tx/cf4213f308640b36978371c53430614f45319bfff65ed8d62694c429eccf8c05). [One call](https://stellar.expert/explorer/testnet/tx/df7170707396be18436c8d26986ee7ab8eb9aace57d766309c5706b31054bcdb) locks 700 for the three. You [cannot take it out](https://stellar.expert/explorer/testnet/tx/f7f3c2a78b17b7077ec55d0254be95522a7b63e93a8944c49eae1f4e3312cf22).
-4. On its day, each is paid ([40.00](https://stellar.expert/explorer/testnet/tx/c47467b5cbe3109ef9db209413ba618d4329c5e3c14ba9136086a55ce1bbc3ac) of a smaller bill).
+1. You [approve](https://stellar.expert/explorer/testnet/tx/8ae279c71ebebde87c327f1df3e4869fb30953bb794380a05089934fa7d0b73e) a bill of 800, holding 270.
+2. Your supplier pays its own suppliers [500](https://stellar.expert/explorer/testnet/tx/615953849993f1582594f0999cc1612a11711ff871bb92cfe6c861c0dc9fac03) and [200](https://stellar.expert/explorer/testnet/tx/bb72d47d1fd4606bc3383002a6bbcfa7848098a697fcd9c5e067af36a3d7b193) with it, and the first [pays a third](https://stellar.expert/explorer/testnet/tx/a1844a880817509f7e59df29ccd8bb2c0b38303492e8c22616f46065522f1857). All wait.
+3. [Your customer pays](https://stellar.expert/explorer/testnet/tx/3a3c787e4b108220d42b5a339e6343c2c5f00f0ddbb091f032b044d111b6d4ca). [One call](https://stellar.expert/explorer/testnet/tx/808bf999ebe35dde1872a77125c15d767f27d11017e75ac197d3c59c782508bd) locks 700 for the three. You [cannot take it out](https://stellar.expert/explorer/testnet/tx/1312d6ec7993b61f861c4f2d04305b26937e6585c49e8aff9055582fd9dc50ce).
+4. On its day, [one payment](https://stellar.expert/explorer/testnet/tx/02c0ebcae40595948bc6ba7c8407051b61cfaaf415bf71f4b9d9b2e6d2e4b819) pays all four.
 
-**Each customer invoice has its own address on one contract**, new in Protocol 30. [The server has no key](server/README.md) to that money.
+**[Each customer invoice](https://stellar.expert/explorer/testnet/tx/cf4213f308640b36978371c53430614f45319bfff65ed8d62694c429eccf8c05) has its own address on one contract**, new in Protocol 30. [The server has no key](server/README.md) to that money.
 
 ## Who it is for
 

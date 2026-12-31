@@ -20,8 +20,28 @@
   "amount": "1480.0000000",
   "reference": "RF8820260042"
  },
+ "chain": {
+  "about": "one bill of 800 from its approval to its payment, made by contract/client/tests/one_bill_on_testnet.py",
+  "contract": "CBLOLHCDADUUJ3XYOO3EFUCDGXUD64R6V4BDVVT2EHZ2IM5QWK5ZPS5E",
+  "key": "7d178b5e49624deef0d32076f2610b597d30ba1af795b99762980a3c516f8755",
+  "approved": "8ae279c71ebebde87c327f1df3e4869fb30953bb794380a05089934fa7d0b73e",
+  "waits": [
+   "615953849993f1582594f0999cc1612a11711ff871bb92cfe6c861c0dc9fac03",
+   "bb72d47d1fd4606bc3383002a6bbcfa7848098a697fcd9c5e067af36a3d7b193"
+  ],
+  "passed_on": "a1844a880817509f7e59df29ccd8bb2c0b38303492e8c22616f46065522f1857",
+  "customer": "3a3c787e4b108220d42b5a339e6343c2c5f00f0ddbb091f032b044d111b6d4ca",
+  "lock": "808bf999ebe35dde1872a77125c15d767f27d11017e75ac197d3c59c782508bd",
+  "refused": "1312d6ec7993b61f861c4f2d04305b26937e6585c49e8aff9055582fd9dc50ce",
+  "paid": "02c0ebcae40595948bc6ba7c8407051b61cfaaf415bf71f4b9d9b2e6d2e4b819",
+  "amounts": [
+   "200.0000000",
+   "200.0000000",
+   "300.0000000",
+   "100.0000000"
+  ]
+ },
  "refused": {
-  "the company takes out what is set aside for a part": "f7f3c2a78b17b7077ec55d0254be95522a7b63e93a8944c49eae1f4e3312cf22",
   "a signature from a page of a thief": "86211515b273c91efb59666f2c79a5402d01b96e078a0695daaf7d43789d2c7e",
   "more than is left of a bill, at another seller": "58e7de513f4f1e0d8cd229f71ad6752b252215f4f3a91d97d7acce0077afb2af",
   "same invoice paid again": "c473fc622da7fc876bdf21288ec683924654ff94dc30d36a2d13584fcc62cae8",
@@ -31,11 +51,6 @@
   "an offer from before a cancel, after two people approved the same list again": "4756a861421d34135dba46804d7c00e77e511458f83babfaf116cbf19c5cb0cb"
  },
  "also": {
-  "a supplier paid 500 with a bill that waits for the money": "106cddc44a16befd259afbbb70fd8207b35b66fd3fef24c34f789242e1e2bca8",
-  "it paid 200 to another company": "b3182a1d1da6c96bab0df4d27b59ef45062d404d57c5d60b74b18a1ff12d73c8",
-  "the first of them paid a third company": "89e3e1994f35c2ade9d09d3a54e27a027fcccfcb723d34da6aa2d30e434fcf53",
-  "one customer payment locked the money for all three": "df7170707396be18436c8d26986ee7ab8eb9aace57d766309c5706b31054bcdb",
-  "on the day of a small bill, a company in the chain was paid its 40.00": "c47467b5cbe3109ef9db209413ba618d4329c5e3c14ba9136086a55ce1bbc3ac",
   "a supplier paid with a part of an approved bill": "7953d7a10e60b03fc1dc329f323aa52312abcba8b72298ada94bf3fce2003f3e",
   "it paid another company with a second part": "8c19db2ead7924902f84f5f97728d2aa8382dc6a79845f46cf647e9a01c8e956",
   "the first of them paid a third company with its part": "e67d1c97b72a7a3390dfbf04bc9920d1fd73022287d24407ec89761cafb68a07",

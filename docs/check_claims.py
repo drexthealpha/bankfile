@@ -133,6 +133,10 @@ def evidence_links(evidence):
     yield "the transaction that made it", evidence["created"]
     yield "the payment", evidence["paid"]["tx"]
     yield "the customer's payment", evidence["customer_paid"]["tx"]
+    chain = evidence["chain"]
+    for step in ("approved", "waits", "passed_on", "customer", "lock", "refused", "paid"):
+        for tx in chain[step] if step == "waits" else [chain[step]]:
+            yield f"the bill that pays a chain, {step}", tx
     yield from evidence["refused"].items()
     yield from evidence["also"].items()
 
@@ -140,6 +144,25 @@ def evidence_links(evidence):
 def ask(address):
     with urllib.request.urlopen(address, timeout=30) as answer:
         return json.load(answer)
+
+
+def check_chain(chain):
+    """One bill, from the parts that wait to the one payment for all: the same key in each step, and the amounts."""
+    key = bytes.fromhex(chain["key"])
+    for tx in (*chain["waits"], chain["passed_on"], chain["lock"], chain["paid"]):
+        made = ask(LEDGER + tx)
+        same = made["successful"] and key in base64.b64decode(made["envelope_xdr"])
+        check(f"ledger: {tx[:8]} is about the bill that pays a chain", same)
+    (payment,) = ask(LEDGER + chain["paid"] + "/operations")["_embedded"]["records"]
+    moves = [(c["from"], c["amount"]) for c in payment["asset_balance_changes"]]
+    called = base64.b64decode(payment["parameters"][1]["value"])
+    check(
+        "ledger: one payment paid everybody in that chain",
+        moves == [(chain["contract"], amount) for amount in chain["amounts"]] and called.endswith(b"pay\0"),
+        moves,
+    )
+    for step, good in ("approved", True), ("customer", True), ("refused", False):
+        check(f"ledger: the bill that pays a chain, {step}", ask(LEDGER + chain[step])["successful"] is good)
 
 
 def check_ledger(evidence):
@@ -167,6 +190,7 @@ def check_ledger(evidence):
             (payment["amount"], unpack(int(payment["destination_muxed_id"])))
             == (customer["amount"], customer["reference"]),
         )
+        check_chain(evidence["chain"])
         for label, tx in evidence["also"].items():
             check(f"ledger: {label}", ask(LEDGER + tx)["successful"] is True)
         for label, tx in evidence["refused"].items():
