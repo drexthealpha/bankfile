@@ -11,6 +11,7 @@ import re
 import sys
 import urllib.error
 import urllib.request
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -59,13 +60,15 @@ def check_files(readme, evidence):
     )
 
     said = [
-        stated(r"(\d+) attacks on the whole system", readme),
-        stated(r"(\d+) attempts to make", text("docs/for-developers.md")),
+        stated(r"(\d+) attacks, crashes and honest payments", readme),
+        stated(r"(\d+) attacks, crashes and honest payments", text("docs/for-developers.md")),
         stated(r"done: (\d+) in practice mode", text("docs/real-money.md")),
-        stated(r"(\d+) attempts to make", text("tests/attack/README.md")),
+        stated(r"(\d+) attacks, crashes and honest payments", text("tests/attack/README.md")),
     ]
     scored = sum(code[0] != "K" for code, *_ in CASES)
     check("every page gives the true number of attacks", set(said) == {str(scored)}, (scored, said))
+    groups = {g: int(n) for g, n in re.findall(r"^\| ([A-Z]) \|.*\| (\d+) \|$", text("tests/attack/README.md"), re.M)}
+    check("the attack page counts each group right", groups == Counter(code[0] for code, *_ in CASES), groups)
 
     minutes = [
         stated(r"start.sh check`, (\d+) minutes", readme),
@@ -111,7 +114,18 @@ def check_files(readme, evidence):
         missing = [t for t in targets if not (page.parent / t).exists()]
         name = page.relative_to(ROOT)
         check(f"every file linked from {name} exists", not missing, missing)
+        parts = re.findall(r"\]\(([^)\s:]*?\.md)?#([^)\s]+)\)", body)
+        lost = [f"{to}#{part}" for to, part in parts if part not in headings((page.parent / to) if to else page)]
+        check(f"every heading linked from {name} exists", not lost, lost)
         check(f"no long dash in {name}", "\u2014" not in body)
+
+
+def headings(page):
+    """The names that GitHub gives to the headings of a page."""
+    titles = re.findall(r"^#+ +(.+)$", page.read_text(encoding="utf-8"), re.M)
+    return {
+        re.sub(r"[^\w\- ]", "", re.sub(r"\]\([^)]*\)", "", title)).strip().lower().replace(" ", "-") for title in titles
+    }
 
 
 def evidence_links(evidence):

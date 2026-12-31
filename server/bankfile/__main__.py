@@ -171,7 +171,10 @@ def start_demo(service: Service, host: str, port: int) -> Any:
     if host not in ("127.0.0.1", "localhost"):
         sys.exit("The guided demo has no sign-in, so it runs only on this computer. Leave BANKFILE_HOST out.")
     if os.environ.get("BANKFILE_ASSET"):
-        sys.exit("The guided demo makes its own test dollar. Leave BANKFILE_ASSET out, or start without the demo.")
+        sys.exit(
+            "The guided demo makes its own test dollar. Leave BANKFILE_ASSET out, or run ./start.sh server."
+            " See server/README.md."
+        )
     try:
         service.ledger.check()
     except LedgerDown as e:

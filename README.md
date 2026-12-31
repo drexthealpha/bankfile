@@ -2,7 +2,7 @@
 
 **Approve one bill, and it pays a whole chain.** Your supplier pays its own suppliers with parts of the approved bill, and they pay theirs. Your next customer's payment covers them all.
 
-BankFile pays your accounting system's bank file on Stellar and gives back a bank statement. Within [one currency account](SECURITY.md#known-weak-points), an invoice number is paid twice only if a second person agrees, and only at the address that the supplier signed for, even when our server is hacked.
+BankFile pays your accounting system's bank file on Stellar and gives back a bank statement. Within [one currency account](SECURITY.md#known-weak-points), a supplier account's invoice number is paid twice only if a second person agrees, and only at the address that the supplier signed for, even when our server is hacked.
 
 ![Six ways to cheat, each refused: no money moved](docs/demo.png)
 
@@ -24,7 +24,7 @@ The guided demo opens on Stellar's test network: press **Only watch**. Offline: 
 
 In China [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pass on a claim on the buyer. **Here the money is locked in a contract**, up to a limit that two approvers set for each supplier, and the company [cannot take it out](https://stellar.expert/explorer/testnet/tx/f7f3c2a78b17b7077ec55d0254be95522a7b63e93a8944c49eae1f4e3312cf22). Nobody lends.
 
-**Why lock it?** A supplier that cannot buy material stops your order: in a [2019 survey](https://www.thebci.org/static/e5803f73-e3d5-4d78-9efb2f983f25a64d/BCISupplyChainResilienceReportOctober2019SingleLow1.pdf), 24.9% of companies had disruptions that began at a supplier's supplier. The cost: you cannot use locked money before the bill's day.
+**Why lock it?** A supplier that cannot buy material stops your order: in a [2019 survey](https://www.thebci.org/static/e5803f73-e3d5-4d78-9efb2f983f25a64d/BCISupplyChainResilienceReportOctober2019SingleLow1.pdf), 24.9% of companies had disruptions that began at a supplier's supplier. The cost: you cannot use locked money before the bill's day. A waiting bill locks your customer's money instead.
 
 Refusing a repeated invoice is not new: [Doppel](https://github.com/Timosdev99/doppel-stellar) and [Cubiczan OrbitPay](https://github.com/Cubiczan/cubiczan-orbitpay-stellar) do it in a contract too, and [Invoisio](https://github.com/Kaylahray/Invoisio) after a payment elsewhere. A supplier can sell its bill for less in [Mai Shago Pay](https://github.com/Sireadell/Mai-shago-pay), [Payper](https://github.com/cansarihan/payper), [LiquiFact](https://github.com/Liquifact) and [StellarSettle](https://github.com/StellarState). [Airswift](https://github.com/airswiftio/scf) splits it, but holds no money for it before the buyer pays in. [Mandate](https://github.com/Chima30/mandate) limits who is paid and how much. [LedgerHold](https://github.com/FFW-gus/ledgerhold) pays no one further down.
 
@@ -36,15 +36,13 @@ Refusing a repeated invoice is not new: [Doppel](https://github.com/Timosdev99/d
 
 [A valve maker in Pune](https://the420.in/pune-cyber-fraud-chinese-vendor-email-spoofing-money-recovery/) paid a thief 5.6 million rupees after a false email, and got it back. [Richmond](https://rva.gov/sites/default/files/2026-05/OCA%202026-09%20Continuous%20Monitoring%20-%20Duplicate%20Payments%205.11.26.pdf) paid 50 invoices twice, $5.76 million, and recovered most. [BankFile holds these bills](server/tests/test_real_cases.py).
 
-- **The clerk** uploads the file (pain.001, CSV, Excel) and pays in digital dollars or euros (`BANKFILE_ASSET=USDC` or `EURC`). [Three invoices](https://stellar.expert/explorer/testnet/tx/170197ea352958e16482b623b639310ae1290bdc3b574957797da83ba0ad3a35) cost 0.019 test lumens.
+- **The clerk** uploads the file (pain.001, CSV, Excel) and pays in digital dollars or euros (`BANKFILE_ASSET=USDC ./start.sh server`, or `EURC`). [Three invoices](https://stellar.expert/explorer/testnet/tx/170197ea352958e16482b623b639310ae1290bdc3b574957797da83ba0ad3a35) cost 0.019 test lumens.
 - **Approvers and every company in the chain** need [only a browser](docs/how-it-works.md#people-without-a-wallet) ([paid](https://stellar.expert/explorer/testnet/tx/7dd0a1b370213dba0566709b37eafa3554ac80496dd43aa591482e010ba3c142), [paid after one was lost](https://stellar.expert/explorer/testnet/tx/82c69704d65a601ad0795a12a81bd87c73580bbd2d2fda8e18d17d6e25a5d2e4)).
 - **The supplier** can be paid sooner: it [offers less](https://stellar.expert/explorer/testnet/tx/75c1123549f59e223c8d5079483d08314c98f16baac54f10e43af9a9ee330fd4) and an approver [pays](https://stellar.expert/explorer/testnet/tx/12c121697c43852bcf5223f988a131e69e562efd56e7a68d3f170c37466fd07d).
 
 ## How it stops both
 
 The contract remembers every invoice. Only a private link, sent to an older order's contact, says where a new account is paid.
-
-[Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/overview) [asks for a phone code and a birth date](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/making-your-wallet-sdp-ready).
 
 ## Check it
 
@@ -56,7 +54,7 @@ The contract remembers every invoice. Only a private link, sent to an older orde
 | It pays Circle's test USDC | [a payment](https://stellar.expert/explorer/testnet/tx/3ef6fe278a6c322ad17511e76c1260b5958f7a0b7fa7d6890cf42712aa0437ea) |
 | It paid bills from two accounting systems | [Tryton](https://stellar.expert/explorer/testnet/tx/e06be0b477014867454ff2c5f52e39ca0e467eed3fd455de60f7b38bcfbd0389), [Odoo](https://stellar.expert/explorer/testnet/tx/44e75d1664a5c5515ee392623d280ac809ef1763ccc1e99a9b51201480f962e1) ([how](tests/accounting/README.md)) |
 | 398 server tests, plus 9 on the test network, and 120 contract tests | `./start.sh test`, `cd contract && cargo test` |
-| 94 attacks on the whole system fail | [what they try](tests/attack/README.md) |
+| 94 attacks, crashes and honest payments end right | [each one](tests/attack/README.md) |
 
 Contract code: `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4`.
 

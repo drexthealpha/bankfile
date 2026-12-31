@@ -85,7 +85,10 @@ def main():
         ("The server", server_tests),
         ("Types", types),
         ("The contract", contract_tests),
-        ("94 attacks on the whole system, driven like people drive it. About 7 minutes", attacks),
+        (
+            "94 attacks, crashes and honest payments on the whole system, driven like people drive it. About 7 minutes",
+            attacks,
+        ),
     ):
         print(f"\n{title}", flush=True)
         part()

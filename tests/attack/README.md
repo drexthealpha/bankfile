@@ -1,6 +1,6 @@
 # Attacks on the whole system
 
-94 attempts to make the server and the contract pay wrongly, driven over HTTP the way people use it. They were written from the payment rules, before the code was read.
+94 attacks, crashes and honest payments, driven over HTTP the way people use it. Most try to make the server and the contract pay wrongly. The others are honest payments that must go through. They were written from the payment rules, before the code was read.
 
 ```
 python3 run.py self-check        # checks the tests themselves, some seconds, no server
@@ -18,7 +18,7 @@ python3 run.py testnet B P T C   # the real contract, about 1 hour for these fou
 | M | several invoices in one text | 12 |
 | R | possible repeats with another reference | 7 |
 | S | bank statements | 4 |
-| B | approved bills used before their day: twice, by a stranger, with parts that are more than the bill, paid on by who has no part, set aside by one approver alone, paid early without an offer, for an offer from a cancelled approval, or used on after a cancel | 10 |
+| B | approved bills used before their day: twice, by a stranger, with parts that are more than the bill, paid on by who has no part, set aside by one approver alone, paid early without an offer, for an offer from a cancelled approval, or used on after a cancel | 12 |
 | T | thieves: a false bill, a changed account, a page of the thief, and people who do not look | 5 |
 | K | questions about the rules themselves, listed apart | 13 |
 
