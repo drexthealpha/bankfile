@@ -8,22 +8,25 @@
   const started = new Promise((yes, no) => { ready = { yes, no }; });
   started.catch(() => {});
 
-  const now = document.createElement("p");
-  now.setAttribute("role", "status");
-  now.style.cssText = "margin:4rem 1rem;text-align:center;font:1rem system-ui";
+  // loading.html is on the screen until the first page is there.
   const from = Date.now();
-  let doing = "Starting";
-  const tick = () => {
-    if (document.querySelector("h1")) return end("");
-    now.textContent = `Each invoice number is paid once, and only where the supplier said. ${doing} (${Math.round((Date.now() - from) / 1000)} s of about 10)`;
+  let doing = "Loading the demo", part = 0;
+  const show = (text) => {
+    const place = document.getElementById("loading");
+    if (!place) return;
+    place.querySelector("[role=status]").textContent = text;
+    place.querySelector("progress").value = part;
   };
-  const timer = setInterval(tick, 1000);
-  addEventListener("DOMContentLoaded", () => { document.body.prepend(now); tick(); });
-  const end = (text) => { clearInterval(timer); if (text) now.textContent = text; else now.remove(); };
+  const timer = setInterval(() => {
+    if (!document.querySelector("h1, #app [data-slot=card]")) return show(`${doing} (${Math.round((Date.now() - from) / 1000)} s). Nothing to install.`);
+    clearInterval(timer);
+    document.getElementById("loading")?.remove();
+  }, 200);
+  const end = (text) => { clearInterval(timer); show(text); };
 
   worker.onmessage = ({ data }) => {
-    if (data.say) doing = data.say;
-    else if (data.ready) { doing = "Opening a company for you on Stellar's test network"; ready.yes(); }
+    if (data.say) ({ say: doing, part } = data);
+    else if (data.ready) { doing = "Opening a company for you on Stellar's test network"; part = 0.95; ready.yes(); }
     else if (data.failed) { const text = `This browser could not start it: ${data.failed}`; end(text); ready.no(new Error(text)); }
     else { waiting.get(data.id)(data); waiting.delete(data.id); }
   };

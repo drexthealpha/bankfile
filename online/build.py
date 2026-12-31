@@ -54,10 +54,12 @@ def main(folder):
     for name in ("page.js", "worker.js", "in_browser.py"):
         shutil.copy(HERE / name, folder)
     index = folder / "index.html"
+    # What it is comes first on the screen, and nothing holds it up.
     index.write_text(
-        index.read_text().replace(
-            '<script src="./check.js">', '<script src="./page.js"></script>\n<script src="./check.js">'
-        )
+        index.read_text()
+        .replace("<script src=", "<script defer src=")
+        .replace("<script defer src=", '<script defer src="./page.js"></script>\n<script defer src=', 1)
+        .replace("<body>", f"<body>{(HERE / 'loading.html').read_text()}")
     )
     python_for_browsers(folder / "python")
     fixed = {
@@ -88,7 +90,8 @@ def main(folder):
         parts.write(HERE.parent / "contract/wasm/bankfile.wasm", "contract/bankfile.wasm")
     wheels = sorted(path.name for path in folder.glob("*.whl"))
     compiled = sorted(f"python/{path.name}" for path in (folder / "python").glob("*.whl"))
-    (folder / "parts.json").write_text(json.dumps({"compiled": compiled, "wheels": wheels}))
+    python = [f"python/{name}" for name in (*CORE[1:], "pyodide-lock.json")]
+    (folder / "parts.json").write_text(json.dumps({"python": python, "compiled": compiled, "wheels": wheels}))
     print(f"{sum(path.stat().st_size for path in folder.rglob('*') if path.is_file()) // 1024} KB in {folder}")
 
 

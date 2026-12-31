@@ -379,7 +379,7 @@ export default function Demo({ about }: { about: About }) {
         </h1>
         <p className="text-lg text-muted-foreground">
           Play an importer that pays a supplier in Singapore in digital dollars, in thirteen steps
-          {about.practice ? "" : " on Stellar's test network"}. One bill is from a thief, and two were already paid. See which ones get
+          {about.practice ? "" : " on Stellar's test network"}. The chain starts at step 7. One bill is from a thief: see that it gets no
           money, and then try to cheat.
         </p>
         {at < steps.length && (

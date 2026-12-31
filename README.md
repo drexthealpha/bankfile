@@ -1,13 +1,16 @@
 # BankFile
 
-**Approve one bill, and it pays a whole chain.** Your supplier waits for you, its suppliers wait for it, and you wait for your customer. With BankFile, your approved bill pays them all: when your customer pays, everyone's money is locked.
+**Approve one bill, and it pays a whole chain.**
 
-It takes your accounting system's bank file and returns a statement. Within [one currency account](SECURITY.md#known-weak-points), a supplier account's invoice number is paid twice only if a second person agrees, and only at the address that the supplier signed for, even when our server is hacked.
+**The problem.** Your supplier waits two months for your money, so its own suppliers wait too. One without material stops your order: in a [2019 survey](https://www.thebci.org/static/e5803f73-e3d5-4d78-9efb2f983f25a64d/BCISupplyChainResilienceReportOctober2019SingleLow1.pdf), 24.9% of companies had disruptions that began at a supplier's supplier.
 
-```mermaid
-flowchart LR
-  C[Customer] -->|pays| Y[You] -->|one bill| S[Supplier] -->|part| T[Its supplier] -->|part| U[Theirs]
-```
+**What BankFile does.** Your supplier passes parts of your approved bill to its suppliers, and they pass theirs on. When your customer pays you, a contract on Stellar locks the money for all of them. On the bill's day each is paid. Nobody lends.
+
+**[Play it in your browser](https://drexthealpha.github.io/bankfile/)**: about 5 minutes, nothing to install.
+
+![Mine Co, three companies away from the payer, sees that 300.00 is set aside for it](docs/chain.png)
+
+It reads your accounting system's bank file and returns a statement. Even a hacked server cannot pay a supplier's invoice number twice without a second person ([one currency account](SECURITY.md#known-weak-points)).
 
 ## How to run
 
@@ -15,13 +18,11 @@ flowchart LR
 2. **Environment variables:** none. Optional: `BANKFILE_PORT` (4310), `BANKFILE_OPEN=0` (no browser), `BANKFILE_DATA`.
 3. **Start:** `./start.sh`
 
-The demo opens on Stellar's test network: press **Only watch** (about 5 minutes). Offline: `./start.sh practice`. [Without install](online/README.md).
+The demo opens on Stellar's test network: press **Only watch** (about 5 minutes). Offline: `./start.sh practice`.
 
-**Check every claim:** `./start.sh check`, 10 minutes.
+**Check it:** `python3 docs/check_claims.py --ledger` checks the linked transactions. Everything: `./start.sh check`, 10 minutes.
 
 ## What is new
-
-**A bill waits for your customer's money, then locks it for the whole chain.**
 
 1. You approve a bill of 800, holding 270.
 2. Your supplier pays its own suppliers [500](https://stellar.expert/explorer/testnet/tx/106cddc44a16befd259afbbb70fd8207b35b66fd3fef24c34f789242e1e2bca8) and [200](https://stellar.expert/explorer/testnet/tx/b3182a1d1da6c96bab0df4d27b59ef45062d404d57c5d60b74b18a1ff12d73c8) with it, and the first [pays a third](https://stellar.expert/explorer/testnet/tx/89e3e1994f35c2ade9d09d3a54e27a027fcccfcb723d34da6aa2d30e434fcf53). All wait.
@@ -30,17 +31,17 @@ The demo opens on Stellar's test network: press **Only watch** (about 5 minutes)
 
 **Each customer invoice has its own address on one contract**, new in Protocol 30. Nobody types a memo, and [the server has no key](server/README.md) to that money.
 
-China's [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pass on a claim on the buyer. **Here a contract locks the money**, up to a limit that two approvers set per supplier. Nobody lends.
+China's [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pass on a claim on the buyer. **Here a contract locks the money**, up to a limit that two approvers set per supplier.
 
-**Why lock it?** A supplier without material stops your order: in a [2019 survey](https://www.thebci.org/static/e5803f73-e3d5-4d78-9efb2f983f25a64d/BCISupplyChainResilienceReportOctober2019SingleLow1.pdf), 24.9% of companies had disruptions that began at a supplier's supplier. The cost: that money is locked until the bill's day. A waiting bill locks your customer's money instead.
+**The cost:** that money is locked until the bill's day. A waiting bill locks your customer's money instead.
 
-Others refuse a repeated invoice: [Doppel](https://github.com/Timosdev99/doppel-stellar) and [Cubiczan OrbitPay](https://github.com/Cubiczan/cubiczan-orbitpay-stellar) in a contract, [Invoisio](https://github.com/Kaylahray/Invoisio) after a payment elsewhere. Bills sell for less in [Mai Shago Pay](https://github.com/Sireadell/Mai-shago-pay), [Payper](https://github.com/cansarihan/payper), [LiquiFact](https://github.com/Liquifact) and [StellarSettle](https://github.com/StellarState). [Airswift](https://github.com/airswiftio/scf) splits bills, but holds no money before the buyer pays in. [Mandate](https://github.com/Chima30/mandate) limits payees and amounts. [LedgerHold](https://github.com/FFW-gus/ledgerhold) pays no one further down.
+Closest here: [Airswift](https://github.com/airswiftio/scf) splits bills, but holds no money before the buyer pays in. [LedgerHold](https://github.com/FFW-gus/ledgerhold) pays no one further down. [Others](docs/how-it-works.md#similar-projects).
 
 **A signature on a thief's page pays nothing:** the company's own page must sign too. [Signed on another page](https://stellar.expert/explorer/testnet/tx/86211515b273c91efb59666f2c79a5402d01b96e078a0695daaf7d43789d2c7e): refused.
 
 ## Who it is for
 
-**Importers and exporters that pay suppliers abroad in digital dollars.** Companies paid each other [about $226 billion](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins in 2025. The IMF: ["a tool for paying overseas suppliers"](https://www.imf.org/en/news/articles/2026/06/16/stablecoins-in-nigeria).
+**Importers and exporters that pay suppliers abroad in digital dollars.** Companies paid each other [about $226 billion](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins in 2025.
 
 [A Pune valve maker](https://the420.in/pune-cyber-fraud-chinese-vendor-email-spoofing-money-recovery/) paid a thief 5.6 million rupees after a false email and got it back. [Richmond](https://rva.gov/sites/default/files/2026-05/OCA%202026-09%20Continuous%20Monitoring%20-%20Duplicate%20Payments%205.11.26.pdf) paid 50 invoices twice, $5.76 million, and recovered most. [BankFile holds these bills](server/tests/test_real_cases.py).
 
@@ -48,11 +49,9 @@ Others refuse a repeated invoice: [Doppel](https://github.com/Timosdev99/doppel-
 - **Approvers and every company in the chain** need [only a browser](docs/how-it-works.md#people-without-a-wallet) ([paid](https://stellar.expert/explorer/testnet/tx/7dd0a1b370213dba0566709b37eafa3554ac80496dd43aa591482e010ba3c142), [paid after one was lost](https://stellar.expert/explorer/testnet/tx/82c69704d65a601ad0795a12a81bd87c73580bbd2d2fda8e18d17d6e25a5d2e4)).
 - **The supplier** can be paid sooner: it [offers less](https://stellar.expert/explorer/testnet/tx/75c1123549f59e223c8d5079483d08314c98f16baac54f10e43af9a9ee330fd4), an approver [pays](https://stellar.expert/explorer/testnet/tx/12c121697c43852bcf5223f988a131e69e562efd56e7a68d3f170c37466fd07d), and you keep the difference.
 
-## How it stops both
+## What a hacked server cannot do
 
 ![Six cheats, each refused](docs/demo.png)
-
-The contract remembers every invoice. Only a private link to an older order's contact says where a new account is paid.
 
 ## Check it
 
@@ -69,6 +68,11 @@ The contract remembers every invoice. Only a private link to an older order's co
 | 94 attacks, crashes and honest payments end right | [each one](tests/attack/README.md) |
 
 Contract code: `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4`.
+
+## Real and simulated
+
+- **Real:** the contract, the signatures and every linked transaction, on Stellar's test network.
+- **Simulated:** the demo's companies, all played by you, and its dollars, our own test token. `practice` runs the contract's rules in Python.
 
 ## Limits
 

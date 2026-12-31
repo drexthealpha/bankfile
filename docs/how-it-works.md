@@ -112,3 +112,7 @@ One file must never be lost: `server/data/company.json`. It holds the company's 
 - It gives a statement, and not every accounting system can read one. Two that can, unchanged, are tested in [tests/accounting](../tests/accounting/README.md).
 
 The exact functions, codes and errors are in [contract/INTERFACE.md](../contract/INTERFACE.md).
+
+## Similar projects
+
+Others refuse a repeated invoice: [Doppel](https://github.com/Timosdev99/doppel-stellar) and [Cubiczan OrbitPay](https://github.com/Cubiczan/cubiczan-orbitpay-stellar) in a contract, [Invoisio](https://github.com/Kaylahray/Invoisio) after a payment elsewhere. Bills sell for less in [Mai Shago Pay](https://github.com/Sireadell/Mai-shago-pay), [Payper](https://github.com/cansarihan/payper), [LiquiFact](https://github.com/Liquifact) and [StellarSettle](https://github.com/StellarState). [Airswift](https://github.com/airswiftio/scf) splits bills, but holds no money before the buyer pays in. [Mandate](https://github.com/Chima30/mandate) limits payees and amounts. [LedgerHold](https://github.com/FFW-gus/ledgerhold) pays no one further down.
