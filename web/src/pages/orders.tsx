@@ -5,14 +5,15 @@ import { Ask, day, Do, money, Notice, plainAmount, Rows, Task, Title, upTo, useS
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { firstSeen, isMyOrder, keep, kept, newCode, orderText, prepare, signOrder, type Me } from "@/lib/keys"
-import { api, post, server, type Json } from "@/lib/server"
+import { firstSeen, isMyOrder, keep, kept, newCode, orderText, prepare, signOrder } from "@/lib/keys"
+import type { Me, NewOrder, Order, Orders as Answer, SignedOrder, UnknownBill } from "@/lib/answers"
+import { api, post, server } from "@/lib/server"
 import { MyKeys, type Props } from "@/pages/home"
 
 const plain = (text = "") => text.trim().split(/\s+/).join(" ")
 
 /** Signs that this bill is for this order, and makes the supplier's private link. */
-export async function makeLink(me: Me, order: Json, account: string, as = "") {
+export async function makeLink(me: Me, order: { id: number }, account: string, as = "") {
   const code = newCode(),
     signed = await prepare(me, "vouch", `${order.id}|${account}|${code.open}`, code.open, as)
   await signed.send()
@@ -46,7 +47,7 @@ const readRows = (text: string) => {
   })
 }
 
-function Several({ mine, write, done }: Write & { mine: Json[] }) {
+function Several({ mine, write, done }: Write & { mine: Order[] }) {
   const [text, set] = useState("")
   return (
     <Task
@@ -90,7 +91,7 @@ function Several({ mine, write, done }: Write & { mine: Json[] }) {
   )
 }
 
-function Send({ order, link = "", again }: { order: Json; link?: string; again: () => Promise<unknown> }) {
+function Send({ order, link = "", again }: { order: Order; link?: string; again: () => Promise<unknown> }) {
   const [copied, copy] = useState(false),
     mail = order.contact.includes("@")
   const text = `Open this link to say where we pay you: ${link}`
@@ -141,24 +142,24 @@ function Send({ order, link = "", again }: { order: Json; link?: string; again: 
 }
 
 type Work = {
-  data: Json
+  data: Answer
   currency: string
-  early: (order: Json, account: string) => boolean
-  send: (order: Json, account: string, known?: boolean) => Promise<void>
+  early: (order: NewOrder, account: string) => boolean
+  send: (order: SignedOrder, account: string, known?: boolean) => Promise<void>
   done: () => Promise<unknown>
 }
 
 /** Orders this bill may be for. */
-const fitting = (data: Json, bill: Json): Json[] =>
-  data.mine.filter((o: Json) => o.known.includes(bill.id) || ((!o.account || o.account === bill.id) && !o.late.includes(bill.id)))
+const fitting = (data: Answer, bill: UnknownBill): Order[] =>
+  data.mine.filter((o) => o.known.includes(bill.id) || ((!o.account || o.account === bill.id) && !o.late.includes(bill.id)))
 /** [order, account] for each bill with the name of exactly one free order. */
-function sure(data: Json): [Json, string][] {
-  const free = data.mine.filter((o: Json) => !o.account)
-  const named = data.bills.flatMap((bill: Json) => {
-    const fits = free.filter((o: Json) => words(o.supplier) === words(bill.name) && !o.late.includes(bill.id) && !o.known.includes(bill.id))
+function sure(data: Answer): [Order, string][] {
+  const free = data.mine.filter((o) => !o.account)
+  const named = data.bills.flatMap((bill): [Order, string][] => {
+    const fits = free.filter((o) => words(o.supplier) === words(bill.name) && !o.late.includes(bill.id) && !o.known.includes(bill.id))
     return fits.length === 1 ? [[fits[0], bill.id]] : []
   })
-  return named.filter(([one]: Json[]) => named.filter(([other]: Json[]) => one === other).length === 1)
+  return named.filter(([one]) => named.filter(([other]) => one === other).length === 1)
 }
 
 function ManyLinks({ data, send, done }: Work) {
@@ -188,9 +189,9 @@ function ManyLinks({ data, send, done }: Work) {
   )
 }
 
-function Bill({ bill, data, currency, early, send, done }: Work & { bill: Json }) {
+function Bill({ bill, data, currency, early, send, done }: Work & { bill: UnknownBill }) {
   const orders = fitting(data, bill)
-  const choose = (order: Json) =>
+  const choose = (order: Order) =>
     order.known.includes(bill.id) ? (
       <Do size="sm" icon={LinkIcon} act={post(`orders/${order.id}/same`, done, { account: bill.id })}>
         Yes, and pay the same wallet as before
@@ -231,11 +232,11 @@ function Bill({ bill, data, currency, early, send, done }: Work & { bill: Json }
 }
 
 function LinksToSend({ links, data, send, done }: Work & { links: Record<string, string> }) {
-  const open = data.mine.filter((o: Json) => o.asked)
-  const table = () => open.map((o: Json) => [o.supplier, o.contact, links[o.id] ?? ""].join("\t")).join("\n")
+  const open = data.mine.filter((o) => o.asked)
+  const table = () => open.map((o) => [o.supplier, o.contact, links[o.id] ?? ""].join("\t")).join("\n")
   return (
     <>
-      {open.filter((o: Json) => links[o.id]).length > 1 && (
+      {open.filter((o) => links[o.id]).length > 1 && (
         <Task
           icon={MailIcon}
           title={`${open.length} links to send`}
@@ -247,13 +248,13 @@ function LinksToSend({ links, data, send, done }: Work & { links: Record<string,
           }
         />
       )}
-      {open.map((o: Json) => (
+      {open.map((o) => (
         <Send
           key={o.id}
           order={o}
           link={links[o.id]}
           again={async () => {
-            await send(o, o.account)
+            await send(o, o.account!)
             await done()
           }}
         />
@@ -262,7 +263,7 @@ function LinksToSend({ links, data, send, done }: Work & { links: Record<string,
   )
 }
 
-type Write = { write: (order: Json) => Promise<unknown>; done: () => Promise<unknown> }
+type Write = { write: (order: NewOrder) => Promise<unknown>; done: () => Promise<unknown> }
 
 function WriteDown({ currency, write, done }: Write & { currency: string }) {
   return (
@@ -285,7 +286,7 @@ function WriteDown({ currency, write, done }: Write & { currency: string }) {
           },
         ]}
         send={async (said) => {
-          await write(said)
+          await write(said as NewOrder)
           await done()
         }}
       />
@@ -293,7 +294,7 @@ function WriteDown({ currency, write, done }: Write & { currency: string }) {
   )
 }
 
-const Written = ({ orders }: { orders: Json[] }) => (
+const Written = ({ orders }: { orders: Order[] }) => (
   <Task icon={TruckIcon} title="Your orders">
     <Rows
       heads={["From", "Amount", "Contact", "Added on"]}
@@ -313,29 +314,29 @@ export function Orders(props: Props) {
   const { home, about, reload } = props,
     me: Me = home.me,
     currency = about.currency
-  const [data, again] = useServer("orders", 20),
+  const [data, again] = useServer<Answer>("orders", 20),
     [links, set] = useState(kept(me.name).codes ?? {})
-  useEffect(() => data?.bills?.forEach((bill: Json) => firstSeen(me.name, bill.id)), [data, me.name])
+  useEffect(() => data?.bills?.forEach((bill) => firstSeen(me.name, bill.id)), [data, me.name])
   const done = () => Promise.all([again(), reload()])
-  const early = (order: Json, account: string) => firstSeen(me.name, orderText(order)) > firstSeen(me.name, account)
-  const send = async (order: Json, account: string, known = false) => {
+  const early = (order: NewOrder, account: string) => firstSeen(me.name, orderText(order)) > firstSeen(me.name, account)
+  const send = async (order: SignedOrder, account: string, known = false) => {
     if (!(await isMyOrder(me.name, order)))
       throw new Error(`This is not what you wrote down in this browser. Do not use ${order.contact}. Write the order down again.`)
     if (!known && early(order, account))
       throw new Error("This page showed you the bill before you wrote this order down, so it does not count.")
     const { code } = await makeLink(me, order, account)
-    const { token } = await api(`orders/${order.id}/link`, { account }),
+    const { token } = await api<{ token: string }>(`orders/${order.id}/link`, { account }),
       codes = { ...kept(me.name).codes, [order.id]: linkFor(token, code) }
     keep(me.name, { codes })
     set(codes)
   }
-  const write = async (said: Json) => {
+  const write = async (said: NewOrder) => {
     const order = { ...said, supplier: plain(said.supplier), contact: plain(said.contact) }
     const signature = await signOrder(me.name, order),
-      { id, account } = await api("orders", { ...order, signature })
+      { id, account } = await api<{ id: number; account: string }>("orders", { ...order, signature })
     if (account) await send({ ...order, id, signature }, account)
   }
-  const work = { data, currency, early, send, done }
+  const work = { data: data!, currency, early, send, done }
   return (
     <>
       <Title icon={NotebookPenIcon}>Orders</Title>
@@ -344,7 +345,7 @@ export function Orders(props: Props) {
         {data?.mine && (
           <>
             <ManyLinks {...work} />
-            {data.bills.map((bill: Json) => (
+            {data.bills.map((bill) => (
               <Bill key={bill.id} bill={bill} {...work} />
             ))}
             {data.waiting > 0 && !data.bills.length && (

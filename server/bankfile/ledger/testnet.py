@@ -1,6 +1,8 @@
 """Where the test network is, and the numbers every part of the Stellar code shares. network.json is the one place for the
 addresses of the network; the pages are built with it too."""
 
+from __future__ import annotations
+
 import json
 from pathlib import Path
 
@@ -19,7 +21,7 @@ SEND_SECONDS = 60
 LEDGERS_PER_DAY = 17_280
 
 
-def lumens(stroops):
+def lumens(stroops: int) -> str:
     """A short text such as 0.08, 13.8 or 2057."""
     value = stroops / LUMEN
     return f"{value:.2f}" if value < 10 else f"{value:.1f}" if value < 100 else f"{value:.0f}"

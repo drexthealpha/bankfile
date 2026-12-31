@@ -19,21 +19,21 @@
       <CdtTrfTxInf>
         <PmtId><EndToEndId>RUN2-1</EndToEndId></PmtId>
         <Amt><InstdAmt Ccy="USD">1250.00</InstdAmt></Amt>
-        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>CN</Ctry><AdrLine>Ningbo</AdrLine></PstlAdr></Cdtr>
+        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>SG</Ctry><AdrLine>Jurong</AdrLine></PstlAdr></Cdtr>
         <CdtrAcct><Id><Othr><Id>6200000000000000123</Id></Othr></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-2026-0417</Ustrd></RmtInf>
       </CdtTrfTxInf>
       <CdtTrfTxInf>
         <PmtId><EndToEndId>RUN2-2</EndToEndId></PmtId>
         <Amt><InstdAmt Ccy="USD">180.00</InstdAmt></Amt>
-        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>CN</Ctry><AdrLine>Ningbo</AdrLine></PstlAdr></Cdtr>
+        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>SG</Ctry><AdrLine>Jurong</AdrLine></PstlAdr></Cdtr>
         <CdtrAcct><Id><Othr><Id>6200000000000000123</Id></Othr></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-0422</Ustrd></RmtInf>
       </CdtTrfTxInf>
       <CdtTrfTxInf>
         <PmtId><EndToEndId>RUN2-3</EndToEndId></PmtId>
         <Amt><InstdAmt Ccy="USD">1320.00</InstdAmt></Amt>
-        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>CN</Ctry><AdrLine>Ningbo</AdrLine></PstlAdr></Cdtr>
+        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>SG</Ctry><AdrLine>Jurong</AdrLine></PstlAdr></Cdtr>
         <CdtrAcct><Id><Othr><Id>6200000000000000123</Id></Othr></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-0430</Ustrd></RmtInf>
       </CdtTrfTxInf>

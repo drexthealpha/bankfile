@@ -254,8 +254,8 @@ A refused call changes nothing, so it leaves no event: the error code is the rec
 | | |
 |---|---|
 | Network | Stellar testnet |
-| Contract | `CAOG5CXS26HL7LCCNAFMLVT35NMGRNZZTIQ63WD3GIV3UTSAM27L3JGJ` |
-| Token | the demo's test euro, `CDZSDPY2OCLIYVN2XB36JFVBXHR2DSHAFVVBCVDG3SVZHCEUSPNQK3QO` |
+| Contract | `CDYJALDVKGO7QEF3Y2VKEKMX55VYX4M3AWWDUVBHS7CVLLPR6PTYGMMT` |
+| Token | the demo's test euro, `CC67WVMVLORZQLZPVLC34D2XT53WHGV5QRGSROYJGNHOLT4HLRCUOU7K` |
 | Code | `wasm/bankfile.wasm`, 47,671 bytes, SHA-256 `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4` |
 
 Its approvers were throwaway keys that no longer exist. Deploy your own copy to use it.

@@ -1,19 +1,27 @@
 """The bank statement and the status report."""
 
+from __future__ import annotations
+
 import time
+from typing import TYPE_CHECKING
 
 from bankfiles import statement
 
 from .core import Part, Problem, ask_ledger
 from .store import now
 
+if TYPE_CHECKING:
+    from .core import Shared
+    from .paying import Paying
+    from .receiving import Receiving
+
 
 class Books(Part):
-    def __init__(self, shared, paying, receiving):
+    def __init__(self, shared: Shared, paying: Paying, receiving: Receiving) -> None:
         super().__init__(shared)
         self.paying, self.receiving = paying, receiving
 
-    def book_balance(self):
+    def book_balance(self) -> tuple:
         """(balance at the last statement, movements since then)."""
         last = self.store.one("SELECT * FROM statements ORDER BY id DESC LIMIT 1")
         opening = last["closing"] if last else ask_ledger(self.ledger.opening_cents)
@@ -25,7 +33,7 @@ class Books(Part):
         )
         return opening, moves
 
-    def make_statement(self, who):
+    def make_statement(self, who: str) -> int:
         """Close the period: everything since the last statement. Each movement is on exactly one statement."""
         with self.shared.one_at_a_time:
             self.paying.settle_open_sends()
@@ -67,7 +75,7 @@ class Books(Part):
                 self.store.note(who, f"made statement {last + 1}")
         return last + 1
 
-    def status_report(self, file_id):
+    def status_report(self, file_id: int) -> bytes:
         file = self.store.one("SELECT * FROM files WHERE id=?", file_id)
         if not file or not file["version"].startswith("pain.001") or not file["msg_id"]:
             raise Problem("A status report exists only for bank payment files (pain.001).")

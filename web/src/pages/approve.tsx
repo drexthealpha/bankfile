@@ -4,16 +4,16 @@ import { useEffect, useState } from "react"
 import { checkedBy, dayOnly, Do, List, money, Notice, Rows, Sign, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { prepare, type Checked, type Me } from "@/lib/keys"
-import type { Json } from "@/lib/server"
+import { prepare, type Checked } from "@/lib/keys"
+import type { Batch, FileAnswer, Me } from "@/lib/answers"
 import { MyKeys, type Props } from "@/pages/home"
 
-type Work = { batch: Json; me: Me; currency: string; done: () => Promise<void>; say: (title: string) => void }
+type Work = { batch: Batch; me: Me; currency: string; done: () => Promise<void>; say: (title: string) => void }
 function Batch({ batch, me, currency, done, say }: Work) {
-  const [file, again] = useServer(`files/${batch.file_id}`)
+  const [file, again] = useServer<FileAnswer>(`files/${batch.file_id}`)
   const [checked, set] = useState<Checked | { failed: string }>()
-  const mine = file?.batches.find((b: Json) => b.id === batch.id)
-  const given = mine?.approvals.some((a: Json) => a.address === me.address)
+  const mine = file?.batches.find((b) => b.id === batch.id)
+  const given = mine?.approvals.some((a) => a.address === me.address)
   useEffect(() => {
     if (!mine || given) return
     const check = () => prepare(me, "approve", batch.id).then(set, (e: Error) => set({ failed: e.message }))
@@ -21,8 +21,8 @@ function Batch({ batch, me, currency, done, say }: Work) {
     const timer = setInterval(check, 10 * 60_000) // what is asked to sign is good for 15 minutes
     return () => clearInterval(timer)
   }, [!!mine, given]) // eslint-disable-line
-  if (!file || (!given && !checked)) return <Waiting data={null} />
-  const who = mine.approvals.map((a: Json) => a.who).join(" and ")
+  if (!mine || !file || (!given && !checked)) return <Waiting data={null} />
+  const who = mine.approvals.map((a) => a.who).join(" and ")
   const title = `${currency} ${money(batch.total)} for ${batch.count} ${batch.count === 1 ? "payment" : "payments"}`
   const more = (
     <Button asChild variant="ghost">
@@ -58,7 +58,7 @@ function Batch({ batch, me, currency, done, say }: Work) {
       >
         <Rows
           heads={["Supplier", "Invoice", "Amount"]}
-          rows={file.lines.filter((l: Json) => l.batch_id === batch.id).map((l: Json) => [l.name, l.reference, money(l.cents)])}
+          rows={file.lines.filter((l) => l.batch_id === batch.id).map((l) => [l.name, l.reference, money(l.cents)])}
         />
       </Task>
     )
@@ -99,18 +99,16 @@ function Batch({ batch, me, currency, done, say }: Work) {
 export function Approve(props: Props) {
   const { home, about, reload } = props,
     [last, say] = useState(""),
-    doubts = home.files.filter((f: Json) => f.doubts)
+    doubts = home.files.filter((f) => f.doubts)
   return (
     <>
       <Title icon={CheckCheckIcon}>Approve</Title>
       <MyKeys {...props} />
       {last && <Notice kind="good" title={`You approved ${last}`} />}
       {home.me.known &&
-        home.waiting.map((batch: Json) => (
-          <Batch key={batch.id} batch={batch} me={home.me} currency={about.currency} done={reload} say={say} />
-        ))}
+        home.waiting.map((batch) => <Batch key={batch.id} batch={batch} me={home.me} currency={about.currency} done={reload} say={say} />)}
       {home.me.known &&
-        home.offers.map((bill: Json) => (
+        home.offers.map((bill) => (
           <Task
             key={bill.id}
             icon={HandCoinsIcon}
@@ -129,7 +127,7 @@ export function Approve(props: Props) {
             }
           />
         ))}
-      {doubts.map((f: Json) => (
+      {doubts.map((f) => (
         <Notice key={f.id} kind="todo" title={`${f.doubts} on hold in ${f.filename}`}>
           Perhaps paid before. Only an approver can release {f.doubts === 1 ? "it" : "them"}.{" "}
           <a className="underline" href={`#/file/${f.id}`}>

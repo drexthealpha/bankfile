@@ -2,11 +2,12 @@
 import { ArrowDownLeftIcon, ArrowUpRightIcon, CopyIcon, DownloadIcon, FileTextIcon, ReceiptTextIcon, WalletIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Address, Ask, day, Do, Facts, Ledger, money, Notice, Rows, Task, Title, useServer, Waiting } from "@/components/parts"
-import { api, save, type Json } from "@/lib/server"
+import type { About, PayAnswer, Statements as Answer } from "@/lib/answers"
+import { api, save } from "@/lib/server"
 import type { Props } from "@/pages/home"
 
 export function Statements({ about }: Props) {
-  const [data, again] = useServer("statements", 20)
+  const [data, again] = useServer<Answer>("statements", 20)
   return (
     <>
       <Title icon={FileTextIcon}>Statements</Title>
@@ -22,7 +23,7 @@ export function Statements({ about }: Props) {
                   <Do
                     icon={FileTextIcon}
                     act={async () => {
-                      const { id } = await api("statements", {})
+                      const { id } = await api<{ id: number }>("statements", {})
                       await get(id)
                       await again()
                     }}
@@ -35,7 +36,7 @@ export function Statements({ about }: Props) {
               {data.moves.length > 0 && (
                 <Rows
                   heads={["What", "Amount", "When", ""]}
-                  rows={data.moves.map((m: Json) => [
+                  rows={data.moves.map((m) => [
                     <>
                       {m.kind === "payment" ? (
                         <ArrowUpRightIcon className="mr-1 inline size-4" aria-label="Paid" />
@@ -58,7 +59,7 @@ export function Statements({ about }: Props) {
               <Task icon={DownloadIcon} title="Made earlier">
                 <Rows
                   heads={["Statement", "Opening balance", "Closing balance", ""]}
-                  rows={data.rows.map((s: Json) => [
+                  rows={data.rows.map((s) => [
                     `${s.id}, ${day(s.made_at)}`,
                     money(s.opening),
                     money(s.closing),
@@ -86,10 +87,10 @@ export function Statements({ about }: Props) {
 
 const get = (id: number) => save(`statements/${id}.xml`, `statement-${id}.camt.053.xml`)
 
-export function Pay({ about, query }: { about: Json; query: URLSearchParams }) {
-  const [asked, set] = useState<Json>(),
+export function Pay({ about, query }: { about: About; query: URLSearchParams }) {
+  const [asked, set] = useState<PayAnswer>(),
     given = { reference: query.get("reference") ?? "", amount: query.get("amount") ?? "" }
-  const ask = async (said: Record<string, string>) => set(await api(`pay?${new URLSearchParams(said)}`))
+  const ask = async (said: Record<string, string>) => set(await api<PayAnswer>(`pay?${new URLSearchParams(said)}`))
   useEffect(() => {
     if (given.reference) ask(given).catch(() => {})
   }, []) // eslint-disable-line
@@ -114,7 +115,7 @@ export function Pay({ about, query }: { about: Json; query: URLSearchParams }) {
           title={`Send ${asked.amount} ${asked.asset.split(":")[0]} to this address`}
           text="It is made for this invoice only, so you need no memo. What you send goes straight into the company's account."
           action={
-            <Do icon={CopyIcon} act={() => navigator.clipboard.writeText(asked.address)}>
+            <Do icon={CopyIcon} act={() => navigator.clipboard.writeText(asked.address!)}>
               Copy the address
             </Do>
           }

@@ -1,6 +1,10 @@
 """Orders, suppliers, and the supplier's own page behind a private link."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 from flask import abort, g, request
 
@@ -8,13 +12,18 @@ from ..core import Problem, ask_ledger
 from ..orders import alike
 from . import rows, signature_in
 
+if TYPE_CHECKING:
+    from flask import Flask
 
-def add_suppliers(app, service, needs, pages):
+    from ..service import Service
+
+
+def add_suppliers(app: Flask, service: Service, needs: Callable, pages: str) -> Any:
     store, ledger = service.store, service.ledger
 
     @app.get("/api/orders")
     @needs()
-    def orders():
+    def orders() -> dict:
         """What this person wrote down, and the bills that wait. A bill is shown only to who said before what was
         ordered."""
         mine = rows(store.all("SELECT * FROM orders WHERE who=? ORDER BY id DESC", g.user["name"]))
@@ -35,7 +44,7 @@ def add_suppliers(app, service, needs, pages):
 
     @app.post("/api/orders")
     @needs()
-    def note_order():
+    def note_order() -> dict:
         *said, account = (
             str(request.get_json().get(k) or "") for k in ("supplier", "amount", "contact", "signature", "account")
         )
@@ -44,7 +53,7 @@ def add_suppliers(app, service, needs, pages):
 
     @app.post("/api/orders/<int:order_id>/link")
     @needs()
-    def link(order_id):
+    def link(order_id: int) -> dict:
         """After the colleague signed: the private page for the supplier."""
         account = str(request.get_json().get("account", ""))
         vouch = ask_ledger(ledger.vouched, bytes.fromhex(service.suppliers.get(account)["payee_hash"]))
@@ -56,7 +65,7 @@ def add_suppliers(app, service, needs, pages):
 
     @app.post("/api/orders/<int:order_id>/same")
     @needs()
-    def same(order_id):
+    def same(order_id: int) -> dict:
         """One more account of a supplier who is paid already. The money goes where that supplier said."""
         account = str(request.get_json().get("account", ""))
         known = service.orders.known(service.orders.own(g.user, order_id), account)
@@ -68,7 +77,7 @@ def add_suppliers(app, service, needs, pages):
 
     @app.get("/api/suppliers")
     @needs()
-    def suppliers():
+    def suppliers() -> dict:
         found = rows(store.all("SELECT id, name, state, address, payee_hash FROM suppliers ORDER BY name, id"))
         for supplier in found:
             payee, order = bytes.fromhex(supplier.pop("payee_hash")), service.orders.of_account(supplier["id"])
@@ -83,7 +92,7 @@ def add_suppliers(app, service, needs, pages):
 
     # The supplier's own page. The private link is the permission; there is no sign-in.
     @app.get("/api/supplier/<token>")
-    def supplier_page(token):
+    def supplier_page(token: str) -> dict:
         if (paid := service.suppliers.paid_bills(token)) is not None:
             bills = [
                 {k: b[k] for k in ("reference", "cents", "at")}
@@ -96,7 +105,7 @@ def add_suppliers(app, service, needs, pages):
                 }
                 for b in paid
             ]
-            waiting = [
+            waiting: list[dict[str, Any]] = [
                 dict(b) | {"offer": service.batches.offered(b["id"]), "parts": service.batches.passed_on(b["id"])}
                 for b in service.suppliers.waiting_bills(token)
             ]
@@ -119,7 +128,7 @@ def add_suppliers(app, service, needs, pages):
         }
 
     @app.get("/api/part/<key>")
-    def part_of_a_bill(key):
+    def part_of_a_bill(key: str) -> dict:
         """What the one sees who is paid with a bill. The key is on the ledger, and names no supplier."""
         line = service.batches.of_key(key) or abort(404)
         _, aside = service.batches.read_parts(line["id"])
@@ -132,22 +141,49 @@ def add_suppliers(app, service, needs, pages):
             "aside": aside.parts,
             "locked": aside.locked,
             "contract": f"{ledger.explorer_site}/contract/{ledger.address}" if ledger.explorer_site else "",
+            "bank": ledger.bank,
         }
 
+    # A company without a wallet makes one here. The link is the permission, and its code signs the new address.
+    @app.get("/api/wallet/<token>")
+    def wallet(token: str) -> dict:
+        found = service.supplier_page.wallet(token)
+        said = {k: found[k] for k in ("address", "said")}
+        said["key"] = (
+            found["key"] if service.batches.of_key(found["key"]) else ""
+        )  # a bill that paid nobody yet has no page
+        return said | {"company": service.company.name, "contract": ledger.address}
+
+    @app.post("/api/wallet/<token>/<step>")
+    def wallet_step(token: str, step: str) -> dict:
+        body = request.get_json()
+        address = str(body.get("address", ""))
+        if step == "next":
+            return service.supplier_page.next_wallet(token, address, signature_in(body, "said")) or {"done": True}
+        if step == "signed":
+            tx = service.supplier_page.signed_wallet(token, str(body.get("id", "")), address, signature_in(body))
+            return {"tx": ledger.explorer(tx)}
+        abort(404)
+
     @app.post("/api/part/<key>/<step>")
-    def part_step(key, step):
+    def part_step(key: str, step: str) -> dict:
         """Who has a part pays on with it. Only a signature with its own wallet counts."""
         body = request.get_json()
         owner = str(body.get("address", ""))
         if step == "pass":
             return service.supplier_page.about_part(key, owner, str(body.get("to", "")), int(body.get("cents", 0)))
+        if step == "wallet":
+            line = service.batches.of_key(key) or abort(404)
+            if owner not in service.batches.read_parts(line["id"])[1].parts:
+                raise Problem("Only a company that has a part of this bill can do this.")
+            return {"token": service.supplier_page.ask_wallet(line["id"], str(body.get("code", "")))}
         if step == "signed":
             tx = service.supplier_page.signed_part(str(body.get("id", "")), owner, signature_in(body))
             return {"tx": ledger.explorer(tx)}
         abort(404)
 
     @app.post("/api/supplier/<token>/<step>")
-    def supplier_step(token, step):
+    def supplier_step(token: str, step: str) -> dict:
         body = request.get_json()
         address = str(body.get("address", ""))
         if step == "next":
@@ -155,6 +191,10 @@ def add_suppliers(app, service, needs, pages):
         if step == "bill":
             cents, to = int(body.get("cents", 0)), str(body.get("to", ""))
             return service.supplier_page.about_bill(token, int(body["line"]), cents, to, bool(body.get("waits")))
+        if step == "wallet":
+            if int(body["line"]) not in [bill["id"] for bill in service.suppliers.waiting_bills(token)]:
+                raise Problem("This bill does not wait for its day any more.")
+            return {"token": service.supplier_page.ask_wallet(int(body["line"]), str(body.get("code", "")))}
         if step == "bill-signed":
             tx = service.supplier_page.signed_bill(token, str(body.get("id", "")), address, signature_in(body))
             return {"tx": ledger.explorer(tx)}

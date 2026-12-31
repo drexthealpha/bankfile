@@ -2,6 +2,7 @@
 
 import base64
 import time
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from helpers import BOLT, OTHER, STEEL, pain, sign
@@ -370,3 +371,15 @@ def test_the_same_list_approved_again_brings_back_no_old_offer_and_no_old_part(s
     service.store.put(f"offer {line['id']}", 300_00)  # a changed server still claims the old offer
     with pytest.raises(Problem, match="did not offer"):
         people.signs("ben", "early", line["id"])
+
+
+def test_a_bill_of_a_later_hour_today_can_be_allowed_too(service, people):
+    soon = datetime.now(timezone.utc) + timedelta(minutes=4)
+    file = pain([(OTHER, "New BV", "5.00", "INV-8")], msg="M3", version="09")
+    file = file.replace(b"<Dt>2026-01-02</Dt>", f"<DtTm>{soon:%Y-%m-%dT%H:%M:%SZ}</DtTm>".encode())
+    assert b"DtTm>" + f"{soon:%Y}".encode() in file
+    service.suppliers.of_account(OTHER, "New BV")
+    people.supplier_says(OTHER, people.sends_link(OTHER, by="carla"), Keypair.random())
+    people.pay_file(file, approvers=("ben",))
+    (seen,) = service.batches.limits()
+    assert [(bill["cents"], bill["days"]) for bill in seen["bills"]] == [(5_00, 1)]

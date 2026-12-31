@@ -1,7 +1,8 @@
 // Asks the company's server. It cannot change these pages: they come from another address.
-export type Json = any // eslint-disable-line -- what the server says is checked where it matters: pages/check.js
+import type { Refusal } from "./answers"
 
-type Answer = { ok: boolean; status: number; json: () => Promise<Json>; blob: () => Promise<Blob> }
+type Answer = { ok: boolean; status: number; json: () => Promise<unknown>; blob: () => Promise<Blob> }
+type Problem = { problem?: string; refusal?: Refusal | null } | null
 declare global {
   interface Window {
     /** The page that runs everything in the browser puts its own way of asking here (../../online). */
@@ -66,14 +67,14 @@ export const play = (name: string) => {
 }
 
 export class Refused extends Error {
-  refusal: Json
-  constructor(answer: Json) {
+  refusal?: Refusal | null
+  constructor(answer: Problem) {
     super(answer?.problem ?? "The server gave no clear answer. Load the page again and look before you repeat it.")
     this.refusal = answer?.refusal
   }
 }
 
-async function ask(path: string, body?: Json | FormData): Promise<Answer> {
+async function ask(path: string, body?: object): Promise<Answer> {
   if (!server && !window.bankfileAsk) throw new Error("Open the link that your company gave you. It names the company's server.")
   const headers: Record<string, string> = {}
   if (token) headers.Authorization = `Bearer ${token}`
@@ -93,16 +94,16 @@ async function ask(path: string, body?: Json | FormData): Promise<Answer> {
     setToken("")
     location.reload()
   }
-  if (!answer.ok) throw new Refused(await answer.json().catch(() => null))
+  if (!answer.ok) throw new Refused((await answer.json().catch(() => null)) as Problem)
   return answer
 }
 
-/** Asks, or with `body` tells. */
-export const api = async (path: string, body?: Json | FormData): Promise<Json> => (await ask(path, body)).json()
+/** Asks, or with `body` tells. `T`: what the server answers there, from ./answers. */
+export const api = async <T = object>(path: string, body?: object): Promise<T> => (await ask(path, body)).json() as Promise<T>
 
 /** For a button: tells the server, then looks again. */
 export const post =
-  (path: string, done: () => Promise<unknown>, body: Json = {}) =>
+  (path: string, done: () => Promise<unknown>, body: object = {}) =>
   () =>
     api(path, body).then(done)
 

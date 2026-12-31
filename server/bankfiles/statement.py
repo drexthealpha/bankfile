@@ -2,13 +2,20 @@
 
 Both are checked against the official ISO 20022 schema before they leave this module."""
 
+from __future__ import annotations
+
 import hashlib
 import json
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
 
 from lxml import etree
 
 from . import xmlsafe
 from .values import creditor_reference, money, one_line, to_cents
+
+if TYPE_CHECKING:
+    from . import Line, PaymentFile
 
 CAMT, PAIN2 = "camt.053.001.02", "pain.002.001.03"
 STATUS = {"paid": "ACSC", "refused": "RJCT", "ready": "PDNG", "held": "PDNG", "batched": "PDNG", "sending": "PDNG"}
@@ -18,7 +25,7 @@ class NotBalanced(ValueError):
     """The movements do not explain the change in balance, so no statement may be produced."""
 
 
-def payment(file, line, tx: str, at: str) -> dict:
+def payment(file: PaymentFile, line: Line, tx: str, at: str) -> dict:
     """The movement for one line of a file that was paid. `tx` is your payment's id, `at` its time as ISO 8601 text."""
     cents = to_cents(line.amount_text)
     if not cents:
@@ -57,7 +64,7 @@ def deposit(cents: int, tx: str, at: str, payer: str = "", memo: str = "") -> di
     }
 
 
-def _add(parent, path, text=None, **attributes):
+def _add(parent: etree._Element, path: str, text: int | str | None = None, **attributes: Any) -> etree._Element:
     """Add nested elements such as "Id/IBAN"; an empty text adds nothing, because ISO forbids empty elements."""
     if text is not None and not str(text).strip():
         return None
@@ -71,11 +78,11 @@ def _add(parent, path, text=None, **attributes):
     return parent
 
 
-def _short_hash(text):
+def _short_hash(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:32]
 
 
-def _finish(root, message):
+def _finish(root: etree._Element, message: str) -> bytes:
     data = etree.tostring(root, xml_declaration=True, encoding="UTF-8", pretty_print=True)
     errors = xmlsafe.schema_errors(xmlsafe.read(data), message)
     if errors:
@@ -83,18 +90,18 @@ def _finish(root, message):
     return data
 
 
-def _document(message, body):
+def _document(message: str, body: str) -> tuple[etree._Element, etree._Element]:
     namespace = f"urn:iso:std:iso:20022:tech:xsd:{message}"
     root = etree.Element(f"{{{namespace}}}Document", nsmap={None: namespace})
     return root, _add(root, body)
 
 
-def _account(parent, tag, account, is_iban):
+def _account(parent: etree._Element, tag: str, account: str, is_iban: int) -> None:
     if account:
         _add(parent, f"{tag}/Id/IBAN" if is_iban else f"{tag}/Id/Othr/Id", account)
 
 
-def _balance(statement, code, cents, currency, day):
+def _balance(statement: etree._Element, code: str, cents: int, currency: str, day: str) -> None:
     balance = _add(statement, "Bal")
     _add(balance, "Tp/CdOrPrtry/Cd", code)
     _add(balance, "Amt", money(abs(cents)), Ccy=currency)
@@ -102,7 +109,7 @@ def _balance(statement, code, cents, currency, day):
     _add(balance, "Dt/Dt", day)
 
 
-def _remittance(detail, texts):
+def _remittance(detail: etree._Element, texts: list) -> None:
     """The invoice text exactly as it came, because the accounting system looks for its own words."""
     texts = [(kind, text) for kind, text in texts if text.strip()]
     if not texts:
@@ -112,7 +119,9 @@ def _remittance(detail, texts):
         _add(info, {"Ustrd": "Ustrd", "Nb": "Strd/RfrdDocInf/Nb", "Ref": "Strd/CdtrRefInf/Ref"}[kind], text)
 
 
-def _booking(statement, event, cents, currency, direction, day, tx):
+def _booking(
+    statement: etree._Element, event: str, cents: int, currency: str, direction: str, day: str, tx: str
+) -> etree._Element:
     entry = _add(statement, "Ntry")
     _add(entry, "NtryRef", _short_hash(event))
     _add(entry, "Amt", money(cents), Ccy=currency)
@@ -125,7 +134,7 @@ def _booking(statement, event, cents, currency, direction, day, tx):
     return entry
 
 
-def _entry(statement, move, currency, network):
+def _entry(statement: etree._Element, move: Mapping[str, Any], currency: str, network: str) -> None:
     amount = money(move["cents"])
     paid = move["kind"] == "payment"
     entry = _booking(
@@ -151,7 +160,7 @@ def _entry(statement, move, currency, network):
     _add(entry, "AddtlNtryInf", f"{words} on {network}, transaction {move['tx']}")
 
 
-def _received(detail, move, amount, currency):
+def _received(detail: etree._Element, move: Mapping[str, Any], amount: str, currency: str) -> None:
     """Who paid and what for. A sound creditor reference goes in twice: some systems read only one of the two places."""
     _add(detail, "Refs/EndToEndId", "NOTPROVIDED")
     _add(detail, "AmtDtls/TxAmt/Amt", amount, Ccy=currency)
@@ -169,15 +178,25 @@ def _received(detail, move, amount, currency):
             _add(creditor, "Ref", reference)
 
 
-def _change(moves):
+def _change(moves: list) -> int:
     return sum(m["cents"] if m["kind"] == "deposit" else -m["cents"] for m in moves)
 
 
-def closes(opening, moves, closing):
+def closes(opening: int, moves: list, closing: int) -> bool:
     return opening + _change(moves) == closing
 
 
-def bank_statement(number, account, currency, opening, closing, moves, made_at, network, company) -> bytes:
+def bank_statement(
+    number: int,
+    account: str,
+    currency: str,
+    opening: int,
+    closing: int,
+    moves: list,
+    made_at: str,
+    network: str,
+    company: str,
+) -> bytes:
     """A camt.053 for one period. `opening` and `closing` are whole cents, `moves` come from `payment` and `deposit`,
     `network` names the ledger for the reader. Refuses when opening plus movements is not exactly the closing balance."""
     if not closes(opening, moves, closing):
@@ -206,7 +225,7 @@ def bank_statement(number, account, currency, opening, closing, moves, made_at, 
     return _finish(root, CAMT)
 
 
-def status_report(file, lines, made_at) -> bytes:
+def status_report(file: Any, lines: list, made_at: str) -> bytes:
     """A pain.002 for one file: every line as settled, rejected or still pending, with the reason."""
     root, body = _document(PAIN2, "CstmrPmtStsRpt")
     header = _add(body, "GrpHdr")
@@ -243,13 +262,13 @@ def status_report(file, lines, made_at) -> bytes:
     return _finish(root, PAIN2)
 
 
-def _joined(parts):
+def _joined(parts: list[Mapping[str, Any]]) -> tuple:
     """(status of the whole line, the parts that need a reason). Settled only when every part is paid."""
     states = {STATUS[p["state"]] for p in parts}
     return states.pop() if len(states) == 1 else "PDNG", [p for p in parts if p["state"] in ("held", "refused")]
 
 
-def _reason(parent, code, text):
+def _reason(parent: etree._Element, code: str, text: str) -> None:
     info = _add(parent, "StsRsnInf")
     _add(info, "Rsn/Cd", code or "NARR")
     text = text or ""

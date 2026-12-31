@@ -2,10 +2,14 @@
 
 The network archives unused code, is emptied now and then, and changes its prices. So each start looks first."""
 
+from __future__ import annotations
+
 import hashlib
 import math
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING, Any
 
 import requests
 from stellar_sdk import Asset, Keypair, scval
@@ -13,8 +17,12 @@ from stellar_sdk import xdr as X
 from stellar_sdk.exceptions import AccountNotFoundException
 
 from . import LedgerDown, LedgerRefused
+from .connection import Connection
 from .signatures import person
 from .testnet import CIRCLE, FRIENDBOT, LEDGERS_PER_DAY, LUMEN, PASSPHRASE, UNITS_PER_CENT, lumens
+
+if TYPE_CHECKING:
+    from . import Prepared
 
 OPENING_CENTS = 1_000_000
 FREE = 9_990 * LUMEN  # what one new test account can pass on
@@ -22,16 +30,16 @@ MOST_ACCOUNTS = 10  # free accounts to collect from for one step, so 100000 lume
 SLEEP_SOON = LEDGERS_PER_DAY // 24  # code that has less than an hour left counts as asleep
 
 
-class Opening:
+class Opening(Connection):
     progress = ""  # what the set-up is doing or has done, in one plain line
 
-    def is_open(self):
+    def is_open(self) -> bool:
         return "start_ledger" in self.state
 
-    def opening_cents(self):
+    def opening_cents(self) -> int:
         return self.state["opening_cents"]
 
-    def own_asset(self):
+    def own_asset(self) -> Any:
         """What the account holds: the asset it was opened with, else the one asked for, else our own test money."""
         code, issuer = (
             self.state.get("asset")
@@ -40,11 +48,11 @@ class Opening:
         ).split(":")
         return Asset(code, issuer)
 
-    def _say(self, text):
+    def _say(self, text: str) -> None:
         self.progress = text
         print(text, flush=True)
 
-    def get_ready(self):
+    def get_ready(self) -> None:
         """The slow part, which needs no approver. Safe to call again: it continues where it stopped."""
         with self._opening:
             if "wasm_hash" in self.state:
@@ -60,7 +68,7 @@ class Opening:
                 self._save(token=token, asset=f"{asset.code}:{asset.issuer}")
             self._save(wasm_hash=code.result())
 
-    def open_account(self, people, limit_cents):
+    def open_account(self, people: dict[str, str], limit_cents: int) -> None:
         """Make the company's contract and fill it with test money."""
         if self.is_open():
             raise LedgerRefused("the account is already open")
@@ -98,7 +106,7 @@ class Opening:
 
     # ---- the contract's code ----
 
-    def code_state(self, digest):
+    def code_state(self, digest: bytes) -> str:
         """'live', 'asleep' (archived by the network, can be woken) or 'missing'."""
         key = X.LedgerKey(X.LedgerEntryType.CONTRACT_CODE, contract_code=X.LedgerKeyContractCode(X.Hash(digest)))
         found = self._call(self.rpc.get_ledger_entries, [key])
@@ -106,7 +114,7 @@ class Opening:
             return "missing"
         return "live" if (found.entries[0].live_until_ledger or 0) > found.latest_ledger + SLEEP_SOON else "asleep"
 
-    def _put_code(self, sender):
+    def _put_code(self, sender: Keypair) -> str:
         """Makes sure that the contract's code is on the network and awake. Returns its hash."""
         code = self.wasm.read_bytes()
         digest = hashlib.sha256(code).digest()
@@ -130,7 +138,7 @@ class Opening:
 
     # ---- test lumens ----
 
-    def _fund(self, address):
+    def _fund(self, address: str) -> Any:
         """Free test lumens for a new testnet account."""
         if address.startswith("C"):
             return None
@@ -143,7 +151,7 @@ class Opening:
                     break
         raise LedgerDown("The service that gives free test lumens (friendbot) did not answer.")
 
-    def top_up(self, address, stroops):
+    def top_up(self, address: str, stroops: int) -> None:
         """Collects at least this much. A new account gets 10000 free test lumens, so several are emptied."""
         count = max(1, math.ceil(stroops / FREE))
         if count > MOST_ACCOUNTS:
@@ -155,18 +163,18 @@ class Opening:
         with ThreadPoolExecutor(count) as helpers:
             list(helpers.map(self._pass_on, [address] * count))
 
-    def _pass_on(self, address):
+    def _pass_on(self, address: str) -> None:
         helper = Keypair.random()
         self._fund(helper.public_key)
         self._run(helper, lambda b: b.append_account_merge_op(address), result=False, contract=False)
 
-    def _run(self, key, build, result=True, contract=True, tell=None):
+    def _run(self, key: Keypair, build: Callable, result: bool = True, contract: bool = True, tell: Any = None) -> Any:
         """Send one set-up transaction and wait for it. Returns its result value, or what was sent.
         `tell` hears the most it can cost, in stroops, before anything is paid."""
         prepared = self._confirmed(self._sign(key, build, tell=tell) if contract else self._sign_plain(key, build))
         return self.receipt(prepared.tx).value if result else prepared
 
-    def _confirmed(self, prepared):
+    def _confirmed(self, prepared: Prepared) -> Prepared:
         """Send and wait until the ledger has it."""
         self.send(prepared)
         while (outcome := self.outcome(prepared)) == "unknown":

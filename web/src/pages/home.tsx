@@ -21,11 +21,12 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
-import { isThisPage, kept, newSecret, takeThisPage, walletAddress, type Me } from "@/lib/keys"
-import { api, post, go, type Json } from "@/lib/server"
+import { isThisPage, kept, newSecret, takeThisPage, walletAddress } from "@/lib/keys"
+import type { About, Home as Answer, Limit as LimitOf, Me } from "@/lib/answers"
+import { api, post, go } from "@/lib/server"
 
 const VARIAL = "https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk"
-export type Props = { home: Json; about: Json; reload: () => Promise<void>; at: string[] }
+export type Props = { home: Answer; about: About; reload: () => Promise<void>; at: string[] }
 
 export const ThirdApprover = () => (
   <Notice kind="todo" title="You need a third approver">
@@ -144,14 +145,14 @@ function OpenAccount({ home, about, reload }: Omit<Props, "at">) {
       >
         <Rows
           heads={["Name", "Role", "State"]}
-          rows={home.people.map((p: Json) => [
+          rows={home.people.map((p) => [
             p.name,
             p.role,
             <Badge variant={p.page ? "default" : "outline"}>{p.page ? "Signed in" : "Not signed in yet"}</Badge>,
           ])}
         />
       </Task>
-      {home.people.filter((p: Json) => p.role === "approver" && p.page).length < 3 && <ThirdApprover />}
+      {home.people.filter((p) => p.role === "approver" && p.page).length < 3 && <ThirdApprover />}
     </>
   )
 }
@@ -161,7 +162,7 @@ function Upload() {
   const send = async () => {
     const form = new FormData()
     if (chosen.current?.files?.[0]) form.append("file", chosen.current.files[0])
-    go(`/file/${(await api("files", form)).id}`)
+    go(`/file/${(await api<{ id: number }>("files", form)).id}`)
   }
   return (
     <Task
@@ -196,16 +197,16 @@ function SetAside({ home, about, reload }: Omit<Props, "at">) {
       title={now ? `${about.currency} ${money(now)} is set aside for bills` : "Let suppliers pay with your bills"}
       text="A supplier can pay its own suppliers with a bill that you approved, before its day. Why allow it: a supplier that cannot buy material stops your order. The cost: you cannot use that money for anything else until the bill's day. When you do not hold it yet, the supplier's part waits, and your next customer's payment covers it. You choose who may do it, and how much. To allow more, two approvers sign the same amount for the same supplier. One can lower it."
     >
-      {suppliers.map((supplier: Json) => (
+      {suppliers.map((supplier) => (
         <Limit key={supplier.id} of={supplier} me={home.me} may={may} reload={reload} />
       ))}
     </Task>
   )
 }
 
-function Limit({ of, me, may, reload }: { of: Json; me: Me; may: boolean; reload: Props["reload"] }) {
+function Limit({ of, me, may, reload }: { of: LimitOf; me: Me; may: boolean; reload: Props["reload"] }) {
   const { now, most, asked } = of,
-    bills: Json[] = of.bills,
+    { bills } = of,
     [much, say] = useState(money(asked?.cents ?? most)),
     cents = Math.max(0, Math.round(Number(much) * 100) || 0),
     all = bills.reduce((sum, b) => sum + b.cents, 0),
@@ -255,7 +256,7 @@ function Limit({ of, me, may, reload }: { of: Json; me: Me; may: boolean; reload
               icon={HandshakeIcon}
               variant={other ? "default" : "outline"}
               title={`Let ${of.name} use this much?`}
-              label={other && asked.cents === cents ? "Agree" : "Sign"}
+              label={other && asked!.cents === cents ? "Agree" : "Sign"}
               done={reload}
             />
           </div>
@@ -317,7 +318,7 @@ export function Home(props: Props) {
         {home.files.length ? (
           <Rows
             heads={["File", "Uploaded", "Amount", "Lines"]}
-            rows={home.files.map((f: Json) => [
+            rows={home.files.map((f) => [
               <a className="font-medium underline underline-offset-4" href={`#/file/${f.id}`}>
                 {f.filename}
               </a>,

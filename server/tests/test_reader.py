@@ -17,7 +17,7 @@ def read(data, name="a.xml"):
     return bankfiles.read(data, name, "EUR")
 
 
-@pytest.mark.parametrize("version", [f"{n:02d}" for n in range(3, 12)])
+@pytest.mark.parametrize("version", [f"{n:02d}" for n in range(3, 12) if n != 5])  # 05 has no schema here
 def test_every_accepted_version_gives_the_same_lines(version):
     """The file is built for the version, fits its official schema, and is read the same way."""
     data = pain(ROWS, version=version)
@@ -88,12 +88,13 @@ def test_a_comment_cannot_cut_an_amount():
     assert read(pain(ROWS).replace(b">1250.00<", b">12<!-- -->50.00<")).lines[0].amount_text == "1250.00"
 
 
-def test_national_versions_are_read_and_say_that_no_check_was_made():
+def test_versions_without_a_schema_here_are_read_and_say_that_no_check_was_made():
     space = b"urn:iso:std:iso:20022:tech:xsd:pain.001.001.03"
     for name in (
         b"urn:iso:std:iso:20022:tech:xsd:pain.001.002.03",
         b"urn:iso:std:iso:20022:tech:xsd:pain.001.003.03",
         b"http://www.six-interbank-clearing.com/de/pain.001.001.03.ch.02.xsd",
+        b"urn:iso:std:iso:20022:tech:xsd:pain.001.001.05",
     ):
         file = read(pain(ROWS).replace(space, name))
         assert len(file.lines) == 2 and "no official schema" in file.notes[0]

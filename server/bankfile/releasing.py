@@ -1,24 +1,34 @@
 """What people do with held lines: name the invoice, split, release with a reason, reject."""
 
+from __future__ import annotations
+
 import json
+from typing import TYPE_CHECKING, Any
 
 from . import rules
 from .core import Part, Problem, ask_ledger
 from .judging import SAME_NUMBER
 
+if TYPE_CHECKING:
+    from sqlite3 import Row
+
+    from .core import Shared
+    from .judging import Judging
+    from .suppliers import Suppliers
+
 
 class Releasing(Part):
-    def __init__(self, shared, suppliers, judging):
+    def __init__(self, shared: Shared, suppliers: Suppliers, judging: Judging) -> None:
         super().__init__(shared)
         self.suppliers, self.judging = suppliers, judging
 
-    def held(self, line_id, *kinds):
+    def held(self, line_id: int, *kinds: Any) -> Row:
         line = self.store.one("SELECT * FROM lines WHERE id=?", line_id)
         if not line or line["state"] != "held" or (kinds and line["hold"] not in kinds):
             raise Problem("This line has changed. Look at the page again.")
         return line
 
-    def set_references(self, who, line_id, parts):
+    def set_references(self, who: str, line_id: int, parts: list) -> None:
         """The clerk says which invoices a line pays: [(invoice number, amount text)]. The amounts must add up exactly."""
         line = self.held(line_id, "reference", "many", "unclear")
         parts = [(" ".join(r.split()), a.strip()) for r, a in parts if r.strip() or a.strip()]
@@ -54,7 +64,7 @@ class Releasing(Part):
             self.store.note(who, f"named the invoices on file {line['file_id']}, line {line['number']}: {what}")
         self.judging.check_lines(line["file_id"])
 
-    def clear_doubt(self, user, line_id, reason):
+    def clear_doubt(self, user: Row, line_id: int, reason: str) -> None:
         """An approver says why a line is no repeat. When the number itself looks like a paid one, two must say so."""
         line, reason = self.held(line_id, "doubt"), " ".join(reason.split())[:200]
         if user["role"] != "approver":
@@ -81,17 +91,17 @@ class Releasing(Part):
             )
         self.judging.check_lines(line["file_id"])
 
-    def try_again(self, who, line_id):
+    def try_again(self, who: str, line_id: int) -> None:
         line = self.held(line_id, "ledger")
         self.store.run("UPDATE lines SET hold=NULL, reason='' WHERE id=?", line_id)
         self.judging.check_lines(line["file_id"])
 
-    def paid_at_bank(self, who, line_id):
+    def paid_at_bank(self, who: str, line_id: int) -> None:
         """An approver says so of a new supplier's bill. It is not paid again, and its order counts for the next one."""
         self.held(line_id, "supplier")
         self.reject(who, line_id, "bank")
 
-    def reject(self, who, line_id, how=None):
+    def reject(self, who: str, line_id: int, how: str | None = None) -> None:
         with self.store.change():
             line = self.store.one("SELECT * FROM lines WHERE id=?", line_id)
             if not line or line["state"] not in ("held", "ready"):

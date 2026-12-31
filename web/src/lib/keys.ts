@@ -3,13 +3,13 @@
 // The page's key is made here and stays here. The contract wants it next to the wallet. So a signature that a wallet
 // gives on any other page is worth nothing.
 import network from "../../../server/bankfile/ledger/network.json"
-import { api, play, server, type Json } from "./server"
+import type { CheckedLine, Done, Me, NewOrder, Request, SignedOrder, SignRequest } from "./answers"
+import { BankfileCheck, freighterApi, StellarSdk, type Call, type Known } from "./outside"
+import { api, play, server } from "./server"
 
-declare const StellarSdk: Json, BankfileCheck: Json, freighterApi: Json
 const { Keypair } = StellarSdk
 export const NETWORK = network.passphrase
-type Kept = { page?: string; own?: string; known?: Json; codes?: Record<string, string>; seen?: Record<string, number> }
-export type Me = { name: string; role: string; address: string; page: string; known: boolean; page_words: string }
+type Kept = { page?: string; own?: string; known?: Known; link?: { token: string; code: string }; codes?: Record<string, string>; seen?: Record<string, number> }
 
 const slot = (name: string) => `bankfile:${server}:${name}`
 export const kept = (name: string): Kept => {
@@ -32,7 +32,7 @@ export const publicOf = (secret: string): string => Keypair.fromSecret(secret).p
 // ---- the wallet: Varial, through its maker's own page library (SEP-43) ----
 
 const NOTHING = "Nothing was signed."
-async function heard(asked: Promise<Json>) {
+async function heard<T extends { error?: { code?: number; message?: string } }>(asked: Promise<T>) {
   const said = await asked
   if (said.error?.code === -4) throw new Error(`You said no in the wallet. ${NOTHING}`)
   if (said.error) throw new Error(`The wallet says: ${said.error.message ?? said.error}. ${NOTHING}`)
@@ -64,16 +64,25 @@ export async function walletSignsTransaction(xdr: string, address: string): Prom
   return (await heard(freighterApi.signTransaction(xdr, { networkPassphrase: NETWORK, address }))).signedTxXdr
 }
 
-const plain = (made: Json) => JSON.parse(JSON.stringify(made))
+/** Signs what the server asked of a supplier: with a key of this page, or in the wallet. */
+export async function signRequest(request: Request, address: string, secret = ""): Promise<string> {
+  if (secret) return signBytes(secret, request.payload)
+  if (!request.transaction) return walletSigns(request.payload, address)
+  const signed = StellarSdk.TransactionBuilder.fromXDR(await walletSignsTransaction(request.transaction, address), NETWORK)
+  return base64(signed.signatures.at(-1)!.signature.value())
+}
+
 /** The contract call that a request asks to sign. */
-export const callIn = ({ payload }: Json): Json =>
-  Object.values<Json>(plain(StellarSdk.xdr.HashIdPreimage.fromXDR(payload, "base64")))[0].invocation
+export function callIn({ payload }: Request) {
+  const plain: Record<string, { invocation: Call }> = JSON.parse(JSON.stringify(StellarSdk.xdr.HashIdPreimage.fromXDR(payload, "base64")))
+  return Object.values(plain)[0].invocation
+}
 
 /** Stops when a request is not for this call of this contract. `last`: its last words, as text. */
-export function sureOf(request: Json, contract: string, name: string, last: string[]) {
+export function sureOf(request: Request, contract: string, name: string, last: string[]) {
   if (request.practice) return
   const call = callIn(request).function.contract_fn,
-    asked = call && [call.function_name, ...call.args.slice(-last.length).map((a: Json) => `${Object.values(a)[0]}`)]
+    asked = call && [call.function_name, ...call.args.slice(-last.length).map((a) => `${Object.values(a)[0]}`)]
   if (call?.contract_address !== contract || `${asked}` !== `${[name, ...last]}`)
     throw new Error("The request does not match. Nothing was signed.")
 }
@@ -96,15 +105,15 @@ export const isThisPage = (me: Me) => {
   return !!page && publicOf(page) === me.page
 }
 
-export type Checked = { facts: [string, string][]; lines: Json[]; onNetwork: boolean; notice: string; send: () => Promise<string> }
+export type Checked = { facts: [string, string][]; lines: CheckedLine[]; onNetwork: boolean; notice: string; send: () => Promise<string> }
 
 /** Prepares something to sign and checks it without believing the server (pages/check.js). Nothing is signed yet:
  *  `send` does that, and gives the transaction. In the demo `as` is the person that is played. */
 export async function prepare(me: Me, purpose: string, subject: string | number = "", code = "", as = ""): Promise<Checked> {
-  const asPerson = async (path: string, body: Json) => {
+  const asPerson = async <T>(path: string, body: object) => {
     play(as)
     try {
-      return await api(path, body)
+      return await api<T>(path, body)
     } finally {
       play("")
     }
@@ -112,14 +121,14 @@ export async function prepare(me: Me, purpose: string, subject: string | number 
   const { page, own, known } = kept(me.name),
     address = me.address || me.page
   if (!page) throw new Error("This browser has no key for this page. Open the first page.")
-  const request = await asPerson("sign/begin", { purpose, subject: String(subject) })
+  const request = await asPerson<SignRequest>("sign/begin", { purpose, subject: String(subject) })
   const result = await BankfileCheck.check({ request, purpose, me: address, page: publicOf(page), code, known })
   const send = async () => {
     const page_signature = await signBytes(page, request.page_payload)
     const mine = !me.address ? page_signature : own ? await signBytes(own, request.payload) : await walletSigns(request.payload, address)
-    const { tx } = await asPerson("sign/finish", { id: request.id, signature: mine, page_signature })
+    const { tx } = await asPerson<Done>("sign/finish", { id: request.id, signature: mine, page_signature })
     keep(me.name, { known: result.known })
-    return tx as string
+    return tx
   }
   return { ...result, notice: request.notice, send }
 }
@@ -130,12 +139,13 @@ export async function prepare(me: Me, purpose: string, subject: string | number 
 export function newCode() {
   const pair = Keypair.random()
   return {
-    secret: pair.secret() as string,
-    open: Array.from(pair.rawPublicKey() as Uint8Array, (b) => b.toString(16).padStart(2, "0")).join(""),
+    secret: pair.secret(),
+    open: Array.from(pair.rawPublicKey(), (b) => b.toString(16).padStart(2, "0")).join(""),
   }
 }
-/** What the holder of the link signs with the code: pay this supplier of this company at this address. */
-export function signCode(secret: string, contract: string, payee: string, address: string) {
+/** What the holder of a link signs with its code: pay this supplier of this company at this address. `payee` is empty for a company
+ *  further down the chain, which has no bank account there. The same words always give the same signature. */
+export function signedWithCode(secret: string, contract: string, payee: string, address: string) {
   const plain = (a: string) => new Uint8Array(new StellarSdk.Address(a).toScVal().toXDR())
   const parts = [plain(contract), Uint8Array.from(payee.match(/../g) ?? [], (p) => parseInt(p, 16)), plain(address)]
   const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
@@ -143,8 +153,8 @@ export function signCode(secret: string, contract: string, payee: string, addres
   return base64(Keypair.fromSecret(secret).sign(all))
 }
 /** An order in one text, signed by this page, so that the server cannot change the contact later. */
-export const orderText = (o: Json) => JSON.stringify([o.supplier, o.contact])
-export const signOrder = (name: string, order: Json) => {
+export const orderText = (o: NewOrder) => JSON.stringify([o.supplier, o.contact])
+export const signOrder = (name: string, order: NewOrder) => {
   firstSeen(name, orderText(order))
   return signature(kept(name).page!, new TextEncoder().encode(orderText(order)))
 }
@@ -154,7 +164,7 @@ export function firstSeen(name: string, what: string) {
   keep(name, { seen })
   return seen[what]
 }
-export async function isMyOrder(name: string, order: Json) {
+export async function isMyOrder(name: string, order: SignedOrder) {
   const { page } = kept(name)
   try {
     return !!page && Keypair.fromSecret(page).verify(await digest(new TextEncoder().encode(orderText(order))), bytes(order.signature))

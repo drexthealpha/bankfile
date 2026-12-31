@@ -1,5 +1,7 @@
 """The number in an invoice's address: the payment reference itself, packed into 64 bits. Nothing is stored for it."""
 
+from __future__ import annotations
+
 import re
 
 DIGITS = "0123456789"
@@ -7,7 +9,7 @@ CAPITALS = DIGITS + "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 SETS = ((CAPITALS + "-/", 12, ""), (CAPITALS, 12, "RF"), (DIGITS, 18, ""), (DIGITS, 18, "RF"))  # letters, most, prefix
 
 
-def pack(reference):
+def pack(reference: str) -> int:
     """None when it is too long. 0 stands for no reference. Letters count from 1, so that leading zeros stay."""
     body, start = reference[4:], 0
     prefix = "RF" if reference == "RF" + _check(body) + body else ""
@@ -23,7 +25,7 @@ def pack(reference):
         return start + number * _size(DIGITS, 10) + _number(year + count, DIGITS)
 
 
-def unpack(number):
+def unpack(number: int) -> str:
     """Empty when it holds no reference: anyone can make up a number."""
     asked = number
     for letters, most, prefix in SETS:
@@ -32,20 +34,20 @@ def unpack(number):
             return prefix and body and prefix + _check(body) + body or body
         number -= _size(letters, most)
     number, count = divmod(number, _size(DIGITS, 10))
-    sign, name = divmod(number, _size(CAPITALS, 5))
-    sign, count = "-/"[sign % 2], _text(count, DIGITS)
-    text = _text(name, CAPITALS) + sign + count[:4] + sign + count[4:]
+    which, name = divmod(number, _size(CAPITALS, 5))
+    sign, digits = "-/"[which % 2], _text(count, DIGITS)
+    text = _text(name, CAPITALS) + sign + digits[:4] + sign + digits[4:]
     return text if pack(text) == asked else ""
 
 
-def _number(text, letters):
+def _number(text: str, letters: str) -> int:
     number = 0
     for letter in text:
         number = number * len(letters) + letters.index(letter) + 1
     return number
 
 
-def _text(number, letters):
+def _text(number: int, letters: str) -> str:
     text = ""
     while number:
         number, letter = divmod(number - 1, len(letters))
@@ -53,11 +55,11 @@ def _text(number, letters):
     return text
 
 
-def _size(letters, most):
+def _size(letters: str, most: int) -> int:
     return sum(len(letters) ** n for n in range(most + 1))
 
 
-def _check(body):
+def _check(body: str) -> str:
     """The check digits of ISO 11649."""
     return (
         f"{98 - int(''.join(str(int(c, 36)) for c in body + 'RF00')) % 97:02}"

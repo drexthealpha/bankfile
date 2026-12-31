@@ -1,9 +1,18 @@
 """What every part of the payment core shares."""
 
-import threading
-from dataclasses import dataclass, field
+from __future__ import annotations
 
-from .ledger import LedgerDown, LedgerRefused
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any, TypeVar
+
+from .ledger import Ledger, LedgerDown, LedgerRefused
+
+if TYPE_CHECKING:
+    from .store import Store
+
+T = TypeVar("T")
 
 DAY = 86400
 
@@ -26,8 +35,8 @@ class Company:
 class Shared:
     """What every part gets: where things are written down, the ledger, and whose money it is."""
 
-    store: object
-    ledger: object
+    store: Store
+    ledger: Ledger
     company: Company
     wait_seconds: int = 60  # how long to wait for the ledger to confirm
     # Only one may send at a time, because the sending account has one sequence number.
@@ -35,11 +44,11 @@ class Shared:
 
 
 class Part:
-    def __init__(self, shared):
+    def __init__(self, shared: Shared) -> None:
         self.shared, self.store, self.ledger, self.company = shared, shared.store, shared.ledger, shared.company
 
 
-def ask_ledger(call, *args, **kwargs):
+def ask_ledger(call: Callable[..., T], *args: Any, **kwargs: Any) -> T:
     """Turn ledger errors into messages for people."""
     try:
         return call(*args, **kwargs)

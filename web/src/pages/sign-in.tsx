@@ -1,8 +1,9 @@
 import { LogInIcon } from "lucide-react"
 import { Ask, Task } from "@/components/parts"
-import { api, setToken, type Json } from "@/lib/server"
+import type { About } from "@/lib/answers"
+import { api, setToken } from "@/lib/server"
 
-export function SignIn({ about }: { about: Json }) {
+export function SignIn({ about }: { about: About }) {
   return (
     <div className="mx-auto max-w-sm">
       <Task
@@ -14,7 +15,7 @@ export function SignIn({ about }: { about: Json }) {
           icon={LogInIcon}
           label="Sign in"
           send={async (said) => {
-            setToken((await api("login", said)).token)
+            setToken((await api<{ token: string }>("login", said)).token)
             location.reload()
           }}
           fields={[

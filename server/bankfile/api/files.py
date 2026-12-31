@@ -1,7 +1,11 @@
 """Uploaded files, their lines and their batches."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from dataclasses import asdict
+from typing import TYPE_CHECKING, Any
 
 from flask import abort, g, request
 
@@ -11,16 +15,21 @@ from ..core import Problem
 from ..rules import numbers_in
 from . import download, rows
 
+if TYPE_CHECKING:
+    from flask import Flask, Response
 
-def add_files(app, service, needs):
+    from ..service import Service
+
+
+def add_files(app: Flask, service: Service, needs: Callable) -> Any:
     store = service.store
 
-    def found(file_id):
+    def found(file_id: int) -> Any:
         return store.one("SELECT * FROM files WHERE id=?", file_id) or abort(404)
 
     @app.post("/api/files")
     @needs("preparer")
-    def upload():
+    def upload() -> dict:
         file = request.files.get("file")
         if not file or not file.filename:
             raise Problem("Choose a file first.")
@@ -30,7 +39,7 @@ def add_files(app, service, needs):
 
     @app.get("/api/files/<int:file_id>")
     @needs()
-    def file_page(file_id):
+    def file_page(file_id: int) -> dict:
         file = dict(found(file_id))
         for batch in store.all("SELECT id FROM batches WHERE file_id=? AND state IN ('waiting','approved')", file_id):
             service.batches.read(batch["id"])
@@ -52,7 +61,7 @@ def add_files(app, service, needs):
 
     @app.route("/api/files/<int:file_id>/columns", methods=["GET", "POST"])
     @needs("preparer")
-    def columns(file_id):
+    def columns(file_id: int) -> dict:
         """The clerk confirms which column is which. Asked once per header row. Returns the layout, or {} when done."""
         file = found(file_id)
         if file["state"] != "columns":
@@ -77,7 +86,7 @@ def add_files(app, service, needs):
 
     @app.post("/api/files/<int:file_id>/columns/again")
     @needs("preparer")
-    def columns_again(file_id):
+    def columns_again(file_id: int) -> dict:
         for batch in store.all("SELECT id FROM batches WHERE file_id=? AND state='waiting'", file_id):
             service.batches.withdraw(g.user["name"], batch["id"])
         service.files.choose_columns_again(g.user["name"], file_id)
@@ -85,7 +94,7 @@ def add_files(app, service, needs):
 
     @app.get("/api/files/<int:file_id>/results")
     @needs()
-    def results(file_id):
+    def results(file_id: int) -> Response:
         name, data = service.files.table_with_results(file_id)
         text = name.lower().endswith((".csv", ".tsv", ".txt"))
         kind = "text/csv" if text else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -93,23 +102,23 @@ def add_files(app, service, needs):
 
     @app.get("/api/files/<int:file_id>/status.xml")
     @needs()
-    def status_file(file_id):
+    def status_file(file_id: int) -> Response:
         return download(service.books.status_report(file_id), f"status-file-{file_id}.pain.002.xml")
 
     @app.post("/api/files/<int:file_id>/batch")
     @needs("preparer")
-    def make_batch(file_id):
+    def make_batch(file_id: int) -> dict:
         return {"batch": service.batches.make(g.user["name"], file_id)}
 
     @app.post("/api/batches/<int:batch_id>/withdraw")
     @needs("preparer")
-    def withdraw(batch_id):
+    def withdraw(batch_id: int) -> dict:
         service.batches.withdraw(g.user["name"], batch_id)
         return {}
 
     @app.post("/api/lines/<int:line_id>/<action>")
     @needs()
-    def line_action(line_id, action):
+    def line_action(line_id: int, action: str) -> dict:
         body, who = request.get_json(), g.user["name"]
         if g.user["role"] != ("approver" if action in ("clear", "bank") else "preparer"):
             abort(403)

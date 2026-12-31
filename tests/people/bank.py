@@ -1,13 +1,14 @@
 """From a paid invoice to the supplier's bank, on Stellar's test network, in the real pages of the real server. The bank
 service is Stellar's own test service, testanchor.stellar.org: no real money moves.
 
-    server/.venv/bin/python tests/people/bank.py        about 2 minutes"""
+    server/.venv/bin/python tests/people/bank.py        about 7 minutes"""
 
 import json
 import os
 import sys
 import tempfile
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 os.environ["BANKFILE_ASSET"] = "USDC"
@@ -70,7 +71,7 @@ def play(chrome, words, folder):
     ben.wait_for_selector("text=Open the account")
     press(ben, "Open the account")
     ben.wait_for_selector("text=Nothing to approve", timeout=300_000)
-    buy_coins(json.loads((Path(folder) / "stellar.json").read_text())["contract"], 9)
+    buy_coins(json.loads((Path(folder) / "stellar.json").read_text())["contract"], 14)
 
     dora.goto(f"{SITE}/#/orders")
     dora.reload()
@@ -98,18 +99,66 @@ def play(chrome, words, folder):
     paid = ana.locator("a[href*='/tx/']").first.get_attribute("href")
     check("the company pays the invoice with 7.00 of Circle's test USDC", True, paid)
 
+    to_bank(steel, "6")
+    down_the_chain(chrome, folder, ana, ben, carla, steel)
+
+
+def down_the_chain(chrome, folder, ana, ben, carla, steel):
+    """Steel Ltd pays Ore Ltd with its next bill. Ore Ltd has no wallet: it makes one behind a link, is paid there on the
+    bill's day, and sends the money to its bank too."""
+    soon = datetime.now(timezone.utc) + timedelta(minutes=4)
+    file = pain([(STEEL, "Steel Ltd", "5.00", "INV-8", "USD")], msg="W2", version="09")
+    (Path(folder) / "next.xml").write_bytes(
+        file.replace(b"<Dt>2026-01-02</Dt>", f"<DtTm>{soon:%Y-%m-%dT%H:%M:%SZ}</DtTm>".encode())
+    )
+    ana.goto(f"{SITE}/#/home")
+    ana.reload()
+    ana.set_input_files("[name=file]", Path(folder) / "next.xml")
+    ana.wait_for_selector("text=INV-8")
+    on(ben, "approve", "INV-8")
+    press(ben, "Approve")
+    ben.wait_for_selector("text=/You approved|Nothing to approve/")
+    steel.reload()
+    steel.wait_for_selector("text=5.00 USD for INV-8")  # nobody allowed Steel Ltd to pay with bills yet
+    for page in (ben, carla):
+        page.goto(f"{SITE}/#/home")
+        page.reload()
+        page.get_by_label("The most that Steel Ltd may use").fill("5.00")
+        press(page, "Sign") if page is ben else press(page, "Agree")
+        page.get_by_role("dialog").get_by_role("button", name="Sign", exact=True).click()
+        page.get_by_role("dialog").wait_for(state="detached")
+    steel.reload()
+    press(steel, "My supplier has no wallet")
+    ore = person(chrome)
+    ore.goto(steel.locator("[data-wallet-link]").inner_text())
+    press(ore, "Make a wallet with a key")
+    ore.fill("#end", ore.locator("text=/^S[A-Z2-7]{55}$/").inner_text()[-6:])
+    press(ore, "I kept it. Pay me here")
+    ore.wait_for_selector("text=Your wallet is ready")
+    steel.wait_for_selector("text=Your supplier made a wallet")
+    press(steel, "Pay my own supplier with this bill")
+    ore.reload()
+    ore.wait_for_selector("text=5.00 USD is set aside for you")
+    check("a company without a wallet made one behind a link, and money is locked for it", True)
+    ore.wait_for_selector("text=5.00 USD was paid to you", timeout=420_000)
+    paid = ore.locator("a[href*='/tx/']").first.get_attribute("href")
+    check("on the bill's day it is paid in Circle's test USDC", True, paid)
+    to_bank(ore, "4")
+
+
+def to_bank(steel, amount):
     sent = []
     steel.on("request", lambda asked: sent.append(f"{asked.url} {asked.post_data or ''}"))
     steel.reload()
     steel.wait_for_selector("text=Send it to my bank")
-    steel.locator("#amount").fill("6")
+    steel.locator("#amount").fill(amount)
     with steel.context.expect_page() as other:
         press(steel, "Send to my bank")
     service = other.value
     service.set_default_timeout(120_000)
     service.wait_for_selector("#account")
     check("the service's own page asks for the bank details", "stellar.org" in service.url.split("?")[0])
-    for field, value in DETAILS.items():
+    for field, value in (DETAILS | {"amount": amount}).items():
         service.fill(f"#{field}", value)
     service.get_by_role("button", name="Submit").click()
     steel.wait_for_selector("text=Yes, send it")

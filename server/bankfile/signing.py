@@ -1,13 +1,30 @@
 """Signing: drafted on the server, signed in the person's browser, sent from the server."""
 
+from __future__ import annotations
+
 import base64
 import json
 import re
 import secrets
 import time
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from . import rules
 from .core import Part, Problem, ask_ledger
+
+if TYPE_CHECKING:
+    from sqlite3 import Row
+
+    from .batches import Batches
+    from .core import Shared
+    from .judging import Judging
+    from .orders import Orders
+    from .paying import Paying
+    from .people import People
+    from .releasing import Releasing
+    from .sending import Sending
+    from .suppliers import Suppliers
 
 SIGNING_SECONDS = 15 * 60
 SAID = {
@@ -33,7 +50,7 @@ LINKED = (
 class Requests(Part):
     """What somebody was asked to sign. Each request is taken once."""
 
-    def make(self, purpose, subject, operation, address):
+    def make(self, purpose: str, subject: int | str, operation: dict, address: str) -> dict:
         payload = ask_ledger(self.ledger.payload, operation, address)
         signing_id = secrets.token_urlsafe(18)
         with self.store.change():
@@ -57,7 +74,7 @@ class Requests(Part):
             "purpose": purpose,
         }
 
-    def take(self, signing_id, signatures):
+    def take(self, signing_id: str, signatures: dict[str, bytes]) -> tuple[Row, dict]:
         """Take the signing request once, with the signatures checked and added: {address: signature}."""
         row = self.store.one("SELECT * FROM signings WHERE id=?", signing_id)
         if not row or row["expires"] < time.time():
@@ -70,14 +87,26 @@ class Requests(Part):
 
 
 class Signing(Part):
-    def __init__(self, shared, requests, sending, people, suppliers, orders, judging, releasing, batches, paying):
+    def __init__(
+        self,
+        shared: Shared,
+        requests: Requests,
+        sending: Sending,
+        people: People,
+        suppliers: Suppliers,
+        orders: Orders,
+        judging: Judging,
+        releasing: Releasing,
+        batches: Batches,
+        paying: Paying,
+    ) -> None:
         super().__init__(shared)
         self.requests, self.sending, self.people, self.suppliers = requests, sending, people, suppliers
         self.orders, self.judging, self.releasing = orders, judging, releasing
         self.batches, self.paying = batches, paying
-        self.pay_soon = paying.pay  # the running server replaces this with its background worker
+        self.pay_soon: Callable = paying.pay  # the running server replaces this with its background worker
 
-    def begin(self, user, purpose, subject=""):
+    def begin(self, user: Row, purpose: str, subject: str = "") -> dict:
         """Prepare something for this person to sign. Returns what the browser needs."""
         address = user["address"] or user["page"]
         if not user["page"] or (purpose not in OWN_PAGE_IS_ENOUGH and not user["address"]):
@@ -94,7 +123,7 @@ class Signing(Part):
             "notice": notice,
         }
 
-    def _check_material(self, purpose, subject):
+    def _check_material(self, purpose: str, subject: str) -> dict:
         """What an approver's browser needs to work out every code in the request itself (pages/check.js).
         It holds the company secret, so it goes only to a signed-in approver, never to a supplier or into a page."""
         material = {"company": {"id": self.company.id, "salt": self.company.salt.hex()}}
@@ -111,8 +140,8 @@ class Signing(Part):
             }
         if purpose == "early":
             line = self.batches.approved_line(int(subject))
-            frozen = self.batches.lines(line["batch_id"])[line["id"]]
-            return material | {"lines": [self._shown(line, 1, frozen.cents, frozen.address)]}
+            approved = self.batches.lines(line["batch_id"])[line["id"]]
+            return material | {"lines": [self._shown(line, 1, approved.cents, approved.address)]}
         if purpose == "repeat":
             line = self.releasing.held(int(subject), "repeat")
             return material | {
@@ -135,14 +164,14 @@ class Signing(Part):
         return material
 
     @staticmethod
-    def _vouch_for(subject):
+    def _vouch_for(subject: str) -> tuple[int, str, str]:
         """(order, account, public half of the code) in "order|account|code"."""
         order, account, code = subject.split("|")
         if not re.fullmatch("[0-9a-f]{64}", code):
             raise Problem("This request is not readable.")
         return int(order), account, code
 
-    def _shown(self, line, seq, cents, address):
+    def _shown(self, line: Row, seq: int, cents: int, address: str) -> dict:
         supplier = self.suppliers.get(line["supplier_id"])
         invoices = rules.invoices_of(line["reference"], line["shape"])
         order = self.orders.of_account(supplier["id"])
@@ -157,10 +186,10 @@ class Signing(Part):
         }
 
     @staticmethod
-    def _one_line(text):
+    def _one_line(text: str) -> str:
         return " ".join((text or "").split())
 
-    def _draft_for(self, purpose, subject, user):
+    def _draft_for(self, purpose: str, subject: str, user: Row) -> dict:
         address = user["address"] or user["page"]
         signers = list(dict.fromkeys((user["page"], address)))
         if purpose == "vouch":
@@ -208,8 +237,8 @@ class Signing(Part):
         if purpose in ("pause", "resume"):
             return self.ledger.draft(purpose, signers)
         if purpose == "allow":
-            supplier, cents = subject.split("|")
-            payee = bytes.fromhex(self.suppliers.get(supplier)["payee_hash"])
+            account, cents = subject.split("|")
+            payee = bytes.fromhex(self.suppliers.get(account)["payee_hash"])
             return self.ledger.draft("allow", signers, payee=payee, cents=int(cents))
         if purpose.startswith("approver_"):
             return self.ledger.draft(purpose, signers, **self.people.named_in(subject))
@@ -219,7 +248,7 @@ class Signing(Part):
             )
         raise Problem("Unknown request.")
 
-    def finish(self, user, signing_id, signature, page_signature):
+    def finish(self, user: Row, signing_id: str, signature: bytes, page_signature: bytes) -> str:
         """Send what the person signed, then bring our records up to date from the ledger."""
         signatures = {user["address"] or user["page"]: signature, user["page"]: page_signature}
         row, operation = self.requests.take(signing_id, signatures)

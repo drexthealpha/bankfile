@@ -1,10 +1,20 @@
 """Durable storage. SQLite in WAL mode with full sync, so a line written before a send survives a power cut."""
 
+from __future__ import annotations
+
 import json
 import sqlite3
 import threading
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from pathlib import Path
+    from sqlite3 import Connection, Row
+
+    from .ledger import Paid
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -27,6 +37,8 @@ CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, who TEXT NOT NULL, sup
   account TEXT REFERENCES suppliers(id));
 CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers(id),
   expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS wallets(token TEXT PRIMARY KEY, line_id INTEGER NOT NULL REFERENCES lines(id),
+  code TEXT NOT NULL, expires INTEGER NOT NULL, address TEXT NOT NULL DEFAULT '', said TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS fees(at INTEGER NOT NULL, what TEXT NOT NULL, wallet TEXT NOT NULL, tx TEXT NOT NULL, stroops INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS batches(id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id),
   root TEXT NOT NULL, total INTEGER NOT NULL, count INTEGER NOT NULL, expires INTEGER NOT NULL,
@@ -72,7 +84,7 @@ def now() -> str:
 class Store:
     """One connection, one lock. Every change goes through `change()`, which commits all of it or none of it."""
 
-    def __init__(self, path):
+    def __init__(self, path: Path) -> None:
         self.lock = threading.RLock()
         self._depth = 0
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
@@ -86,7 +98,7 @@ class Store:
             self.db.execute(f"ALTER TABLE movements ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
 
     @contextmanager
-    def change(self):
+    def change(self) -> Iterator[Connection]:
         with self.lock:
             if self._depth:  # already inside a change: join it
                 yield self.db
@@ -102,35 +114,35 @@ class Store:
             finally:
                 self._depth = 0
 
-    def all(self, sql, *args):
+    def all(self, sql: str, *args: Any) -> list:
         with self.lock:
             return self.db.execute(sql, args).fetchall()
 
-    def one(self, sql, *args):
+    def one(self, sql: str, *args: Any) -> Row | None:
         with self.lock:
             return self.db.execute(sql, args).fetchone()
 
-    def run(self, sql, *args):
+    def run(self, sql: str, *args: Any) -> Any:
         with self.change() as db:
             return db.execute(sql, args)
 
-    def get(self, name, default=None):
+    def get(self, name: str, default: int | list | None = None) -> Any:
         row = self.one("SELECT value FROM settings WHERE name=?", name)
         return json.loads(row["value"]) if row else default
 
-    def put(self, name, value):
+    def put(self, name: str, value: Any) -> None:
         self.run(
             "INSERT INTO settings VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
             name,
             json.dumps(value),
         )
 
-    def note(self, who, what):
+    def note(self, who: str, what: str) -> None:
         """The log a finance reviewer reads: who did what, and when."""
         self.run("INSERT INTO log(at, who, what) VALUES(?,?,?)", now(), who, what)
 
 
-def _moved(db, line, cents, tx):
+def _moved(db: Any, line: Row, cents: int, tx: str) -> None:
     """The first payment of a bill and the parts of it that were paid before or after: `cents` is all of them together
     until now. The unique event stops a second record of the same payment."""
     first = line["seq"] in (None, 1)
@@ -142,13 +154,13 @@ def _moved(db, line, cents, tx):
         db.execute("INSERT INTO movements(kind, cents, line_id, tx, event, at) VALUES('payment',?,?,?,?,?)", row)
 
 
-def record_part(store, line, cents, tx=""):
+def record_part(store: Store, line: Row, cents: int, tx: str = "") -> None:
     """A part of a bill was paid apart from the rest. `cents`: all that the bill took out of the account until now."""
     with store.change() as db:
         _moved(db, line, cents, tx)
 
 
-def record_paid(store, line_id, tx, paid=None, kept=0):
+def record_paid(store: Store, line_id: int, tx: str, paid: Paid | None = None, kept: int = 0) -> None:
     """One paid line and its movement, together. `paid`: the ledger's record, as an early payment may be less. `kept`: cents
     that the contract still keeps for somebody whose wallet did not take its part."""
     with store.change() as db:

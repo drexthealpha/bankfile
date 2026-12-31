@@ -3,8 +3,8 @@ import { useState } from "react"
 import { Address, Ask, day, Rows, Sign, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import type { Me } from "@/lib/keys"
-import { api, type Json } from "@/lib/server"
+import type { LogAnswer, Me, People as Answer, Person } from "@/lib/answers"
+import { api } from "@/lib/server"
 import { MyKeys, ThirdApprover, type Props } from "@/pages/home"
 
 /** For signing in only: who signs is decided by two approvers. */
@@ -27,7 +27,7 @@ function NewPassword({ done }: { done: () => unknown }) {
         fields={[{ name: "name", label: "Name" }]}
         label="Create the password"
         send={async ({ name }) => {
-          tell(`Tell ${name} now, it is shown once: ${(await api("people", { name, role })).password}`)
+          tell(`Tell ${name} now, it is shown once: ${(await api<{ password: string }>("people", { name, role })).password}`)
           done()
         }}
       />
@@ -39,12 +39,12 @@ function NewPassword({ done }: { done: () => unknown }) {
 export function People(props: Props) {
   const { home, reload } = props,
     me: Me = home.me
-  const [data, again] = useServer("people", 20),
+  const [data, again] = useServer<Answer>("people", 20),
     done = async () => {
       await Promise.all([again(), reload()])
     }
   const may = me.role === "approver" && me.known
-  const own = (u: Json) => u.address || u.page
+  const own = (u: Person) => u.address || u.page
   return (
     <>
       <Title icon={UsersIcon}>People</Title>
@@ -52,14 +52,14 @@ export function People(props: Props) {
       <Waiting data={data}>
         {data?.users &&
           (() => {
-            const name = (address: string) => data.users.find((u: Json) => own(u) === address)?.name ?? "Somebody who left"
-            const counted = (u: Json) => data.counted.some((c: Json) => c.address === own(u) && c.page === u.page)
-            const subject = (u: Json) => `${data.counted.some((c: Json) => c.address === own(u)) ? own(u) : ""}>${own(u)}>${u.page}`
-            const gone = data.counted.filter((c: Json) => !data.users.some((u: Json) => own(u) === c.address))
-            const approvers = data.counted.filter((c: Json) => c.address !== c.page).length
+            const name = (address: string) => data.users.find((u: Person) => own(u) === address)?.name ?? "Somebody who left"
+            const counted = (u: Person) => data.counted.some((c) => c.address === own(u) && c.page === u.page)
+            const subject = (u: Person) => `${data.counted.some((c) => c.address === own(u)) ? own(u) : ""}>${own(u)}>${u.page}`
+            const gone = data.counted.filter((c) => !data.users.some((u: Person) => own(u) === c.address))
+            const approvers = data.counted.filter((c) => c.address !== c.page).length
             return (
               <>
-                {data.changes.map((c: Json) => (
+                {data.changes.map((c) => (
                   <Task
                     key={c.remove + c.add + c.page}
                     icon={ArrowRightLeftIcon}
@@ -125,7 +125,7 @@ export function People(props: Props) {
                   <Rows
                     heads={["Name", "Role", "Wallet", ""]}
                     rows={[
-                      ...data.users.map((u: Json) => [
+                      ...data.users.map((u: Person) => [
                         <b className="font-medium">{u.name}</b>,
                         u.role,
                         own(u) ? <Address>{own(u)}</Address> : "Not signed in yet",
@@ -146,7 +146,7 @@ export function People(props: Props) {
                               />
                             )}
                           </>
-                        ) : u.page && may && !data.changes.some((c: Json) => c.page === u.page) ? (
+                        ) : u.page && may && !data.changes.some((c) => c.page === u.page) ? (
                           <Sign
                             me={me}
                             size="sm"
@@ -161,7 +161,7 @@ export function People(props: Props) {
                           <Badge variant="outline">Cannot sign yet</Badge>
                         ),
                       ]),
-                      ...gone.map((c: Json) => [
+                      ...gone.map((c) => [
                         "Somebody who left",
                         c.address === c.page ? "colleague" : "approver",
                         <Address short>{c.address}</Address>,
@@ -193,12 +193,12 @@ export function People(props: Props) {
 }
 
 export function Log() {
-  const [data] = useServer("log")
+  const [data] = useServer<LogAnswer>("log")
   return (
     <>
       <Title icon={HistoryIcon}>Log</Title>
       <Waiting data={data}>
-        {data?.rows && <Rows heads={["When", "Who", "What"]} rows={data.rows.map((r: Json) => [day(r.at), r.who, r.what])} />}
+        {data?.rows && <Rows heads={["When", "Who", "What"]} rows={data.rows.map((r) => [day(r.at), r.who, r.what])} />}
       </Waiting>
     </>
   )

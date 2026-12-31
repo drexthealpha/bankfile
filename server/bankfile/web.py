@@ -1,15 +1,19 @@
 """The web server: who is signed in, and how a problem is told. It answers with data only. The pages that people see come
 from another address (../../pages), so that whoever takes over this server cannot change what an approver signs."""
 
+from __future__ import annotations
+
 import functools
 import hashlib
 import hmac
 import secrets
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from flask import Flask, abort, g, request, send_from_directory
+from flask import Flask, Response, abort, g, request, send_from_directory
 
 from bankfiles.xmlsafe import MAX_BYTES
 
@@ -19,6 +23,10 @@ from .api.office import add_office
 from .api.suppliers import add_suppliers
 from .core import Problem
 from .ledger import LedgerDown, LedgerRefused
+
+if TYPE_CHECKING:
+    from .service import Service
+    from .store import Store
 
 PAGES = Path(__file__).resolve().parents[2] / "pages"
 SESSION_SECONDS = 8 * 3600
@@ -30,7 +38,7 @@ def hash_password(password: str) -> str:
     return salt.hex() + ":" + hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1).hex()
 
 
-def new_password(stores, name, role=""):
+def new_password(stores: list[Store], name: str, role: str = "") -> str:
     """A new password for someone, or for a new person with this work. It is shown once."""
     password, work = secrets.token_urlsafe(9), ("preparer", "approver", "colleague")
     for store in stores:
@@ -52,21 +60,21 @@ def password_ok(password: str, stored: str) -> bool:
 NO_USER = hash_password(secrets.token_hex(16))  # so an unknown name takes as long as a wrong password
 
 
-def digest(token):
+def digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def create_pages():
+def create_pages() -> Flask:
     """The pages, for a trial on one computer. A company puts the same folder on a web address of its own choice."""
     app = Flask(__name__, static_folder=None)
 
     @app.get("/", defaults={"name": "index.html"})
     @app.get("/<path:name>")
-    def page(name):
+    def page(name: str) -> Response:
         return send_from_directory(PAGES, name)
 
     @app.after_request
-    def fresh(response):
+    def fresh(response: Response) -> Response:
         response.headers["Cache-Control"] = "no-cache"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"  # the rest is in the page itself
@@ -75,18 +83,18 @@ def create_pages():
     return app
 
 
-def create_app(service, pages="", demo=False):
+def create_app(service: Service, pages: str = "", demo: bool = False) -> Flask:
     """`pages`: the address of the pages. Only they may ask this server from a browser."""
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = MAX_BYTES + 100_000
-    app.json.sort_keys = False
+    app.json.sort_keys = False  # type: ignore[attr-defined]  # Flask's own way, on its default class
     store, ledger = service.store, service.ledger
     origin = "{0.scheme}://{0.netloc}".format(urlsplit(pages))
 
     # ---- sessions and access ----
 
     @app.before_request
-    def load_user():
+    def load_user() -> None:
         """The page sends its code in a header, never in a cookie, so no other page can use it."""
         g.user = g.session = None
         kind, _, token = request.headers.get("Authorization", "").partition(" ")
@@ -96,7 +104,7 @@ def create_app(service, pages="", demo=False):
             g.user = store.one("SELECT * FROM users WHERE id=?", g.session["user_id"])
 
     @app.after_request
-    def headers(response):
+    def headers(response: Response) -> Response:
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Headers"] = (
             "Authorization, Content-Type, X-Demo-Person, X-Client-Name, X-Client-Version"  # the last two: wallet library
@@ -108,12 +116,12 @@ def create_app(service, pages="", demo=False):
         response.headers["Cache-Control"] = "no-store"
         return response
 
-    def needs(*roles):
+    def needs(*roles: Any) -> Any:
         """Allow only signed-in people, with one of these roles if any is named."""
 
-        def wrap(view):
+        def wrap(view: Callable) -> Callable:
             @functools.wraps(view)
-            def inner(*args, **kwargs):
+            def inner(*args: Any, **kwargs: Any) -> Any:
                 if not g.user:
                     abort(401)
                 if roles and g.user["role"] not in roles:
@@ -125,13 +133,13 @@ def create_app(service, pages="", demo=False):
         return wrap
 
     @app.errorhandler(Problem)
-    def problem(error):
+    def problem(error: Exception) -> tuple[dict, int]:
         why = error.__cause__
         refusal = {"code": why.code, "name": why.name, "text": str(why)} if isinstance(why, LedgerRefused) else None
         return {"problem": str(error), "error": str(error), "refusal": refusal}, 400  # `error`: for the wallet library
 
     @app.errorhandler(LedgerDown)
-    def no_ledger(error):
+    def no_ledger(error: Exception) -> tuple[dict, int]:
         return problem(Problem(f"The ledger cannot be reached now. Nothing was changed. {error}"))
 
     for status, text in {
@@ -142,7 +150,7 @@ def create_app(service, pages="", demo=False):
     }.items():
         app.register_error_handler(status, lambda _, status=status, text=text: ({"problem": text}, status))
 
-    def start_session(user_id):
+    def start_session(user_id: Any) -> Any:
         """The code that a page sends with everything it asks from now on."""
         token = secrets.token_urlsafe(32)
         expires = int(time.time()) + SESSION_SECONDS
@@ -150,7 +158,7 @@ def create_app(service, pages="", demo=False):
         return token
 
     @app.get("/api/about")
-    def about():
+    def about() -> dict:
         """What every page needs to know, also before anybody signs in."""
         return {
             "company": service.company.name,
@@ -163,7 +171,7 @@ def create_app(service, pages="", demo=False):
         }
 
     @app.post("/api/login")
-    def login():
+    def login() -> dict | tuple[dict, int]:
         body, now = request.get_json(), int(time.time())
         name = str(body.get("name", "")).strip().lower()[:50]
         failed = store.one("SELECT COUNT(*) AS n FROM login_failures WHERE name=? AND at>?", name, now - TRY_WINDOW)
@@ -180,13 +188,13 @@ def create_app(service, pages="", demo=False):
 
     @app.post("/api/logout")
     @needs()
-    def logout():
+    def logout() -> dict:
         store.run("DELETE FROM sessions WHERE token=?", g.session["token"])
         return {}
 
     @app.post("/api/people")
     @needs("approver")
-    def give_password():
+    def give_password() -> dict:
         name, role = (str(request.get_json().get(k, "")).strip().lower() for k in ("name", "role"))
         password = new_password([store, *service.judging.beside], name, role)
         store.note(g.user["name"], f"gave {name} a new password")

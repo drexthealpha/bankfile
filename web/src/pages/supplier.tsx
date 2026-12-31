@@ -1,39 +1,22 @@
 // The supplier's own pages, behind a private link: say where to be paid, then the wallet. Nothing to install.
-import { ForwardIcon, HandCoinsIcon, LandmarkIcon, KeyRoundIcon, PrinterIcon, ReceiptTextIcon, WalletIcon } from "lucide-react"
+import { ForwardIcon, HandCoinsIcon, KeyRoundIcon, ReceiptTextIcon, WalletIcon } from "lucide-react"
 import { useEffect, useState } from "react"
-import { Address, Ask, day, dayOnly, Do, Facts, Ledger, money, Notice, Rows, Task, Title, Waiting } from "@/components/parts"
+import { Address, Ask, day, dayOnly, Do, Ledger, money, Notice, Rows, Task, Title, Waiting } from "@/components/parts"
 import { Button } from "@/components/ui/button"
-import {
-  keep,
-  kept,
-  NETWORK,
-  newSecret,
-  publicOf,
-  signBytes,
-  signCode,
-  sureOf,
-  walletAddress,
-  walletSigns,
-  walletSignsTransaction,
-} from "@/lib/keys"
-import { toBank, type Service } from "@/lib/bank"
-import { api, type Json } from "@/lib/server"
+import { KeepKey, PayOwn, ToBank } from "@/components/wallet"
+import { keep, kept, newSecret, publicOf, signedWithCode, signRequest, sureOf, walletAddress } from "@/lib/keys"
+import type { About, Done, KnownSupplier, NewSupplier, PassedOn, Request, WaitingBill } from "@/lib/answers"
+import { api } from "@/lib/server"
 
-declare const StellarSdk: Json
 /** Signs in a Stellar wallet that the supplier has, or with a test key: first the token, then where to be paid. */
-export async function sayWhere(token: string, info: Json, code: string, address: string, secret = "") {
+export async function sayWhere(token: string, info: Pick<NewSupplier, "address" | "payee">, code: string, address: string, secret = "") {
   if (secret) keep(`link ${token}`, { own: secret }) // the page may ask it for another signature later
-  const said = { address, code: signCode(code, info.address, info.payee, address), lost: true }
+  const said = { address, code: signedWithCode(code, info.address, info.payee, address), lost: true }
   for (;;) {
-    const request = await api(`supplier/${token}/next`, said)
-    let signature
-    if (secret) signature = await signBytes(secret, request.payload)
-    else if (request.transaction) {
-      const signed = StellarSdk.TransactionBuilder.fromXDR(await walletSignsTransaction(request.transaction, address), NETWORK)
-      signature = btoa(String.fromCharCode(...signed.signatures.at(-1).signature.value))
-    } else signature = await walletSigns(request.payload, address)
-    const answer = await api(`supplier/${token}/signed`, { id: request.id, address, signature })
-    if (answer.result === "done") return answer.tx as string
+    const request = await api<Request>(`supplier/${token}/next`, said)
+    const signature = await signRequest(request, address, secret)
+    const answer = await api<Done & { result: string }>(`supplier/${token}/signed`, { id: request.id, address, signature })
+    if (answer.result === "done") return answer.tx
   }
 }
 
@@ -41,130 +24,29 @@ export async function sayWhere(token: string, info: Json, code: string, address:
  *  says just that. */
 export async function aboutBill(
   token: string,
-  info: Json,
+  info: { address: string },
   line: number,
   what: { cents: number; to?: string; waits?: boolean },
   secret = kept(`link ${token}`).own,
 ) {
-  const request = await api(`supplier/${token}/bill`, { line, ...what }),
+  const request = await api<Request>(`supplier/${token}/bill`, { line, ...what }),
     { address } = request
   sureOf(request, info.address, what.waits ? "assign_waiting" : what.to ? "assign" : "offer", [
     ...(what.to ? [what.to] : []),
     `${what.cents}00000`,
   ])
-  const signature = secret ? await signBytes(secret, request.payload) : await walletSigns(request.payload, address)
-  return (await api(`supplier/${token}/bill-signed`, { id: request.id, address, signature })).tx as string
-}
-
-/** Shows a key once, and goes on when its last letters show that it was kept. */
-function KeepKey(of: { secret: string; label: string; then: () => Promise<unknown> }) {
-  return (
-    <Task icon={KeyRoundIcon} title="Keep this on paper" text="It is shown once. Who has this key can take the money.">
-      <Facts of={[["Your key", <Address>{of.secret}</Address>]]} />
-      <Button variant="outline" onClick={() => print()} data-no-print>
-        <PrinterIcon />
-        Print it
-      </Button>
-      <Ask
-        label={of.label}
-        icon={KeyRoundIcon}
-        fields={[{ name: "end", label: "The last 6 letters of the key, to show that you kept it" }]}
-        send={async ({ end }) => {
-          if (end.trim().toUpperCase() !== of.secret.slice(-6)) throw new Error("Those are not the last 6 letters of the key.")
-          await of.then()
-        }}
-      />
-    </Task>
-  )
-}
-
-/** Coins become money at the supplier's own bank. */
-function ToBank({ token, service }: { token: string; service: Service }) {
-  const [step, go] = useState<Json>({})
-  const begin = async ({ amount }: Json) => {
-    const tab = window.open("about:blank") // now, because a browser opens a page only right after a press
-    try {
-      const own = kept(`link ${token}`).own,
-        address = own ? publicOf(own) : await walletAddress()
-      const payout = await toBank(service, address, amount, async (xdr) => {
-        if (!own) return walletSignsTransaction(xdr, address)
-        const envelope = StellarSdk.TransactionBuilder.fromXDR(xdr, NETWORK)
-        envelope.sign(StellarSdk.Keypair.fromSecret(own))
-        return envelope.toXDR()
-      })
-      if (tab) {
-        tab.opener = null
-        tab.location.href = payout.page
-      }
-      go({ page: payout.page })
-      payout.details().then(
-        (offer: Json) => go({ payout, offer }),
-        (error: Error) => go({ failed: error.message }),
-      )
-    } catch (error) {
-      tab?.close()
-      throw error
-    }
-  }
-  if (step.end)
-    return (
-      <Notice kind="good" title={`${Number(step.end.amount_out).toFixed(2)} is paid out to your bank account`}>
-        {service.name} says so. Its number for it: <Address>{step.end.id}</Address>
-      </Notice>
-    )
-  if (step.offer)
-    return (
-      <Task
-        icon={LandmarkIcon}
-        title={`${Number(step.offer.amount_out).toFixed(2)} arrives at your bank`}
-        action={
-          <Do icon={LandmarkIcon} act={async () => go({ end: await step.payout.confirm(step.offer) })} busy="Sending">
-            Yes, send it
-          </Do>
-        }
-      >
-        <Facts
-          of={[
-            ["Leaves this wallet", Number(step.offer.amount_in).toFixed(2)],
-            ["The service keeps", Number(step.offer.fee_details?.total ?? step.offer.amount_fee ?? 0).toFixed(2)],
-            ["Service", service.name],
-          ]}
-        />
-      </Task>
-    )
-  if (step.page)
-    return (
-      <Task
-        icon={LandmarkIcon}
-        title="Say where your bank account is"
-        text="Type it on the page of the service. This page goes on by itself."
-      >
-        <a className="underline" href={step.page} target="_blank" rel="noreferrer">
-          Open that page
-        </a>
-      </Task>
-    )
-  return (
-    <Task icon={LandmarkIcon} title="Send it to my bank" text={`${service.name} takes the coins and pays money to your bank account.`}>
-      {step.failed && <Notice kind="bad" title={step.failed} />}
-      <Ask
-        icon={LandmarkIcon}
-        label="Send to my bank"
-        fields={[{ name: "amount", label: "How much", mode: "decimal", hint: "This is a test service: 1 to 10, and no real money moves." }]}
-        send={begin}
-      />
-    </Task>
-  )
+  const signature = await signRequest(request, address, secret)
+  return (await api<Done>(`supplier/${token}/bill-signed`, { id: request.id, address, signature })).tx
 }
 
 /** Whether these parts of a bill would wait: the company does not hold money for all of them now. */
-const mustWait = (bill: Json, cents: number, free: number) =>
-  bill.parts.reduce((all: number, part: Json) => all + (part.tx || part.locked ? 0 : part.cents), cents) > free
+const mustWait = (bill: WaitingBill, cents: number, free: number) =>
+  bill.parts.reduce((all, part) => all + (part.tx || part.locked ? 0 : part.cents), cents) > free
 
-const left = (bill: Json) => bill.parts.reduce((rest: number, part: Json) => rest - part.cents, bill.cents)
+const left = (bill: WaitingBill) => bill.parts.reduce((rest, part) => rest - part.cents, bill.cents)
 
 /** Whom a supplier paid with a bill. */
-export const Parts = ({ of, bill }: { of: Json[]; bill?: string }) =>
+export const Parts = ({ of, bill }: { of: PassedOn[]; bill?: string }) =>
   of.map((part, i) => (
     <p key={i} className="text-muted-foreground">
       {money(part.cents)} {part.tx || part.locked ? "for" : "waits for the money, for"} <Address short>{part.to}</Address>
@@ -180,9 +62,19 @@ export const Parts = ({ of, bill }: { of: Json[]; bill?: string }) =>
   ))
 
 /** What the link shows once it was used. */
-const Bills = ({ token, info, currency, again }: { token: string; info: Json; currency: string; again: () => Promise<unknown> }) => (
+const Bills = ({
+  token,
+  info,
+  currency,
+  again,
+}: {
+  token: string
+  info: KnownSupplier
+  currency: string
+  again: () => Promise<unknown>
+}) => (
   <>
-    {info.waiting.map((b: Json) => (
+    {info.waiting.map((b) => (
       <Task
         key={b.id}
         icon={HandCoinsIcon}
@@ -190,7 +82,7 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
         text={
           b.parts.length
             ? `${left(b) ? `${money(left(b))} of it is still yours.` : "You used all of it."} ${
-                b.parts.some((part: Json) => !part.tx && !part.locked)
+                b.parts.some((part) => !part.tx && !part.locked)
                   ? `The parts wait until a customer pays ${info.company}. Until then it can still cancel.`
                   : `${info.company} pays each part where you said.`
               }`
@@ -222,25 +114,20 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
               />
             )}
             {info.room > 0 && (
-              <Ask
+              <PayOwn
                 icon={ForwardIcon}
                 label="Pay my own supplier with this bill"
-                fields={[
-                  {
-                    name: `to${b.id}`,
-                    label: "My supplier's address on Stellar",
-                  },
-                  {
-                    name: `part${b.id}`,
-                    label: "How much you owe it",
-                    mode: "decimal",
-                    value: money(Math.min(left(b), info.room)),
-                    hint: `${info.company} holds ${money(info.free)} for this now. A part that needs more waits for its next customer. At least ${money(Math.ceil(b.cents / 20))}. It counts in full, and you cannot take it back. It can pay others with it too. Until ${info.company} pays, you still owe your supplier.`,
-                  },
-                ]}
-                send={async (said) => {
-                  const cents = Math.round(Number(said[`part${b.id}`]) * 100)
-                  await aboutBill(token, info, b.id, { to: said[`to${b.id}`].trim(), cents, waits: mustWait(b, cents, info.free) })
+                name={`${b.id}`}
+                path={`supplier/${token}/wallet`}
+                about={{ line: b.id }}
+                contract={info.address}
+                amount={{
+                  label: "How much you owe it",
+                  value: money(Math.min(left(b), info.room)),
+                  hint: `${info.company} holds ${money(info.free)} for this now. A part that needs more waits for its next customer. At least ${money(Math.ceil(b.cents / 20))}. It counts in full, and you cannot take it back. It can pay others with it too. Until ${info.company} pays, you still owe your supplier.`,
+                }}
+                send={async (to, cents) => {
+                  await aboutBill(token, info, b.id, { to, cents, waits: mustWait(b, cents, info.free) })
                   await again()
                 }}
               />
@@ -253,7 +140,7 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
     {!info.bills.length && <Notice title="Nothing yet">Come back to this link when a bill is paid.</Notice>}
     <Rows
       heads={["Bill", "Amount", "When", "Number in your wallet", ""]}
-      rows={info.bills.map((b: Json) => [
+      rows={info.bills.map((b) => [
         <>
           {b.reference}
           <Parts of={b.parts} bill={b.key} />
@@ -266,18 +153,18 @@ const Bills = ({ token, info, currency, again }: { token: string; info: Json; cu
         <Ledger href={b.link}>Ledger</Ledger>,
       ])}
     />
-    {info.bank && info.bills.length > 0 && <ToBank token={token} service={info.bank} />}
+    {info.bank && info.bills.length > 0 && <ToBank keyOf={`link ${token}`} service={info.bank} />}
   </>
 )
 
-export default function Supplier({ link, about }: { link: string; about: Json }) {
+export default function Supplier({ link, about }: { link: string; about: About }) {
   const [token, code] = link.split(".")
-  const [info, set] = useState<Json>(),
+  const [info, set] = useState<(NewSupplier | KnownSupplier) & { failed?: string }>(),
     [made, make] = useState(""), // the key of a new wallet
     [done, finish] = useState(false)
-  const look = async () => set(await api(`supplier/${token}`))
+  const look = async () => set(await api<NewSupplier | KnownSupplier>(`supplier/${token}`))
   useEffect(() => {
-    look().catch((error: Error) => set({ failed: error.message }))
+    look().catch((error: Error) => set({ failed: error.message } as NewSupplier & { failed: string }))
   }, [token]) // eslint-disable-line
   if (!info || info.failed) return <Waiting data={info} />
   if (info.bills) return <Bills token={token} info={info} currency={about.currency} again={look} />

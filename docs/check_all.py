@@ -46,12 +46,21 @@ def server_tests():
         say("SKIP", f"{skipped} server tests", how)
 
 
+def types():
+    fine, told = run([sys.executable, "-m", "mypy", "bankfile", "bankfiles"], "server")
+    say("ok" if fine else "FAIL", "every function of the server has types, and they fit", told.strip()[-300:])
+
+
 def contract_tests():
     if not shutil.which("cargo"):
         return say("SKIP", "contract tests", "no Rust here (https://rustup.rs), then: cd contract && cargo test")
     with tempfile.TemporaryDirectory() as folder:
         fine, told = run(["cargo", "test", "--locked"], "contract", CARGO_TARGET_DIR=folder)
-    say("ok" if fine else "FAIL", "contract tests", "".join(re.findall(r"\d+ passed", told)[:1]))
+    say(
+        "ok" if fine else "FAIL",
+        "contract tests",
+        "".join(re.findall(r"\d+ passed", told)[:1]) if fine else told[-600:],
+    )
 
 
 def attacks():
@@ -74,6 +83,7 @@ def main():
     for title, part in (
         ("What README.md says, and its transactions on Stellar's test network", claims),
         ("The server", server_tests),
+        ("Types", types),
         ("The contract", contract_tests),
         ("94 attacks on the whole system, driven like people drive it. About 7 minutes", attacks),
     ):

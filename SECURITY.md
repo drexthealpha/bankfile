@@ -25,6 +25,8 @@ Have three approvers. With two, a lost wallet or browser cannot be replaced.
 
 ## Known weak points
 
+- **"Paid once" holds within one currency account.** Dollars and euros are two contracts, and each refuses what it paid itself. That a bill paid in one waits in the other is a check by the server alone. A hacked server could get the same invoice paid once in each, if approvers sign it in both.
+- A link that makes a wallet for a company further down the chain lets whoever opens it first say where that company is paid. Send it as you would send your own bank details. The payer sees the address before it signs.
 - A person without a wallet app keeps the key in the browser. Whoever can use that browser can sign as that person, so give each person an own login on a shared computer.
 - The guided demo and practice mode keep demo keys in the browser, and the guided demo's pages come from the same computer as its server.
 - The key of a page lies in the browser's storage. Alone it can say who ordered, for a colleague without a wallet; it can approve nothing.

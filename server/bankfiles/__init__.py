@@ -10,8 +10,11 @@ To add a reader, write a module here with two functions and add its name to READ
 A reader reports what the file says and decides nothing.
 """
 
+from __future__ import annotations
+
 import importlib
 from dataclasses import dataclass, field
+from typing import Any
 
 READERS = ("pain001", "table")  # tried in this order
 
@@ -19,7 +22,7 @@ READERS = ("pain001", "table")  # tried in this order
 class BadFile(ValueError):
     """The whole file is refused. `code` is an ISO 20022 external status reason code, NARR when none fits."""
 
-    def __init__(self, reason, code="NARR", msg_id="", version=""):
+    def __init__(self, reason: str, code: str = "NARR", msg_id: str = "", version: str = "") -> None:
         super().__init__(reason)
         self.reason, self.code, self.msg_id, self.version = reason, code, msg_id, version
 
@@ -57,7 +60,7 @@ class PaymentFile:
     notes: list[str] = field(default_factory=list)  # remarks for the clerk that do not stop payment
 
 
-def reader_for(data: bytes, filename: str):
+def reader_for(data: bytes, filename: str) -> Any:
     """The first reader that recognises the file."""
     for name in READERS:
         reader = importlib.import_module(f"{__name__}.{name}")  # here, because the readers import this module
@@ -66,6 +69,6 @@ def reader_for(data: bytes, filename: str):
     raise BadFile("We do not read this kind of file. We read bank payment files (pain.001), CSV and .xlsx.", "FF01")
 
 
-def read(data: bytes, filename: str = "", currency: str = "", **options) -> PaymentFile:
+def read(data: bytes, filename: str = "", currency: str = "", **options: Any) -> PaymentFile:
     """Read a file. `currency` is for a table without a currency column; a bank file names its own."""
     return reader_for(data, filename).read(data, filename, currency, **options)

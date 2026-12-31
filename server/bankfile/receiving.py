@@ -1,5 +1,7 @@
 """Money that comes in: customers pay invoices from ordinary wallets."""
 
+from __future__ import annotations
+
 import re
 
 from stellar_sdk import StrKey
@@ -11,11 +13,11 @@ from .store import now
 
 
 class Receiving(Part):
-    def receive(self):
+    def receive(self) -> None:
         with self.shared.one_at_a_time:
             self.read_deposits()
 
-    def read_deposits(self):
+    def read_deposits(self) -> None:
         """Write down the money that came in since we last looked."""
         found, cursor = ask_ledger(self.ledger.deposits, self.store.get("deposit_cursor"))
         with self.store.change():
@@ -33,7 +35,7 @@ class Receiving(Part):
             self.store.put("parts_of_a_cent", parts)
             self.store.put("deposit_cursor", cursor)
 
-    def _record_received(self, event, cents, tx, at, payer, memo):
+    def _record_received(self, event: str, cents: int, tx: str, at: str, payer: str, memo: str) -> None:
         self.store.run(
             "INSERT OR IGNORE INTO movements(kind, cents, tx, event, at, payer, memo) VALUES('deposit',?,?,?,?,?,?)",
             cents,
@@ -44,7 +46,7 @@ class Receiving(Part):
             memo,
         )
 
-    def payment_request(self, reference, amount_text):
+    def payment_request(self, reference: str, amount_text: str) -> tuple[str, int, str]:
         """What a customer's wallet needs to pay an invoice: (reference, cents, the invoice's own address)."""
         plain, cents = rules.one_line(reference, 200), rules.to_cents(amount_text)
         reference = rules.creditor_reference(plain) or plain.upper()

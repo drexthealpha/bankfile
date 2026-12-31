@@ -1,11 +1,11 @@
 import { ShieldAlertIcon, TruckIcon } from "lucide-react"
 import { Address, day, Facts, Notice, Sign, Task, Title, upTo, useServer, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
-import { type Json } from "@/lib/server"
+import type { Suppliers as Answer } from "@/lib/answers"
 import type { Props } from "@/pages/home"
 
 export function Suppliers({ home, reload }: Props) {
-  const [data, again] = useServer("suppliers"),
+  const [data, again] = useServer<Answer>("suppliers"),
     done = async () => {
       await Promise.all([again(), reload()])
     }
@@ -16,7 +16,7 @@ export function Suppliers({ home, reload }: Props) {
       <Waiting data={data}>
         {data?.rows?.length === 0 && <Notice title="No suppliers yet">They come with the first file.</Notice>}
         <div className="grid gap-4 md:grid-cols-2">
-          {data?.rows?.map((s: Json) => (
+          {data?.rows?.map((s) => (
             <Task
               key={s.id}
               icon={TruckIcon}

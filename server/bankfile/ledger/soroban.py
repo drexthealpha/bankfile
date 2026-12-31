@@ -2,13 +2,17 @@
 
 The server's one key pays network fees and sends transactions. It can approve nothing."""
 
+from __future__ import annotations
+
 import json
 import os
 import re
 import threading
 import time
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from stellar_sdk import (
     Account,
@@ -29,7 +33,6 @@ from . import (
     Aside,
     BatchView,
     Change,
-    Ledger,
     LedgerDown,
     LedgerRefused,
     Paid,
@@ -54,16 +57,27 @@ from .testnet import (
     UNITS_PER_CENT,
 )
 
+if TYPE_CHECKING:
+    from . import PayLine
+
 RESERVE = 20 * LUMEN  # an account must always keep a little
 KEYS = ("sender", "test_token_issuer")
 
 
-class SorobanLedger(Signatures, Opening, Receiver, Ledger):
+class SorobanLedger(Signatures, Opening, Receiver):
     label = "Stellar testnet"
     explorer_site = "https://stellar.expert/explorer/testnet"
     network = RPC  # approvers' browsers ask it directly
 
-    def __init__(self, folder: Path, wasm: Path, change_wait=300, window=86_400, asset="", opening=OPENING_CENTS):
+    def __init__(
+        self,
+        folder: Path,
+        wasm: Path,
+        change_wait: int = 300,
+        window: int = 86_400,
+        asset: str = "",
+        opening: int = OPENING_CENTS,
+    ) -> None:
         self.file, self.key_file, self.wasm = folder / "stellar.json", folder / "server-keys.json", wasm
         self.change_wait, self.window = change_wait, window  # seconds; set for good when the account is opened
         self.wanted = (
@@ -73,24 +87,26 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
         self.state = json.loads(self.file.read_text()) if self.file.exists() else {}
         self._local = threading.local()
         self._pool = ThreadPoolExecutor(8)
-        self._keys, self._charged, self._opening, self._lock = None, {}, threading.Lock(), threading.Lock()
+        self._opening, self._lock = threading.Lock(), threading.Lock()
+        self._keys: dict[str, Keypair] | None = None
+        self._charged: dict[str, int] = {}
 
     @property
-    def address(self):
+    def address(self) -> str:  # type: ignore[override]
         return self.state.get("contract", "")
 
     # ---- connection ----
 
     @property
-    def rpc(self):
+    def rpc(self) -> Any:  # type: ignore[override]
         if not hasattr(self._local, "rpc"):
             self._local.rpc = SorobanServer(RPC)
         return self._local.rpc
 
-    def check(self):
+    def check(self) -> None:
         self._call(self.rpc.get_health)
 
-    def _call(self, function, *args, **kwargs):
+    def _call(self, function: Any, *args: Any, **kwargs: Any) -> Any:
         """One RPC call. Any failure to get a clear answer becomes LedgerDown."""
         for attempt in range(3):
             try:
@@ -102,7 +118,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
                 time.sleep(1 + attempt)
         raise LedgerDown(type(error).__name__)
 
-    def _key(self, name):
+    def _key(self, name: str) -> Keypair:
         """The server's own throwaway testnet keys, made at first use and readable only by this user."""
         with self._lock:
             if self._keys is None:
@@ -112,23 +128,23 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
                 self._keys = {n: Keypair.from_secret(s) for n, s in (keys | missing).items()}
         return self._keys[name]
 
-    def _save(self, **values):
+    def _save(self, **values: Any) -> None:
         with self._lock:
             self.state |= values
             _write(self.file, self.state)
 
     @property
-    def bank(self):
+    def bank(self) -> Any:  # type: ignore[override]
         coin, issuer = self.state["asset"].split(":")
         known = coin in BANK_SERVICE and self.state["asset"] == CIRCLE[coin]
         return {"name": BANK_SERVICE[coin], "coin": coin, "issuer": issuer} if known else None
 
-    def explorer(self, tx):
+    def explorer(self, tx: str) -> str:
         return f"{self.explorer_site}/tx/{tx}" if re.fullmatch("[0-9a-f]{64}", tx or "") else ""
 
     # ---- building and sending ----
 
-    def _account(self, address):
+    def _account(self, address: str) -> tuple[Any, int]:
         """(account to build a transaction with, its stroops)."""
         key = X.LedgerKey(
             X.LedgerEntryType.ACCOUNT, account=X.LedgerKeyAccount(Keypair.from_public_key(address).xdr_account_id())
@@ -139,14 +155,14 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
         entry = X.LedgerEntryData.from_xdr(found[0].xdr).account
         return Account(address, entry.seq_num.sequence_number.int64), entry.balance.int64
 
-    def fee_money(self):
+    def fee_money(self) -> int | None:
         """Stroops left in the account that pays the network fees."""
         return self._account(self._key("sender").public_key)[1]
 
-    def refill(self):
+    def refill(self) -> None:
         self.top_up(self._key("sender").public_key, 1)
 
-    def _try_out(self, envelope):
+    def _try_out(self, envelope: Any) -> Any:
         """Nothing is sent. A no without the contract's reason is asked again: that node may be behind."""
         answer = self._call(self.rpc.simulate_transaction, envelope)
         if answer.error and "Error(Contract" not in answer.error:
@@ -154,12 +170,12 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
             answer = self._call(self.rpc.simulate_transaction, envelope)
         return answer
 
-    def _simulate(self, *call):
+    def _simulate(self, *call: Any) -> Any:
         builder = TransactionBuilder(self._account(self._key("sender").public_key)[0], PASSPHRASE, BASE_FEE)
         self._invoke(*call)(builder)
         return self._try_out(builder.set_timeout(SEND_SECONDS).build())
 
-    def _sign(self, key, build, ours=True, tell=None):
+    def _sign(self, key: Keypair, build: Callable, ours: bool = True, tell: Any = None) -> Prepared:
         """Build, simulate and sign. `ours`: the call goes to our contract."""
         source, held = self._account(key.public_key)
         builder = TransactionBuilder(source, PASSPHRASE, BASE_FEE).set_timeout(SEND_SECONDS)
@@ -182,7 +198,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
         envelope.sign(key)
         return Prepared(envelope.hash_hex(), envelope.to_xdr(), until, fee)
 
-    def _sign_plain(self, key, build, *others):
+    def _sign_plain(self, key: Keypair, build: Callable, *others: Any) -> Prepared:
         """A transaction that calls no contract. `others` are further keys that must sign it."""
         builder = TransactionBuilder(self._account(key.public_key)[0], PASSPHRASE, BASE_FEE).set_timeout(SEND_SECONDS)
         build(builder)
@@ -192,7 +208,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
         return Prepared(envelope.hash_hex(), envelope.to_xdr(), envelope.transaction.preconditions.time_bounds.max_time)
 
     @staticmethod
-    def _refusal(error, ours=True):
+    def _refusal(error: str, ours: bool = True) -> LedgerRefused:
         """Translate a simulation error. Only its first code is from the called contract."""
         found = re.search(r"HostError: Error\(Contract, #(\d+)\)", error or "")
         code = int(found[1]) if found else 0
@@ -205,11 +221,11 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
             print(f"Ledger error without a known code: {(error or '')[:600]}", flush=True)
         return LedgerRefused(text, name, code if name else 0)
 
-    def _invoke(self, function, arguments, entries=None, contract=None):
+    def _invoke(self, function: str, arguments: list, entries: list | None = None, contract: Any = None) -> Callable:
         contract = contract or self.state["contract"]
         return lambda b: b.append_invoke_contract_function_op(contract, function, arguments, entries)
 
-    def send(self, prepared):
+    def send(self, prepared: Prepared) -> None:
         # An odd answer here is no failure: `outcome` decides.
         answer = self._call(self.rpc.send_transaction, prepared.body)
         if answer.error_result_xdr and "INSUFFICIENT_BALANCE" in str(
@@ -217,7 +233,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
         ):
             raise LedgerDown("The account that pays the network fees is out of lumens.")
 
-    def outcome(self, prepared):
+    def outcome(self, prepared: Prepared) -> str:
         answer = self._call(self.rpc.get_transaction, prepared.tx)
         if answer.result_xdr:
             self._charged[prepared.tx] = X.TransactionResult.from_xdr(answer.result_xdr).fee_charged.int64
@@ -227,11 +243,11 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
             return "failed"
         return "dead" if answer.latest_ledger_close_time > prepared.valid_until else "unknown"
 
-    def charged(self, tx):
+    def charged(self, tx: str) -> int:
         """The stroops that a finished transaction cost. Told once."""
         return self._charged.pop(tx, 0)
 
-    def receipt(self, tx):
+    def receipt(self, tx: str) -> Receipt:
         """What a finished contract call returned, and in which ledger."""
         answer = self._call(self.rpc.get_transaction, tx)
         meta = X.TransactionMeta.from_xdr(answer.result_meta_xdr)
@@ -239,10 +255,12 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
 
     # ---- paying ----
 
-    def batch_root(self, lines):
+    def batch_root(self, lines: Sequence[PayLine]) -> bytes:
         return merkle.root([merkle.line_leaf(line, self.state["token"]) for line in lines])
 
-    def _pay_arguments(self, root, lines, batch, changed_cents=None):
+    def _pay_arguments(
+        self, root: bytes, lines: Sequence[PayLine], batch: Sequence[PayLine], changed_cents: Any = None
+    ) -> list:
         """`changed_cents`: another amount than was approved, for `try_pay`."""
         leaves = [merkle.line_leaf(line, self.state["token"]) for line in batch]
         return [
@@ -264,7 +282,7 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
             ),
         ]
 
-    def prepare_pay(self, root, lines, batch):
+    def prepare_pay(self, root: bytes, lines: Sequence[PayLine], batch: Sequence[PayLine]) -> Prepared:
         try:
             return self._sign(self._key("sender"), self._invoke("pay", self._pay_arguments(root, lines, batch)))
         except LedgerRefused as refusal:
@@ -272,23 +290,23 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
                 raise LedgerRefused("the supplier's wallet does not accept this token yet") from None
             raise refusal
 
-    def prepare_lock(self, root, line, batch):
+    def prepare_lock(self, root: bytes, line: PayLine, batch: Sequence[PayLine]) -> Prepared:
         root, lines = self._pay_arguments(root, [line], batch)
         return self._sign(self._key("sender"), self._invoke("lock", [root, lines.vec.sc_vec[0]]))
 
-    def prepare_pay_part(self, keys, to):
+    def prepare_pay_part(self, keys: Iterable[bytes], to: str) -> Prepared:
         arguments = [scval.to_vec([scval.to_bytes(k) for k in keys]), scval.to_address(to)]
         return self._sign(self._key("sender"), self._invoke("pay_part", arguments))
 
-    def prepare_apply_change(self, payee):
+    def prepare_apply_change(self, payee: bytes) -> Prepared:
         return self._sign(self._key("sender"), self._invoke("apply_change", [scval.to_bytes(payee)]))
 
-    def prepare_remove_approver(self, remove):
+    def prepare_remove_approver(self, remove: str) -> Prepared:
         return self._sign(self._key("sender"), self._invoke("apply_approver_change", [optional(remove), optional("")]))
 
     # ---- reading ----
 
-    def view(self, contract, function, *arguments):
+    def view(self, contract: str, function: str, *arguments: Any) -> Any:
         """The answer of a contract, without sending anything."""
         source = Keypair.from_raw_ed25519_public_key(bytes(32)).public_key  # reading needs no account of ours
         builder = TransactionBuilder(Account(source, 0), PASSPHRASE, BASE_FEE).set_timeout(SEND_SECONDS)
@@ -298,40 +316,40 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
             raise self._refusal(answer.error, contract == self.state["contract"])
         return scval.to_native(X.SCVal.from_xdr(answer.results[0].xdr))
 
-    def _own_view(self, function, *arguments):
+    def _own_view(self, function: str, *arguments: Any) -> Any:
         return self.view(self.state["contract"], function, *arguments)
 
-    def paid(self, key):
+    def paid(self, key: bytes) -> Paid:
         record = self._own_view("paid", scval.to_bytes(key))
         return Paid(_cents(record["total"]), record["count"], record["last_seq"], record["joined"])
 
-    def set_aside(self, key):
+    def set_aside(self, key: bytes) -> Aside | None:
         found = self._own_view("set_aside", scval.to_bytes(key))
         if not found:
             return None
         parts = {p["to"].address: _cents(p["amount"]) for p in found["parts"]}
         return Aside(_cents(found["sent"]), parts, found["locked"], found["batch_root"].hex())
 
-    def all_aside(self):
+    def all_aside(self) -> int:
         return _cents(self._own_view("all_set_aside"))
 
-    def aside_of(self, payee):
+    def aside_of(self, payee: bytes) -> tuple:
         found = self._own_view("aside_of", scval.to_bytes(payee))
         return _cents(found["now"]), _cents(found["most"])
 
-    def payee(self, payee):
+    def payee(self, payee: bytes) -> str | None:
         found = self._own_view("payee", scval.to_bytes(payee))
         return found and found.address
 
-    def linked_by(self, payee):
+    def linked_by(self, payee: bytes) -> str | None:
         found = self._own_view("linked_by", scval.to_bytes(payee))
         return found and found.address
 
-    def for_each(self, ask, items):
+    def for_each(self, ask: Callable, items: Iterable) -> dict:
         items = list(items)
         return dict(zip(items, self._pool.map(ask, items)))
 
-    def batch(self, root):
+    def batch(self, root: bytes) -> BatchView | None:
         b = self._own_view("batch", scval.to_bytes(root))
         if not b:
             return None
@@ -347,37 +365,37 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
             b["cancelled"],
         )
 
-    def vouched(self, payee):
+    def vouched(self, payee: bytes) -> Vouch | None:
         found = self._own_view("vouched", scval.to_bytes(payee))
         return found and Vouch(found["by"].address, found["code"].hex())
 
-    def people(self):
+    def people(self) -> dict:
         return {p["address"].address: p["page"].address for p in self._own_view("config")["people"]}
 
-    def approver_change(self, remove, add, page):
+    def approver_change(self, remove: str, add: str, page: str) -> ApproverChange | None:
         c = self._own_view("approver_change", optional(remove), person(add, page))
         return c and ApproverChange(c["by"].address, c["ready_at"])
 
-    def left_for_one(self):
+    def left_for_one(self) -> int:
         return _cents(self._own_view("left_for_one"))
 
-    def change(self, payee):
+    def change(self, payee: bytes) -> Change | None:
         c = self._own_view("change", scval.to_bytes(payee))
         return c and Change(c["new"].address, c["by"].address, c["ready_at"])
 
-    def paused(self):
+    def paused(self) -> bool:
         return self._own_view("config")["paused"]
 
-    def balance(self):
+    def balance(self) -> int:
         return _cents(self._units_of(self.state["contract"]))
 
-    def holds(self, address):
+    def holds(self, address: str) -> int:
         return _cents(self._units_of(address))
 
-    def _units_of(self, address):
+    def _units_of(self, address: str) -> int:
         return self.view(self.state["token"], "balance", scval.to_address(address))
 
-    def needs_token(self, address):
+    def needs_token(self, address: str) -> bool:
         if address.startswith("C"):
             return False  # contracts hold tokens without a trustline
         code, issuer = self.state["asset"].split(":")
@@ -389,15 +407,15 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
         )
         return not self._call(self.rpc.get_ledger_entries, [key]).entries
 
-    def latest_ledger(self):
+    def latest_ledger(self) -> int:
         return self._call(self.rpc.get_latest_ledger).sequence
 
     # ---- events ----
 
-    def _events(self, contract, topics, cursor):
+    def _events(self, contract: str, topics: list[list], cursor: str) -> tuple[list, str]:
         """All events from `cursor` ("ledger:N" or an RPC cursor) to now, and the new cursor."""
         filters = [
-            soroban_rpc.EventFilter(
+            soroban_rpc.EventFilter(  # type: ignore[call-arg]  # it takes these names, not the ones of the network
                 event_type=soroban_rpc.EventFilterType.CONTRACT,
                 contract_ids=[contract],
                 topics=[[t if t == "*" else t.to_xdr() for t in row] for row in topics],
@@ -416,20 +434,20 @@ class SorobanLedger(Signatures, Opening, Receiver, Ledger):
             if len(page.events) < 1000 and int(cursor.split("-")[0]) >> 32 >= page.latest_ledger - 1:
                 return found, cursor
 
-    def find_payment(self, payee, key, seq):
+    def find_payment(self, payee: bytes, key: bytes, seq: int) -> str:
         events, _ = self._events(
             self.state["contract"],
             [[scval.to_symbol("payment"), scval.to_bytes(payee)]],
             f"ledger:{self.state['start_ledger']}",
         )
         for event in events:
-            value = scval.to_native(X.SCVal.from_xdr(event.value))
+            value: Any = scval.to_native(X.SCVal.from_xdr(event.value))
             if value["seq"] == seq and key in value["keys"]:
                 return event.transaction_hash
         return ""
 
 
-def _write(path, values):
+def _write(path: Path, values: dict) -> None:
     """Replace a file as a whole, readable only by this user."""
     temporary = path.with_suffix(".tmp")
     with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
@@ -439,6 +457,6 @@ def _write(path, values):
     os.replace(temporary, path)
 
 
-def _cents(units):
+def _cents(units: int) -> int:
     """Whole cents, as bank statements show."""
     return units // UNITS_PER_CENT

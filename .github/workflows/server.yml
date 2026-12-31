@@ -25,6 +25,8 @@ jobs:
       - run: ./start.sh test
       - name: The attack tests catch every broken copy of an honest model
         run: python3 tests/attack/run.py self-check
+      - name: Every function has types, and they fit
+        run: cd server && .venv/bin/python -m mypy bankfile bankfiles
       - name: One style, no unused code
         run: pipx run ruff==0.16.9 check . && pipx run ruff==0.16.9 format --check .
   mac:

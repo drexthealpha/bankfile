@@ -1,6 +1,9 @@
 """Amounts, dates and numbers in the cells of a table. A cell that can be read in two ways is never read in one."""
 
+from __future__ import annotations
+
 import re
+from collections.abc import Iterator
 from datetime import date, datetime
 
 from . import values
@@ -37,7 +40,7 @@ def _plain_number(text: str, decimal: str) -> str | None:
     return (whole or "0") + (f".{part}" if mark else "")
 
 
-def parse_amount(text: str):
+def parse_amount(text: str) -> tuple[str, str, bool]:
     """(digits with marks, currency text, negative) or None when the text is not an amount."""
     m = AMOUNT.fullmatch("".join(text.replace("−", "-").split()))
     if not m or bool(m["open"]) != bool(m["close"]) or (m["c1"] and m["c2"]):
@@ -45,7 +48,7 @@ def parse_amount(text: str):
     return m["n"], m["c1"] or m["c2"] or "", bool(m["open"] or m["z"] or "-" in m["a"] + m["b"])
 
 
-def decimal_marks(cells) -> set[str]:
+def decimal_marks(cells: Iterator) -> set[str]:
     """Decimal marks under which every amount written as text makes sense. Empty when there is no text amount."""
     marks, seen = {".", ","}, False
     for cell in cells:

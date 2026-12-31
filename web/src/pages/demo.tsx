@@ -25,26 +25,47 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Do, Ledger, money, Notice, Rows, Sign, State, Task, Title, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { isMyOrder, keep, kept, newSecret, prepare, publicOf, signBytes, signOrder, takeThisPage, type Me } from "@/lib/keys"
-import { api, go, play, save, setToken, signedIn, type Json } from "@/lib/server"
+import { acceptAt, askWallet } from "@/components/wallet"
+import { isMyOrder, keep, kept, newSecret, prepare, publicOf, signBytes, signOrder, takeThisPage } from "@/lib/keys"
+import type { About, KnownSupplier, Me, NewSupplier, Order, PartAnswer, PassedOn, Refusal, SignRequest, WalletAnswer } from "@/lib/answers"
+import { api, go, play, save, setToken, signedIn } from "@/lib/server"
 import { makeLink } from "@/pages/orders"
 import { passOn } from "@/pages/part"
 import { aboutBill, sayWhere } from "@/pages/supplier"
 
 const STEEL = "6200000000000000123"
 const ORDER = { supplier: "Steel Ltd", amount: "2000.00", contact: "office@steel.example" }
+/** One uploaded file of the demo company. */
+type DemoFile = {
+  id: number
+  name: string
+  lines: {
+    id: number
+    name: string
+    account: string
+    reference: string
+    cents: number
+    state: string
+    reason: string
+    key: string
+    tx: string
+  }[]
+  batch: { id: number; state: string; problem: string | null; approved_by: string[] } | null
+}
+type DemoState = { open: boolean; begun: boolean; progress: string; contract: string; files: DemoFile[]; failed?: string }
+type Tried = { refusal?: Refusal; tx?: string; sign?: Record<string, string> }
 type Done = { text: string; links?: [string, string][] }
 type Memory = {
   company: string
   done: Done[]
-  tries: Record<string, Json>
+  tries: Record<string, Tried>
   me: Record<string, Me>
-  order?: Json
+  order?: Pick<Order, "id">
   token?: string
   code?: string
   steel?: string
   allowed?: boolean
-  wallets?: string[] // of Ore Ltd, Truck Co and Mine Co
+  wallets?: string[] // of Ore Ltd, Truck Co and Mine Co, each made behind a link from who pays it
   ore?: string
   truck?: string
 }
@@ -60,19 +81,30 @@ const load = (company: string): Memory => {
   }
   return { company, done: [], tries: {}, me: {} }
 }
-const act = (step: string, body: Json = {}) => api(`demo/do/${step}`, body)
-const as = async (name: string, path: string, body?: Json) => {
+const act = <T = object,>(step: string, body: object = {}) => api<T>(`demo/do/${step}`, body)
+const as = async <T,>(name: string, path: string, body?: object) => {
   play(name)
   try {
-    return await api(path, body)
+    return await api<T>(path, body)
   } finally {
     play("")
   }
 }
 
-export default function Demo({ about }: { about: Json }) {
+/** A company further down the chain has no wallet: who pays it sends it a link, and it makes one there. */
+async function makesWallet(path: string, about: object) {
+  const { token, code } = await askWallet(path, about),
+    { contract } = await api<WalletAnswer>(`wallet/${token}`),
+    own = newSecret(),
+    address = publicOf(own)
+  await acceptAt(token, code, contract, address, own)
+  keep(`wallet ${address}`, { own }) // so that its page can sign
+  return address
+}
+
+export default function Demo({ about }: { about: About }) {
   const [memory, set] = useState(() => load(about.id)),
-    [state, look] = useState<Json>(),
+    [state, look] = useState<DemoState>(),
     [alone, playAlone] = useState(false)
   const now = useRef<HTMLDivElement>(null)
   const change = (more: Partial<Memory>) =>
@@ -86,22 +118,22 @@ export default function Demo({ about }: { about: Json }) {
       return next
     })
   const refresh = async () => {
-    const next = await api("demo/state")
+    const next = await api<DemoState>("demo/state")
     look(next)
     return next
   }
   useEffect(() => {
     const start = async () => {
-      if (!signedIn()) setToken((await api("demo/start", {})).token)
+      if (!signedIn()) setToken((await api<{ token: string }>("demo/start", {})).token)
       await refresh()
     }
-    start().catch((error: Error) => look({ failed: error.message }))
+    start().catch((error: Error) => look({ failed: error.message } as DemoState))
   }, [])
   const startAgain = async () => {
     await api("demo/again", {})
     for (;;) {
       await new Promise((next) => setTimeout(next, 500))
-      const now = await api("about").catch(() => about)
+      const now = await api<About>("about").catch(() => about)
       if (now.id !== about.id) return location.reload()
     }
   }
@@ -115,7 +147,7 @@ export default function Demo({ about }: { about: Json }) {
     const timer = setInterval(() => {
       const place = document.querySelector("[role=dialog]") ?? now.current,
         button = place?.querySelector<HTMLButtonElement>("[data-slot=button]")
-      if (at > 10 || place?.querySelector("[role=alert]")) playAlone(false)
+      if (at > 12 || place?.querySelector("[role=alert]")) playAlone(false)
       else if (!button?.disabled) button?.click()
     }, 2500)
     return () => clearInterval(timer)
@@ -153,14 +185,14 @@ export default function Demo({ about }: { about: Json }) {
       keep(name, { known: undefined })
       play(name)
       try {
-        await takeThisPage((await api("home")).me, approves ? { secret: newSecret() } : {})
-        me[name] = (await api("home")).me
+        await takeThisPage((await api<{ me: Me }>("home")).me, approves ? { secret: newSecret() } : {})
+        me[name] = (await api<{ me: Me }>("home")).me
       } finally {
         play("")
       }
     }
-    const { id } = memory.order ?? (await as("dora", "orders", { ...ORDER, signature: await signOrder("dora", ORDER) }))
-    if (!(await api("demo/state")).open) await act("open")
+    const { id } = memory.order ?? (await as<Pick<Order, "id">>("dora", "orders", { ...ORDER, signature: await signOrder("dora", ORDER) }))
+    if (!(await api<DemoState>("demo/state")).open) await act("open")
     const { contract } = await refresh()
     await done(
       "A new contract holds 2000.00 test dollars, worth nothing. Ben and Carla are its approvers, and above 1000.00 a day both must agree.",
@@ -169,10 +201,10 @@ export default function Demo({ about }: { about: Json }) {
     )
   }
   const ask = async () => {
-    const order = (await as("dora", "orders")).mine[0]
+    const order = (await as<{ mine: Order[] }>("dora", "orders")).mine[0]
     if (!(await isMyOrder("dora", order))) throw new Error("This is not what Dora wrote down.")
     const { code } = await makeLink(memory.me.dora, order, STEEL, "dora"),
-      { token } = await as("dora", `orders/${order.id}/link`, { account: STEEL })
+      { token } = await as<{ token: string }>("dora", `orders/${order.id}/link`, { account: STEEL })
     await done(
       `Dora sent a private link to ${ORDER.contact}, the contact of her order. The third bill, from "Steel Limited" with another account, is not for her order. It may be a thief's, so it stays on hold.`,
       [],
@@ -180,7 +212,7 @@ export default function Demo({ about }: { about: Json }) {
     )
   }
   const answer = async () => {
-    const info = await api(`supplier/${memory.token}`),
+    const info = await api<NewSupplier>(`supplier/${memory.token}`),
       secret = newSecret()
     const hash = await sayWhere(memory.token!, info, memory.code!, publicOf(secret), secret)
     await done(
@@ -201,12 +233,12 @@ export default function Demo({ about }: { about: Json }) {
             ["What Steel Ltd sees", `#/supplier/${memory.token}`],
           ],
         )
-      if (tries > 90) throw new Error(batch.problem || "The payment is not confirmed yet.")
+      if (tries > 90) throw new Error(batch?.problem || "The payment is not confirmed yet.")
       await new Promise((next) => setTimeout(next, 1000))
     }
   }
   const batch = state.files[0]?.batch,
-    second = state.files[1]?.batch
+    second = state.files.find((file) => file.name === "bank-file-2.xml")?.batch
   const simple = (label: string, icon: LucideIcon, busy: string, work: () => Promise<void>) => (
     <Do icon={icon} busy={busy} act={work}>
       {label}
@@ -239,7 +271,7 @@ export default function Demo({ about }: { about: Json }) {
         simple("Ana uploads the file", FileUpIcon, "Checking every line", async () => {
           await act("upload", { file: 1 })
           await done(
-            "Four bills are from Steel Ltd in Ningbo, China, with a plain account number. All are on hold: we have never paid these accounts.",
+            "Four bills are from Steel Ltd in Singapore, with a plain account number. All are on hold: we have never paid these accounts.",
             [["The file", "demo/files/bank-file-1.xml"]],
           )
         }),
@@ -252,7 +284,7 @@ export default function Demo({ about }: { about: Json }) {
       button: () => simple("Dora says: that bill is for my order", NotebookPenIcon, "Telling the contract", ask),
     },
     {
-      who: "Steel Ltd, supplier in China",
+      who: "Steel Ltd, supplier in Singapore",
       title: "The supplier says where to be paid",
       icon: WalletIcon,
       button: () => simple("Steel Ltd signs with a test wallet", WalletIcon, "Signing", answer),
@@ -263,13 +295,18 @@ export default function Demo({ about }: { about: Json }) {
       who: "Steel Ltd, supplier",
       title: "One bill pays three companies in a row, before the money is there",
       icon: LinkIcon,
-      text: "The bill of 800.00 is approved for a day in two months. Steel Ltd owes Ore Ltd 500.00 and Truck Co 200.00 today. Ore Ltd owes Mine Co 300.00. All pay with this one bill, and nobody lends them money. The importer holds only 270.00 now, so the parts wait for its next customer.",
+      text: "The bill of 800.00 is approved for a day in two months. Steel Ltd owes Ore Ltd 500.00 and Truck Co 200.00 today. Ore Ltd owes Mine Co 300.00. All pay with this one bill, and nobody lends them money. None of the three has a wallet, so each makes one behind a link from who pays it. The importer holds only 270.00 now, so the parts wait for its next customer.",
       button: () => {
         const bill = state.files[0].lines[4],
           wallets = memory.wallets ?? []
         const pays = async (to: string, cents: number) =>
-          (await aboutBill(memory.token!, await api(`supplier/${memory.token}`), bill.id, { cents, to, waits: true }, memory.steel)) ||
-          "done"
+          (await aboutBill(
+            memory.token!,
+            await api<KnownSupplier>(`supplier/${memory.token}`),
+            bill.id,
+            { cents, to, waits: true },
+            memory.steel,
+          )) || "done"
         if (!memory.allowed)
           return simple("Ben and Carla let Steel Ltd use up to 1000.00", CheckCheckIcon, "Signing twice", async () => {
             for (const name of ["ben", "carla"]) await (await prepare(memory.me[name], "allow", `${bill.account}|100000`, "", name)).send()
@@ -277,28 +314,28 @@ export default function Demo({ about }: { about: Json }) {
           })
         if (!memory.ore)
           return simple("Steel Ltd pays Ore Ltd 500.00 with the bill", LinkIcon, "Signing", async () => {
-            const own = newSecret(),
-              asked = await act("wallets", { address: publicOf(own) })
-            const { wallets } = await act("wallets", { signature: await signBytes(own, asked.payload) })
-            keep(`wallet ${wallets[0]}`, { own }) // so that its page can sign
-            change({ wallets, ore: await pays(wallets[0], 50000) })
+            const ore = await makesWallet(`supplier/${memory.token}/wallet`, { line: bill.id })
+            change({ wallets: [ore], ore: await pays(ore, 50000) })
           })
         if (!memory.truck)
-          return simple("Steel Ltd pays Truck Co 200.00 with it", LinkIcon, "Signing", async () =>
-            change({ truck: await pays(wallets[1], 20000) }),
-          )
+          return simple("Steel Ltd pays Truck Co 200.00 with it", LinkIcon, "Signing", async () => {
+            const truck = await makesWallet(`supplier/${memory.token}/wallet`, { line: bill.id })
+            change({ wallets: [wallets[0], truck], truck: await pays(truck, 20000) })
+          })
         return simple("Ore Ltd pays Mine Co 300.00 with its part", LinkIcon, "Signing", async () => {
-          const { address } = await api(`part/${bill.key}`),
-            paid = await passOn(bill.key, address, wallets[0], wallets[2], 30000)
+          const { address } = await api<PartAnswer>(`part/${bill.key}`),
+            mine = await makesWallet(`part/${bill.key}/wallet`, { address: wallets[0] }),
+            paid = await passOn(bill.key, address, wallets[0], mine, 30000)
           await done(
             "200.00 waits for Ore Ltd, 300.00 for Mine Co and 200.00 for Truck Co. None of the importer's money is locked yet, and it can still cancel.",
             [
               ["What Ore Ltd sees", `#/part/${bill.key}/${wallets[0]}`],
-              ["What Mine Co sees", `#/part/${bill.key}/${wallets[2]}`],
+              ["What Mine Co sees", `#/part/${bill.key}/${mine}`],
               ["Ore Ltd's part", site && memory.ore!],
               ["Truck Co's part", site && memory.truck!],
               ["Mine Co's part", paid],
             ],
+            { wallets: [...wallets, mine] },
           )
         })
       },
@@ -309,7 +346,7 @@ export default function Demo({ about }: { about: Json }) {
       icon: HandCoinsIcon,
       button: () =>
         simple("Mill BV pays invoice 2026-0042", BanknoteIcon, "The customer's wallet pays", async () => {
-          const paid = await act("customer-pays")
+          const paid = await act<{ tx: string; locked: string[]; page: string }>("customer-pays")
           await done(
             `Mill BV paid 1480.00 to an address that exists for this invoice alone. The contract then locked 700.00 at once for Ore Ltd, Mine Co and Truck Co. The importer cannot use that money for anything else, and a cancel no longer stops it.`,
             [
@@ -322,6 +359,24 @@ export default function Demo({ about }: { about: Json }) {
         }),
     },
     {
+      who: "Ben, Steel Ltd and Ore Ltd",
+      title: "A small bill, due in one minute, pays the same three companies",
+      icon: LinkIcon,
+      text: "Two months are too long to wait here. So Ana uploads a bill of 90.00 that is due in one minute. Ben approves it. Steel Ltd pays Ore Ltd 60.00 with it, and Ore Ltd pays Mine Co 40.00.",
+      button: () =>
+        simple("Ben approves, and both pay with it", LinkIcon, "Three signatures, before its day", async () => {
+          await act("small-bill")
+          const file = (await refresh()).files.at(-1)!,
+            [bill] = file.lines,
+            [ore, , mine] = memory.wallets!,
+            info = () => api<KnownSupplier>(`supplier/${memory.token}`)
+          await (await prepare(memory.me.ben, "approve", file.batch!.id, "", "ben")).send()
+          await aboutBill(memory.token!, await info(), bill.id, { cents: 6000, to: ore }, memory.steel)
+          await passOn(bill.key, (await info()).address, ore, mine, 4000)
+          await done("The contract holds 20.00 for Ore Ltd and 40.00 for Mine Co. The last step shows what happens when the day comes.")
+        }),
+    },
+    {
       who: "Steel Ltd, supplier",
       title: "The supplier wants a later bill paid now",
       icon: HandCoinsIcon,
@@ -329,7 +384,7 @@ export default function Demo({ about }: { about: Json }) {
       button: () =>
         simple("Steel Ltd offers, Ben pays", HandCoinsIcon, "Signing twice", async () => {
           const { id } = state.files[0].lines[3],
-            info = await api(`supplier/${memory.token}`)
+            info = await api<KnownSupplier>(`supplier/${memory.token}`)
           const offered = await aboutBill(memory.token!, info, id, { cents: 58800 }, memory.steel),
             paid = await (await prepare(memory.me.ben, "early", id, "", "ben")).send()
           await done("Steel Ltd has its money two months before the day, and the company keeps 12.00.", [
@@ -356,11 +411,33 @@ export default function Demo({ about }: { about: Json }) {
       icon: ReceiptTextIcon,
       button: () =>
         simple("Ana makes the statement", ReceiptTextIcon, "Comparing with the contract", async () => {
-          const made = await act("statement")
+          const made = await act<{ opening: number; closing: number; file: string }>("statement")
           await done(
             `It opens with ${money(made.opening)} and closes with ${money(made.closing)}. The accounting system reads it and marks the bills as paid.`,
             [["The statement (camt.053)", made.file]],
           )
+        }),
+    },
+    {
+      who: "Mine Co, at the end of the chain",
+      title: "The day of the small bill comes, and Mine Co is paid",
+      icon: BanknoteIcon,
+      button: () =>
+        simple("See what Mine Co got", BanknoteIcon, "Waiting for the hour of the bill", async () => {
+          for (let tries = 0; ; tries++) {
+            const now = await act<{ paid: boolean; key: string; parts: PassedOn[] }>("small-bill-paid"),
+              mine = now.parts.find((part) => part.to === memory.wallets![2])!
+            if (now.paid)
+              return done(
+                "One payment gave Mine Co 40.00, Ore Ltd 20.00 and Steel Ltd 30.00, each in its own wallet. Mine Co made that wallet in its browser. In Circle's digital dollars or euros, its page also sends the money to its bank.",
+                [
+                  ["The payment", mine.tx],
+                  ["What Mine Co sees", `#/part/${now.key}/${mine.to}`],
+                ],
+              )
+            if (tries > 90) throw new Error("The payment is not confirmed yet. Press again in a minute.")
+            await new Promise((next) => setTimeout(next, 2000))
+          }
         }),
     },
   ]
@@ -386,7 +463,7 @@ export default function Demo({ about }: { about: Json }) {
   ]
   // What a thief's page gets: the real request, signed by Carla's wallet and by a key that the thief made.
   const phished = async () => {
-    const asked = await as("carla", "sign/begin", { purpose: "approve", subject: String(second?.id) }),
+    const asked = await as<SignRequest>("carla", "sign/begin", { purpose: "approve", subject: String(second?.id) }),
       thief = newSecret()
     return {
       id: asked.id,
@@ -396,12 +473,15 @@ export default function Demo({ about }: { about: Json }) {
     }
   }
   const cheat = async (id: string) => {
-    let said = await act(id, id === "other-page" ? await phished() : id === "pass-on-twice" ? {} : { batch: second?.id })
+    let said = await act<Tried>(
+      id,
+      id === "other-page" ? await phished() : id === "pass-on-twice" ? { to: memory.wallets![1] } : { batch: second?.id },
+    )
     while (said.sign) {
-      const signed: Json = {}
+      const signed: Record<string, string> = {}
       for (const key of [kept("ben").page!, kept("ben").own!, memory.steel!])
         if (said.sign[publicOf(key)]) signed[publicOf(key)] = await signBytes(key, said.sign[publicOf(key)])
-      said = await act(id, { signed })
+      said = await act<Tried>(id, { signed, to: memory.wallets![1] })
     }
     await refresh()
     change({ tries: { ...memory.tries, [id]: said } })
@@ -434,7 +514,7 @@ export default function Demo({ about }: { about: Json }) {
           Approve one bill, and it pays a whole chain of companies
         </h1>
         <p className="text-lg text-muted-foreground">
-          Play an importer that pays a supplier in China in digital dollars, in eleven steps
+          Play an importer that pays a supplier in Singapore in digital dollars, in thirteen steps
           {about.practice ? "" : " on Stellar's test network"}. One bill is from a thief, and two were already paid. See which ones get
           money, and then try to cheat.
         </p>
@@ -499,7 +579,7 @@ export default function Demo({ about }: { about: Json }) {
                     {file && at > 1 && (
                       <Rows
                         heads={["Supplier", "Invoice", "Amount", "State"]}
-                        rows={file.lines.map((l: Json) => [
+                        rows={file.lines.map((l) => [
                           <>
                             {l.name}
                             <br />
@@ -534,7 +614,7 @@ export default function Demo({ about }: { about: Json }) {
               const said = memory.tries[id]
               return (
                 <Task key={id} icon={icon} title={title} text={text} action={press(id, title, icon)}>
-                  {said && (
+                  {said?.refusal && (
                     <Notice kind="good" title="Refused: no money moved">
                       {said.refusal.text[0].toUpperCase() + said.refusal.text.slice(1).replace(/\.$/, "")}.{" "}
                       {said.tx ? <Ledger href={said.tx}>The refused transaction</Ledger> : null}

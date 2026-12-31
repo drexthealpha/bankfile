@@ -2,7 +2,11 @@
 
 An operation is a plain dict, because it waits in the database between those steps."""
 
+from __future__ import annotations
+
 import binascii
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
 
 from stellar_sdk import Address, Asset, Keypair, TransactionBuilder, TransactionEnvelope, auth, scval
 from stellar_sdk import xdr as X
@@ -10,23 +14,29 @@ from stellar_sdk.decorated_signature import DecoratedSignature
 from stellar_sdk.exceptions import BadSignatureError
 
 from . import LedgerRefused, Prepared, signed_digest
+from .connection import Connection
 from .testnet import BASE_FEE, LEDGERS_PER_DAY, PASSPHRASE, UNITS_PER_CENT
+
+if TYPE_CHECKING:
+    from . import PayLine
+
+    pass
 
 SIGNATURE_LEDGERS = 8 * LEDGERS_PER_DAY  # a supplier's signature waits for the approver
 
 
-def optional(address):
+def optional(address: str) -> Any:
     return scval.to_address(address) if address else scval.to_void()
 
 
-def person(address, page):
+def person(address: str, page: str) -> Any:
     if not address:
         return scval.to_void()
     return scval.to_struct({"address": scval.to_address(address), "page": scval.to_address(page)})
 
 
-class Signatures:
-    def draft(self, action, signers, **args):
+class Signatures(Connection):
+    def draft(self, action: str, signers: list[str], **args: Any) -> dict:
         if action == "accept_token":
             return self._draft_trustline(args["address"])
         if action == "approver_apply":
@@ -54,7 +64,7 @@ class Signatures:
             "until": until,
         }
 
-    def _arguments(self, action, signers, a):
+    def _arguments(self, action: str, signers: list[str], a: dict) -> tuple[str, list]:
         who = scval.to_address(signers[-1])
         b32 = scval.to_bytes
         if action == "approve":
@@ -105,11 +115,13 @@ class Signatures:
             return "apply_approver_change", [optional(a["remove"]), person(a["add"], a["page"])]
         raise ValueError(action)
 
-    def draft_bill(self, action, signers, root, line, batch, **what):
+    def draft_bill(
+        self, action: str, signers: list[str], root: bytes, line: PayLine, batch: Sequence[PayLine], **what: Any
+    ) -> dict:
         line = self._pay_arguments(root, [line], batch)[1].vec.sc_vec[0]
         return self.draft(action, signers, root=root, line=line, **what)
 
-    def _draft_trustline(self, address):
+    def _draft_trustline(self, address: str) -> dict:
         payer = Keypair.random()  # pays the fee: a supplier pays none, and an empty wallet does not warn about it
         self._fund(address)
         asset = Asset(*self.state["asset"].split(":"))
@@ -118,17 +130,17 @@ class Signatures:
         envelope.sign(payer)
         return {"action": "accept_token", "signers": [address], "envelope": envelope.to_xdr(), "signed": []}
 
-    def payload(self, operation, signer):
+    def payload(self, operation: dict, signer: str) -> bytes:
         if operation["action"] == "accept_token":
             return TransactionEnvelope.from_xdr(operation["envelope"], PASSPHRASE).signature_base()
         entry = X.SorobanAuthorizationEntry.from_xdr(operation["entries"][signer])
         return auth.build_authorization_preimage(entry, operation["until"], PASSPHRASE).to_xdr_bytes()
 
-    def unsigned_entry(self, operation, signer):
+    def unsigned_entry(self, operation: dict, signer: str) -> str:
         """The authorization entry in base64, for a wallet that signs it outside the browser."""
         return operation.get("entries", {}).get(signer, "")
 
-    def add_signature(self, operation, signer, signature):
+    def add_signature(self, operation: dict, signer: str, signature: bytes) -> dict:
         if signer not in operation["signers"]:
             raise LedgerRefused("this signature was not asked from that address")
         if signer.startswith("C"):
@@ -147,16 +159,16 @@ class Signatures:
         return self._with_entry(operation, signer, signed.to_xdr())
 
     @staticmethod
-    def plain_signature(key, signature):
+    def plain_signature(key: Keypair, signature: bytes) -> Any:
         said = scval.to_struct(
             {"public_key": scval.to_bytes(key.raw_public_key()), "signature": scval.to_bytes(signature)}
         )
         return scval.to_vec([said])
 
-    def _add_contract_signature(self, operation, signer, raw):
+    def _add_contract_signature(self, operation: dict, signer: str, raw: bytes) -> dict:
         """A contract wallet returns the whole signed entry in base64. Only the signature may differ from what we asked."""
 
-        def without_signature(text):
+        def without_signature(text: str) -> Any:
             entry = X.SorobanAuthorizationEntry.from_xdr(text)
             auth._get_address_credentials(entry.credentials).signature = scval.to_void()
             return entry.to_xdr()
@@ -171,13 +183,15 @@ class Signatures:
         return self._with_entry(operation, signer, signed)
 
     @staticmethod
-    def _with_entry(operation, signer, entry):
+    def _with_entry(operation: dict, signer: str, entry: str) -> dict:
         return operation | {
             "entries": operation["entries"] | {signer: entry},
             "signed": sorted({*operation["signed"], signer}),
         }
 
-    def prepare(self, operation, root=b"", lines=(), batch=()):
+    def prepare(
+        self, operation: dict, root: bytes = b"", lines: Sequence[PayLine] = (), batch: Sequence[PayLine] = ()
+    ) -> Prepared:
         if set(operation["signed"]) != set(operation["signers"]):
             raise LedgerRefused("a signature is still missing")
         if operation["action"] == "accept_token":

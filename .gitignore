@@ -3,3 +3,5 @@ __pycache__/
 # left behind by pip install of a part
 build/
 *.egg-info/
+.mypy_cache/
+.ruff_cache/

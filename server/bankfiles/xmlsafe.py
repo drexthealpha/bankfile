@@ -1,6 +1,9 @@
 """Safe XML reading. Files come from outside, so nothing in them may reach the disk or the network."""
 
+from __future__ import annotations
+
 from pathlib import Path
+from typing import Any
 
 from lxml import etree
 
@@ -12,7 +15,7 @@ class BadXml(ValueError):
     """The file cannot be read as safe XML."""
 
 
-def _parser():
+def _parser() -> Any:
     return etree.XMLParser(
         resolve_entities=False,
         no_network=True,
@@ -24,7 +27,7 @@ def _parser():
     )
 
 
-def read(data: bytes):
+def read(data: bytes) -> etree._Element:
     """Return the root element. Refuses big files and any file with a DOCTYPE (the door for entity attacks)."""
     if len(data) > MAX_BYTES:
         raise BadXml(f"The file is larger than {MAX_BYTES // 1024 // 1024} MB.")
@@ -39,7 +42,7 @@ def read(data: bytes):
     return root
 
 
-def schema_errors(root, message: str) -> list[str] | None:
+def schema_errors(root: etree._Element, message: str) -> list[str] | None:
     """Check against the official ISO 20022 schema. None means we have no schema for this message."""
     path = SCHEMAS / f"{message}.xsd"
     if not path.exists():

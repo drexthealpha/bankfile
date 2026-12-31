@@ -3,16 +3,22 @@
 In a CSV every original byte stays. In an .xlsx only the payment sheet changes, by adding cells.
 """
 
+from __future__ import annotations
+
 import io
 import re
 import zipfile
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 from xml.sax.saxutils import escape
 
 from . import BadFile
 from .grid import Grid, letter
 from .table import Mapping, grids
 from .xlsx_grid import unpack
+
+if TYPE_CHECKING:
+    from .grid import Row
 
 TITLES = ("Status", "Date", "Receipt")
 LAST_COLUMN = 16384  # the widest sheet that spreadsheet programs open
@@ -40,7 +46,7 @@ def write(data: bytes, mapping: Mapping, results: dict[int, Result]) -> bytes:
         raise ValueError("these results do not belong to this file")
     header = next((r for r in grid.rows if r.number == mapping.header_row), None)
     taken = {c.text.casefold() for c in header.cells} if header else set()
-    titles = tuple(t if t.casefold() not in taken else f"Payment {t.lower()}" for t in TITLES)
+    titles: Any = tuple(t if t.casefold() not in taken else f"Payment {t.lower()}" for t in TITLES)
     added = {row: (r.status, r.date, r.receipt) for row, r in results.items()}
     if header:
         added[header.number] = titles
@@ -48,8 +54,8 @@ def write(data: bytes, mapping: Mapping, results: dict[int, Result]) -> bytes:
     return _csv(data, grid, added, width) if grid.version == "csv" else _xlsx(data, grid, added, width, header)
 
 
-def _csv(data, grid: Grid, added, width) -> bytes:
-    def quoted(value):
+def _csv(data: bytes, grid: Grid, added: dict, width: int) -> bytes:
+    def quoted(value: Any) -> Any:
         value = _safe(value)
         return (
             '"' + value.replace('"', '""') + '"' if re.search(rf'["\r\n{re.escape(grid.delimiter)}]', value) else value
@@ -66,7 +72,7 @@ def _csv(data, grid: Grid, added, width) -> bytes:
     return mark + text.encode(grid.encoding)
 
 
-def _xlsx(data, grid: Grid, added, width, header) -> bytes:
+def _xlsx(data: bytes, grid: Grid, added: dict, width: int, header: Row) -> bytes:
     if width + len(TITLES) > LAST_COLUMN:
         raise BadFile("There is no room for three more columns in this sheet.", "NARR", version="xlsx")
     parts = unpack(data)
@@ -82,7 +88,7 @@ def _xlsx(data, grid: Grid, added, width, header) -> bytes:
     return result.getvalue()
 
 
-def _sheet(xml: bytes, grid: Grid, added, width, header) -> bytes:
+def _sheet(xml: bytes, grid: Grid, added: dict, width: int, header: Row) -> bytes:
     if re.match(rb"\s*<\?xml[^>]*encoding=[\"'](?!utf-?8)", xml, re.I) or xml.startswith((b"\xff\xfe", b"\xfe\xff")):
         raise BadFile(
             "This workbook is stored in a way we cannot add to. Save it again as .xlsx.", "NARR", version="xlsx"

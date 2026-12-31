@@ -17,13 +17,13 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import type { Me } from "@/lib/keys"
-import { api, post, save, type Json } from "@/lib/server"
+import type { Columns as ColumnsAnswer, FileAnswer, Line, Me } from "@/lib/answers"
+import { api, post, save } from "@/lib/server"
 import type { Props } from "@/pages/home"
 import { Parts } from "@/pages/supplier"
 
 /** The clerk says which invoices a line pays. With more than one the parts must add up. */
-function Name({ line, done }: { line: Json; done: () => Promise<void> }) {
+function Name({ line, done }: { line: Line; done: () => Promise<void> }) {
   const [parts, set] = useState<{ reference: string; amount: string }[]>([{ reference: line.numbers[0] ?? "", amount: "" }])
   const change = (i: number, more: object) => set(parts.map((p, n) => (n === i ? { ...p, ...more } : p)))
   return (
@@ -66,7 +66,7 @@ function Name({ line, done }: { line: Json; done: () => Promise<void> }) {
   )
 }
 
-function Doubt({ line, done }: { line: Json; done: () => Promise<void> }) {
+function Doubt({ line, done }: { line: Line; done: () => Promise<void> }) {
   const [reason, say] = useState("")
   return (
     <div className="space-y-2">
@@ -83,7 +83,7 @@ function Doubt({ line, done }: { line: Json; done: () => Promise<void> }) {
   )
 }
 
-function Held({ line, me, done }: { line: Json; me: Me; done: () => Promise<void> }) {
+function Held({ line, me, done }: { line: Line; me: Me; done: () => Promise<void> }) {
   const clerk = me.role === "preparer",
     approver = me.role === "approver",
     tell = (what: string) => async () => {
@@ -93,7 +93,7 @@ function Held({ line, me, done }: { line: Json; me: Me; done: () => Promise<void
   return (
     <div className="max-w-md space-y-3">
       <p className="text-sm">{line.reason}</p>
-      {clerk && ["reference", "many", "unclear"].includes(line.hold) && <Name line={line} done={done} />}
+      {clerk && ["reference", "many", "unclear"].includes(line.hold ?? "") && <Name line={line} done={done} />}
       {approver && line.hold === "doubt" && <Doubt line={line} done={done} />}
       {approver && me.known && line.hold === "repeat" && (
         <Sign
@@ -136,24 +136,25 @@ const FIELDS: Record<string, string> = {
 }
 const WORDS: Record<string, string> = { ",": "Comma", ".": "Point", ";": "Semicolon", "\t": "Tab", dmy: "The day", mdy: "The month" }
 
-function Columns({ file, currency, done }: { file: Json; currency: string; done: () => Promise<void> }) {
-  const [page, set] = useState<Json>(),
+function Columns({ file, currency, done }: { file: FileAnswer["file"]; currency: string; done: () => Promise<void> }) {
+  const [page, set] = useState<ColumnsAnswer & { failed?: string }>(),
     [chosen, choose] = useState<Record<string, number>>({}),
     [answers, answer] = useState<Record<string, string>>({})
-  const show = (next: Json) => {
+  const show = (next: ColumnsAnswer) => {
     // Only what a person must decide stays empty.
-    const sure = next.look.questions.filter((q: Json) => q.choices.length === 1 || q.about === "encoding")
+    const sure = next.look!.questions.filter((q) => q.choices.length === 1 || q.about === "encoding")
     set(next)
     choose(next.chosen)
-    answer({ ...Object.fromEntries(sure.map((q: Json) => [q.about, q.choices[0]])), ...next.answers })
+    answer({ ...Object.fromEntries(sure.map((q) => [q.about, q.choices[0]])), ...next.answers })
   }
-  const tell = (chosen: object, answers: object) => api(`files/${file.id}/columns`, { chosen, answers, header_row: page?.look.header_row })
+  const tell = (chosen: object, answers: object) =>
+    api<ColumnsAnswer>(`files/${file.id}/columns`, { chosen, answers, header_row: page?.look?.header_row })
   useEffect(() => {
-    api(`files/${file.id}/columns`).then(show, (e: Error) => set({ failed: e.message }))
+    api<ColumnsAnswer>(`files/${file.id}/columns`).then(show, (e: Error) => set({ failed: e.message, chosen: {}, answers: {} }))
   }, [file.id])
   if (!page?.look) return <Waiting data={page} />
   const { look } = page,
-    options = look.headers as [number, string, string, string[]][]
+    options = look.headers
   return (
     <Task
       icon={Columns3Icon}
@@ -203,8 +204,8 @@ function Columns({ file, currency, done }: { file: Json; currency: string; done:
           </Field>
         ))}
         {look.questions
-          .filter((q: Json) => !(q.about in FIELDS))
-          .map((q: Json) => (
+          .filter((q) => !(q.about in FIELDS))
+          .map((q) => (
             <Field key={q.about}>
               <FieldLabel htmlFor={`q-${q.about}`}>{q.text}</FieldLabel>
               <Select
@@ -234,7 +235,7 @@ function Columns({ file, currency, done }: { file: Json; currency: string; done:
 }
 
 export function File({ home, about, at, reload }: Props) {
-  const [data, again] = useServer(`files/${at[1]}`, 5)
+  const [data, again] = useServer<FileAnswer>(`files/${at[1]}`, 5)
   const me: Me = home.me,
     done = async () => {
       await Promise.all([again(), reload()])
@@ -245,8 +246,8 @@ export function File({ home, about, at, reload }: Props) {
         (() => {
           const { file, lines, batches } = data,
             clerk = me.role === "preparer"
-          const ready = lines.filter((l: Json) => l.state === "ready"),
-            waits = batches.find((b: Json) => b.state === "waiting")
+          const ready = lines.filter((l) => l.state === "ready"),
+            waits = batches.find((b) => b.state === "waiting")
           return (
             <>
               <Title icon={FileTextIcon} back="#/home">
@@ -264,8 +265,8 @@ export function File({ home, about, at, reload }: Props) {
                 <Notice key={note} title={note} />
               ))}
               {batches
-                .filter((b: Json) => b.problem)
-                .map((b: Json) => (
+                .filter((b) => b.problem)
+                .map((b) => (
                   <Notice key={b.id} kind="bad" title="Not paid yet">
                     {b.problem}
                   </Notice>
@@ -280,7 +281,7 @@ export function File({ home, about, at, reload }: Props) {
               {clerk && ready.length > 0 && (
                 <Task
                   icon={SendIcon}
-                  title={`${ready.length} ready, ${about.currency} ${money(ready.reduce((n: number, l: Json) => n + l.cents, 0))}`}
+                  title={`${ready.length} ready, ${about.currency} ${money(ready.reduce((n, l) => n + l.cents, 0))}`}
                   text="They go to the approvers by themselves once you have named the invoices below. You can also send them now."
                   action={
                     <Do variant="outline" icon={SendIcon} act={post(`files/${file.id}/batch`, done)}>
@@ -295,7 +296,7 @@ export function File({ home, about, at, reload }: Props) {
                   title={`${about.currency} ${money(waits.total)} waits for ${waits.approvals_needed > 1 ? "two approvers" : "an approver"}`}
                 >
                   {waits.approvals.length
-                    ? `Approved by ${waits.approvals.map((a: Json) => a.who).join(" and ")}.`
+                    ? `Approved by ${waits.approvals.map((a) => a.who).join(" and ")}.`
                     : clerk && (
                         <Do size="sm" variant="outline" icon={RotateCcwIcon} act={post(`batches/${waits.id}/withdraw`, done)}>
                           Take it back
@@ -341,7 +342,7 @@ export function File({ home, about, at, reload }: Props) {
                 >
                   <Rows
                     heads={["Supplier", "Invoice", "Amount", "State"]}
-                    rows={lines.map((l: Json) => [
+                    rows={lines.map((l) => [
                       <>
                         <b className="font-medium">{l.name}</b>
                         <br />
@@ -352,9 +353,7 @@ export function File({ home, about, at, reload }: Props) {
                       <div className="space-y-2">
                         <State
                           of={
-                            l.state === "batched" && batches.some((b: Json) => b.id === l.batch_id && b.state === "approved")
-                              ? "early"
-                              : l.state
+                            l.state === "batched" && batches.some((b) => b.id === l.batch_id && b.state === "approved") ? "early" : l.state
                           }
                         />
                         {l.parts.length > 0 && (

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- A made-up payment run of an importer, to a supplier in China, for the guided demo, in the format that accounting systems send to a bank. -->
+<!-- A made-up payment run of an importer, to a supplier in Singapore, for the guided demo, in the format that accounting systems send to a bank. -->
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.03">
   <CstmrCdtTrfInitn>
     <GrpHdr>
@@ -19,14 +19,14 @@
       <CdtTrfTxInf>
         <PmtId><EndToEndId>RUN1-1</EndToEndId></PmtId>
         <Amt><InstdAmt Ccy="USD">1250.00</InstdAmt></Amt>
-        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>CN</Ctry><AdrLine>Ningbo</AdrLine></PstlAdr></Cdtr>
+        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>SG</Ctry><AdrLine>Jurong</AdrLine></PstlAdr></Cdtr>
         <CdtrAcct><Id><Othr><Id>6200000000000000123</Id></Othr></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-2026/0417</Ustrd></RmtInf>
       </CdtTrfTxInf>
       <CdtTrfTxInf>
         <PmtId><EndToEndId>RUN1-2</EndToEndId></PmtId>
         <Amt><InstdAmt Ccy="USD">480.00</InstdAmt></Amt>
-        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>CN</Ctry><AdrLine>Ningbo</AdrLine></PstlAdr></Cdtr>
+        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>SG</Ctry><AdrLine>Jurong</AdrLine></PstlAdr></Cdtr>
         <CdtrAcct><Id><Othr><Id>6200000000000000123</Id></Othr></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-0421 - INV-0422</Ustrd></RmtInf>
       </CdtTrfTxInf>
@@ -48,14 +48,14 @@
       <CdtTrfTxInf>
         <PmtId><EndToEndId>RUN1-4</EndToEndId></PmtId>
         <Amt><InstdAmt Ccy="USD">600.00</InstdAmt></Amt>
-        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>CN</Ctry><AdrLine>Ningbo</AdrLine></PstlAdr></Cdtr>
+        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>SG</Ctry><AdrLine>Jurong</AdrLine></PstlAdr></Cdtr>
         <CdtrAcct><Id><Othr><Id>6200000000000000123</Id></Othr></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-2026/0498</Ustrd></RmtInf>
       </CdtTrfTxInf>
       <CdtTrfTxInf>
         <PmtId><EndToEndId>RUN1-5</EndToEndId></PmtId>
         <Amt><InstdAmt Ccy="USD">800.00</InstdAmt></Amt>
-        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>CN</Ctry><AdrLine>Ningbo</AdrLine></PstlAdr></Cdtr>
+        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>SG</Ctry><AdrLine>Jurong</AdrLine></PstlAdr></Cdtr>
         <CdtrAcct><Id><Othr><Id>6200000000000000123</Id></Othr></Id></CdtrAcct>
         <RmtInf><Ustrd>INV-2026/0503</Ustrd></RmtInf>
       </CdtTrfTxInf>

@@ -26,7 +26,7 @@ cd contract && ./build.sh                # builds the contract file; needs stell
 python tests/browser/run.py              # the demo and every page in Chromium, in practice mode, about a minute
 python tests/wallet/run.py FOLDER        # approvers and a supplier with the real Varial extension, then a thief's page
 python tests/people/approvers.py         # three approvers and a supplier with keys in their browsers, on testnet, about 4 minutes
-python tests/people/bank.py              # a paid invoice ends at the supplier's bank (a test service), about 2 minutes
+python tests/people/bank.py              # a paid invoice ends at the supplier's bank (a test service), and a part of the next one too, about 7 minutes
 python3 docs/check_claims.py             # does README.md still tell the truth?
 ```
 
@@ -87,7 +87,7 @@ sys.path.insert(0, "contract/testnet")
 import bankfile_client as bf
 from stellar_sdk import Keypair, scval
 
-CONTRACT = "CAOG5CXS26HL7LCCNAFMLVT35NMGRNZZTIQ63WD3GIV3UTSAM27L3JGJ"   # the one linked in README.md
+CONTRACT = "CDYJALDVKGO7QEF3Y2VKEKMX55VYX4M3AWWDUVBHS7CVLLPR6PTYGMMT"   # the one linked in README.md
 net, me = bf.Testnet(), Keypair.random()
 net.fund(me)                                   # free test money, only to be allowed to ask
 

@@ -3,7 +3,10 @@
 Two rules hold everywhere. A line is written down before anything is sent. What was paid is read from the ledger,
 never from our own records."""
 
+from __future__ import annotations
+
 import time
+from typing import TYPE_CHECKING
 
 from .batches import Batches
 from .books import Books
@@ -19,11 +22,15 @@ from .sending import Sending
 from .signing import Requests, Signing
 from .suppliers import SupplierPage, Suppliers
 
+if TYPE_CHECKING:
+    from .ledger import Ledger
+    from .store import Store
+
 __all__ = ["Company", "Problem", "Service"]
 
 
 class Service:
-    def __init__(self, store, ledger, company, wait_seconds=60):
+    def __init__(self, store: Store, ledger: Ledger, company: Company, wait_seconds: int = 60) -> None:
         self.store, self.ledger, self.company = store, ledger, company
         self.shared = shared = Shared(store, ledger, company, wait_seconds)
         self.sending, self.suppliers, self.receiving = Sending(shared), Suppliers(shared), Receiving(shared)
@@ -46,13 +53,13 @@ class Service:
         self.send_waiting = lambda: None  # the running server sends by itself what became ready, such as on its day
         self._look_for_lost_records()
 
-    def _look_for_lost_records(self):
+    def _look_for_lost_records(self) -> None:
         """An open account that our records know nothing about: they were lost and are being rebuilt from the ledger."""
         if self.ledger.is_open() and not self.store.get("opened"):
             self.store.put("records_lost_at", int(time.time()))
             self.store.put("opened", True)
 
-    def recover(self):
+    def recover(self) -> None:
         """Run at start and then regularly: finish what was open, using the ledger as the truth."""
         if not self.ledger.is_open():
             return

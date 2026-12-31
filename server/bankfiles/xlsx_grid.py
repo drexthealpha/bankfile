@@ -1,5 +1,7 @@
 """Reads the sheets of an .xlsx workbook into rows."""
 
+from __future__ import annotations
+
 import io
 import posixpath
 import re
@@ -8,11 +10,15 @@ import zlib
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from typing import TYPE_CHECKING, Any
 from xml.parsers import expat
 
 from . import BadFile, xmlsafe
 from .cells import SYMBOLS
 from .grid import EMPTY, MAX_COLUMNS, MAX_ROWS, Cell, Grid, Row
+
+if TYPE_CHECKING:
+    from lxml import etree
 
 MAX_UNPACKED = 60 * 1024 * 1024  # an .xlsx is a zip; this stops a small file from growing without end
 
@@ -27,7 +33,7 @@ def _position(ref: str) -> int:
 def unpack(data: bytes) -> dict[str, bytes]:
     """All parts of an .xlsx by name. Refuses files that are locked, broken or too large once unpacked."""
 
-    def refuse(reason):
+    def refuse(reason: str) -> Any:
         return BadFile(reason, "FF01", version="xlsx")
 
     if data.startswith(b"\xd0\xcf\x11\xe0"):
@@ -51,7 +57,7 @@ def unpack(data: bytes) -> dict[str, bytes]:
     return parts
 
 
-def _xml(parts, name):
+def _xml(parts: dict[str, bytes], name: str) -> etree._Element:
     try:
         return xmlsafe.read(parts[name])
     except KeyError:
@@ -60,7 +66,7 @@ def _xml(parts, name):
         raise BadFile(f"A part of this workbook cannot be read: {e}", "FF01", version="xlsx") from None
 
 
-def _relations(parts, name):
+def _relations(parts: dict[str, bytes], name: str) -> dict:
     """Relation id -> (type, target) for one part."""
     folder, file = posixpath.split(name)
     rels = f"{folder}/_rels/{file}.rels".lstrip("/")
@@ -75,7 +81,7 @@ def _relations(parts, name):
     }
 
 
-def _rich_text(node) -> str:
+def _rich_text(node: etree._Element) -> str:
     """Text of a shared or inline string, without the reading help that Japanese files carry."""
     text = "".join(t.text or "" for t in node.iterfind("{*}t")) + "".join(
         t.text or "" for t in node.iterfind("{*}r/{*}t")
@@ -115,10 +121,12 @@ def _style(code_id: int, codes: dict) -> Style:
 class _Sheet:
     """Pulls cells out of one sheet and notes the byte position where each row ends."""
 
-    def __init__(self, data, strings, styles, epoch):
+    def __init__(self, data: bytes, strings: list, styles: list[Style], epoch: datetime) -> None:
         self.data, self.strings, self.styles, self.epoch = data, strings, styles, epoch
         self.rows, self.hidden_columns, self.last = [], set(), 0
-        self.row = self.cell = self.into = None
+        self.row: Row | None = None
+        self.cell: Any = None
+        self.into: Any = None
         self.parser = p = expat.ParserCreate()
         p.StartElementHandler, p.EndElementHandler, p.CharacterDataHandler = self._start, self._end, self._chars
         p.StartDoctypeDeclHandler = self._doctype
@@ -128,10 +136,10 @@ class _Sheet:
         except expat.ExpatError as e:
             raise BadFile("A sheet in this workbook is damaged.", "FF01", version="xlsx") from e
 
-    def _doctype(self, *_):
+    def _doctype(self, *_: Any) -> None:
         raise BadFile("The workbook contains a DOCTYPE, which it never needs.", "FF01", version="xlsx")
 
-    def _start(self, name, attrs):
+    def _start(self, name: str, attrs: dict) -> None:
         name = name.rpartition(":")[2]
         if name == "col" and attrs.get("hidden") in ("1", "true"):
             self.hidden_columns.update(range(int(attrs["min"]) - 1, min(int(attrs["max"]), MAX_COLUMNS)))
@@ -151,11 +159,11 @@ class _Sheet:
             elif name in ("v", "t") and self.into != "phonetic":
                 self.into = "v" if name == "v" else "is"
 
-    def _chars(self, text):
+    def _chars(self, text: str) -> None:
         if self.cell is not None and self.into in ("v", "is", "f"):
             self.cell[self.into] += text
 
-    def _end(self, name):
+    def _end(self, name: str) -> None:
         name = name.rpartition(":")[2]
         if name == "c" and self.cell is not None:
             cells = self.row.cells
@@ -172,7 +180,7 @@ class _Sheet:
         elif name in ("v", "t", "f", "rPh"):
             self.into = None
 
-    def _value(self, c) -> Cell:
+    def _value(self, c: dict) -> Cell:
         formula, raw = c["f"] is not None, c["v"].strip()
         if c["t"] == "inlineStr":
             return Cell(c["is"].strip(), formula=formula)
@@ -189,7 +197,7 @@ class _Sheet:
             return Cell(raw, damage=f"it shows {raw}" if c["t"] == "e" else "it holds yes or no", formula=formula)
         return self._number(raw, self.styles[c["s"]] if c["s"] < len(self.styles) else Style("other"), formula)
 
-    def _number(self, raw, style, formula) -> Cell:
+    def _number(self, raw: str, style: Style, formula: bool) -> Cell:
         try:
             # Spreadsheets keep 15 digits. Beyond them is noise of binary numbers, such as 0.30000000000000004.
             value = Decimal(format(float(raw), ".15g"))

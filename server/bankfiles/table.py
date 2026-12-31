@@ -4,11 +4,15 @@ A table does not say which column is the invoice number or whether 1.234 is one 
 confirms a `Mapping`, `remember` keeps it, and `read` refuses with `NeedsMapping` as long as anything is open.
 """
 
+from __future__ import annotations
+
 import hashlib
 import re
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field, replace
 from decimal import Decimal
+from typing import Any
 
 from . import BadFile, Line, PaymentFile, cells, values, xmlsafe
 from .csv_grid import csv_grids
@@ -25,7 +29,7 @@ REQUIRED = ("supplier", "amount")
 class NeedsMapping(BadFile):
     """Not a bad file: a person must first confirm what the columns mean. `look` holds what to show and what to ask."""
 
-    def __init__(self, look):
+    def __init__(self, look: Look) -> None:
         super().__init__(
             "Tell us what the columns mean first. " + " ".join(q.text for q in look.questions), "NARR", "", look.version
         )
@@ -108,7 +112,7 @@ def grids(data: bytes, encoding: str = "", delimiter: str = "") -> tuple[list[Gr
 def _guess_header(rows: list[Row]) -> int | None:
     """Position of the row that looks most like headers, or None. Only a suggestion."""
     known = {w for tiers in WORDS.values() for tier in tiers for w in tier}
-    best = (0, None)
+    best: tuple[int, int | None] = (0, None)
     for at, row in enumerate(rows[:HEADER_SEARCH]):
         filled = [c for c in row.cells if c.text]
         if len(filled) < 2 or any(c.number is not None or cells.parse_amount(c.text) or "@" in c.text for c in filled):
@@ -133,7 +137,7 @@ def _suggest(headers: list[Cell]) -> dict:
     return result
 
 
-def _cell(row: Row, at) -> Cell:
+def _cell(row: Row, at: int | None) -> Cell:
     return row.cells[at] if at is not None and at < len(row.cells) else EMPTY
 
 
@@ -234,7 +238,7 @@ def layout(data: bytes, sheet: str = "", encoding: str = "", delimiter: str = ""
     )
 
 
-def confirm(data: bytes, columns: dict, who: str, header_row: int | None, **answers) -> Mapping:
+def confirm(data: bytes, columns: dict, who: str, header_row: int | None, **answers: Any) -> Mapping:
     """Turn a person's answers into a mapping for this file, and for later files with the same header row."""
     if not who or set(columns) - set(FIELDS) or any(not isinstance(c, int) or c < 0 for c in columns.values()):
         raise ValueError("a mapping needs a person and known columns")
@@ -257,13 +261,13 @@ def confirm(data: bytes, columns: dict, who: str, header_row: int | None, **answ
     return mapping
 
 
-def remember(store, mapping: Mapping):
+def remember(store: Any, mapping: Mapping) -> None:
     """Keep a confirmed mapping, in `store.put(name, value)`. A file without headers is never remembered."""
     if mapping.header_row is not None:
         store.put(f"table:{mapping.signature}", asdict(mapping))
 
 
-def recall(store, data: bytes) -> Mapping | None:
+def recall(store: Any, data: bytes) -> Mapping | None:
     """The mapping a person confirmed before for this header row, placed on this file, or None."""
     signs = [""] + ([] if data.startswith(b"PK") else list(",;\t|"))
     for delimiter in signs:
@@ -353,7 +357,7 @@ def read(data: bytes, filename: str, currency: str, mapping: Mapping | None = No
         raise ValueError("nobody confirmed this mapping")
     tables, _ = grids(data, mapping.encoding, mapping.delimiter)
     grid = next((g for g in tables if g.sheet == mapping.sheet), None)
-    header = grid and next((r for r in grid.rows if r.number == mapping.header_row), None)
+    header = next((r for r in grid.rows if r.number == mapping.header_row), None) if grid else None
     if mapping.header_row is None:
         fits = grid and mapping.signature == hashlib.sha256(data).hexdigest()
     else:
@@ -376,7 +380,7 @@ def read(data: bytes, filename: str, currency: str, mapping: Mapping | None = No
     return result
 
 
-def _read_rows(body, mapping, iban_column, result):
+def _read_rows(body: list[Row], mapping: Mapping, iban_column: bool, result: TableFile) -> None:
     since, whole, count = Decimal(0), Decimal(0), 0  # amounts since the last subtotal, and in all
     for row in body:
         filled = [c for c in row.cells if c.text or c.damage]
@@ -409,11 +413,13 @@ def _read_rows(body, mapping, iban_column, result):
         since, whole, count = since + value, whole + value, count + 1
 
 
-def _notes(tables, grid, header, body, mapping, result) -> list[str]:
+def _notes(
+    tables: list[Grid], grid: Grid, header: Row | None, body: list[Row], mapping: Mapping, result: TableFile
+) -> list[str]:
     """Everything a clerk should know that does not stop payment."""
 
-    def rows(numbers):
-        numbers = list(numbers)
+    def rows(found: Iterable[int]) -> str:
+        numbers = list(found)
         return ", ".join(map(str, numbers[:10])) + (f" and {len(numbers) - 10} more" if len(numbers) > 10 else "")
 
     lines, notes = {x.row for x in result.lines}, []

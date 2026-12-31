@@ -1,5 +1,7 @@
 """Pure payment rules: references, account numbers, amounts and the hashes that go on chain."""
 
+from __future__ import annotations
+
 import hashlib
 import hmac
 import re
@@ -79,7 +81,7 @@ def looks_like(text: str) -> str:
     return "one" if _single(text) else "unclear"
 
 
-def _single(text):
+def _single(text: str) -> str:
     """The one number in a text that says nothing else, or ""."""
     words = _words(text)
     numbers = [w for w in words if re.search("[0-9]", w)]
@@ -140,7 +142,7 @@ def inside_range(text: str, number: str) -> bool:
     return len(ends) == 2 and ends[0][0] == ends[1][0] == series and ends[0][1] < at < ends[1][1]
 
 
-def _series(number):
+def _series(number: str) -> tuple[str, int]:
     """("INV2026", 17) for "INV-2026-17": what a numbering keeps, and what it counts."""
     found = re.fullmatch(r"(.*?)(\d*)", re.sub(r"[^A-Z0-9]+", " ", (number or "").upper()).strip())
     return found[1].replace(" ", ""), int(found[2] or -1)

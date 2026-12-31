@@ -1,6 +1,10 @@
 """The first page, the people of the company, their keys and signatures, and the log."""
 
+from __future__ import annotations
+
 import hashlib
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 from flask import g, request
 from stellar_sdk import Keypair, StrKey
@@ -9,14 +13,19 @@ from stellar_sdk.exceptions import BadSignatureError
 from ..core import Problem, ask_ledger
 from . import rows, signature_in
 
+if TYPE_CHECKING:
+    from flask import Flask
 
-def add_office(app, service, needs):
+    from ..service import Service
+
+
+def add_office(app: Flask, service: Service, needs: Callable) -> Any:
     store, ledger = service.store, service.ledger
 
-    def page_words():
+    def page_words() -> str:
         return f"bankfile page key {g.session['nonce']}"
 
-    def me():
+    def me() -> dict:
         user = {name: g.user[name] or "" for name in ("name", "role", "address", "page")}
         mine = user["address"] or user["page"]
         known = ledger.is_open() and mine and ask_ledger(ledger.people).get(mine) == user["page"]
@@ -24,7 +33,7 @@ def add_office(app, service, needs):
 
     @app.get("/api/home")
     @needs()
-    def home():
+    def home() -> dict:
         answer = {"me": me(), "open": ledger.is_open()}
         people = rows(store.all("SELECT name, role, address, page FROM users ORDER BY id"))
         if not answer["open"]:
@@ -60,13 +69,13 @@ def add_office(app, service, needs):
 
     @app.post("/api/open")
     @needs("approver")
-    def open_account():
+    def open_account() -> dict:
         service.people.open_account(g.user["name"])
         return {}
 
     @app.post("/api/key")
     @needs()
-    def register_key():
+    def register_key() -> dict:
         """The key of this person's page and an approver's wallet. No proof is needed that it is his: two approvers
         let it in."""
         body = request.get_json()
@@ -89,20 +98,20 @@ def add_office(app, service, needs):
 
     @app.post("/api/sign/begin")
     @needs()
-    def sign_begin():
+    def sign_begin() -> dict:
         body = request.get_json()
         return service.signing.begin(g.user, str(body["purpose"]), str(body.get("subject", "")))
 
     @app.post("/api/sign/finish")
     @needs()
-    def sign_finish():
+    def sign_finish() -> dict:
         body = request.get_json()
         signatures = signature_in(body), signature_in(body, "page_signature")
         return {"tx": service.signing.finish(g.user, str(body["id"]), *signatures)}
 
     @app.get("/api/people")
     @needs()
-    def people():
+    def people() -> dict:
         """Who may do what. The contract keeps the list, and two approvers together can change it."""
         users = rows(store.all("SELECT name, role, address, page FROM users ORDER BY id"))
         counted = ask_ledger(ledger.people) if ledger.is_open() else {}
@@ -118,5 +127,5 @@ def add_office(app, service, needs):
 
     @app.get("/api/log")
     @needs()
-    def log():
+    def log() -> dict:
         return {"rows": rows(store.all("SELECT * FROM log ORDER BY id DESC LIMIT 500"))}

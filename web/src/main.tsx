@@ -14,7 +14,8 @@ import { lazy, StrictMode, Suspense, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { Waiting, useServer } from "@/components/parts"
 import { Button } from "@/components/ui/button"
-import { api, go, place, setToken, signedIn, type Json } from "@/lib/server"
+import type { About, Home as HomeAnswer } from "@/lib/answers"
+import { api, go, place, setToken, signedIn } from "@/lib/server"
 import { Approve } from "@/pages/approve"
 import { File } from "@/pages/file"
 import { Home } from "@/pages/home"
@@ -27,6 +28,7 @@ import "./index.css"
 
 const Demo = lazy(() => import("@/pages/demo"))
 const Part = lazy(() => import("@/pages/part"))
+const Wallet = lazy(() => import("@/pages/wallet"))
 const Supplier = lazy(() => import("@/pages/supplier"))
 
 const pages = {
@@ -46,8 +48,8 @@ const menu: Record<string, (keyof typeof pages)[]> = {
 const all = ["orders", "suppliers", "people", "log"] as const
 const more: Record<string, readonly (keyof typeof pages)[]> = { approver: all, preparer: all, colleague: ["people"] }
 
-function Office({ about, at }: { about: Json; at: string[] }) {
-  const [home, reload] = useServer("home", 20)
+function Office({ about, at }: { about: About; at: string[] }) {
+  const [home, reload] = useServer<HomeAnswer>("home", 20)
   const me = home?.me,
     mine = me ? menu[me.role] : []
   const name = (at[0] === "file" ? "file" : at[0] in pages && home?.open ? at[0] : mine[0]) as keyof typeof pages | "file"
@@ -96,7 +98,7 @@ function Office({ about, at }: { about: Json; at: string[] }) {
       <Waiting data={home}>{home && !home.failed && <Page home={home} about={about} reload={reload} at={at} />}</Waiting>
       <footer className="flex gap-4 text-sm underline">
         {home?.open &&
-          more[me.role].map((key) => (
+          more[me!.role].map((key) => (
             <a href={`#/${key}`} key={key}>
               {pages[key][1]}
             </a>
@@ -108,7 +110,7 @@ function Office({ about, at }: { about: Json; at: string[] }) {
 
 function App() {
   const [at, set] = useState(place),
-    [about] = useServer("about")
+    [about] = useServer<About>("about")
   useEffect(() => {
     const moved = () => set(place())
     addEventListener("hashchange", moved)
@@ -128,17 +130,19 @@ function App() {
         <Waiting data={about}>
           <Suspense fallback={<Waiting data={null} />}>
             {first === "demo" ? (
-              <Demo about={about} />
+              <Demo about={about!} />
             ) : first === "supplier" ? (
-              <Supplier link={at.path[1] ?? ""} about={about} />
+              <Supplier link={at.path[1] ?? ""} about={about!} />
             ) : first === "part" ? (
-              <Part bill={at.path[1] ?? ""} to={at.path[2] ?? ""} about={about} />
+              <Part bill={at.path[1] ?? ""} to={at.path[2] ?? ""} about={about!} />
+            ) : first === "wallet" ? (
+              <Wallet link={at.path[1] ?? ""} about={about!} />
             ) : first === "pay" ? (
-              <Pay about={about} query={at.query} />
+              <Pay about={about!} query={at.query} />
             ) : signedIn() ? (
-              <Office about={about} at={at.path.length ? at.path : [""]} />
+              <Office about={about!} at={at.path.length ? at.path : [""]} />
             ) : (
-              <SignIn about={about} />
+              <SignIn about={about!} />
             )}
           </Suspense>
         </Waiting>

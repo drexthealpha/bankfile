@@ -1,9 +1,12 @@
 """Reading uploaded files into lines, and giving a table back with the results."""
 
+from __future__ import annotations
+
 import hashlib
 import json
 import os
 from dataclasses import asdict
+from typing import TYPE_CHECKING, Any
 
 import bankfiles
 from bankfiles import table, table_writer
@@ -12,13 +15,23 @@ from . import rules
 from .core import Part, Problem, ask_ledger
 from .store import now
 
+if TYPE_CHECKING:
+    from sqlite3 import Row
+
+    from bankfiles import Line
+    from bankfiles.table import Mapping
+    from bankfiles.table_writer import Result
+
+    from .core import Shared
+    from .judging import Judging
+
 
 class Files(Part):
-    def __init__(self, shared, judging):
+    def __init__(self, shared: Shared, judging: Judging) -> None:
         super().__init__(shared)
         self.judging = judging
 
-    def upload(self, who, filename, data):
+    def upload(self, who: str, filename: str, data: bytes) -> int:
         """Store a file and judge every line. Nothing is paid here."""
         if not ask_ledger(self.ledger.is_open):
             raise Problem("Open the company account first.")
@@ -49,7 +62,7 @@ class Files(Part):
         self._read_file(who, file_id)
         return file_id
 
-    def _read_file(self, who, file_id, mapping=None):
+    def _read_file(self, who: str, file_id: int, mapping: Mapping | None = None) -> None:
         """Read a stored file into lines. A table whose columns nobody confirmed yet stays in the state 'columns'."""
         file = self.store.one("SELECT * FROM files WHERE id=?", file_id)
         data, filename = file["raw"], file["filename"]
@@ -101,7 +114,7 @@ class Files(Part):
             self.store.note(who, f"uploaded {filename}, bills: {len(parsed.lines)}")
         self.judging.check_lines(file_id)
 
-    def confirm_columns(self, who, file_id, columns, header_row, answers):
+    def confirm_columns(self, who: str, file_id: int, columns: dict[str, int], header_row: int, answers: dict) -> None:
         """The clerk says what the columns mean. Kept for later files with the same header row.
         Raises table.NeedsMapping when an answer is missing."""
         file = self.store.one("SELECT * FROM files WHERE id=? AND state='columns'", file_id)
@@ -117,7 +130,7 @@ class Files(Part):
         table.remember(self.store, mapping)
         self.store.note(who, f"confirmed the columns of file {file_id}")
 
-    def choose_columns_again(self, who, file_id):
+    def choose_columns_again(self, who: str, file_id: int) -> None:
         """The columns were wrong. Possible until somebody approved a batch of the file."""
         with self.store.change() as db:
             used = self.store.one(
@@ -136,7 +149,7 @@ class Files(Part):
             db.execute("UPDATE files SET state='columns', mapping=NULL WHERE id=?", (file_id,))
             self.store.note(who, f"wants to choose the columns of file {file_id} again")
 
-    def table_with_results(self, file_id):
+    def table_with_results(self, file_id: int) -> tuple[str, bytes]:
         """(file name, the uploaded table with Status, Date and Receipt added). Everything else in it stays as it was."""
         file = self.store.one("SELECT * FROM files WHERE id=? AND mapping IS NOT NULL", file_id)
         if not file:
@@ -157,7 +170,7 @@ class Files(Part):
             raise Problem(e.reason) from e
 
     @staticmethod
-    def _table_result(parts):
+    def _table_result(parts: list[Row]) -> Result:
         words = {
             "ready": "Ready",
             "held": "Held",
@@ -180,7 +193,7 @@ class Files(Part):
             " ".join(dict.fromkeys(p["tx"] for p in paid)),
         )
 
-    def _insert_line(self, db, file_id, line):
+    def _insert_line(self, db: Any, file_id: int, line: Line) -> None:
         account, cents = rules.normal_account(line.supplier_id), rules.to_cents(line.amount_text)
         problem = line.problem or self._line_problem(line, account, cents)
         code, reason = problem or ("", "")
@@ -212,7 +225,7 @@ class Files(Part):
         )
 
     @staticmethod
-    def _shape(line):
+    def _shape(line: Line) -> str:
         """Whether the line names exactly one invoice. Only then may it get a payment key without a person."""
         shape = rules.looks_like(line.reference)
         if rules.clean_list(line.reference):
@@ -223,7 +236,7 @@ class Files(Part):
             return "many" if set(line.reference) & set(",;+&|") else "one"
         return shape
 
-    def _line_problem(self, line, account, cents):
+    def _line_problem(self, line: Line, account: str, cents: int | None) -> tuple[str, str]:
         """Why a line can never be paid as written, as (ISO code, plain reason)."""
         if line.currency != self.company.currency:
             return (

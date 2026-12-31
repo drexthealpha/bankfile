@@ -74,7 +74,7 @@ def unclear(page):
 
 
 def pain(*bills, **what):
-    """A payment file in dollars. The demo's supplier in China has a plain account number."""
+    """A payment file in dollars. The demo's supplier in Singapore has a plain account number."""
     plain = b"<Othr><Id>%s</Id></Othr>" % STEEL.encode()
     file = helpers.pain(*bills, **what).replace(b'Ccy="EUR"', b'Ccy="USD"')
     return file.replace(b"<IBAN>%s</IBAN>" % STEEL.encode(), plain)
@@ -289,7 +289,7 @@ def lists(page):
 
 def approvers(page):
     """What waits for an approver stands on the page Approve, with a warning when a bill is above its order."""
-    bills = [(STEEL, "Steel Ltd", "900.00", "INV-9500"), (STEEL, "Steel Ltd", "9.00", "inv 0417")]
+    bills = [(STEEL, "Steel Ltd", "805.00", "INV-9500"), (STEEL, "Steel Ltd", "9.00", "inv 0417")]
 
     def go(who, place):
         page.goto(f"{SITE}/#/demo")
@@ -310,8 +310,8 @@ def approvers(page):
     page.get_by_role("button", name="Release it").first.wait_for()
     assert not page.locator("text=such as rent").count(), "this doubt is about a number, not about an amount"
     page.go_back()
-    page.locator("[data-slot=card]", has_text="900.00").get_by_role("button", name="Approve", exact=True).click()
-    page.locator("text=You approved USD 900.00").wait_for(timeout=5_000)
+    page.locator("[data-slot=card]", has_text="805.00").get_by_role("button", name="Approve", exact=True).click()
+    page.locator("text=You approved USD 805.00").wait_for(timeout=5_000)
     print("the page Approve named everything that waits for an approver")
     go("Ana", "statements")
     page.locator("text=INV-9500").wait_for(timeout=25_000)
@@ -345,6 +345,30 @@ def pays_on(page, own, other):
     print("a company paid on with its part of a bill, on its own page")
 
 
+def makes_a_wallet(page, own):
+    """Ore Ltd pays a company that has no wallet. It sends a link, the company makes one, and the address comes back."""
+    page.goto(f"{SITE}/{own}")
+    page.get_by_role("button", name="My supplier has no wallet").click()
+    link = page.locator("[data-wallet-link]").inner_text()
+    there = page.context.browser.new_context().new_page()  # another company, in its own browser
+    there.goto(link)
+    there.get_by_role("button", name="Make a wallet with a key").click()
+    there.fill("#end", there.locator("text=/^S[A-Z2-7]{55}$/").inner_text()[-6:])
+    there.get_by_role("button", name="I kept it. Pay me here").click()
+    there.wait_for_selector("text=Your wallet is ready")
+    page.wait_for_selector("text=Your supplier made a wallet")
+    address = page.get_by_label("Your supplier's address on Stellar").input_value()
+    assert address in there.locator("main").inner_text()
+    page.get_by_label("How much you owe it").fill("50.00")
+    page.get_by_role("button", name="Pay with this bill").click()
+    page.locator("text=You paid with 50.00 USD of it").wait_for(timeout=5_000)
+    there.reload()
+    there.wait_for_selector("text=50.00 USD is set aside for you")
+    there.get_by_label("How much you owe it").wait_for()  # it can pay on, with the key that this page kept
+    there.context.close()
+    print("a company without a wallet made one behind the link, and was paid there")
+
+
 def main(folder=""):
     faults, seen = [], 0
     with tempfile.TemporaryDirectory() as data, sync_playwright() as playwright:
@@ -374,6 +398,7 @@ def main(folder=""):
                     look("demo")
                     part = page.get_by_text("What Ore Ltd sees").first.get_attribute("href")
                     pays_on(page, part, page.get_by_text("What Mine Co sees").first.get_attribute("href"))
+                    makes_a_wallet(page, part)
                     known_suppliers(page)
                     orders(page)
                     lists(page)
@@ -392,7 +417,7 @@ def main(folder=""):
                     page.wait_for_selector("text=Look at the normal pages")
                     look("demo")
                 page.goto(f"{SITE}/{part}")  # what Ore Ltd sees, who gets a part of the bill
-                page.wait_for_selector("text=150.00 USD is set aside for you")
+                page.wait_for_selector("text=100.00 USD is set aside for you")
                 look("part")
                 for name, places in PAGES.items():
                     page.goto(f"{SITE}/#/demo")

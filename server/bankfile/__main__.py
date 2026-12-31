@@ -3,6 +3,8 @@ Guided demo, one person plays everyone: python -m bankfile demo
 The same without a network: python -m bankfile practice
 A new password, or a new person: python -m bankfile password NAME [preparer|approver|colleague]"""
 
+from __future__ import annotations
+
 import json
 import os
 import secrets
@@ -14,7 +16,9 @@ import threading
 import time
 import traceback
 import webbrowser
+from collections.abc import Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from waitress import serve
@@ -26,11 +30,14 @@ from .service import Company, Problem, Service
 from .store import Store
 from .web import create_app, create_pages, new_password
 
+if TYPE_CHECKING:
+    from .ledger import Ledger
+
 HERE = Path(__file__).resolve().parent.parent
 FIRST_USERS = {"preparer": ("ana",), "approver": ("ben", "carla", "eli"), "colleague": ("dora",)}
 
 
-def load_company(folder: Path, demo=False) -> Company:
+def load_company(folder: Path, demo: bool = False) -> Company:
     """The company file holds the secret salt. If it is lost, old invoices look new, so back it up."""
     path = folder / "company.json"
     if not path.exists():
@@ -59,7 +66,7 @@ def load_company(folder: Path, demo=False) -> Company:
     return Company(**values | {"salt": bytes.fromhex(values["salt"])})
 
 
-def load_ledger(folder: Path, demo=False):
+def load_ledger(folder: Path, demo: bool = False) -> Any:
     asset = os.environ.get("BANKFILE_ASSET", "")
     kind, wait = os.environ.get("BANKFILE_LEDGER", "testnet"), int(os.environ.get("BANKFILE_CHANGE_WAIT", "300"))
     window = int(os.environ.get("BANKFILE_LIMIT_HOURS", "24")) * 3600
@@ -69,7 +76,7 @@ def load_ledger(folder: Path, demo=False):
         if asset:
             sys.exit("The practice ledger holds only its own test euro. Leave BANKFILE_ASSET out.")
 
-        own = {"coin": DEMO_COIN, "opening": DEMO_OPENING} if demo else {}
+        own: dict[str, Any] = {"coin": DEMO_COIN, "opening": DEMO_OPENING} if demo else {}
         return PracticeLedger(folder / "practice-ledger.db", wait, window, **own)
     if kind != "testnet":
         sys.exit("BANKFILE_LEDGER must be testnet or practice.")
@@ -85,7 +92,7 @@ def load_ledger(folder: Path, demo=False):
     )
 
 
-def first_users(store, quiet=False, beside=()):
+def first_users(store: Store, quiet: bool = False, beside: Iterable = ()) -> None:
     if store.one("SELECT 1 FROM users"):
         return
     if known := [user for other in beside for user in other.all("SELECT name, role, password FROM users")]:
@@ -102,7 +109,7 @@ def first_users(store, quiet=False, beside=()):
     print()
 
 
-def get_ready(ledger):
+def get_ready(ledger: Ledger) -> None:
     """The slow part of the demo's set-up starts at once, while the person reads the page."""
     try:
         ledger.get_ready()
@@ -115,14 +122,14 @@ def get_ready(ledger):
 class Worker(threading.Thread):
     """Finishes open payments, at once and every 20 seconds."""
 
-    def __init__(self, service):
+    def __init__(self, service: Service) -> None:
         super().__init__(daemon=True)
         self.service, self.event = service, threading.Event()
 
-    def wake(self, _batch_id=None):
+    def wake(self, _batch_id: int | None = None) -> None:
         self.event.set()
 
-    def run(self):
+    def run(self) -> None:
         while True:
             try:
                 self.service.recover()
@@ -134,7 +141,7 @@ class Worker(threading.Thread):
             self.event.clear()
 
 
-def free_ports(host, port):
+def free_ports(host: str, port: int) -> Any:
     """The wanted port and the next one, or two free ones when another program uses one. Only the demo may move."""
     for wanted in (port, *range(port + 10, port + 500, 10)):
         try:
@@ -148,7 +155,7 @@ def free_ports(host, port):
     sys.exit("No free port on this computer.")
 
 
-def check_pages(site, pages):
+def check_pages(site: str, pages: str) -> None:
     """A company's pages must come from somewhere else than this server. Otherwise who takes over this server also
     decides what approvers see, and the keys of their pages are his."""
     server, page = urlsplit(site), urlsplit(pages)
@@ -159,7 +166,7 @@ def check_pages(site, pages):
         )
 
 
-def start_demo(service, host, port):
+def start_demo(service: Service, host: str, port: int) -> Any:
     """Everything that only the guided demo needs. Returns the port it runs on."""
     if host not in ("127.0.0.1", "localhost"):
         sys.exit("The guided demo has no sign-in, so it runs only on this computer. Leave BANKFILE_HOST out.")
@@ -181,7 +188,7 @@ def start_demo(service, host, port):
     return port
 
 
-def start_both(folder):
+def start_both(folder: Path) -> None:
     """Dollars and euros of one company, started together. What one account paid, the other one does not pay again."""
     if os.environ.get("BANKFILE_URL"):
         sys.exit("Behind a site name, start dollars and euros one by one, each with its own BANKFILE_URL.")
@@ -204,7 +211,7 @@ def start_both(folder):
             account.terminate()
 
 
-def main():
+def main() -> None:
     demo = sys.argv[1:] in (["demo"], ["practice"])
     if sys.argv[1:] == ["practice"]:
         os.environ["BANKFILE_LEDGER"] = "practice"
@@ -220,7 +227,7 @@ def main():
         try:
             words = new_password([Store(place / "bankfile.db") for place in places], *map(str.lower, sys.argv[2:4]))
         except Problem as e:
-            sys.exit(e)
+            sys.exit(str(e))
         return print(f"New password for {sys.argv[2].lower()}: {words}")
     if both and not sys.argv[1:]:
         return start_both(folder)

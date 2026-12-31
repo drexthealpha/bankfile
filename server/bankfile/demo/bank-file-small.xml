@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A small bill for the guided demo. The server gives it an hour one minute ahead. In the format that accounting systems send to a bank. -->
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.09">
+  <CstmrCdtTrfInitn>
+    <GrpHdr>
+      <MsgId>RUN-SMALL</MsgId>
+      <CreDtTm>2026-12-14T10:00:00</CreDtTm>
+      <NbOfTxs>1</NbOfTxs>
+      <CtrlSum>90.00</CtrlSum>
+      <InitgPty><Nm>Demo Importer</Nm></InitgPty>
+    </GrpHdr>
+    <PmtInf>
+      <PmtInfId>RUN-SMALL-1</PmtInfId>
+      <PmtMtd>TRF</PmtMtd>
+      <ReqdExctnDt><DtTm>2026-12-14T10:01:00Z</DtTm></ReqdExctnDt>
+      <Dbtr><Nm>Demo Importer</Nm></Dbtr>
+      <DbtrAcct><Id><IBAN>NL91ABNA0417164300</IBAN></Id></DbtrAcct>
+      <DbtrAgt><FinInstnId><BICFI>ABNANL2A</BICFI></FinInstnId></DbtrAgt>
+      <CdtTrfTxInf>
+        <PmtId><EndToEndId>SMALL-1</EndToEndId></PmtId>
+        <Amt><InstdAmt Ccy="USD">90.00</InstdAmt></Amt>
+        <Cdtr><Nm>Steel Ltd</Nm><PstlAdr><Ctry>SG</Ctry><AdrLine>Jurong</AdrLine></PstlAdr></Cdtr>
+        <CdtrAcct><Id><Othr><Id>6200000000000000123</Id></Othr></Id></CdtrAcct>
+        <RmtInf><Ustrd>INV-2026/0511</Ustrd></RmtInf>
+      </CdtTrfTxInf>
+    </PmtInf>
+  </CstmrCdtTrfInitn>
+</Document>

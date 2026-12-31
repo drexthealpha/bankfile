@@ -22,12 +22,13 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { prepare, type Checked, type Me } from "@/lib/keys"
-import { api, type Json } from "@/lib/server"
+import { prepare, type Checked } from "@/lib/keys"
+import type { CheckedLine, Me } from "@/lib/answers"
+import { api } from "@/lib/server"
 
 export const money = (cents: number) => `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`
 /** "1.250,00" and "1,250.00" both give "1250.00". */
-export const upTo = (order: Json) => (order.cents ? `up to ${money(order.cents)}` : "no highest amount")
+export const upTo = (order: { cents: number }) => (order.cents ? `up to ${money(order.cents)}` : "no highest amount")
 export const plainAmount = (sum: string) =>
   (/,\d\d?$/.test(sum.trim()) ? sum.replace(/[.' ]/g, "").replace(",", ".") : sum.replace(/[,' ]/g, "")).replace(/\.$/, "")
 /** The same, and stops at what can be read in two ways, such as "1.250". */
@@ -36,21 +37,20 @@ const sureAmount = (sum: string) => {
   if (!/^\d+(\.\d\d?)?$/.test(plain)) throw new Error("Type the amount like this: 1250.00")
   return plain
 }
-/** A day without an hour, such as the one a bill is due on. */
-export const dayOnly = (at: string | number) =>
-  new Date(typeof at === "number" ? at * 1000 : at).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  })
+/** The day that a bill is due on, with its hour when it has one. */
+export const dayOnly = (at: string | number) => {
+  const due = new Date(typeof at === "number" ? at * 1000 : at.includes("T") ? `${at}Z` : at),
+    day = due.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+  return due.getTime() % 86_400_000 ? `${day}, ${due.toISOString().slice(11, 16)} UTC` : day
+}
 export const day = (at: string | number) =>
   new Date(typeof at === "number" ? at * 1000 : `${at}Z`).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
 
 /** What the server says, asked again after `reload` and every `seconds`. */
-export function useServer(path: string, seconds = 0): [Json, () => Promise<void>] {
-  const [data, set] = useState<Json>(null)
-  const reload = useCallback(() => api(path).then(set, (error: Error) => set({ failed: error.message })), [path])
+export type Asked<T> = (T & { failed?: string }) | null
+export function useServer<T>(path: string, seconds = 0): [Asked<T>, () => Promise<void>] {
+  const [data, set] = useState<Asked<T>>(null)
+  const reload = useCallback(() => api<Asked<T>>(path).then(set, (error: Error) => set({ failed: error.message } as Asked<T>)), [path])
   useEffect(() => {
     set(null)
     reload()
@@ -76,7 +76,7 @@ export function Title({ icon: Icon, children, back }: { icon: LucideIcon; childr
   )
 }
 
-export function Waiting({ data, children }: { data: Json; children?: ReactNode }) {
+export function Waiting({ data, children }: { data?: { failed?: string } | null; children?: ReactNode }) {
   if (data?.failed)
     return (
       <Notice kind="bad" title="This did not load">
@@ -284,7 +284,7 @@ export const Address = ({ children, short }: { children: string; short?: boolean
 )
 
 /** Who gets how much, as this browser worked it out. */
-export function List({ lines, currency = "" }: { lines: Json[]; currency?: string }) {
+export function List({ lines, currency = "" }: { lines: CheckedLine[]; currency?: string }) {
   return (
     <Rows
       heads={["Supplier", "Invoice", `Amount ${currency}`, "Wallet to pay"]}
@@ -305,10 +305,10 @@ export function List({ lines, currency = "" }: { lines: Json[]; currency?: strin
         </>,
         <>
           {l.invoices.join(" and ")}
-          {l.due > Date.now() / 1000 && (
+          {(l.due ?? 0) > Date.now() / 1000 && (
             <>
               <br />
-              <span className="text-muted-foreground">Paid on {dayOnly(l.due)}</span>
+              <span className="text-muted-foreground">Paid on {dayOnly(l.due!)}</span>
             </>
           )}
           {l.seq > 1 && (

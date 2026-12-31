@@ -1,15 +1,26 @@
 """Why a line may or may not be paid. Every line is judged against our records and the ledger."""
 
+from __future__ import annotations
+
 import json
 import re
 import time
 from collections import namedtuple
 from datetime import datetime, timedelta, timezone
+from typing import TYPE_CHECKING, Any
 
 from . import rules
 from .core import DAY, Part, ask_ledger
 from .orders import alike
 from .store import record_paid
+
+if TYPE_CHECKING:
+    from sqlite3 import Row
+
+    from .core import Shared
+    from .ledger import Paid
+    from .store import Store
+    from .suppliers import Suppliers
 
 SAME_AMOUNT_DAYS = 90
 SAME_NUMBER = ("ledger:", "same:")  # doubts about the invoice number itself: one person alone cannot end them
@@ -23,23 +34,23 @@ MOST_DAYS = 170  # an approval lasts 180 days at most
 Case = namedtuple("Case", "line supplier keys paid address doubts")
 
 
-def plain(numbers):
+def plain(numbers: set) -> set:
     """Invoice numbers without zeros in front, and with one sign for those that look alike: INV-7O3 is INV-703."""
     return {re.sub(r"(?<!\d)0+(?=\d)", "", n.translate(str.maketrans("OIL", "011"))) for n in numbers}
 
 
-def due(line):
-    """The second at which the day begins that the file asks to pay on, and that approvers sign."""
-    return int(datetime.fromisoformat(line["date"] + "T00:00+00:00").timestamp()) if line["date"] else 0
+def due(line: Row) -> int:
+    """The second that the file asks to pay on, and that approvers sign. A day without an hour begins at midnight UTC."""
+    return int(datetime.fromisoformat(line["date"]).replace(tzinfo=timezone.utc).timestamp()) if line["date"] else 0
 
 
 class Judging(Part):
-    def __init__(self, shared, suppliers):
+    def __init__(self, shared: Shared, suppliers: Suppliers) -> None:
         super().__init__(shared)
         self.suppliers = suppliers
-        self.beside = []  # this company's records in another currency
+        self.beside: list[Store] = []  # this company's records in another currency
 
-    def check_lines(self, file_id=None):
+    def check_lines(self, file_id: int | None = None) -> None:
         """Judge every open line again against our records and the ledger. Safe to call at any time."""
         where, args = ("AND file_id=?", (file_id,)) if file_id else ("", ())
         lines = self.store.all(f"SELECT * FROM lines WHERE state IN ('ready','held') {where} ORDER BY id", *args)
@@ -68,10 +79,10 @@ class Judging(Part):
                 inside = [r for k, r in hidden.items() if k not in keys and paid[k].count]
                 self._judge(line, supplier, keys, {k: paid[k] for k in keys}, address, inside)
 
-    def key(self, supplier, reference):
+    def key(self, supplier: Row, reference: str) -> bytes:
         return rules.payment_key(self.company.salt, self.company.id, supplier["id"], reference)
 
-    def _judge(self, line, supplier, keys, paid, address, inside):
+    def _judge(self, line: Row, supplier: Row, keys: dict, paid: dict, address: str | None, inside: list) -> None:
         """`keys` maps each payment key of the line to the invoice number it stands for, `paid` to the ledger's record."""
         fresh = self.store.one("SELECT * FROM lines WHERE id=?", line["id"])
         if fresh["state"] not in ("ready", "held") or (fresh["reference"], fresh["cents"]) != (
@@ -99,7 +110,9 @@ class Judging(Part):
             line["id"],
         )
 
-    def _hold(self, line, supplier, keys, paid, address, inside):
+    def _hold(
+        self, line: Row, supplier: Row, keys: dict, paid: dict, address: str | None, inside: list
+    ) -> tuple[str, str, str] | None:
         """The first rule that stops this line, as (ISO code, kind, plain reason), or None when it is ready."""
         case = Case(line, supplier, keys, paid, address, self.doubts(line, supplier, inside))
         # A repeat comes before the address, so that nobody is asked for a link because of a paid bill.
@@ -114,7 +127,7 @@ class Judging(Part):
         return next((found for rule in rules_in_order if (found := rule(case))), None)
 
     @staticmethod
-    def _unclear_number(case):
+    def _unclear_number(case: Case) -> tuple[str, str, str] | None:
         known = " " + next(iter(case.doubts.values())) if case.doubts else ""
         said = {
             "none": ("reference", "There is no invoice reference. Type it in to release this line."),
@@ -130,7 +143,7 @@ class Judging(Part):
         }.get(case.line["shape"])
         return said and ("NARR", *said)
 
-    def _waits_elsewhere(self, case):
+    def _waits_elsewhere(self, case: Case) -> tuple[str, str, str]:
         for key, name in case.keys.items():
             rival = self.store.one(
                 "SELECT l.* FROM lines l JOIN line_keys k ON k.line_id=l.id WHERE k.key=? AND l.id<>?"
@@ -148,7 +161,7 @@ class Judging(Part):
                     "Finish or reject one of them first.",
                 )
 
-    def _paid_before(self, case):
+    def _paid_before(self, case: Case) -> tuple[str, str, str]:
         keys, paid = case.keys, case.paid
         used = [f"{name} was already paid {self._times(paid[key])}" for key, name in keys.items() if paid[key].count]
         if used and len(keys) > 1:
@@ -161,7 +174,7 @@ class Judging(Part):
         if used and not self._repeat_allowed(case.line, *paid.items()):
             return "AM05", "repeat", self._already_paid(case.line, *paid.items())
 
-    def _looks_paid(self, case):
+    def _looks_paid(self, case: Case) -> tuple[str, str, str]:
         for key, reason in case.doubts.items():
             who = "An approver can release it with a reason."
             if key.startswith(SAME_NUMBER):
@@ -170,7 +183,7 @@ class Judging(Part):
                 who = f"{first} gave a reason. A second approver must give one too." if first else who
             return "AM05", "doubt", f"{reason} {who}"
 
-    def _unknown_account(self, case):
+    def _unknown_account(self, case: Case) -> Any:
         if case.address:
             return None
         if self.suppliers.is_asked(case.supplier["id"]):
@@ -182,7 +195,7 @@ class Judging(Part):
             "added before this bill came? Then pay it at your bank.",
         )
 
-    def _not_now(self, case):
+    def _not_now(self, case: Case) -> tuple[str, str, str]:
         """Nothing is wrong with the bill, but it cannot be paid today."""
         line = case.line
         if line["hold"] == "ledger" and line["reason"]:
@@ -191,12 +204,12 @@ class Judging(Part):
             return "DT01", "date", f"The file asks to pay on {line['date']}, too far ahead for an approval. It waits."
 
     @staticmethod
-    def first_yes(line, key):
+    def first_yes(line: Row, key: str) -> str:
         """The approver who has already said that this doubt is about another invoice, or ""."""
         said = [c.split(":", 2) for c in json.loads(line["cleared"]) if c.startswith("yes:")]
         return next((name for _, name, about in said if about == key), "")
 
-    def _already_paid(self, line, item):
+    def _already_paid(self, line: Row, item: tuple[bytes, Paid]) -> str:
         key, paid = item
         first = self.store.one(
             "SELECT l.* FROM lines l JOIN line_keys k ON k.line_id=l.id WHERE k.key=? AND l.state='paid' ORDER BY l.id",
@@ -215,32 +228,32 @@ class Judging(Part):
             )
         return f"This invoice was already paid {self._times(paid)}. Paying it again needs an approver."
 
-    def _file(self, line):
+    def _file(self, line: Row) -> str:
         return self.store.one("SELECT filename FROM files WHERE id=?", line["file_id"])["filename"]
 
     @staticmethod
-    def _times(paid):
+    def _times(paid: Paid) -> str:
         times = "once" if paid.count == 1 else f"{paid.count} times"
         shared = f" together with {paid.joined - 1} other" if paid.joined > 1 else ""
         return f"{times}{shared}, {rules.money(paid.total)} in total"
 
     @staticmethod
-    def _repeat_allowed(line, item):
+    def _repeat_allowed(line: Row, item: tuple[bytes, Paid]) -> bool | None:
         key, paid = item
         return line["repeat_by"] and line["key"] == key.hex() and line["seq"] == paid.last_seq + 1
 
     @staticmethod
-    def _own_references(line):
+    def _own_references(line: Row | dict) -> set:
         """The normalised invoice numbers for which this line gets payment keys."""
         return {rules.normal_reference(p) for p in rules.invoices_of(line["reference"], line["shape"])}
 
     @staticmethod
-    def hidden_in(line):
+    def hidden_in(line: Row) -> list:
         """References in the line's text. A part of a split line has only its own."""
         text = line["reference"] if line["part"] else f"{line['original_text']} | {line['reference']}"
         return sorted(rules.references_in(text), key=len)  # of two with one code, the longer one is shown
 
-    def doubts(self, line, supplier, hidden_paid):
+    def doubts(self, line: Row, supplier: Row, hidden_paid: list) -> dict:
         """What makes this line look like an earlier payment to the supplier under another reference: {what: reason}."""
         doubts = {
             f"ledger:{r}": f"This text contains {r}, which was already paid to this supplier." for r in hidden_paid
@@ -265,15 +278,15 @@ class Judging(Part):
         return {k: v for k, v in doubts.items() if k not in json.loads(line["cleared"])}
 
     @staticmethod
-    def _except(line, supplier_id):
+    def _except(line: Row, supplier_id: str) -> tuple[str, int, int, int]:
         return supplier_id, line["file_id"], line["number"], line["id"]
 
     @staticmethod
-    def _when(other):
+    def _when(other: Row) -> str:
         return f"paid {other['at'][:10]}" if other["at"] else "not paid yet"
 
     @staticmethod
-    def _names_the_same(line, other, own, theirs, hidden):
+    def _names_the_same(line: Row, other: Row, own: set, theirs: set[str], hidden: set) -> bool | set:
         numbers = rules.invoices_of(line["reference"], line["shape"])
         return (
             any(rules.nearly(a, b) for a in numbers for b in rules.invoices_of(other["reference"], other["shape"]))
@@ -282,7 +295,7 @@ class Judging(Part):
             or own & rules.references_in(other["original_text"])
         )
 
-    def _range_or_amount(self, line, other, own, theirs):
+    def _range_or_amount(self, line: Row, other: Row, own: set, theirs: set[str]) -> str:
         name, when = other["reference"], self._when(other)
         if any(rules.inside_range(name, n) for n in own):
             return f"This invoice may be part of {name}, {when}, if that text means a range."
@@ -293,7 +306,7 @@ class Judging(Part):
         if own and recent and other["cents"] == line["cents"]:
             return f"Possible repeat of {name}, {when}. The supplier and the amount are the same."
 
-    def _paid_elsewhere(self, line, supplier, own, numbers):
+    def _paid_elsewhere(self, line: Row, supplier: Row, own: set, numbers: set) -> dict:
         """The same invoice number under another bank account, for a name that is alike or nearly the same amount."""
         doubts = {}
         ask = EARLIER.format("<>")
@@ -316,7 +329,7 @@ class Judging(Part):
                 )
         return doubts
 
-    def _recover_lost_record(self, line, supplier, paid):
+    def _recover_lost_record(self, line: Row, supplier: Row, paid: dict) -> bool:
         """The ledger shows a payment of this line that our records lost: mark it paid."""
         for key, record in paid.items():
             known = self.store.one(

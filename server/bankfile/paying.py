@@ -1,12 +1,23 @@
 """Paying approved batches. A line is written down before anything is sent, and only the ledger says what was paid."""
 
+from __future__ import annotations
+
 import json
 import os
 import time
+from typing import TYPE_CHECKING
 
 from .core import Part, Problem, ask_ledger
 from .ledger import LedgerDown, LedgerRefused, Prepared
 from .store import record_paid, record_part
+
+if TYPE_CHECKING:
+    from sqlite3 import Row
+
+    from .batches import Batches
+    from .core import Shared
+    from .ledger import Aside, PayLine
+    from .sending import Sending
 
 LINES_PER_PAYMENT = 25  # measured on testnet: 30 lines fit with one invoice each, 28 with two, 9 with twenty
 KEYS_PER_PAYMENT = 60
@@ -22,11 +33,11 @@ BATCH_ERRORS = {
 
 
 class Paying(Part):
-    def __init__(self, shared, sending, batches):
+    def __init__(self, shared: Shared, sending: Sending, batches: Batches) -> None:
         super().__init__(shared)
         self.sending, self.batches = sending, batches
 
-    def pay(self, batch_id):
+    def pay(self, batch_id: int) -> None:
         """Pay every line of an approved batch. May be called again at any time; it continues where it stopped."""
         with self.shared.one_at_a_time:
             self.settle_open_sends()
@@ -51,15 +62,19 @@ class Paying(Part):
                 self.store.run("UPDATE batches SET problem=? WHERE id=?", f"The ledger refused: {e}", batch_id)
             self._finish_batch(batch_id)
 
-    def next_lines(self, batch_id, only=None):
+    def _by_now(self) -> str:
+        """Bills up to this second are paid now: a little after their hour, because the ledger's clock may be behind."""
+        return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - 30 * (not self.ledger.practice)))
+
+    def next_lines(self, batch_id: int, only: list[int] | None = None) -> list:
         """The next lines to send together, of `only` when given. Each transaction that the ledger could not carry out halves the number."""
         failed = self.store.one("SELECT COUNT(*) AS n FROM sends WHERE batch_id=? AND state='failed'", batch_id)["n"]
-        rows = self.store.all(  # a little later than the hour, because the ledger's clock may be behind
+        rows = self.store.all(
             "SELECT id, keys FROM lines WHERE batch_id=? AND state='batched' AND COALESCE(date,'')<=?"
             " AND (? OR id IN (SELECT value FROM json_each(?)))"
             " ORDER BY number, part LIMIT ?",
             batch_id,
-            time.strftime("%Y-%m-%d", time.gmtime(time.time() - 30)),
+            self._by_now(),
             only is None,
             json.dumps(only or []),
             max(1, LINES_PER_PAYMENT >> failed),
@@ -75,7 +90,7 @@ class Paying(Part):
             chosen.append(row["id"])
         return chosen
 
-    def _pay_lines(self, batch, line_ids, frozen):
+    def _pay_lines(self, batch: Row, line_ids: list[int], frozen: dict[int, PayLine]) -> None:
         lines = [frozen[i] for i in line_ids]
         try:
             prepared = self.ledger.prepare_pay(bytes.fromhex(batch["root"]), lines, list(frozen.values()))
@@ -98,7 +113,7 @@ class Paying(Part):
             return
         self._send_lines(batch, prepared, line_ids)
 
-    def send_approval(self, operation, batch_id):
+    def send_approval(self, operation: dict, batch_id: int) -> str:
         """Send an approval. The one that completes a batch pays its first lines in the same step, so nobody waits for a
         second transaction. If the ledger would refuse a line, the approval goes alone and `pay` finds the line."""
         with self.shared.one_at_a_time:
@@ -127,7 +142,7 @@ class Paying(Part):
                 return prepared.tx
             return self.sending.send_and_wait(operation)
 
-    def lock_parts(self):
+    def lock_parts(self) -> list:
         """Set the money aside for the parts of bills that wait for it, as soon as a customer paid enough. The bills with
         the first day come first. Returns the transactions."""
         done = []
@@ -149,24 +164,23 @@ class Paying(Part):
             done.append(tx)
         return done
 
-    def pay_parts(self):
+    def pay_parts(self) -> None:
         """Pay each part of a bill whose day has come and that is not paid as a whole, one by one: also when there is no
         money for the rest, or when a pause lasts. What the ledger refuses is asked again in the next round."""
-        today = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 30))
         for row in self.store.all("SELECT * FROM settings WHERE name LIKE 'passed on %'"):
             if all(part["tx"] for part in json.loads(row["value"])):
                 continue
             line, aside = self.batches.read_parts(int(row["name"].split()[-1]))
-            if aside.locked and line["state"] != "sending" and (line["date"] or "") <= today:
+            if aside.locked and line["state"] != "sending" and (line["date"] or "") <= self._by_now():
                 self._record_parts(line, aside)  # what somebody else asked the contract to pay
                 for to in aside.parts:
                     self._pay_part(line, to)
 
-    def _record_parts(self, line, aside, tx=""):
+    def _record_parts(self, line: Row, aside: Aside, tx: str = "") -> None:
         whole = line["cents"] - sum(aside.parts.values())
         record_part(self.store, line, whole if line["state"] == "paid" else aside.sent, tx)
 
-    def _pay_part(self, line, to):
+    def _pay_part(self, line: Row, to: str) -> None:
         keys = [bytes.fromhex(key) for key in json.loads(line["keys"])]
         try:
             tx = self.sending.send_and_wait(prepared=self.ledger.prepare_pay_part(keys, to), what="payment")
@@ -175,7 +189,7 @@ class Paying(Part):
         self._record_parts(*self.batches.read_parts(line["id"], tx), tx)
         self.store.note("server", f"paid {to} its part of {line['reference']}, transaction {tx[:12]}")
 
-    def send_early(self, operation, line_id):
+    def send_early(self, operation: dict, line_id: int) -> str:
         """An approver pays a bill before its day, for what the supplier offered."""
         with self.shared.one_at_a_time:
             self.settle_open_sends()
@@ -187,7 +201,7 @@ class Paying(Part):
             self._finish_batch(batch["id"])
             return prepared.tx
 
-    def _send_lines(self, batch, prepared, line_ids):
+    def _send_lines(self, batch: Row, prepared: Prepared, line_ids: list[int]) -> None:
         with self.store.change() as db:  # written before sending: after a crash we know what to look for
             send_id = db.execute(
                 "INSERT INTO sends(batch_id, tx, body, valid_until, line_ids, state) VALUES(?,?,?,?,?,'sending')",
@@ -198,12 +212,12 @@ class Paying(Part):
         _test_pause()
         self._settle(self.store.one("SELECT * FROM sends WHERE id=?", send_id))
 
-    def settle_open_sends(self):
+    def settle_open_sends(self) -> None:
         """After a crash or lost network: ask the ledger what became of everything we had sent."""
         for send in self.store.all("SELECT * FROM sends WHERE state='sending' ORDER BY id"):
             self._settle(send)
 
-    def _settle(self, send):
+    def _settle(self, send: Row) -> None:
         """Wait for a final answer about one sent transaction, then record what the ledger says about each line."""
         prepared = Prepared(send["tx"], send["body"], send["valid_until"])
         end = time.time() + self.shared.wait_seconds
@@ -238,17 +252,17 @@ class Paying(Part):
             )
 
     @staticmethod
-    def _is_paid(line, paid):
+    def _is_paid(line: PayLine, paid: dict) -> bool:
         """The ledger's word: every key of the line carries this line's payment."""
         return all(paid[k].covers(line) for k in line.keys)
 
-    def _finish_batch(self, batch_id):
+    def _finish_batch(self, batch_id: int) -> None:
         if not self.store.one("SELECT 1 FROM lines WHERE batch_id=? AND state IN ('batched','sending')", batch_id):
             self.store.run("UPDATE batches SET state='done' WHERE id=? AND state='approved'", batch_id)
             self.store.run("UPDATE lines SET batch_id=NULL WHERE batch_id=? AND state='held'", batch_id)
 
 
-def _test_pause():
+def _test_pause() -> None:
     """Only for the crash test: stop between sending and recording, so the test can kill the server there."""
     seconds = os.environ.get("BANKFILE_TEST_PAUSE_AFTER_SEND")
     if seconds:
