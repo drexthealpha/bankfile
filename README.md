@@ -66,7 +66,7 @@ Offline: `./start.sh practice`.
 | Two approvers took money out | [60.00](https://stellar.expert/explorer/testnet/tx/06ff054beb1f3b1df2a51375ed3a92546d8b04e7d413d89fdea8a16964665b2f) ([how](docs/how-it-works.md#taking-your-own-money-out)) |
 | It pays Circle's test USDC | [a payment](https://stellar.expert/explorer/testnet/tx/3ef6fe278a6c322ad17511e76c1260b5958f7a0b7fa7d6890cf42712aa0437ea) |
 | Two accounting systems | [Tryton](https://stellar.expert/explorer/testnet/tx/e06be0b477014867454ff2c5f52e39ca0e467eed3fd455de60f7b38bcfbd0389), [Odoo](https://stellar.expert/explorer/testnet/tx/44e75d1664a5c5515ee392623d280ac809ef1763ccc1e99a9b51201480f962e1) ([how](tests/accounting/README.md)) |
-| 398 server tests, 9 on testnet, 120 contract tests | `./start.sh test`, `cd contract && cargo test` |
+| 399 server tests, 9 on testnet, 123 contract tests | `./start.sh test`, `cd contract && cargo test` |
 | 94 attacks, crashes and honest payments end right | [each one](tests/attack/README.md) |
 
 Contract code: `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4`.

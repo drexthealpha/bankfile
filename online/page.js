@@ -34,7 +34,12 @@
   };
   worker.onerror = (event) => { end(`This browser could not start it: ${event.message}`); ready.no(new Error(event.message)); };
 
+  // The company lives in this page alone. Once it was made, the browser asks before a reload or a closed tab loses it.
+  let made = false;
+  addEventListener("beforeunload", (event) => { if (made) event.preventDefault(); });
+
   window.bankfileAsk = async (method, path, headers, body) => {
+    made ||= path.endsWith("demo/do/open");
     await started;
     const sent = new Response(body); // turns a form into bytes, as fetch does
     if (body instanceof FormData) headers["Content-Type"] = sent.headers.get("Content-Type");

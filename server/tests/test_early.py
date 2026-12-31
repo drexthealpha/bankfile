@@ -383,3 +383,24 @@ def test_a_bill_of_a_later_hour_today_can_be_allowed_too(service, people):
     people.pay_file(file, approvers=("ben",))
     (seen,) = service.batches.limits()
     assert [(bill["cents"], bill["days"]) for bill in seen["bills"]] == [(5_00, 1)]
+
+
+def test_a_bill_whose_hour_comes_during_a_round_is_paid_whole_and_not_part_by_part(service, people, monkeypatch):
+    file_id, token, key = bill(service, people)
+    line, ore, mine = people.lines(file_id)[0], wallet(service), wallet(service)
+    pass_on(service, token, key, line["id"], ore.public_key, 600_00)
+    hand_on(service, line, ore, mine.public_key, 250_00)
+    start, alone = time.time(), []
+    monkeypatch.setattr(time, "time", lambda: start + 60 * DAY)
+    lock_parts, pay_part = service.paying.lock_parts, service.paying._pay_part
+    by_now = service.paying._by_now
+    # The round looks at whole bills a moment before the hour, and at the parts a moment after it.
+    monkeypatch.setattr(service.paying, "_by_now", lambda: "2000-01-01")
+    monkeypatch.setattr(
+        service.paying, "lock_parts", lambda: (setattr(service.paying, "_by_now", by_now), lock_parts())[1]
+    )
+    monkeypatch.setattr(service.paying, "_pay_part", lambda *part: (alone.append(part), pay_part(*part)))
+    service.recover()
+    has = [service.ledger.holds(who.public_key) for who in (ore, mine, key)]
+    assert (has, alone) == ([350_00, 250_00, 400_00], [])
+    assert people.states(file_id) == [("paid", None)]

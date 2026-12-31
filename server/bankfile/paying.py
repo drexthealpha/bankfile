@@ -171,7 +171,12 @@ class Paying(Part):
             if all(part["tx"] for part in json.loads(row["value"])):
                 continue
             line, aside = self.batches.read_parts(int(row["name"].split()[-1]))
-            if aside.locked and line["state"] != "sending" and (line["date"] or "") <= self._by_now():
+            due = (line["date"] or "") <= self._by_now()
+            if due and line["state"] == "batched":
+                # Its hour came after this round paid whole bills. One payment for all, and not one for each part.
+                self.pay(line["batch_id"])
+                line, aside = self.batches.read_parts(line["id"])
+            if aside.locked and line["state"] != "sending" and due:
                 self._record_parts(line, aside)  # what somebody else asked the contract to pay
                 for to in aside.parts:
                     self._pay_part(line, to)

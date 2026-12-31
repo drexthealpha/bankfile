@@ -709,3 +709,54 @@ fn one_supplier_never_uses_what_is_kept_for_another() {
     assert_eq!((has(1).now, has(2).now), (0, 100));
     assert_eq!(c.contract.all_set_aside(), 100);
 }
+
+#[test]
+fn a_part_is_refused_at_once_for_a_wallet_that_cannot_take_the_money() {
+    let c = Company::with(10);
+    c.supplier(1);
+    // An account of the network that never opened a line for this token.
+    let account = xdr::ScAddress::Account(xdr::AccountId(xdr::PublicKey::PublicKeyTypeEd25519(
+        xdr::Uint256([5; 32]),
+    )));
+    let closed = Address::try_from_val(&c.env, &ScVal::Address(account)).unwrap();
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 100)]);
+    let bill = lines.get_unchecked(0);
+    // The money is not there, so nothing would be sent now. It is refused all the same.
+    assert!(c
+        .contract
+        .try_assign_waiting(&root, &bill, &closed, &60)
+        .is_err());
+    let open = Address::generate(&c.env);
+    c.contract.assign_waiting(&root, &bill, &open, &60);
+    assert!(c
+        .contract
+        .try_pass_on(&bill.keys, &open, &closed, &60)
+        .is_err());
+    assert_eq!(c.contract.set_aside(&c.hash(10)).unwrap().parts.len(), 1);
+}
+
+#[test]
+fn a_part_that_waits_ends_in_the_second_that_its_approval_ends() {
+    let c = Company::with(10);
+    c.supplier(1);
+    let [owner, next] = [(); 2].map(|_| Address::generate(&c.env));
+    let (root, lines) = c.approved(std::vec![c.line(10, 1, 1, 100)]);
+    let bill = lines.get_unchecked(0);
+    c.contract.assign_waiting(&root, &bill, &owner, &60);
+    c.env.ledger().set_timestamp(EXPIRES - 1);
+    c.contract.pass_on(&bill.keys, &owner, &next, &60);
+    c.env.ledger().set_timestamp(EXPIRES);
+    let late = c.contract.try_pass_on(&bill.keys, &next, &owner, &60);
+    assert_eq!(late, Err(Ok(Error::NothingToAssign)));
+}
+
+#[test]
+fn a_supplier_that_used_all_of_its_bill_holds_nobody_back_when_its_wallet_is_closed() {
+    let c = Company::new();
+    let supplier = c.supplier(1);
+    let owner = Address::generate(&c.env);
+    let (root, bill) = part_of(&c, 100, 0, &owner, 100);
+    StellarAssetClient::new(&c.env, &c.token.address).set_authorized(&supplier, &false);
+    c.contract.pay(&root, &vec![&c.env, bill]);
+    assert_eq!((c.balance(&owner), c.contract.all_set_aside()), (100, 0));
+}
