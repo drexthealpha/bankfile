@@ -1,6 +1,8 @@
 // Runs the company's server inside this page. The pages ask it here instead of over a network (web/src/lib/server.ts).
 "use strict";
 (() => {
+  // Each opening of the page makes a new server, which does not know a sign-in from before.
+  try { sessionStorage.removeItem("bankfile-token"); } catch { /* nothing is remembered */ }
   const worker = new Worker("worker.js", { type: "module" });
   const waiting = new Map();
   let number = 0;
