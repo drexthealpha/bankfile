@@ -4,10 +4,8 @@ import {
   Building2Icon,
   CheckCheckIcon,
   CheckIcon,
-  CopyIcon,
   EyeIcon,
   FileUpIcon,
-  FishIcon,
   HandCoinsIcon,
   LinkIcon,
   NotebookPenIcon,
@@ -15,19 +13,18 @@ import {
   ReceiptTextIcon,
   ShieldXIcon,
   SquareIcon,
-  SquarePenIcon,
-  StampIcon,
   UsersIcon,
   WalletIcon,
   type LucideIcon,
 } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Do, Ledger, money, Notice, Rows, Sign, State, Task, Title, Waiting } from "@/components/parts"
+import { Cheats } from "@/components/cheats"
+import { Do, Ledger, money, Rows, Sign, State, Task, Title, Waiting } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { acceptAt, askWallet } from "@/components/wallet"
-import { isMyOrder, keep, kept, newSecret, prepare, publicOf, signBytes, signOrder, takeThisPage } from "@/lib/keys"
-import type { About, KnownSupplier, Me, NewSupplier, Order, PartAnswer, PassedOn, Refusal, SignRequest, WalletAnswer } from "@/lib/answers"
+import { act, as, load, makesWallet, SLOT, type DemoState, type Memory } from "@/lib/demo"
+import { isMyOrder, keep, kept, newSecret, prepare, publicOf, signOrder, takeThisPage } from "@/lib/keys"
+import type { About, KnownSupplier, Me, NewSupplier, Order, PartAnswer, PassedOn } from "@/lib/answers"
 import { api, go, play, save, setToken, signedIn } from "@/lib/server"
 import { makeLink } from "@/pages/orders"
 import { passOn } from "@/pages/part"
@@ -35,73 +32,6 @@ import { aboutBill, sayWhere } from "@/pages/supplier"
 
 const STEEL = "6200000000000000123"
 const ORDER = { supplier: "Steel Ltd", amount: "2000.00", contact: "office@steel.example" }
-/** One uploaded file of the demo company. */
-type DemoFile = {
-  id: number
-  name: string
-  lines: {
-    id: number
-    name: string
-    account: string
-    reference: string
-    cents: number
-    state: string
-    reason: string
-    key: string
-    tx: string
-  }[]
-  batch: { id: number; state: string; problem: string | null; approved_by: string[] } | null
-}
-type DemoState = { open: boolean; begun: boolean; progress: string; contract: string; files: DemoFile[]; failed?: string }
-type Tried = { refusal?: Refusal; tx?: string; sign?: Record<string, string> }
-type Done = { text: string; links?: [string, string][] }
-type Memory = {
-  company: string
-  done: Done[]
-  tries: Record<string, Tried>
-  me: Record<string, Me>
-  order?: Pick<Order, "id">
-  token?: string
-  code?: string
-  steel?: string
-  allowed?: boolean
-  wallets?: string[] // of Ore Ltd, Truck Co and Mine Co, each made behind a link from who pays it
-  ore?: string
-  truck?: string
-}
-const SLOT = "bankfile-demo"
-
-const load = (company: string): Memory => {
-  try {
-    const old = JSON.parse(localStorage.getItem(SLOT) ?? "null")
-    if (old?.company === company) return old
-    for (const name of Object.keys(localStorage)) if (name.startsWith("bankfile:")) localStorage.removeItem(name) // of the last company
-  } catch {
-    /* nothing is remembered */
-  }
-  return { company, done: [], tries: {}, me: {} }
-}
-const act = <T = object,>(step: string, body: object = {}) => api<T>(`demo/do/${step}`, body)
-const as = async <T,>(name: string, path: string, body?: object) => {
-  play(name)
-  try {
-    return await api<T>(path, body)
-  } finally {
-    play("")
-  }
-}
-
-/** A company further down the chain has no wallet: who pays it sends it a link, and it makes one there. */
-async function makesWallet(path: string, about: object) {
-  const { token, code } = await askWallet(path, about),
-    { contract } = await api<WalletAnswer>(`wallet/${token}`),
-    own = newSecret(),
-    address = publicOf(own)
-  await acceptAt(token, code, contract, address, own)
-  keep(`wallet ${address}`, { own }) // so that its page can sign
-  return address
-}
-
 export default function Demo({ about }: { about: About }) {
   const [memory, set] = useState(() => load(about.id)),
     [state, look] = useState<DemoState>(),
@@ -154,7 +84,6 @@ export default function Demo({ about }: { about: About }) {
   }, [alone, at])
   const done = async (text: string, links: [string, string][] = [], more: Partial<Memory> = {}) => {
     await refresh()
-    set((old) => old) // keeps the order of the two changes
     change({ ...more, done: [...memory.done, { text, links }] })
   }
   if (!state || state.failed) return <Waiting data={state} />
@@ -441,71 +370,6 @@ export default function Demo({ about }: { about: About }) {
         }),
     },
   ]
-  const cheats: [string, string, string, LucideIcon][] = [
-    [
-      "other-page",
-      "Sign on a thief's page",
-      "Carla gets a false link. Her own wallet signs the 1320.00 there, on a page that looks like the company's.",
-      FishIcon,
-    ],
-    ["pay-again", "Pay an invoice again", "The server sends the paid bill of 1250.00 once more.", CopyIcon],
-    ["change-amount", "Change an amount", "Two people approved 1250.00. The server asks to pay 12500.00.", SquarePenIcon],
-    ["let-in", "Let a thief in", "The server says that Steel Ltd is now paid at the server's own account.", ShieldXIcon],
-    memory.steel
-      ? [
-          "pass-on-twice",
-          "Pay with one bill twice",
-          "Ben approves 100.00. Steel Ltd pays its own supplier with all of that bill, and then another one.",
-          HandCoinsIcon,
-        ]
-      : ["pass-on", "Pay with a paid bill", "Steel Ltd pays its own supplier with a bill that was paid already.", HandCoinsIcon],
-    ["approve-twice", "Approve twice", "1320.00 needs two people. Ben approves it, and then once more in Carla's place.", StampIcon],
-  ]
-  // What a thief's page gets: the real request, signed by Carla's wallet and by a key that the thief made.
-  const phished = async () => {
-    const asked = await as<SignRequest>("carla", "sign/begin", { purpose: "approve", subject: String(second?.id) }),
-      thief = newSecret()
-    return {
-      id: asked.id,
-      signature: await signBytes(kept("carla").own!, asked.payload),
-      page_signature: await signBytes(thief, asked.page_payload),
-      key: publicOf(thief),
-    }
-  }
-  const cheat = async (id: string) => {
-    let said = await act<Tried>(
-      id,
-      id === "other-page" ? await phished() : id === "pass-on-twice" ? { to: memory.wallets![1] } : { batch: second?.id },
-    )
-    while (said.sign) {
-      const signed: Record<string, string> = {}
-      for (const key of [kept("ben").page!, kept("ben").own!, memory.steel!])
-        if (said.sign[publicOf(key)]) signed[publicOf(key)] = await signBytes(key, said.sign[publicOf(key)])
-      said = await act<Tried>(id, { signed, to: memory.wallets![1] })
-    }
-    await refresh()
-    change({ tries: { ...memory.tries, [id]: said } })
-  }
-  const press = (id: string, label: string, Icon: LucideIcon) =>
-    id !== "approve-twice" || second?.approved_by.includes("ben") ? (
-      <Do size="sm" variant="outline" icon={Icon} busy="Asking the contract" act={() => cheat(id)}>
-        {label}
-      </Do>
-    ) : (
-      <Sign
-        me={memory.me.ben}
-        as="ben"
-        size="sm"
-        variant="outline"
-        purpose="approve"
-        subject={second?.id}
-        icon={Icon}
-        title="Ben: approve this payment?"
-        label={label}
-        done={() => cheat(id)}
-      />
-    )
-
   const file = state.files.at(-1)
   return (
     <>
@@ -521,7 +385,7 @@ export default function Demo({ about }: { about: About }) {
         {at < steps.length && (
           <Button variant="outline" onClick={() => playAlone(!alone)}>
             {alone ? <SquareIcon /> : <PlayIcon />}
-            {alone ? "Stop" : "Only watch: it plays by itself"}
+            {alone ? "Stop" : `Only watch: it plays by itself${about.practice ? "" : " in about 5 minutes"}`}
           </Button>
         )}
       </div>
@@ -608,22 +472,7 @@ export default function Demo({ about }: { about: About }) {
       </ol>
       {at >= steps.length && (
         <div ref={now} className="space-y-4">
-          <Title icon={ShieldXIcon}>Now cheat, as if this server were hacked</Title>
-          <div className="grid gap-4 md:grid-cols-2">
-            {cheats.map(([id, title, text, icon]) => {
-              const said = memory.tries[id]
-              return (
-                <Task key={id} icon={icon} title={title} text={text} action={press(id, title, icon)}>
-                  {said?.refusal && (
-                    <Notice kind="good" title="Refused: no money moved">
-                      {said.refusal.text[0].toUpperCase() + said.refusal.text.slice(1).replace(/\.$/, "")}.{" "}
-                      {said.tx ? <Ledger href={said.tx}>The refused transaction</Ledger> : null}
-                    </Notice>
-                  )}
-                </Task>
-              )
-            })}
-          </div>
+          <Cheats memory={memory} change={change} refresh={refresh} second={second} />
           <Title icon={EyeIcon}>Look at the normal pages</Title>
           <div className="flex flex-wrap gap-2">
             {["ana", "ben", "carla", "dora"].map((name) => (
