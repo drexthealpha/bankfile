@@ -113,6 +113,18 @@ One file must never be lost: `server/data/company.json`. It holds the company's 
 
 The exact functions, codes and errors are in [contract/INTERFACE.md](../contract/INTERFACE.md).
 
+## Real cases it holds
+
+[A Pune valve maker](https://the420.in/pune-cyber-fraud-chinese-vendor-email-spoofing-money-recovery/) paid a thief 5.6 million rupees after a false email and got it back. [Richmond](https://rva.gov/sites/default/files/2026-05/OCA%202026-09%20Continuous%20Monitoring%20-%20Duplicate%20Payments%205.11.26.pdf) paid 50 invoices twice, $5.76 million, and recovered most. [BankFile holds these bills](../server/tests/test_real_cases.py).
+
 ## Similar projects
 
-Others refuse a repeated invoice: [Doppel](https://github.com/Timosdev99/doppel-stellar) and [Cubiczan OrbitPay](https://github.com/Cubiczan/cubiczan-orbitpay-stellar) in a contract, [Invoisio](https://github.com/Kaylahray/Invoisio) after a payment elsewhere. Bills sell for less in [Mai Shago Pay](https://github.com/Sireadell/Mai-shago-pay), [Payper](https://github.com/cansarihan/payper), [LiquiFact](https://github.com/Liquifact) and [StellarSettle](https://github.com/StellarState). [Airswift](https://github.com/airswiftio/scf) splits bills, but holds none of the buyer's money until it pays. [Mandate](https://github.com/Chima30/mandate) limits payees and amounts. [LedgerHold](https://github.com/FFW-gus/ledgerhold) pays no one further down.
+Who else pays the companies below a supplier, read on 31 December 2026:
+
+| | A bill is split down the chain | The buyer's money is locked before the bill's day |
+|---|---|---|
+| BankFile | Yes, [`assign_waiting` and `pass_on`](../contract/INTERFACE.md) | Yes, [`lock`](../contract/INTERFACE.md), as soon as a customer pays |
+| [Airswift](https://github.com/airswiftio/scf), on Stellar | Yes, [`split`](https://github.com/airswiftio/scf/blob/b3258128eab48c0892cbf53ce2153ded317f1230/soroban/scf_soroban/src/contract.rs#L153) | No. The buyer sends the money in [`pay_off`](https://github.com/airswiftio/scf/blob/b3258128eab48c0892cbf53ce2153ded317f1230/soroban/scf_soroban/src/contract.rs#L294), and each owner takes its part in [`redeem`](https://github.com/airswiftio/scf/blob/b3258128eab48c0892cbf53ce2153ded317f1230/soroban/scf_soroban/src/contract.rs#L220) |
+| [Project bank accounts](https://www.gov.scot/publications/construction-projects-implementing-project-bank-accounts/), at a bank | No bill is split. Each subcontractor is paid from the account | Kept apart from the contractor's money, in one bank account for each building project |
+
+Others refuse a repeated invoice: [Doppel](https://github.com/Timosdev99/doppel-stellar) and [Cubiczan OrbitPay](https://github.com/Cubiczan/cubiczan-orbitpay-stellar) in a contract, [Invoisio](https://github.com/Kaylahray/Invoisio) after a payment elsewhere. Bills sell for less in [Mai Shago Pay](https://github.com/Sireadell/Mai-shago-pay), [Payper](https://github.com/cansarihan/payper), [LiquiFact](https://github.com/Liquifact) and [StellarSettle](https://github.com/StellarState). [Mandate](https://github.com/Chima30/mandate) limits payees and amounts. [LedgerHold](https://github.com/FFW-gus/ledgerhold) pays no one further down.

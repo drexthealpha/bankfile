@@ -37,15 +37,15 @@ Offline: `./start.sh practice`.
 
 ## Who it is for
 
-**Importers that pay suppliers abroad in digital dollars.** Companies paid each other [about $226 billion](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins in 2025.
+**Importers that pay suppliers abroad in digital dollars, and whose own customer pays before the bill's day.** Companies paid each other [about $226 billion](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins in 2025.
 
-**Companies in China already pass bills down a chain:** 12,000 on [one platform](https://www.adb.org/sites/default/files/publication/828506/adb-brief-219-deep-tier-supply-chain-finance.pdf) by 2018, 500 billion yuan by 2021.
+**Buyers already lock money for the companies below their supplier.** Scottish public bodies must put [project bank accounts](https://www.gov.scot/publications/construction-projects-implementing-project-bank-accounts/) in tenders for buildings from £2 million, to keep subcontractors' money apart. BankFile does it for one bill, across borders.
 
-**Why not a deposit or a loan?** A deposit leaves you before the goods come, and a loan costs interest. Here your money leaves on the bill's day.
+In China, [12,000 companies](https://www.adb.org/sites/default/files/publication/828506/adb-brief-219-deep-tier-supply-chain-finance.pdf) passed bills down a chain by 2018.
+
+**Why not a deposit or a loan?** A deposit leaves you before the goods come, and a loan costs interest. Here it leaves on the bill's day.
 
 **Use it when** the goods have come. **Not when** you need that money sooner: a lock cannot be undone. Every company in the chain must accept digital dollars ([send to your bank](docs/how-it-works.md#from-coins-to-cash-or-a-bank)).
-
-[A Pune valve maker](https://the420.in/pune-cyber-fraud-chinese-vendor-email-spoofing-money-recovery/) paid a thief 5.6 million rupees after a false email and got it back. [Richmond](https://rva.gov/sites/default/files/2026-05/OCA%202026-09%20Continuous%20Monitoring%20-%20Duplicate%20Payments%205.11.26.pdf) paid 50 invoices twice, $5.76 million, and recovered most. [BankFile holds these bills](server/tests/test_real_cases.py).
 
 - **The clerk** uploads the file (pain.001 versions 03 to 11, CSV, Excel) and pays in digital dollars or euros (`BANKFILE_ASSET=USDC ./start.sh server`, or `EURC`). [Three invoices](https://stellar.expert/explorer/testnet/tx/170197ea352958e16482b623b639310ae1290bdc3b574957797da83ba0ad3a35) cost 0.019 test lumens.
 - **Approvers and every company in the chain** need [only a browser](docs/how-it-works.md#people-without-a-wallet) ([paid](https://stellar.expert/explorer/testnet/tx/7dd0a1b370213dba0566709b37eafa3554ac80496dd43aa591482e010ba3c142), [paid after one was lost](https://stellar.expert/explorer/testnet/tx/82c69704d65a601ad0795a12a81bd87c73580bbd2d2fda8e18d17d6e25a5d2e4)).
