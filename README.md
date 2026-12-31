@@ -8,6 +8,8 @@
 
 **What BankFile does.** Your supplier pays its suppliers with parts of your approved bill, and they pass theirs on. When your customer pays you, a contract on Stellar locks the money for all of them. On the bill's day each is paid.
 
+**What is new.** [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but holds no money before the buyer pays in. [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pass on a claim. **Here a contract locks the money for the whole chain.** No [project we compared](docs/how-it-works.md#similar-projects) does this.
+
 **[Play it in your browser](https://drexthealpha.github.io/bankfile/)**: about 6 minutes, nothing to install.
 
 ![Mine Co sees that 300.00 is set aside for it](docs/chain.png)
@@ -24,7 +26,7 @@ Offline: `./start.sh practice`.
 
 **Check it:** `python3 docs/check_claims.py --ledger`, the linked transactions. Everything: `./start.sh check`, 10 minutes.
 
-## What is new
+## How the lock works
 
 1. You approve a bill of 800, holding 270.
 2. Your supplier pays its own suppliers [500](https://stellar.expert/explorer/testnet/tx/106cddc44a16befd259afbbb70fd8207b35b66fd3fef24c34f789242e1e2bca8) and [200](https://stellar.expert/explorer/testnet/tx/b3182a1d1da6c96bab0df4d27b59ef45062d404d57c5d60b74b18a1ff12d73c8) with it, and the first [pays a third](https://stellar.expert/explorer/testnet/tx/89e3e1994f35c2ade9d09d3a54e27a027fcccfcb723d34da6aa2d30e434fcf53). All wait.
@@ -32,10 +34,6 @@ Offline: `./start.sh practice`.
 4. On its day, [one payment](https://stellar.expert/explorer/testnet/tx/c47467b5cbe3109ef9db209413ba618d4329c5e3c14ba9136086a55ce1bbc3ac) pays all three (here a smaller bill).
 
 **Each customer invoice has its own address on one contract**, new in Protocol 30. [The server has no key](server/README.md) to that money.
-
-China's [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pass on a claim. **Here a contract locks the money.**
-
-None of the projects that we compared does this. [Airswift](https://github.com/airswiftio/scf) splits bills, but holds no money before the buyer pays in. [LedgerHold](https://github.com/FFW-gus/ledgerhold) pays no one further down. [Others](docs/how-it-works.md#similar-projects).
 
 ## Who it is for
 
