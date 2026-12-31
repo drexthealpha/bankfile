@@ -1,8 +1,8 @@
 # BankFile
 
-**Approve one bill, and it pays a whole chain.** Your supplier pays its own suppliers with parts of the approved bill, and they pay theirs. Your next customer's payment covers them all.
+**Approve one bill, and it pays a whole chain.** Your supplier waits for you, its suppliers wait for it, and you wait for your customer. With BankFile, your approved bill pays them all: when your customer pays, everyone's money is locked.
 
-BankFile pays your accounting system's bank file on Stellar and returns a bank statement. Within [one currency account](SECURITY.md#known-weak-points), a supplier account's invoice number is paid twice only if a second person agrees, and only at the address that the supplier signed for, even when our server is hacked.
+It takes your accounting system's bank file and returns a statement. Within [one currency account](SECURITY.md#known-weak-points), a supplier account's invoice number is paid twice only if a second person agrees, and only at the address that the supplier signed for, even when our server is hacked.
 
 ```mermaid
 flowchart LR
@@ -15,7 +15,7 @@ flowchart LR
 2. **Environment variables:** none. Optional: `BANKFILE_PORT` (4310), `BANKFILE_OPEN=0` (no browser), `BANKFILE_DATA`.
 3. **Start:** `./start.sh`
 
-The guided demo opens on Stellar's test network: press **Only watch** (about 5 minutes). Offline: `./start.sh practice`. [Without install](online/README.md).
+The demo opens on Stellar's test network: press **Only watch** (about 5 minutes). Offline: `./start.sh practice`. [Without install](online/README.md).
 
 **Check every claim:** `./start.sh check`, 10 minutes.
 
@@ -30,7 +30,7 @@ The guided demo opens on Stellar's test network: press **Only watch** (about 5 m
 
 **Each customer invoice has its own address on one contract**, new in Protocol 30. Nobody types a memo, and [the server has no key](server/README.md) to that money.
 
-China's [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pass on a claim on the buyer. **Here a contract locks the money**, up to a limit that two approvers set per supplier. Nobody lends. [Your contract can take bills](contract/client/README.md).
+China's [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pass on a claim on the buyer. **Here a contract locks the money**, up to a limit that two approvers set per supplier. Nobody lends.
 
 **Why lock it?** A supplier without material stops your order: in a [2019 survey](https://www.thebci.org/static/e5803f73-e3d5-4d78-9efb2f983f25a64d/BCISupplyChainResilienceReportOctober2019SingleLow1.pdf), 24.9% of companies had disruptions that began at a supplier's supplier. The cost: that money is locked until the bill's day. A waiting bill locks your customer's money instead.
 
@@ -42,7 +42,7 @@ Others refuse a repeated invoice: [Doppel](https://github.com/Timosdev99/doppel-
 
 **Importers and exporters that pay suppliers abroad in digital dollars.** Companies paid each other [about $226 billion](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins in 2025. The IMF: ["a tool for paying overseas suppliers"](https://www.imf.org/en/news/articles/2026/06/16/stablecoins-in-nigeria).
 
-[A valve maker in Pune](https://the420.in/pune-cyber-fraud-chinese-vendor-email-spoofing-money-recovery/) paid a thief 5.6 million rupees after a false email and got it back. [Richmond](https://rva.gov/sites/default/files/2026-05/OCA%202026-09%20Continuous%20Monitoring%20-%20Duplicate%20Payments%205.11.26.pdf) paid 50 invoices twice, $5.76 million, and recovered most. [BankFile holds these bills](server/tests/test_real_cases.py).
+[A Pune valve maker](https://the420.in/pune-cyber-fraud-chinese-vendor-email-spoofing-money-recovery/) paid a thief 5.6 million rupees after a false email and got it back. [Richmond](https://rva.gov/sites/default/files/2026-05/OCA%202026-09%20Continuous%20Monitoring%20-%20Duplicate%20Payments%205.11.26.pdf) paid 50 invoices twice, $5.76 million, and recovered most. [BankFile holds these bills](server/tests/test_real_cases.py).
 
 - **The clerk** uploads the file (pain.001 versions 03 to 11, CSV, Excel) and pays in digital dollars or euros (`BANKFILE_ASSET=USDC ./start.sh server`, or `EURC`). [Three invoices](https://stellar.expert/explorer/testnet/tx/170197ea352958e16482b623b639310ae1290bdc3b574957797da83ba0ad3a35) cost 0.019 test lumens.
 - **Approvers and every company in the chain** need [only a browser](docs/how-it-works.md#people-without-a-wallet) ([paid](https://stellar.expert/explorer/testnet/tx/7dd0a1b370213dba0566709b37eafa3554ac80496dd43aa591482e010ba3c142), [paid after one was lost](https://stellar.expert/explorer/testnet/tx/82c69704d65a601ad0795a12a81bd87c73580bbd2d2fda8e18d17d6e25a5d2e4)).
@@ -80,6 +80,6 @@ Contract code: `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4
 
 ## More
 
-[How it works](docs/how-it-works.md), [For developers](docs/for-developers.md), [Server](server/README.md), [Contract](contract/INTERFACE.md), [Bank files in Python](server/bankfiles/README.md), [Security](SECURITY.md), [Contributing](CONTRIBUTING.md)
+[How it works](docs/how-it-works.md), [For developers](docs/for-developers.md), [Server](server/README.md), [Contract](contract/INTERFACE.md), [client](contract/client/README.md), [Bank files in Python](server/bankfiles/README.md), [Security](SECURITY.md), [Contributing](CONTRIBUTING.md)
 
 Licence: [Apache-2.0](LICENSE). [Other people's work](THIRD-PARTY.md).
