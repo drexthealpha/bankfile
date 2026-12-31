@@ -8,9 +8,9 @@
 
 **What BankFile does.** Your supplier pays its suppliers with parts of your approved bill, and they pass theirs on. When your customer pays you, a contract on Stellar locks the money for all of them. On the bill's day each is paid.
 
-**What is new.** [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but holds no money before the buyer pays in. [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pass on a claim. **Here a contract locks the money for the whole chain.** No [project we compared](docs/how-it-works.md#similar-projects) does this.
+**What is new.** [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but holds none of the buyer's money until it pays. [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pass on a claim. **Here a contract locks the money for the whole chain.** No [project we compared](docs/how-it-works.md#similar-projects) does this.
 
-**[Play it in your browser](https://drexthealpha.github.io/bankfile/)**: about 6 minutes, nothing to install.
+**[Play it in your browser](https://drexthealpha.github.io/bankfile/)**: about 6 minutes, no install.
 
 ![Mine Co sees that 300.00 is set aside for it](docs/chain.png)
 
