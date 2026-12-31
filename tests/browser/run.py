@@ -90,7 +90,12 @@ def settle(page):
 def demo(page):
     """Presses what the demo offers until its end. Returns how often it had to press."""
     page.goto(SITE)
-    presses, waits, broken = 0, 0, False
+    page.get_by_role("button", name="Set it up for me, and stop at the chain").click()
+    page.locator("ol [data-slot=card]", has_text="One bill pays three companies in a row").wait_for(timeout=30_000)
+    page.wait_for_timeout(1500)  # it stopped: the button of this step is not pressed
+    assert page.get_by_label("Done").count() == 6
+    page.get_by_role("button", name="Ben and Carla let Steel Ltd use up to 1000.00").wait_for()
+    presses, waits, broken = 1, 0, False
     while not page.locator("text=Now cheat").count():
         waits = max(waits, page.locator("text=Approved, waits for its day").count())
         button = page.locator("ol [data-slot=card-footer] button").first

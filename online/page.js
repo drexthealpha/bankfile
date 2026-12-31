@@ -20,7 +20,7 @@
     place.querySelector("progress").value = part;
   };
   const timer = setInterval(() => {
-    if (!document.querySelector("h1, #app [data-slot=card]")) return show(`${doing} (${Math.round((Date.now() - from) / 1000)} s). Nothing to install.`);
+    if (!document.querySelector("h1, #app [data-slot=card]")) return show(`${doing} (${Math.round((Date.now() - from) / 1000)} s). Nothing to install. Keep this page open: the company lives in it.`);
     clearInterval(timer);
     document.getElementById("loading")?.remove();
   }, 200);

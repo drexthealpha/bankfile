@@ -24,7 +24,8 @@ from urllib.parse import urlsplit
 from waitress import serve
 
 from . import rules
-from .demo import DEMO_COIN, DEMO_OPENING, WITHOUT_NETWORK
+from .demo import DEMO_COIN, DEMO_OPENING
+from .demo.steps import WITHOUT_NETWORK
 from .ledger import LedgerDown
 from .service import Company, Problem, Service
 from .store import Store
