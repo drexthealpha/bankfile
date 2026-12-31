@@ -1,16 +1,18 @@
 # BankFile
 
+[![Contract](https://github.com/drexthealpha/bankfile/actions/workflows/contract.yml/badge.svg)](https://github.com/drexthealpha/bankfile/actions/workflows/contract.yml) [![Server and pages](https://github.com/drexthealpha/bankfile/actions/workflows/server.yml/badge.svg)](https://github.com/drexthealpha/bankfile/actions/workflows/server.yml)
+
 **Approve one bill, and it pays a whole chain.**
 
 **The problem.** Your supplier waits two months for your money, so its own suppliers wait too. One without material stops your order: in a [2019 survey](https://www.thebci.org/static/e5803f73-e3d5-4d78-9efb2f983f25a64d/BCISupplyChainResilienceReportOctober2019SingleLow1.pdf), 24.9% of companies had disruptions that began at a supplier's supplier.
 
-**What BankFile does.** Your supplier passes parts of your approved bill to its suppliers, and they pass theirs on. When your customer pays you, a contract on Stellar locks the money for all of them. On the bill's day each is paid. Nobody lends.
+**What BankFile does.** Your supplier pays its suppliers with parts of your approved bill, and they pass theirs on. When your customer pays you, a contract on Stellar locks the money for all of them. On the bill's day each is paid.
 
-**[Play it in your browser](https://drexthealpha.github.io/bankfile/)**: about 5 minutes, nothing to install.
+**[Play it in your browser](https://drexthealpha.github.io/bankfile/)**: about 6 minutes, nothing to install.
 
 ![Mine Co, three companies away from the payer, sees that 300.00 is set aside for it](docs/chain.png)
 
-It reads your accounting system's bank file and returns a statement. Even a hacked server cannot pay a supplier's invoice number twice without a second person ([one currency account](SECURITY.md#known-weak-points)).
+It reads your accounting system's bank file and returns a statement. Even a hacked server cannot pay a supplier's invoice number twice without a second person ([limits](SECURITY.md#known-weak-points)).
 
 ## How to run
 
@@ -18,9 +20,9 @@ It reads your accounting system's bank file and returns a statement. Even a hack
 2. **Environment variables:** none. Optional: `BANKFILE_PORT` (4310), `BANKFILE_OPEN=0` (no browser), `BANKFILE_DATA`.
 3. **Start:** `./start.sh`
 
-The demo opens on Stellar's test network: press **Only watch** (about 5 minutes). Offline: `./start.sh practice`.
+Press **Only watch**. Offline: `./start.sh practice`.
 
-**Check it:** `python3 docs/check_claims.py --ledger` checks the linked transactions. Everything: `./start.sh check`, 10 minutes.
+**Check it:** `python3 docs/check_claims.py --ledger`, the linked transactions. Everything: `./start.sh check`, 10 minutes.
 
 ## What is new
 
@@ -29,25 +31,25 @@ The demo opens on Stellar's test network: press **Only watch** (about 5 minutes)
 3. [Your customer pays](https://stellar.expert/explorer/testnet/tx/cf4213f308640b36978371c53430614f45319bfff65ed8d62694c429eccf8c05). [One call](https://stellar.expert/explorer/testnet/tx/df7170707396be18436c8d26986ee7ab8eb9aace57d766309c5706b31054bcdb) locks 700 for the three. You [cannot take it out](https://stellar.expert/explorer/testnet/tx/f7f3c2a78b17b7077ec55d0254be95522a7b63e93a8944c49eae1f4e3312cf22).
 4. On its day, [one payment](https://stellar.expert/explorer/testnet/tx/c47467b5cbe3109ef9db209413ba618d4329c5e3c14ba9136086a55ce1bbc3ac) pays all three (here a smaller bill).
 
-**Each customer invoice has its own address on one contract**, new in Protocol 30. Nobody types a memo, and [the server has no key](server/README.md) to that money.
+**Each customer invoice has its own address on one contract**, new in Protocol 30. [The server has no key](server/README.md) to that money.
 
-China's [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pass on a claim on the buyer. **Here a contract locks the money**, up to a limit that two approvers set per supplier.
+China's [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pass on a claim on the buyer. **Here a contract locks the money**, up to a limit per supplier.
 
-**The cost:** that money is locked until the bill's day. A waiting bill locks your customer's money instead.
-
-Closest here: [Airswift](https://github.com/airswiftio/scf) splits bills, but holds no money before the buyer pays in. [LedgerHold](https://github.com/FFW-gus/ledgerhold) pays no one further down. [Others](docs/how-it-works.md#similar-projects).
-
-**A signature on a thief's page pays nothing:** the company's own page must sign too. [Signed on another page](https://stellar.expert/explorer/testnet/tx/86211515b273c91efb59666f2c79a5402d01b96e078a0695daaf7d43789d2c7e): refused.
+None of the projects that we compared does this. [Airswift](https://github.com/airswiftio/scf) splits bills, but holds no money before the buyer pays in. [LedgerHold](https://github.com/FFW-gus/ledgerhold) pays no one further down. [Others](docs/how-it-works.md#similar-projects).
 
 ## Who it is for
 
-**Importers and exporters that pay suppliers abroad in digital dollars.** Companies paid each other [about $226 billion](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins in 2025.
+**Importers that pay suppliers abroad in digital dollars.** Companies paid each other [about $226 billion](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins in 2025.
+
+**Why not a deposit or a loan?** A deposit leaves you before the goods come, and a loan costs interest. Here your money leaves on the bill's day.
+
+**Use it when** the goods have come. **Not when** you need that money sooner: a lock cannot be undone. Every company in the chain must accept digital dollars.
 
 [A Pune valve maker](https://the420.in/pune-cyber-fraud-chinese-vendor-email-spoofing-money-recovery/) paid a thief 5.6 million rupees after a false email and got it back. [Richmond](https://rva.gov/sites/default/files/2026-05/OCA%202026-09%20Continuous%20Monitoring%20-%20Duplicate%20Payments%205.11.26.pdf) paid 50 invoices twice, $5.76 million, and recovered most. [BankFile holds these bills](server/tests/test_real_cases.py).
 
 - **The clerk** uploads the file (pain.001 versions 03 to 11, CSV, Excel) and pays in digital dollars or euros (`BANKFILE_ASSET=USDC ./start.sh server`, or `EURC`). [Three invoices](https://stellar.expert/explorer/testnet/tx/170197ea352958e16482b623b639310ae1290bdc3b574957797da83ba0ad3a35) cost 0.019 test lumens.
 - **Approvers and every company in the chain** need [only a browser](docs/how-it-works.md#people-without-a-wallet) ([paid](https://stellar.expert/explorer/testnet/tx/7dd0a1b370213dba0566709b37eafa3554ac80496dd43aa591482e010ba3c142), [paid after one was lost](https://stellar.expert/explorer/testnet/tx/82c69704d65a601ad0795a12a81bd87c73580bbd2d2fda8e18d17d6e25a5d2e4)).
-- **The supplier** can be paid sooner: it [offers less](https://stellar.expert/explorer/testnet/tx/75c1123549f59e223c8d5079483d08314c98f16baac54f10e43af9a9ee330fd4), an approver [pays](https://stellar.expert/explorer/testnet/tx/12c121697c43852bcf5223f988a131e69e562efd56e7a68d3f170c37466fd07d), and you keep the difference.
+- **The supplier** can be paid sooner: it [offers less](https://stellar.expert/explorer/testnet/tx/75c1123549f59e223c8d5079483d08314c98f16baac54f10e43af9a9ee330fd4), an approver [pays](https://stellar.expert/explorer/testnet/tx/12c121697c43852bcf5223f988a131e69e562efd56e7a68d3f170c37466fd07d), you keep the difference.
 
 ## What a hacked server cannot do
 
@@ -58,12 +60,12 @@ Closest here: [Airswift](https://github.com/airswiftio/scf) splits bills, but ho
 | Claim | See it |
 |---|---|
 | Three invoices paid | [the payment](https://stellar.expert/explorer/testnet/tx/170197ea352958e16482b623b639310ae1290bdc3b574957797da83ba0ad3a35) by [the contract](https://stellar.expert/explorer/testnet/contract/CDYJALDVKGO7QEF3Y2VKEKMX55VYX4M3AWWDUVBHS7CVLLPR6PTYGMMT), [made here](https://stellar.expert/explorer/testnet/tx/5930cdd7e4fc33d9e0a93b412827c42fbc803ea034448cc25a418e48bfa4b728) |
-| The contract refused each trick | [paid again](https://stellar.expert/explorer/testnet/tx/c473fc622da7fc876bdf21288ec683924654ff94dc30d36a2d13584fcc62cae8), [amount changed](https://stellar.expert/explorer/testnet/tx/86d672380219d3c02b3634b8defe81a408938aba8e90c76ee8ae2e591a36c5cb), [a thief let in](https://stellar.expert/explorer/testnet/tx/53761e6066ee6766b5b21924eed4a83664fd504e4c40e8f634bdec90d871b97a) |
+| The contract refused each trick | [paid again](https://stellar.expert/explorer/testnet/tx/c473fc622da7fc876bdf21288ec683924654ff94dc30d36a2d13584fcc62cae8), [amount changed](https://stellar.expert/explorer/testnet/tx/86d672380219d3c02b3634b8defe81a408938aba8e90c76ee8ae2e591a36c5cb), [signed on a thief's page](https://stellar.expert/explorer/testnet/tx/86211515b273c91efb59666f2c79a5402d01b96e078a0695daaf7d43789d2c7e), [a thief let in](https://stellar.expert/explorer/testnet/tx/53761e6066ee6766b5b21924eed4a83664fd504e4c40e8f634bdec90d871b97a) |
 | No cent of a bill is used twice | Of 40: a supplier [25](https://stellar.expert/explorer/testnet/tx/7953d7a10e60b03fc1dc329f323aa52312abcba8b72298ada94bf3fce2003f3e) and [10](https://stellar.expert/explorer/testnet/tx/8c19db2ead7924902f84f5f97728d2aa8382dc6a79845f46cf647e9a01c8e956), the first company [15](https://stellar.expert/explorer/testnet/tx/e67d1c97b72a7a3390dfbf04bc9920d1fd73022287d24407ec89761cafb68a07); [16](https://stellar.expert/explorer/testnet/tx/58e7de513f4f1e0d8cd229f71ad6752b252215f4f3a91d97d7acce0077afb2af) was refused. Paid [alone](https://stellar.expert/explorer/testnet/tx/73b41a4b4033f8afb0040fd43eb25b9a8da2670308f3ecec803d87d4e8479260), then [the rest](https://stellar.expert/explorer/testnet/tx/49d92ae6681f491e9e1d1a2ff22ac916b7a145b583c069cb0014f061015c7f1e) |
 | A cancel before the lock ends it for good | [part](https://stellar.expert/explorer/testnet/tx/0cb6139136d70079429e8f3caddc54c8e74b2b820195374200bf2c375d8ae19c), [offer](https://stellar.expert/explorer/testnet/tx/4756a861421d34135dba46804d7c00e77e511458f83babfaf116cbf19c5cb0cb) |
 | Two approvers took money out | [60.00](https://stellar.expert/explorer/testnet/tx/06ff054beb1f3b1df2a51375ed3a92546d8b04e7d413d89fdea8a16964665b2f) ([how](docs/how-it-works.md#taking-your-own-money-out)) |
 | It pays Circle's test USDC | [a payment](https://stellar.expert/explorer/testnet/tx/3ef6fe278a6c322ad17511e76c1260b5958f7a0b7fa7d6890cf42712aa0437ea) |
-| Bills from two accounting systems | [Tryton](https://stellar.expert/explorer/testnet/tx/e06be0b477014867454ff2c5f52e39ca0e467eed3fd455de60f7b38bcfbd0389), [Odoo](https://stellar.expert/explorer/testnet/tx/44e75d1664a5c5515ee392623d280ac809ef1763ccc1e99a9b51201480f962e1) ([how](tests/accounting/README.md)) |
+| Two accounting systems | [Tryton](https://stellar.expert/explorer/testnet/tx/e06be0b477014867454ff2c5f52e39ca0e467eed3fd455de60f7b38bcfbd0389), [Odoo](https://stellar.expert/explorer/testnet/tx/44e75d1664a5c5515ee392623d280ac809ef1763ccc1e99a9b51201480f962e1) ([how](tests/accounting/README.md)) |
 | 398 server tests, 9 on testnet, 120 contract tests | `./start.sh test`, `cd contract && cargo test` |
 | 94 attacks, crashes and honest payments end right | [each one](tests/attack/README.md) |
 
@@ -72,11 +74,11 @@ Contract code: `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4
 ## Real and simulated
 
 - **Real:** the contract, the signatures and every linked transaction, on Stellar's test network.
-- **Simulated:** the demo's companies, all played by you, and its dollars, our own test token. `practice` runs the contract's rules in Python.
+- **Simulated:** the demo's companies, all played by you, and its dollars, our own test token. The bank that pays out is Stellar's test service. `practice` runs the contract's rules in Python.
 
 ## Limits
 
-- Begun on 22 December 2026. Runs on Stellar's test network. No outside audit. [The way to real money](docs/real-money.md).
+- Begun on 22 December 2026. No outside audit. [The way to real money](docs/real-money.md).
 - A bill under another number looks new.
 - One approver alone: up to 1000.00 in 24 hours.
 - A new supplier's first bill with no older order is [paid at your bank](docs/how-it-works.md#what-it-cannot-do).
@@ -84,6 +86,6 @@ Contract code: `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4
 
 ## More
 
-[How it works](docs/how-it-works.md), [For developers](docs/for-developers.md), [Server](server/README.md), [Contract](contract/INTERFACE.md), [client](contract/client/README.md), [Bank files in Python](server/bankfiles/README.md), [Security](SECURITY.md), [Contributing](CONTRIBUTING.md)
+[How it works](docs/how-it-works.md), [For developers](docs/for-developers.md), [Server](server/README.md), [Contract](contract/INTERFACE.md), [Bank files in Python](server/bankfiles/README.md), [Security](SECURITY.md)
 
 Licence: [Apache-2.0](LICENSE). [Other people's work](THIRD-PARTY.md).

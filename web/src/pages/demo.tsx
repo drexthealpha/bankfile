@@ -273,6 +273,7 @@ export default function Demo({ about }: { about: About }) {
       who: "Mill BV, customer",
       title: "One customer payment locks the money for the whole chain",
       icon: HandCoinsIcon,
+      text: "200.00 waits for Ore Ltd, 300.00 for Mine Co and 200.00 for Truck Co, but the importer holds only 270.00. Its customer Mill BV now pays 1480.00. The contract then sets the 700.00 aside for the three.",
       button: () =>
         simple("Mill BV pays invoice 2026-0042", BanknoteIcon, "The customer's wallet pays", async () => {
           const paid = await act<{ tx: string; locked: string[]; page: string }>("customer-pays")
@@ -358,7 +359,7 @@ export default function Demo({ about }: { about: About }) {
               mine = now.parts.find((part) => part.to === memory.wallets![2])!
             if (now.paid)
               return done(
-                "One payment gave Mine Co 40.00, Ore Ltd 20.00 and Steel Ltd 30.00, each in its own wallet. Mine Co made that wallet in its browser. In Circle's digital dollars or euros, its page also sends the money to its bank.",
+                "One payment gave Mine Co 40.00, Ore Ltd 20.00 and Steel Ltd 30.00, each in its own wallet. Mine Co made that wallet in its browser. In Circle's test dollars, its page also sends the money to a bank, played by Stellar's test service.",
                 [
                   ["The payment", mine.tx],
                   ["What Mine Co sees", `#/part/${now.key}/${mine.to}`],
@@ -385,7 +386,7 @@ export default function Demo({ about }: { about: About }) {
         {at < steps.length && (
           <Button variant="outline" onClick={() => playAlone(!alone)}>
             {alone ? <SquareIcon /> : <PlayIcon />}
-            {alone ? "Stop" : `Only watch: it plays by itself${about.practice ? "" : " in about 5 minutes"}`}
+            {alone ? "Stop" : `Only watch: it plays by itself${about.practice ? "" : " in about 6 minutes"}`}
           </Button>
         )}
       </div>
