@@ -115,7 +115,7 @@ export default function Demo({ about }: { about: About }) {
                 {at < CHAIN && (
                   <Button onClick={() => playUntil(CHAIN)}>
                     <LinkIcon />
-                    Set it up for me, and stop at the chain
+                    {`Set it up for me, and stop at the chain${about.practice ? "" : ", in about 2½ minutes"}`}
                   </Button>
                 )}
                 <Button variant="outline" onClick={() => playUntil(steps.length)}>
