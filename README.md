@@ -4,7 +4,7 @@
 
 **Approve one bill, and it pays a whole chain.**
 
-**The problem.** Your supplier waits two months for your money, so its own suppliers wait too. One without material stops your order: in a [2019 survey](https://www.thebci.org/static/e5803f73-e3d5-4d78-9efb2f983f25a64d/BCISupplyChainResilienceReportOctober2019SingleLow1.pdf), 24.9% of companies had disruptions that began at a supplier's supplier.
+**The problem.** Your supplier waits two months for your money, so its suppliers wait too. One without material stops your order: in a [2019 survey](https://www.thebci.org/static/e5803f73-e3d5-4d78-9efb2f983f25a64d/BCISupplyChainResilienceReportOctober2019SingleLow1.pdf), 24.9% of companies had disruptions that began at a supplier's supplier.
 
 **What BankFile does.** Your supplier pays its suppliers with parts of your approved bill, and they pass theirs on. When your customer pays you, a contract on Stellar locks the money for all of them. On the bill's day each is paid.
 
@@ -18,7 +18,7 @@ It reads your accounting system's bank file and returns a statement. Even a hack
 
 ## How to run
 
-1. **Setup:** Python 3.11 or newer, on Linux or macOS 15 (Windows: WSL).
+1. **Setup:** Python 3.11+, on Linux or macOS 15 (Windows: WSL).
 2. **Environment variables:** none. Optional: `BANKFILE_PORT` (4310), `BANKFILE_OPEN=0` (no browser), `BANKFILE_DATA`.
 3. **Start:** `./start.sh`
 
@@ -43,7 +43,7 @@ Offline: `./start.sh practice`.
 
 **Why not a deposit or a loan?** A deposit leaves you before the goods come, and a loan costs interest. Here your money leaves on the bill's day.
 
-**Use it when** the goods have come. **Not when** you need that money sooner: a lock cannot be undone. Every company in the chain must accept digital dollars.
+**Use it when** the goods have come. **Not when** you need that money sooner: a lock cannot be undone. Every company in the chain must accept digital dollars ([send to your bank](docs/how-it-works.md#from-coins-to-cash-or-a-bank)).
 
 [A Pune valve maker](https://the420.in/pune-cyber-fraud-chinese-vendor-email-spoofing-money-recovery/) paid a thief 5.6 million rupees after a false email and got it back. [Richmond](https://rva.gov/sites/default/files/2026-05/OCA%202026-09%20Continuous%20Monitoring%20-%20Duplicate%20Payments%205.11.26.pdf) paid 50 invoices twice, $5.76 million, and recovered most. [BankFile holds these bills](server/tests/test_real_cases.py).
 
