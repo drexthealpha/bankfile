@@ -6,7 +6,7 @@ Not on crates.io yet. Testnet only: no outside security expert has checked it.
 
 ```toml
 [dependencies]
-bankfile-client = { git = "https://github.com/drexthealpha/bankfile", rev = "e1c275c0ecec050fda887641612d31b2f252ef3e" }
+bankfile-client = { git = "https://github.com/drexthealpha/bankfile", tag = "v0.1.0" }
 ```
 
 ## Ten lines
@@ -59,6 +59,30 @@ The company gives the supplier the line and the root of the list that its approv
 On the test network, on 30 December 2026, [a supplier paid 25 with an approved bill of 40](https://stellar.expert/explorer/testnet/tx/7953d7a10e60b03fc1dc329f323aa52312abcba8b72298ada94bf3fce2003f3e). Refused were [25 once more](https://stellar.expert/explorer/testnet/tx/3f73c1496b74c85ddbd5dd0094fca06bc7b592c3cc5f5a9a057f0b0268744118), [16 at another seller](https://stellar.expert/explorer/testnet/tx/58e7de513f4f1e0d8cd229f71ad6752b252215f4f3a91d97d7acce0077afb2af), where 15 was left, and [a bill that somebody made up](https://stellar.expert/explorer/testnet/tx/a8746e49b270587a48cb34737223ffed5a3296b2757e65a27f8eda862948f1ef). It paid the other seller [10](https://stellar.expert/explorer/testnet/tx/8c19db2ead7924902f84f5f97728d2aa8382dc6a79845f46cf647e9a01c8e956). The first seller paid [15 of its 25 to a third company](https://stellar.expert/explorer/testnet/tx/e67d1c97b72a7a3390dfbf04bc9920d1fd73022287d24407ec89761cafb68a07), which got them [alone](https://stellar.expert/explorer/testnet/tx/73b41a4b4033f8afb0040fd43eb25b9a8da2670308f3ecec803d87d4e8479260). Then [the company paid the bill](https://stellar.expert/explorer/testnet/tx/49d92ae6681f491e9e1d1a2ff22ac916b7a145b583c069cb0014f061015c7f1e): 10 and 10 to the two sellers, and 5 to the supplier. [The paid bill](https://stellar.expert/explorer/testnet/tx/2af917ec1d97117805ab605c271b7212a8121b9580e525354fe967de012b29b0) was refused too. To play it again: [`tests/pass_on_testnet.py`](tests/pass_on_testnet.py).
 
 [`tests/pay_once.rs`](tests/pay_once.rs) is this example with everything around it: set up the contract, let a supplier in, approve twice, pay an order with the bill, see that more than what is left is refused, pay another seller with the rest, pay a third company with a part of a part, pay the bill, and see that everybody got the right money and that a second payment is refused. Run it with `cargo test`.
+
+## Through several companies, in one transaction
+
+Ore Ltd gets a part of your bill, and pays its own suppliers from a payout contract of its own. [`tests/relay`](tests/relay/src/lib.rs) is a contract of 43 lines that connects the two. When the bill's day comes, anybody calls `run`:
+
+```rust
+pub fn run(env: Env, payer: Address, keys: Vec<BytesN<32>>, then: Vec<Bills>) {
+    let first = then.first_unchecked();
+    Client::new(&env, &payer).pay_part(&keys, &first.company);
+    for next in then.iter() {
+        Client::new(&env, &next.company).pay(&next.batch, &next.lines);
+    }
+}
+```
+
+Your contract pays Ore's contract, and Ore's contract pays the bills that Ore's own approvers approved. If one contract refuses, nothing moves in any of them. The relay holds no money, keeps nothing and has no owner, so it needs no trust.
+
+On the test network, on 31 December 2026: Steel Ltd gave Ore 5 of your bill of 8, and [it waited](https://stellar.expert/explorer/testnet/tx/83f0dafc16f4caed9002762b7cf38011920e838710d4842027e7c560152dd4b6). [Your customer paid](https://stellar.expert/explorer/testnet/tx/9c2d5fec62ed518a53f775c8bbe65663ed63fecf8ecd6db2c44b644d28ad5c97), and [one call locked the money](https://stellar.expert/explorer/testnet/tx/2d4d743739ee6bf26e35440318191896c75887195927f252e2d2dd772f66f054). On the bill's day somebody with no rights in either company [carried it through both](https://stellar.expert/explorer/testnet/tx/5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff): 5 from your contract to Ore's, and 3 from Ore's to Mine Co.
+
+* **The lock is a promise to Ore, not to Ore's supplier.** That one is sure of its money only when Ore's own contract has locked its part too.
+* **Anybody may also send Ore's part alone**, with `pay_part`. It is then Ore's free money, and Ore pays its suppliers with a payment of its own.
+* **`locked` asks the contract that you name.** A false contract can answer anything, so compare its code with the fingerprint in [INTERFACE.md](../INTERFACE.md) first.
+
+[`tests/two_companies.rs`](tests/two_companies.rs) runs both ends: the money that arrives, and a refusal that moves nothing. Run it with `cargo test`. On the test network: [`tests/two_companies_on_testnet.py`](tests/two_companies_on_testnet.py).
 
 ## What is in it
 

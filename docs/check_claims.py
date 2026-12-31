@@ -137,6 +137,7 @@ def evidence_links(evidence):
     for step in ("approved", "waits", "passed_on", "customer", "lock", "refused", "paid"):
         for tx in chain[step] if step == "waits" else [chain[step]]:
             yield f"the bill that pays a chain, {step}", tx
+    yield "the payment through two companies", evidence["two_companies"]["carried"]
     yield from evidence["refused"].items()
     yield from evidence["also"].items()
 
@@ -165,6 +166,24 @@ def check_chain(chain):
         check(f"ledger: the bill that pays a chain, {step}", ask(LEDGER + chain[step])["successful"] is good)
 
 
+def check_two_companies(two):
+    """One transaction in which the first company pays the second, and the second pays its own supplier."""
+    (called,) = ask(LEDGER + two["carried"] + "/operations")["_embedded"]["records"]
+    moves = [(c["from"], c["to"], c["amount"]) for c in called["asset_balance_changes"]]
+    supplier = moves[-1][1]
+    check(
+        "ledger: one transaction went through two companies, and nobody of theirs sent it",
+        called["transaction_successful"]
+        and moves == [*zip((two["first"], two["second"]), (two["second"], supplier), two["amounts"], strict=True)]
+        and called["source_account"] != supplier,
+        moves,
+    )
+    page = text("contract/client/README.md")
+    for step in ("waits", "customer", "lock", "carried"):
+        check(f"client/README.md links to: two companies, {step}", two[step] in page)
+        check(f"ledger: two companies, {step}", ask(LEDGER + two[step])["successful"] is True)
+
+
 def check_ledger(evidence):
     try:
         made = ask(LEDGER + evidence["created"])
@@ -191,6 +210,7 @@ def check_ledger(evidence):
             == (customer["amount"], customer["reference"]),
         )
         check_chain(evidence["chain"])
+        check_two_companies(evidence["two_companies"])
         for label, tx in evidence["also"].items():
             check(f"ledger: {label}", ask(LEDGER + tx)["successful"] is True)
         for label, tx in evidence["refused"].items():

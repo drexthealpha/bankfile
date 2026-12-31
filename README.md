@@ -8,7 +8,7 @@
 
 **What BankFile does.** Your supplier pays its suppliers with parts of your approved bill, and they pass theirs on. When your customer pays you, a contract on Stellar locks the money for all of them. On the bill's day each is paid.
 
-**What is new.** [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but holds none of the buyer's money until it pays. [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pass on a claim. **Here a contract locks the money for the whole chain.** No [project we compared](docs/how-it-works.md#similar-projects) does this.
+**What is new.** Money locked in one company's contract pays the next company's supplier. [One transaction](https://stellar.expert/explorer/testnet/tx/5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff) went [through two companies' own contracts](contract/client/README.md#through-several-companies-in-one-transaction). If one refuses, nothing moves. [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but holds none of the buyer's money until it pays. No [project we compared](docs/how-it-works.md#similar-projects) does this.
 
 **[Play it in your browser](https://drexthealpha.github.io/bankfile/)**: about 6 minutes, no install.
 
@@ -39,9 +39,9 @@ Offline: `./start.sh practice`.
 
 **Importers that pay suppliers abroad in digital dollars, and whose own customer pays before the bill's day.** Companies paid each other [about $226 billion](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins in 2025.
 
-**Buyers already lock money for the companies below their supplier.** Scottish public bodies must put [project bank accounts](https://www.gov.scot/publications/construction-projects-implementing-project-bank-accounts/) in tenders for buildings from £2 million, to keep subcontractors' money apart. BankFile does it for one bill, abroad too.
+**Buyers already lock money for the companies below their supplier.** Scottish public bodies must put [project bank accounts](https://www.gov.scot/publications/construction-projects-implementing-project-bank-accounts/) in tenders for buildings from £2 million, to keep subcontractors' money apart.
 
-**Use it when** the goods have come. **Not when** you need that money sooner: a lock cannot be undone. [What it costs you, in days](docs/is-it-for-you.md). The last company in the chain opens a link: 2 presses, 1 field. Every company in the chain must accept digital dollars ([send to your bank](docs/how-it-works.md#from-coins-to-cash-or-a-bank)).
+**Use it when** the goods have come. **Not when** you need that money sooner: a lock cannot be undone. [What it costs you, in days](docs/is-it-for-you.md). The last company opens a link: 2 presses, 1 field. Every company in the chain must accept digital dollars ([send to your bank](docs/how-it-works.md#from-coins-to-cash-or-a-bank)).
 
 - **The clerk** uploads the file (pain.001 versions 03 to 11, CSV, Excel) and pays in digital dollars or euros (`BANKFILE_ASSET=USDC ./start.sh server`, or `EURC`). [Three invoices](https://stellar.expert/explorer/testnet/tx/170197ea352958e16482b623b639310ae1290bdc3b574957797da83ba0ad3a35) cost 0.019 test lumens.
 - **Approvers and every company in the chain** need [only a browser](docs/how-it-works.md#people-without-a-wallet) ([paid](https://stellar.expert/explorer/testnet/tx/7dd0a1b370213dba0566709b37eafa3554ac80496dd43aa591482e010ba3c142), [paid after one was lost](https://stellar.expert/explorer/testnet/tx/82c69704d65a601ad0795a12a81bd87c73580bbd2d2fda8e18d17d6e25a5d2e4)).

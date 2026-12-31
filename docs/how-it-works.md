@@ -35,6 +35,21 @@ The contract enforces these, even against our own server:
 9. **People can be stopped.** An approval ends after its date and can be cancelled, also for a bill that the supplier used already. One approver can pause all payments, two must agree to resume. A pause holds back what is set aside for others for 7 days at most. Two approvers together can replace a third.
 10. **Names, bank account numbers and invoice texts never go on the ledger**, only codes that need the company's secret to make. Amounts and Stellar addresses are public. A wallet that a supplier makes on our page is new, so its address names nobody. A supplier that uses its own known wallet shows who it is.
 
+## When the next company has a contract too
+
+A company in the chain can keep its money in a contract of its own, with its own approvers. A third contract, the relay, carries the money through both in one transaction, and anybody may start it on the bill's day:
+
+```mermaid
+flowchart LR
+    X[Anybody] -- "starts it on the bill's day" --> R{{Relay, holds nothing}}
+    Y{{Your contract}} -- "the part that it locked" --> O{{Ore Ltd's contract}}
+    O -- "the bill that Ore's approvers approved" --> M[Mine Co]
+    R -.-> Y
+    R -.-> O
+```
+
+If one of the two contracts refuses, nothing moves in either. [The code, the test and its limits](../contract/client/README.md#through-several-companies-in-one-transaction).
+
 ## What the server does before that
 
 It reads the file, refuses it if the totals do not add up, and **holds** every line it is not sure about, with a reason. A person then decides. Examples: no clear invoice number, an account that nobody here has paid before, the same supplier and amount within 90 days. The full list is in [server/README.md](../server/README.md#why-a-line-is-held).

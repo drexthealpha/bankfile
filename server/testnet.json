@@ -41,6 +41,20 @@
    "100.0000000"
   ]
  },
+ "two_companies": {
+  "about": "what one company locked pays the supplier of the next, made by contract/client/tests/two_companies_on_testnet.py",
+  "first": "CAW7VBGHWISW7YZLVBNN57MGG3S5YPHHDGKIIGTCRVWOMD2AY4QYTRRK",
+  "second": "CC3KTPK56DGMXEC5TH5O6BQ6PK2R735I3S7ECJOK7ZY3W7RUNOZDQ2TQ",
+  "relay": "CCWW7N2OVQHK345KSZUQO4WQ573CTXP53ZOJLNBURQT4EPV3FFRPUK6N",
+  "waits": "83f0dafc16f4caed9002762b7cf38011920e838710d4842027e7c560152dd4b6",
+  "customer": "9c2d5fec62ed518a53f775c8bbe65663ed63fecf8ecd6db2c44b644d28ad5c97",
+  "lock": "2d4d743739ee6bf26e35440318191896c75887195927f252e2d2dd772f66f054",
+  "carried": "5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff",
+  "amounts": [
+   "5.0000000",
+   "3.0000000"
+  ]
+ },
  "refused": {
   "a signature from a page of a thief": "86211515b273c91efb59666f2c79a5402d01b96e078a0695daaf7d43789d2c7e",
   "more than is left of a bill, at another seller": "58e7de513f4f1e0d8cd229f71ad6752b252215f4f3a91d97d7acce0077afb2af",
