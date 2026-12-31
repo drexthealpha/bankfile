@@ -341,14 +341,22 @@ def approvers(page):
     page.unroute("**/api/home")
 
 
+COUNT = """if (!window.did) { window.did = { presses: 0, fields: new Set() }
+  addEventListener('click', (e) => { if (e.target.closest('button')) did.presses += 1 }, true)
+  addEventListener('input', (e) => did.fields.add(e.target), true) }"""
+DID = "[did.presses, did.fields.size]"
+
+
 def pays_on(page, own, other):
     """Ore Ltd pays Mine Co once more, on its own page behind the link."""
     page.goto(f"{SITE}/{own}")
     page.wait_for_selector("text=200.00 USD is set aside for you")
+    page.evaluate(COUNT)
     page.get_by_label("Your supplier's address on Stellar").fill(other.split("/")[-1])
     page.get_by_label("How much you owe it").fill("50.00")
     page.get_by_role("button", name="Pay with this bill").click()
     page.locator("text=You paid with 50.00 USD of it").wait_for(timeout=5_000)
+    assert page.evaluate(DID) == [1, 2], "docs/is-it-for-you.md says one press and two fields"
     page.get_by_role("link", name="what it sees").click()
     page.wait_for_selector("text=350.00 USD is set aside for you")
     print("a company paid on with its part of a bill, on its own page")
@@ -361,10 +369,12 @@ def makes_a_wallet(page, own):
     link = page.locator("[data-wallet-link]").inner_text()
     there = page.context.browser.new_context().new_page()  # another company, in its own browser
     there.goto(link)
+    there.evaluate(COUNT)
     there.get_by_role("button", name="Make a wallet with a key").click()
     there.fill("#end", there.locator("text=/^S[A-Z2-7]{55}$/").inner_text()[-6:])
     there.get_by_role("button", name="I kept it. Pay me here").click()
     there.wait_for_selector("text=Your wallet is ready")
+    assert there.evaluate(DID) == [2, 1], "docs/is-it-for-you.md says two presses and one field"
     page.wait_for_selector("text=Your supplier made a wallet")
     address = page.get_by_label("Your supplier's address on Stellar").input_value()
     assert address in there.locator("main").inner_text()

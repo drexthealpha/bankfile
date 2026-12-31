@@ -16,15 +16,15 @@ def day(more):
     return time.strftime("%Y-%m-%d", time.gmtime(time.time() + more * DAY))
 
 
-def bill(service, people):
-    """An approved bill of 1000.00 in 60 days, its supplier's link and key."""
+def bill(service, people, amount="1000.00"):
+    """An approved bill in 60 days, its supplier's link and key."""
     key = Keypair.random()
     service.suppliers.of_account(OTHER, "New BV")
     token = people.sends_link(OTHER, by="carla")
     people.supplier_says(OTHER, token, key)
     for who in ("ben", "carla"):
         people.signs(who, "allow", f"{OTHER}|500000")
-    data = pain([(OTHER, "New BV", "1000.00", "INV-7")], date=day(60))
+    data = pain([(OTHER, "New BV", amount, "INV-7")], date=day(60))
     return people.pay_file(data, approvers=("ben",)), token, key
 
 
@@ -336,6 +336,29 @@ def test_a_part_waits_until_a_customer_pays_and_the_whole_chain_is_locked_then(s
     service.recover()  # there is no money for the supplier's own 400.00
     has = [service.ledger.holds(who.public_key) for who in (ore, mine, key)]
     assert has == [350_00, 250_00, 0]
+
+
+def test_the_days_and_amounts_in_is_it_for_you(service, people, monkeypatch):
+    """docs/is-it-for-you.md: 800 due on day 60, a customer pays on day 20, and 700 is locked for 40 days."""
+    file_id, token, key = bill(service, people, "800.00")
+    line, ore, mine = people.lines(file_id)[0], wallet(service), wallet(service)
+    spend_all_but(service, 100_00)
+    pass_on(service, token, key, line["id"], ore.public_key, 700_00, waits=True)
+    hand_on(service, line, ore, mine.public_key, 250_00)
+    start = time.time()
+
+    def on(number):
+        monkeypatch.setattr(time, "time", lambda: start + number * DAY)
+        service.recover()
+        has = [service.ledger.holds(who.public_key) for who in (ore, mine, key)]
+        return service.ledger.all_aside(), service.ledger.balance(), has
+
+    assert on(19) == (0, 100_00, [0, 0, 0])
+    service.ledger.deposit(700_00)  # the customer pays
+    assert on(20) == (700_00, 800_00, [0, 0, 0])
+    assert service.batches.to_lock()[0]["days"] == 40
+    assert on(59) == (700_00, 800_00, [0, 0, 0])
+    assert on(60) == (0, 0, [450_00, 250_00, 100_00])
 
 
 def test_a_part_that_waits_ends_with_the_approval(service, people):

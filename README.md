@@ -41,11 +41,7 @@ Offline: `./start.sh practice`.
 
 **Buyers already lock money for the companies below their supplier.** Scottish public bodies must put [project bank accounts](https://www.gov.scot/publications/construction-projects-implementing-project-bank-accounts/) in tenders for buildings from £2 million, to keep subcontractors' money apart. BankFile does it for one bill, abroad too.
 
-In China, [12,000 companies](https://www.adb.org/sites/default/files/publication/828506/adb-brief-219-deep-tier-supply-chain-finance.pdf) passed bills on by 2018.
-
-**Why not a deposit or a loan?** A deposit leaves you before the goods come, and a loan costs interest. Here it leaves on the bill's day.
-
-**Use it when** the goods have come. **Not when** you need that money sooner: a lock cannot be undone. Every company in the chain must accept digital dollars ([send to your bank](docs/how-it-works.md#from-coins-to-cash-or-a-bank)).
+**Use it when** the goods have come. **Not when** you need that money sooner: a lock cannot be undone. [What it costs you, in days](docs/is-it-for-you.md). The last company in the chain opens a link: 2 presses, 1 field. Every company in the chain must accept digital dollars ([send to your bank](docs/how-it-works.md#from-coins-to-cash-or-a-bank)).
 
 - **The clerk** uploads the file (pain.001 versions 03 to 11, CSV, Excel) and pays in digital dollars or euros (`BANKFILE_ASSET=USDC ./start.sh server`, or `EURC`). [Three invoices](https://stellar.expert/explorer/testnet/tx/170197ea352958e16482b623b639310ae1290bdc3b574957797da83ba0ad3a35) cost 0.019 test lumens.
 - **Approvers and every company in the chain** need [only a browser](docs/how-it-works.md#people-without-a-wallet) ([paid](https://stellar.expert/explorer/testnet/tx/7dd0a1b370213dba0566709b37eafa3554ac80496dd43aa591482e010ba3c142), [paid after one was lost](https://stellar.expert/explorer/testnet/tx/82c69704d65a601ad0795a12a81bd87c73580bbd2d2fda8e18d17d6e25a5d2e4)).
@@ -66,7 +62,7 @@ In China, [12,000 companies](https://www.adb.org/sites/default/files/publication
 | Two approvers took money out | [60.00](https://stellar.expert/explorer/testnet/tx/06ff054beb1f3b1df2a51375ed3a92546d8b04e7d413d89fdea8a16964665b2f) ([how](docs/how-it-works.md#taking-your-own-money-out)) |
 | It pays Circle's test USDC | [a payment](https://stellar.expert/explorer/testnet/tx/3ef6fe278a6c322ad17511e76c1260b5958f7a0b7fa7d6890cf42712aa0437ea) |
 | Two accounting systems | [Tryton](https://stellar.expert/explorer/testnet/tx/e06be0b477014867454ff2c5f52e39ca0e467eed3fd455de60f7b38bcfbd0389), [Odoo](https://stellar.expert/explorer/testnet/tx/44e75d1664a5c5515ee392623d280ac809ef1763ccc1e99a9b51201480f962e1) ([how](tests/accounting/README.md)) |
-| 399 server tests, 9 on testnet, 123 contract tests | `./start.sh test`, `cd contract && cargo test` |
+| 400 server tests, 9 on testnet, 123 contract tests | `./start.sh test`, `cd contract && cargo test` |
 | 94 attacks, crashes and honest payments end right | [each one](tests/attack/README.md) |
 
 Contract code: `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4`.
