@@ -1,7 +1,7 @@
 """From a paid invoice to the supplier's bank, on Stellar's test network, in the real pages of the real server. The bank
 service is Stellar's own test service, testanchor.stellar.org: no real money moves.
 
-    server/.venv/bin/python tests/people/bank.py        about 7 minutes"""
+    server/.venv/bin/python tests/people/bank.py        about 5 minutes"""
 
 import json
 import os
@@ -22,7 +22,7 @@ sys.path[:0] = [
 import requests
 from approvers import HOW, SITE, check, on, person, press, rows, sign_in, start
 from helpers import STEEL, pain
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError, sync_playwright
 from stellar_sdk import Asset, Keypair, SorobanServer, TransactionBuilder, scval
 
 from bankfile.ledger.testnet import BASE_FEE, CIRCLE, FRIENDBOT, PASSPHRASE, RPC
@@ -106,7 +106,7 @@ def play(chrome, words, folder):
 def down_the_chain(chrome, folder, ana, ben, carla, steel):
     """Steel Ltd pays Ore Ltd with its next bill. Ore Ltd has no wallet: it makes one behind a link, is paid there on the
     bill's day, and sends the money to its bank too."""
-    soon = datetime.now(timezone.utc) + timedelta(minutes=4)
+    soon = datetime.now(timezone.utc) + timedelta(minutes=2.5)
     file = pain([(STEEL, "Steel Ltd", "5.00", "INV-8", "USD")], msg="W2", version="09")
     (Path(folder) / "next.xml").write_bytes(
         file.replace(b"<Dt>2026-01-02</Dt>", f"<DtTm>{soon:%Y-%m-%dT%H:%M:%SZ}</DtTm>".encode())
@@ -140,6 +140,11 @@ def down_the_chain(chrome, folder, ana, ben, carla, steel):
     ore.reload()
     ore.wait_for_selector("text=5.00 USD is set aside for you")
     check("a company without a wallet made one behind a link, and money is locked for it", True)
+    left = max(0, round((soon - datetime.now(timezone.utc)).total_seconds()))
+    print(
+        f"      Not stuck: the bill is due in {left} seconds. Then Ore Ltd is paid, and sends it to its bank.",
+        flush=True,
+    )
     ore.wait_for_selector("text=5.00 USD was paid to you", timeout=420_000)
     paid = ore.locator("a[href*='/tx/']").first.get_attribute("href")
     check("on the bill's day it is paid in Circle's test USDC", True, paid)
@@ -158,10 +163,15 @@ def to_bank(steel, amount):
     service.set_default_timeout(120_000)
     service.wait_for_selector("#account")
     check("the service's own page asks for the bank details", "stellar.org" in service.url.split("?")[0])
-    for field, value in (DETAILS | {"amount": amount}).items():
-        service.fill(f"#{field}", value)
-    service.get_by_role("button", name="Submit").click()
-    steel.wait_for_selector("text=Yes, send it")
+    for _ in range(4):  # the service's page is empty again when "Submit" is pressed before it is ready
+        for field, value in (DETAILS | {"amount": amount}).items():
+            service.fill(f"#{field}", value)
+        service.get_by_role("button", name="Submit").click()
+        try:
+            steel.wait_for_selector("text=Yes, send it", timeout=20_000)
+            break
+        except TimeoutError:
+            print("      The service's page did not take the bank details. Typing them again.", flush=True)
     check("before the yes the supplier sees what arrives", "arrives at your bank" in steel.inner_text("main"))
     began = time.time()
     press(steel, "Yes, send it")
@@ -174,6 +184,9 @@ def to_bank(steel, amount):
 
 
 def main():
+    print(
+        "About 5 minutes. The first line comes after about 1: a new contract is made on the test network.", flush=True
+    )
     with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
         server, words = start(folder)
         proxy = os.environ.get("HTTPS_PROXY")
@@ -181,8 +194,8 @@ def main():
         try:
             play(chrome, words, folder)
         except Exception:
-            for context in chrome.contexts:
-                print("----", context.pages[0].url, context.pages[0].inner_text("body")[-900:], sep="\n")
+            for page in (page for context in chrome.contexts for page in context.pages):
+                print("----", page.url.split("?")[0].split("#")[0], page.inner_text("body")[-900:], sep="\n")
             raise
         finally:
             server.terminate()
