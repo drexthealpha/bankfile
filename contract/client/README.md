@@ -6,7 +6,7 @@ Not on crates.io yet. Testnet only: no outside security expert has checked it.
 
 ```toml
 [dependencies]
-bankfile-client = { git = "https://github.com/drexthealpha/bankfile", tag = "v0.1.0" }
+bankfile-client = { git = "https://github.com/drexthealpha/bankfile", rev = "e1c275c0ecec050fda887641612d31b2f252ef3e" }
 ```
 
 ## Ten lines
