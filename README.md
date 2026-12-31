@@ -10,7 +10,7 @@
 
 **[Play it in your browser](https://drexthealpha.github.io/bankfile/)**: about 6 minutes, nothing to install.
 
-![Mine Co, three companies away from the payer, sees that 300.00 is set aside for it](docs/chain.png)
+![Mine Co sees that 300.00 is set aside for it](docs/chain.png)
 
 It reads your accounting system's bank file and returns a statement. Even a hacked server cannot pay a supplier's invoice number twice without a second person ([limits](SECURITY.md#known-weak-points)).
 
@@ -20,7 +20,7 @@ It reads your accounting system's bank file and returns a statement. Even a hack
 2. **Environment variables:** none. Optional: `BANKFILE_PORT` (4310), `BANKFILE_OPEN=0` (no browser), `BANKFILE_DATA`.
 3. **Start:** `./start.sh`
 
-Press **Only watch**. Offline: `./start.sh practice`.
+Offline: `./start.sh practice`.
 
 **Check it:** `python3 docs/check_claims.py --ledger`, the linked transactions. Everything: `./start.sh check`, 10 minutes.
 
@@ -33,13 +33,15 @@ Press **Only watch**. Offline: `./start.sh practice`.
 
 **Each customer invoice has its own address on one contract**, new in Protocol 30. [The server has no key](server/README.md) to that money.
 
-China's [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pass on a claim on the buyer. **Here a contract locks the money**, up to a limit per supplier.
+China's [Yunxin and Digipo](https://forklog.com/en/borrowed-creditworthiness/) pass on a claim. **Here a contract locks the money.**
 
 None of the projects that we compared does this. [Airswift](https://github.com/airswiftio/scf) splits bills, but holds no money before the buyer pays in. [LedgerHold](https://github.com/FFW-gus/ledgerhold) pays no one further down. [Others](docs/how-it-works.md#similar-projects).
 
 ## Who it is for
 
 **Importers that pay suppliers abroad in digital dollars.** Companies paid each other [about $226 billion](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins in 2025.
+
+**Companies in China already pass bills down a chain:** 12,000 on [one platform](https://www.adb.org/sites/default/files/publication/828506/adb-brief-219-deep-tier-supply-chain-finance.pdf) by 2018, 500 billion yuan by 2021.
 
 **Why not a deposit or a loan?** A deposit leaves you before the goods come, and a loan costs interest. Here your money leaves on the bill's day.
 
@@ -74,7 +76,7 @@ Contract code: `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4
 ## Real and simulated
 
 - **Real:** the contract, the signatures and every linked transaction, on Stellar's test network.
-- **Simulated:** the demo's companies, all played by you, and its dollars, our own test token. The bank that pays out is Stellar's test service. `practice` runs the contract's rules in Python.
+- **Simulated:** the demo's companies, all played by you, and its dollars, our test token. The bank that pays out is Stellar's test service. `practice` runs the contract's rules in Python.
 
 ## Limits
 
