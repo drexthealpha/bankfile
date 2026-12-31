@@ -18,7 +18,7 @@ It reads your accounting system's bank file and returns a statement. Even a hack
 
 ## How to run
 
-1. **Setup:** Python 3.11+, on Linux or macOS 15 (Windows: WSL).
+1. **Setup:** Python 3.11 or newer, on Linux or macOS 15 (Windows: WSL).
 2. **Environment variables:** none. Optional: `BANKFILE_PORT` (4310), `BANKFILE_OPEN=0` (no browser), `BANKFILE_DATA`.
 3. **Start:** `./start.sh`
 
@@ -74,11 +74,11 @@ Contract code: `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4
 ## Real and simulated
 
 - **Real:** the contract, the signatures and every linked transaction, on Stellar's test network.
-- **Simulated:** the demo's companies, all played by you, and its dollars, our test token. The bank that pays out is Stellar's test service. `practice` runs the contract's rules in Python.
+- **Simulated:** the demo's companies, played by you, and its dollars, our test token. The bank that pays out is Stellar's test service. `practice` runs the contract's rules in Python.
 
 ## Limits
 
-- Begun on 22 December 2026. No outside audit. [The way to real money](docs/real-money.md).
+- Begun 22 December 2026. No outside audit. [The way to real money](docs/real-money.md).
 - A bill under another number looks new.
 - One approver alone: up to 1000.00 in 24 hours.
 - A new supplier's first bill with no older order is [paid at your bank](docs/how-it-works.md#what-it-cannot-do).
