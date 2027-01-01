@@ -90,7 +90,24 @@ Your contract pays Ore's contract, and Ore's contract pays the bills that Ore's 
 
 On the test network, on 31 December 2026: Steel Ltd gave Ore 5 of your bill of 8, and [it waited](https://stellar.expert/explorer/testnet/tx/83f0dafc16f4caed9002762b7cf38011920e838710d4842027e7c560152dd4b6). [Your customer paid](https://stellar.expert/explorer/testnet/tx/9c2d5fec62ed518a53f775c8bbe65663ed63fecf8ecd6db2c44b644d28ad5c97), and [one call locked the money](https://stellar.expert/explorer/testnet/tx/2d4d743739ee6bf26e35440318191896c75887195927f252e2d2dd772f66f054). On the bill's day somebody with no rights in either company [carried it through both](https://stellar.expert/explorer/testnet/tx/5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff): 5 from your contract to Ore's, and 3 from Ore's to Mine Co.
 
-On 1 January 2027 the code of the hosted page sent one payment [through three companies' contracts](https://stellar.expert/explorer/testnet/tx/aef4705f5b66c4ce0121d4585f903b8b2ec46771d813d27295834481f306959e): 800 from the first, 300 from the second and 200 from the third, to five companies. [`online/minute.js`](../../online/minute.js) does it from a plain web page, without a server.
+When a bill is due as soon as the customer pays, nobody has to lock or wait. The customer signs `collect`:
+
+```rust
+pub fn collect(
+    env: Env,
+    customer: Address,
+    token: Address,
+    invoice: MuxedAddress,
+    amount: i128,
+    bills: Vec<Bills>,
+) {
+    customer.require_auth();
+    TokenClient::new(&env, &token).transfer(&customer, &invoice, &amount);
+    Self::pay_all(env, bills);
+}
+```
+
+If one company refuses, the customer keeps its money, and can pay the invoice alone. On 1 January 2027 [one payment of a customer](https://stellar.expert/explorer/testnet/tx/ca722f8e9b77a985648b51641507d11f2572190dda2cabc672dec69069813399) of 1000 left 200 with the first company and paid five others through three contracts. [`online/minute.js`](../../online/minute.js) does it from a plain web page, without a server.
 
 * **The lock is a promise to Ore, not to Ore's supplier.** That one is sure of its money only when Ore's own contract has locked its part too.
 * **Anybody may also send Ore's part alone**, with `pay_part`. It is then Ore's free money, and Ore pays its suppliers with a payment of its own.

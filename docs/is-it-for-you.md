@@ -1,8 +1,11 @@
 # Is it for you?
 
-It is, if your customer pays you before your supplier's bill is due, and your supplier owes money to others.
+It is, if a customer pays you in digital dollars and you owe others for the same job. An agency is the plainest case: its client pays, and the studios and freelancers who did the work are paid in that same payment.
 
-## What a yes costs, in days
+- **The bill is due when your customer pays:** one payment of your customer pays everybody. You give up nothing and wait for nothing.
+- **The bill has a later day:** you can lock the money until then. This is what it costs.
+
+## What a lock costs, in days
 
 A bill of 800 is approved today and due on day 60. Your supplier owes 700 of it: 450 to one company, and 250 to that company's own supplier.
 
@@ -48,6 +51,6 @@ In China, [12,000 companies](https://www.adb.org/sites/default/files/publication
 
 ## When to say no
 
-- Your customer pays after the bill's day: there is nothing to lock.
+- Your customer does not pay in digital dollars.
 - You need that money for wages or anything else before the bill's day.
 - A company in the chain takes bank money only, and has no [service that changes it](how-it-works.md#from-coins-to-cash-or-a-bank).

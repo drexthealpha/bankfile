@@ -1,4 +1,4 @@
-// The first minute: one bill pays five companies through three contracts in one transaction on Stellar's test network.
+// The first minute: one payment of a customer pays six companies through three contracts on Stellar's test network.
 // It needs no server. Every company has its own copy of BankFile's contract (contract/INTERFACE.md). All keys are made
 // here and forgotten.
 "use strict";
@@ -7,7 +7,7 @@
   const NET = Networks.TESTNET, EXPLORER = "https://stellar.expert/explorer/testnet/tx/", LUMEN = 10000000n;
   const MOST = 5000; // test lumens. The customer gets 10000 from the test network
   const CODE = "da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4"; // contract/wasm/bankfile.wasm
-  const RELAY = "CA4OT7W2JEDBYDBKIZDBKEQUYUFVOMMVJDWO7W36AN6ELPKPLE7UW57F"; // server/bankfile/ledger/testnet.py
+  const RELAY = "CCYNGJFNHY2U6O23AZNCIMFFGMCYZC46RO77V3W53NB3YRPAKRIXDR22"; // server/bankfile/ledger/testnet.py
   const COIN = Asset.native().contractId(NET), server = new rpc.Server("https://soroban-testnet.stellar.org");
 
   // ---- values as the contract wants them ----
@@ -108,10 +108,10 @@
     line.textContent = `${text} `;
     if (hash) line.appendChild(Object.assign(document.createElement("a"), { href: EXPLORER + hash, textContent: "See it", target: "_blank", rel: "noreferrer" }));
   };
-  /** What each of the five gets, in test lumens, out of a bill of `bill`. All of it together is the bill. */
+  /** What you keep and what each of the five gets, in test lumens. All of it together is your customer's invoice. */
   const sharesOf = (bill) => {
     const ore = bill * 5n / 8n, mine = bill / 2n, power = bill * 5n / 16n, cable = bill / 4n;
-    return { bills: [bill, mine, cable], parts: [ore, power], gets: [bill - ore, ore - mine, mine - power, power - cable, cable] };
+    return { bills: [bill, mine, cable], parts: [ore, power], gets: [bill / 4n, bill - ore, ore - mine, mine - power, power - cable, cable] };
   };
   const play = async (ready) => {
     const bill = BigInt(at("minute-amount").value) * LUMEN, { bills, parts, gets } = sharesOf(bill), { bank, companies } = await ready;
@@ -126,18 +126,14 @@
     const pass = (from, to, amount) => send(from.supplier, call(from.contract, "assign_waiting", bytes(from.root), lineOf(from), address(to.contract), whole(amount)));
     const [passed] = await Promise.all([pass(you, ore, parts[0]), pass(ore, power, parts[1])]);
     say(`Steel Ltd paid Ore Ltd with ${show(parts[0])} of your bill, and Mine Co paid Power Co with ${show(parts[1])} of Ore's bill. Both parts wait.`, passed.hash);
-    const paid = await send(bank, call(COIN, "transfer", address(bank.publicKey()), address(you.contract), whole(bill)));
-    say(`Your customer paid you ${show(bill)}.`, paid.hash);
-    const locked = await send(bank, call(you.contract, "lock", bytes(you.root), lineOf(you)));
-    say(`The contract locked ${show(parts[0])} for Ore Ltd. You can no longer take it back.`, locked.hash);
-    const five = [you.supplier.publicKey(), ore.contract, ore.supplier.publicKey(), power.contract, power.supplier.publicKey()];
-    const before = await Promise.all(five.map(held));
     const all = nativeToScVal(companies.map((c) => fields({ batch: c.root, company: c.contract, lines: [lineOf(c)] }, { batch: "bytes", company: "address", lines: null })));
-    const done = await send(bank, call(RELAY, "pay_all", all));
-    const got = (await Promise.all(five.map(held))).map((now, i) => now - before[i]);
+    const everybody = [you.contract, you.supplier.publicKey(), ore.contract, ore.supplier.publicKey(), power.contract, power.supplier.publicKey()];
+    const invoice = bill + gets[0], before = await Promise.all(everybody.map(held));
+    const done = await send(bank, call(RELAY, "collect", address(bank.publicKey()), address(COIN), address(you.contract), whole(invoice), all));
+    const got = (await Promise.all(everybody.map(held))).map((now, i) => now - before[i]);
     got.forEach((amount, i) => { at("minute-paid").children[i].querySelector("output").textContent = `+${show(amount)}`; });
     if (got.some((amount, i) => amount !== gets[i])) throw new Error("The ledger shows other amounts than the bill.");
-    say("One payment went through three companies' own contracts and paid all five. None of them signed it: their approvals were enough.", done.hash);
+    say(`Your customer paid its invoice of ${show(invoice)}. That one payment paid you and all five companies below you, in the same second.`, done.hash);
     at("minute-again").hidden = false;
     at("minute-again").onclick = async () => {
       at("minute-again").hidden = true;
@@ -166,15 +162,6 @@
     };
   };
   standing().catch(() => {}); // the box stays away when the test network does not answer
-  /** Whether it fits a company: its customer has to pay before the supplier's bill is due. */
-  const fits = () => {
-    const days = Number(at("fit-bill").value) - Number(at("fit-customer").value);
-    at("fit").textContent = days > 0
-      ? `Yes. The companies that you lock money for are sure of it ${days} days before they are paid. You cannot use it in those days. Nobody lends, so there is no interest.`
-      : "No. Your customer pays too late: on the bill's day there is nothing to lock.";
-  };
-  at("fit-bill").oninput = at("fit-customer").oninput = fits;
-  fits();
   const button = at("minute-go");
   let ready = prepare();
   ready.catch(() => {}); // said when the button is pressed

@@ -4,7 +4,10 @@
 //! company's contract checks its own approvals. If one of them refuses, nothing moved in any of them.
 #![cfg_attr(target_family = "wasm", no_std)]
 use bankfile_client::{Client, Line};
-use soroban_sdk::{contract, contractimpl, contracttype, Address, BytesN, Env, Vec};
+use soroban_sdk::{
+    contract, contractimpl, contracttype, token::TokenClient, Address, BytesN, Env, MuxedAddress,
+    Vec,
+};
 
 /// Bills of one company that its own approvers approved.
 #[contracttype]
@@ -35,6 +38,21 @@ impl Relay {
         for next in bills.iter() {
             Client::new(&env, &next.company).pay(&next.batch, &next.lines);
         }
+    }
+
+    /// A customer pays its `invoice` to the first company of `bills`, and every bill is paid from it at once.
+    /// The customer signs all of it. If one company refuses, the customer keeps its money.
+    pub fn collect(
+        env: Env,
+        customer: Address,
+        token: Address,
+        invoice: MuxedAddress,
+        amount: i128,
+        bills: Vec<Bills>,
+    ) {
+        customer.require_auth();
+        TokenClient::new(&env, &token).transfer(&customer, &invoice, &amount);
+        Self::pay_all(env, bills);
     }
 
     /// How much `payer` has locked for `company` in this bill, and from which day it is paid. Zero when nothing is locked.

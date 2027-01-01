@@ -204,15 +204,15 @@ def check_by_server(one):
 
 
 def check_three_companies(three):
-    """One transaction in which three contracts pay five companies. A contract that gets a part pays on in the same one."""
+    """One payment of a customer, and in the same transaction three contracts pay on. The first company keeps the rest."""
     (called,) = ask(LEDGER + three["tx"] + "/operations")["_embedded"]["records"]
     moves = called["asset_balance_changes"]
     check(
-        "ledger: one transaction went through three companies' contracts and paid five",
+        "ledger: one payment of a customer went through three companies' contracts and paid six",
         called["transaction_successful"]
         and [c["amount"] for c in moves] == three["amounts"]
-        and len({c["from"] for c in moves}) == 3
-        and len({c["to"] for c in moves}) == 5,
+        and len({c["from"] for c in moves}) == 4
+        and len({c["to"] for c in moves}) == 6,
         [(c["from"], c["to"], c["amount"]) for c in moves],
     )
 

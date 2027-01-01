@@ -34,6 +34,6 @@ CIRCLE = {
     "EURC": "EURC:GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO",
 }
 # Carries one payment through several companies' contracts: contract/client/tests/relay. It holds nothing and has no owner.
-RELAY = "CA4OT7W2JEDBYDBKIZDBKEQUYUFVOMMVJDWO7W36AN6ELPKPLE7UW57F"
+RELAY = "CCYNGJFNHY2U6O23AZNCIMFFGMCYZC46RO77V3W53NB3YRPAKRIXDR22"
 # Stellar's own test service for payouts to a bank. It takes 1 to 10 at a time.
 BANK_SERVICE = {"USDC": "testanchor.stellar.org"}

@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 SDK = "stellar-sdk-17.5.0.min.js"
-BILL, GETS = "800", ["+300", "+100", "+150", "+50", "+200"]
+BILL, GETS = "800", ["+200", "+300", "+100", "+150", "+50", "+200"]
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -49,15 +49,13 @@ def play(page):
     expect("one press pays the chain", state.startswith("Done"), state)
     print(f"      {state}")
     got = [one.inner_text() for one in page.query_selector_all("#minute-paid output")]
-    expect("the ledger shows what each of the five got", got == GETS, got)
+    expect("the ledger shows what you and each of the five got", got == GETS, got)
     for link in page.query_selector_all("#minute-steps a"):
         print("     ", link.get_attribute("href"))
     page.click("#minute-again")
-    page.wait_for_selector("#minute-steps li:nth-child(6)", timeout=30_000)
-    said = page.inner_text("#minute-steps li:nth-child(6)")
+    page.wait_for_selector("#minute-steps li:nth-child(4)", timeout=30_000)
+    said = page.inner_text("#minute-steps li:nth-child(4)")
     expect("the same bill is refused", "AlreadyPaid" in said, said)
-    page.fill("#fit-customer", "70")
-    expect("it says when it does not fit", page.inner_text("#fit").startswith("No."))
 
 
 def main():

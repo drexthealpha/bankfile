@@ -210,3 +210,59 @@ fn a_whole_bill_and_the_next_companys_bill_are_paid_in_one_call() {
         [0, 300, 200, 300]
     );
 }
+
+#[test]
+fn one_payment_of_a_customer_pays_everybody_below_or_nobody() {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().set_timestamp(NOW);
+    let token = env
+        .register_stellar_asset_contract_v2(Address::generate(&env))
+        .address();
+    let money = TokenClient::new(&env, &token);
+    let (first, second) = (Company::new(&env, &token), Company::new(&env, &token));
+    let relay = RelayClient::new(&env, &env.register(Relay, ()));
+    let [customer, steel, ore] = [(); 3].map(|_| Address::generate(&env));
+    StellarAssetClient::new(&env, &token).mint(&customer, &1000);
+    // Nobody has money yet. The part waits, and no money is locked.
+    let (root, bill) = first.bill(&env, 1, &steel, 800, 0);
+    let (batch, line) = second.bill(&env, 2, &ore, 300, 0);
+    first
+        .contract
+        .assign_waiting(&root, &bill, &second.at, &500);
+    let bills = vec![
+        &env,
+        Bills {
+            company: first.at.clone(),
+            batch: root,
+            lines: vec![&env, bill],
+        },
+        Bills {
+            company: second.at.clone(),
+            batch: batch.clone(),
+            lines: vec![&env, line],
+        },
+    ];
+    let held = || [&customer, &first.at, &steel, &second.at, &ore].map(|who| money.balance(who));
+    let pay = |to: &Address, amount| relay.try_collect(&customer, &token, to, &amount, &bills);
+
+    assert!(pay(&first.at, 799).is_err()); // too little for the bill
+    env.set_auths(&[]);
+    assert!(pay(&first.at, 1000).is_err()); // the customer did not sign
+    env.mock_all_auths();
+    second.contract.cancel(&batch, &second.ana);
+    assert!(pay(&first.at, 1000).is_err()); // one company refuses
+    assert_eq!(held(), [1000, 0, 0, 0, 0]);
+
+    let expires = NOW + 90 * DAY;
+    for who in [&second.ana, &second.ben] {
+        second
+            .contract
+            .approve(&batch, &300, &1, &expires, who, &vec![&env]);
+    }
+    assert!(pay(&first.at, 1000).is_ok());
+    assert_eq!(held(), [0, 200, 300, 200, 300]);
+    StellarAssetClient::new(&env, &token).mint(&customer, &1000);
+    assert!(pay(&first.at, 1000).is_err()); // a bill is paid once
+    assert_eq!(money.balance(&customer), 1000);
+}

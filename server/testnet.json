@@ -67,9 +67,9 @@
   ]
  },
  "three_companies": {
-  "about": "one press paid five companies through three companies' contracts, made by online/minute.js",
-  "tx": "aef4705f5b66c4ce0121d4585f903b8b2ec46771d813d27295834481f306959e",
-  "amounts": ["500.0000000", "300.0000000", "250.0000000", "150.0000000", "200.0000000"]
+  "about": "one payment of a customer paid six companies through three companies' contracts, made by online/minute.js",
+  "tx": "ca722f8e9b77a985648b51641507d11f2572190dda2cabc672dec69069813399",
+  "amounts": ["1000.0000000", "500.0000000", "300.0000000", "250.0000000", "150.0000000", "200.0000000"]
  },
  "refused": {
   "a signature from a page of a thief": "86211515b273c91efb59666f2c79a5402d01b96e078a0695daaf7d43789d2c7e",

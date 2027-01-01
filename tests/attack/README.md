@@ -24,7 +24,7 @@ python3 run.py testnet B P T C   # the real contract, about 1 hour for these fou
 
 A case passes only if the ledger shows exactly the payments that the rules allow, and in most cases a fresh good invoice must still be paid afterwards, so that a dead server cannot pass by paying nothing. On testnet the ledger is asked, never the server.
 
-`self-check` runs every case against an honest model in memory, and then against 59 deliberately broken copies of it. Each broken copy must be caught.
+`self-check` runs every case against an honest model in memory, and then against 55 deliberately broken copies of it. Each broken copy must be caught.
 
 ## Results, 31 December 2026
 

@@ -2,13 +2,13 @@
 
 [![Contract](https://github.com/drexthealpha/bankfile/actions/workflows/contract.yml/badge.svg)](https://github.com/drexthealpha/bankfile/actions/workflows/contract.yml) [![Server and pages](https://github.com/drexthealpha/bankfile/actions/workflows/server.yml/badge.svg)](https://github.com/drexthealpha/bankfile/actions/workflows/server.yml)
 
-**Approve one bill, and it pays a whole chain.**
+**Your customer pays once. Everybody below you is paid in the same second.**
 
-**The problem.** Your supplier waits two months for your money, so its suppliers wait too. One without material stops your order: in a [2019 survey](https://www.thebci.org/static/e5803f73-e3d5-4d78-9efb2f983f25a64d/BCISupplyChainResilienceReportOctober2019SingleLow1.pdf), 24.9% of companies had disruptions that began at a supplier's supplier.
+**The problem.** Your customer pays you. Your supplier still waits, and its own suppliers wait for it. US subcontractors say they wait [51 days on average](https://billd.com/blog/billds-sixth-annual-national-subcontractor-market-report-reveals-the-playbook-behind-the-industrys-fastest-growing-subcontractors/).
 
-**What BankFile does.** Your supplier pays its suppliers with parts of your approved bill, and they pass theirs on. When your customer pays you, a contract on Stellar locks the money for all of them. On the bill's day each is paid.
+**What BankFile does.** You approve what you owe. Your supplier pays its suppliers with parts of it. Your customer signs one payment: you keep your share, and everybody below you gets theirs. Nobody lends, and no money waits. If one contract refuses, your customer keeps its money and can pay you alone.
 
-**What is new.** Money locked in one company's contract pays the next company's supplier. [One transaction](https://stellar.expert/explorer/testnet/tx/aef4705f5b66c4ce0121d4585f903b8b2ec46771d813d27295834481f306959e) paid five companies [through three companies' own contracts](contract/client/README.md#through-several-companies-in-one-transaction) ([first run](https://stellar.expert/explorer/testnet/tx/5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff)). [Two companies did it](https://stellar.expert/explorer/testnet/tx/26be17496d6bb6239e1b1251a015d79eb3d8e897b4ec00db1ba9886d7919c4ec): the second pasted its customer's link and pressed one button. [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but holds none of the buyer's money until it pays. No [compared project](docs/how-it-works.md#similar-projects) does this.
+**What is new.** [One customer payment](https://stellar.expert/explorer/testnet/tx/ca722f8e9b77a985648b51641507d11f2572190dda2cabc672dec69069813399) paid six companies through three companies' [own contracts](contract/client/README.md#through-several-companies-in-one-transaction). The server can also carry a payment on ([two companies](https://stellar.expert/explorer/testnet/tx/26be17496d6bb6239e1b1251a015d79eb3d8e897b4ec00db1ba9886d7919c4ec), [first run](https://stellar.expert/explorer/testnet/tx/5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff)). [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but each company collects its part after the buyer pays. No [compared project](docs/how-it-works.md#similar-projects) does this.
 
 **[Try it in under a minute](https://drexthealpha.github.io/bankfile/)**: one press, no install. "As Ana" takes your own bank file; it stays in your browser.
 
@@ -26,7 +26,7 @@ Offline: `./start.sh practice`.
 
 **Check it:** `python3 docs/check_claims.py --ledger`. Everything: `./start.sh check`, 10 minutes.
 
-## How the lock works
+## When the bill has a later day: the lock
 
 1. You [approve](https://stellar.expert/explorer/testnet/tx/8ae279c71ebebde87c327f1df3e4869fb30953bb794380a05089934fa7d0b73e) a bill of 800, holding 270.
 2. Your supplier pays its own suppliers [500](https://stellar.expert/explorer/testnet/tx/615953849993f1582594f0999cc1612a11711ff871bb92cfe6c861c0dc9fac03) and [200](https://stellar.expert/explorer/testnet/tx/bb72d47d1fd4606bc3383002a6bbcfa7848098a697fcd9c5e067af36a3d7b193) with it, and the first [pays a third](https://stellar.expert/explorer/testnet/tx/a1844a880817509f7e59df29ccd8bb2c0b38303492e8c22616f46065522f1857). All wait.
@@ -37,11 +37,11 @@ Offline: `./start.sh practice`.
 
 ## Who it is for
 
-**Importers that pay suppliers abroad in digital dollars, and whose own customer pays before the bill's day.** Companies pay each other [about $226 billion a year](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins.
+**First: agencies that pay freelancers from what their client pays, in digital dollars.** Contractors and importers too. Companies pay each other [about $226 billion a year](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins.
 
-**Buyers already lock money for the companies below their supplier.** Scottish public bodies must put [project bank accounts](https://www.gov.scot/publications/construction-projects-implementing-project-bank-accounts/) in tenders for buildings from £2 million, to keep subcontractors' money apart.
+**Some must already be this fast.** On US government construction contracts, subcontractors are paid within 7 days of the contractor, [at every level](https://www.acquisition.gov/far/52.232-27).
 
-**Use it when** the goods have come. **Not when** you need that money sooner: a lock cannot be undone. [What it costs you, in days](docs/is-it-for-you.md). The last company opens a link: 2 presses, 1 field. All of them must accept digital dollars ([send to your bank](docs/how-it-works.md#from-coins-to-cash-or-a-bank)).
+For a later day you can [lock the money](docs/is-it-for-you.md), for good. The last company opens a link: 2 presses, 1 field. All of them must accept digital dollars ([send to your bank](docs/how-it-works.md#from-coins-to-cash-or-a-bank)).
 
 - **The clerk** uploads the file (pain.001 versions 03 to 11, CSV, Excel) and pays in digital dollars or euros (`BANKFILE_ASSET=USDC ./start.sh server`, or `EURC`). [Three invoices](https://stellar.expert/explorer/testnet/tx/170197ea352958e16482b623b639310ae1290bdc3b574957797da83ba0ad3a35) cost 0.019 test lumens.
 - **Approvers and every company in the chain** need [only a browser](docs/how-it-works.md#people-without-a-wallet) ([paid](https://stellar.expert/explorer/testnet/tx/7dd0a1b370213dba0566709b37eafa3554ac80496dd43aa591482e010ba3c142), [paid after one was lost](https://stellar.expert/explorer/testnet/tx/82c69704d65a601ad0795a12a81bd87c73580bbd2d2fda8e18d17d6e25a5d2e4)).
@@ -70,6 +70,7 @@ Contract code: `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4
 ## Real and simulated
 
 - **Real:** the contract, the signatures and every linked transaction, on Stellar's test network.
+- **Not in the server yet:** the customer's one payment. The hosted first page does it. In the twelve steps the server locks or pays after the customer.
 - **Simulated:** the companies, played by the page, the server or you, and the demo's dollars, our test token. The bank that pays out is Stellar's test service. `practice` runs the contract's rules in Python.
 
 ## Limits

@@ -2,7 +2,7 @@
 #loading { max-width: 64rem; margin: auto; padding: 3rem 1rem; }
 #loading h2 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; max-width: 48rem; }
 #loading p { margin-top: 1rem; font-size: 1.125rem; max-width: 46rem; }
-#loading ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.75rem; margin: 2rem 0; padding: 0; list-style: none; }
+#loading ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(10rem, 30%), 1fr)); gap: 0.75rem; margin: 2rem 0; padding: 0; list-style: none; }
 #loading svg { width: 1.25rem; height: 1.25rem; flex: none; fill: none; stroke: var(--color-primary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #loading .box { border: 1px solid var(--color-border); background: var(--color-card); border-radius: 0.75rem; padding: 1.25rem; margin-top: 1rem; }
 #loading h3 { display: flex; align-items: center; gap: 0.5rem; font-size: 1.125rem; font-weight: 600; }
@@ -20,20 +20,20 @@
 #loading [hidden] { display: none; }
 #loading input { border: 1px solid var(--color-border); background: var(--color-card); border-radius: 0.5rem; padding: 0.65rem; width: 7rem; }
 #loading output { display: block; font-size: 1.5rem; font-weight: 600; min-height: 2rem; }
-#loading output.fit { font-size: 1.125rem; font-weight: 400; margin-top: 0.5rem; }
 #loading a { text-decoration: underline; }
 #loading progress { width: 100%; height: 0.5rem; accent-color: var(--color-primary); }
 #loading ~ #app:not(:has([role=alert])) { display: none; }
 </style>
 <section id="loading">
-  <h2>Approve one bill, and it pays a whole chain of companies</h2>
-  <p>For importers whose customer pays before the supplier's bill is due. Type a bill and press. Your supplier pays its supplier with your bill, and that one pays on. When your customer pays you, one payment reaches all five. It is real on Stellar's test network, with free test money. No wallet, no sign-up.</p>
+  <h2>Your customer pays once. Everybody below you is paid in the same second.</h2>
+  <p>For an agency that pays studios and freelancers out of what its client pays, and for contractors and importers. Type what you owe your supplier and press. Your supplier owes others too, and they owe others. Your customer signs one payment, and you and all five companies below you are paid in it. It is real on Stellar's test network, with free test money. No wallet, no sign-up.</p>
   <div class="box ask">
     <label>Your bill, in test lumens <input id="minute-amount" type="number" value="800" step="1" inputmode="numeric" required></label>
-    <button id="minute-go" disabled>Approve it, and pay the chain</button>
+    <button id="minute-go" disabled>Let my customer pay</button>
   </div>
   <p id="minute-state" role="status">It takes less than a minute.</p>
   <ol id="minute-paid">
+    <li><b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>You</b>what you keep<output></output></li>
     <li><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16h.01"/><path d="M16 16h.01"/><path d="M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5a.5.5 0 0 0-.769-.422l-4.462 2.844A.5.5 0 0 1 15 10.5v-2a.5.5 0 0 0-.769-.422L9.77 10.922A.5.5 0 0 1 9 10.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M8 16h.01"/></svg>Steel Ltd</b>your supplier<output></output></li>
     <li><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3 4 8 5-5 5 15H2z"/></svg>Ore Ltd</b>its supplier, with its own contract<output></output></li>
     <li><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 13-8.381 8.38a1 1 0 0 1-3.001-3L11 9.999"/><path d="M15.973 4.027A13 13 0 0 0 5.902 2.373c-1.398.342-1.092 2.158.277 2.601a19.9 19.9 0 0 1 5.822 3.024"/><path d="M16.001 11.999a19.9 19.9 0 0 1 3.024 5.824c.444 1.369 2.26 1.676 2.603.278A13 13 0 0 0 20 8.069"/><path d="M18.352 3.352a1.205 1.205 0 0 0-1.704 0l-5.296 5.296a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l5.296-5.296a1.205 1.205 0 0 0 0-1.704z"/></svg>Mine Co</b>supplier of Ore Ltd<output></output></li>
@@ -46,14 +46,6 @@
     <h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Money that is locked right now</h3>
     <p id="lock-says"></p>
     <p><button id="lock-take" class="second">Try to take it out</button> <span id="lock-answer" role="status"></span></p>
-  </div>
-  <div class="box">
-    <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/></svg>Would it work for you?</h3>
-    <div class="ask">
-    <label>Days until my customer pays me <input id="fit-customer" type="number" value="20" min="0" inputmode="numeric"></label>
-    <label>Days until my supplier's bill is due <input id="fit-bill" type="number" value="60" min="0" inputmode="numeric"></label>
-    </div>
-    <output id="fit" class="fit"></output>
   </div>
   <div class="box">
     <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></svg>The whole product, in twelve steps</h3>

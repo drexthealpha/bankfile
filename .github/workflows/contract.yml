@@ -34,4 +34,6 @@ jobs:
       - name: Another contract can use it, as client/README.md says
         run: cd client && cargo test --locked
       - name: The source gives exactly the file in wasm/
-        run: ./build.sh && git diff --exit-code -- wasm
+        run: |
+          ./build.sh && git diff --exit-code -- wasm
+          cd client/tests/relay && stellar contract build --locked --out-dir . && git diff --exit-code -- relay.wasm

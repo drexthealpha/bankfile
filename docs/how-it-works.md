@@ -145,4 +145,6 @@ Who else pays the companies below a supplier, read on 31 December 2026:
 | [Project bank accounts](https://www.gov.scot/publications/construction-projects-implementing-project-bank-accounts/), at a bank | No bill is split. Each subcontractor is paid from the account | Kept apart from the contractor's money, in one bank account for each building project | No contracts |
 | [Ringfence](https://github.com/Milliebanned/ringfence), on another chain | A certificate is split down to the second tier | No. It pays out when the client pays, and holds back only the retention | No, one contract for each project |
 
+With `collect` that one payment is the customer's own, so nobody waits between the two.
+
 Others refuse a repeated invoice: [Doppel](https://github.com/Timosdev99/doppel-stellar) and [Cubiczan OrbitPay](https://github.com/Cubiczan/cubiczan-orbitpay-stellar) in a contract, [Invoisio](https://github.com/Kaylahray/Invoisio) after a payment elsewhere. Bills sell for less in [Mai Shago Pay](https://github.com/Sireadell/Mai-shago-pay), [Payper](https://github.com/cansarihan/payper), [LiquiFact](https://github.com/Liquifact) and [StellarSettle](https://github.com/StellarState). [Mandate](https://github.com/Chima30/mandate) limits payees and amounts. [LedgerHold](https://github.com/FFW-gus/ledgerhold) pays no one further down.
