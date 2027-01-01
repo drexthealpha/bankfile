@@ -17,3 +17,8 @@ jobs:
       - run: rustup toolchain install 1.97.0 --profile minimal && rustup default 1.97.0
       - run: cargo install --locked cargo-mutants --version 27.1.0
       - run: cargo mutants -f src/parts.rs -f src/payments.rs -f src/store.rs -f src/approvers.rs -f src/early.rs --timeout 120 -- --lib
+      - name: How many were caught
+        if: always()
+        run: |
+          cd mutants.out
+          echo "caught $(wc -l < caught.txt), missed $(wc -l < missed.txt), timeout $(wc -l < timeout.txt), did not build $(wc -l < unviable.txt)" | tee -a "$GITHUB_STEP_SUMMARY"

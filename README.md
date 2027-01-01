@@ -2,13 +2,13 @@
 
 [![Contract](https://github.com/drexthealpha/bankfile/actions/workflows/contract.yml/badge.svg)](https://github.com/drexthealpha/bankfile/actions/workflows/contract.yml) [![Server and pages](https://github.com/drexthealpha/bankfile/actions/workflows/server.yml/badge.svg)](https://github.com/drexthealpha/bankfile/actions/workflows/server.yml)
 
-**Your customer pays once. Everybody below you is paid in the same second.**
+**Your customer pays once. Everybody below you is paid in the same second. Only you need BankFile.**
 
 **The problem.** Your customer pays you. Your supplier still waits, and its own suppliers wait for it. US subcontractors say they wait [51 days on average](https://billd.com/blog/billds-sixth-annual-national-subcontractor-market-report-reveals-the-playbook-behind-the-industrys-fastest-growing-subcontractors/).
 
-**What BankFile does.** You approve what you owe. Your supplier pays its suppliers with parts of it. Your customer signs one payment: you keep your share, and everybody below you gets theirs. Nobody lends, and no money waits. If one contract refuses, your customer keeps its money and can pay you alone.
+**What BankFile does.** You approve what you owe. Your supplier pays its suppliers with parts of it. Your customer signs one payment: you keep your share, and everybody below you gets theirs. Nobody lends. If one contract refuses, your customer keeps its money and can pay you alone.
 
-**What is new.** On the [payment page](server/README.md#customers-pay-you) a customer [signed once](https://stellar.expert/explorer/testnet/tx/43a28353e58cd62c69f145b8138c340b082ed3a4e956941f1b0c8a91d75445dc): that paid its invoice and two approved bills. [Another payment](https://stellar.expert/explorer/testnet/tx/ca722f8e9b77a985648b51641507d11f2572190dda2cabc672dec69069813399) went through three companies' [own contracts](contract/client/README.md#through-several-companies-in-one-transaction) ([by the server](https://stellar.expert/explorer/testnet/tx/26be17496d6bb6239e1b1251a015d79eb3d8e897b4ec00db1ba9886d7919c4ec), [first run](https://stellar.expert/explorer/testnet/tx/5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff)). [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but each company collects its part after the buyer pays. No [compared project](docs/how-it-works.md#similar-projects) does this.
+**What is new.** On the [payment page](server/README.md#customers-pay-you) a customer [signed once](https://stellar.expert/explorer/testnet/tx/43a28353e58cd62c69f145b8138c340b082ed3a4e956941f1b0c8a91d75445dc): that paid its invoice and two approved bills. [Another payment](https://stellar.expert/explorer/testnet/tx/cf07c2c748bd992a8a1656be447524f1afe6735e41a95171477a9c1371e6593e) paid a chain of five companies that have only a wallet. Also [through three companies](https://stellar.expert/explorer/testnet/tx/ca722f8e9b77a985648b51641507d11f2572190dda2cabc672dec69069813399) with [own contracts](contract/client/README.md#through-several-companies-in-one-transaction) ([by the server](https://stellar.expert/explorer/testnet/tx/26be17496d6bb6239e1b1251a015d79eb3d8e897b4ec00db1ba9886d7919c4ec), [first run](https://stellar.expert/explorer/testnet/tx/5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff)). [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but each company collects its part after the buyer pays. No [compared project](docs/how-it-works.md#similar-projects) does this.
 
 **[Try it in under a minute](https://drexthealpha.github.io/bankfile/)**: one press, no install. "As Ana" takes your own bank file; it stays in your browser.
 
@@ -39,7 +39,7 @@ Offline: `./start.sh practice`.
 
 **First: agencies that pay freelancers from what their client pays, in digital dollars.** One contract is enough, and a freelancer only opens a link. Companies pay each other [about $226 billion a year](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins.
 
-**Some must already be this fast.** On US government construction contracts, subcontractors are paid within 7 days of the contractor, [at every level](https://www.acquisition.gov/far/52.232-27).
+On US government construction contracts, subcontractors must be paid within 7 days of the contractor, [at every level](https://www.acquisition.gov/far/52.232-27).
 
 [Is it for you?](docs/is-it-for-you.md) The last company opens a link: 2 presses, 1 field. All of them must accept digital dollars ([send to your bank](docs/how-it-works.md#from-coins-to-cash-or-a-bank)).
 
@@ -70,7 +70,7 @@ Contract code: `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4
 ## Real and simulated
 
 - **Real:** the contract, the signatures and every linked transaction, on Stellar's test network.
-- **One payment:** on the server's payment page and the hosted first page. The twelve steps lock or pay after the customer.
+- **One payment:** on the payment page and the first page, not in the twelve steps.
 - **Simulated:** the companies, played by the page, the server or you, and the demo's dollars, our test token. The bank that pays out is Stellar's test service. `practice` runs the contract's rules in Python.
 
 ## Limits

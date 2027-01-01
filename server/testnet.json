@@ -72,8 +72,13 @@
   "tx": "43a28353e58cd62c69f145b8138c340b082ed3a4e956941f1b0c8a91d75445dc",
   "amounts": ["1000.0000000", "500.0000000", "300.0000000"]
  },
+ "one_contract": {
+  "about": "one payment of a customer paid a company and the five below it, from one contract, made by online/minute.js",
+  "tx": "cf07c2c748bd992a8a1656be447524f1afe6735e41a95171477a9c1371e6593e",
+  "amounts": ["1000.0000000", "300.0000000", "100.0000000", "150.0000000", "50.0000000", "200.0000000"]
+ },
  "three_companies": {
-  "about": "one payment of a customer paid six companies through three companies' contracts, made by online/minute.js",
+  "about": "one payment of a customer paid six companies through three companies' contracts, made by an earlier online/minute.js",
   "tx": "ca722f8e9b77a985648b51641507d11f2572190dda2cabc672dec69069813399",
   "amounts": ["1000.0000000", "500.0000000", "300.0000000", "250.0000000", "150.0000000", "200.0000000"]
  },

@@ -146,6 +146,7 @@ def evidence_links(evidence):
         yield "the server's own payment through two companies", evidence["by_server"]["tx"]
     yield "the payment through three companies", evidence["three_companies"]["tx"]
     yield "the one payment of a customer", evidence["one_payment"]["tx"]
+    yield "the payment to a chain from one contract", evidence["one_contract"]["tx"]
     yield from evidence["refused"].items()
     yield from evidence["also"].items()
 
@@ -219,6 +220,20 @@ def check_one_payment(one):
     )
 
 
+def check_one_contract(one):
+    """One payment of a customer, and the one contract pays everybody in the chain from it."""
+    (called,) = ask(LEDGER + one["tx"] + "/operations")["_embedded"]["records"]
+    moves = called["asset_balance_changes"]
+    check(
+        "ledger: one payment of a customer paid five companies below from one contract",
+        called["transaction_successful"]
+        and sorted(c["amount"] for c in moves) == sorted(one["amounts"])
+        and {c["from"] for c in moves[1:]} == {moves[0]["to"]}
+        and len({c["to"] for c in moves}) == 6,
+        [(c["from"], c["to"], c["amount"]) for c in moves],
+    )
+
+
 def check_three_companies(three):
     """One payment of a customer, and in the same transaction three contracts pay on. The first company keeps the rest."""
     (called,) = ask(LEDGER + three["tx"] + "/operations")["_embedded"]["records"]
@@ -262,6 +277,7 @@ def check_ledger(evidence):
         check_two_companies(evidence["two_companies"])
         check_three_companies(evidence["three_companies"])
         check_one_payment(evidence["one_payment"])
+        check_one_contract(evidence["one_contract"])
         if "by_server" in evidence:
             check_by_server(evidence["by_server"])
         for label, tx in evidence["also"].items():

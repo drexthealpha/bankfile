@@ -266,3 +266,39 @@ fn one_payment_of_a_customer_pays_everybody_below_or_nobody() {
     assert!(pay(&first.at, 1000).is_err()); // a bill is paid once
     assert_eq!(money.balance(&customer), 1000);
 }
+
+#[test]
+fn one_contract_is_enough_for_the_whole_chain() {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().set_timestamp(NOW);
+    let token = env
+        .register_stellar_asset_contract_v2(Address::generate(&env))
+        .address();
+    let money = TokenClient::new(&env, &token);
+    let you = Company::new(&env, &token);
+    let relay = RelayClient::new(&env, &env.register(Relay, ()));
+    let [customer, steel, ore, mine, power, cable] = [(); 6].map(|_| Address::generate(&env));
+    StellarAssetClient::new(&env, &token).mint(&customer, &1000);
+    let (root, bill) = you.bill(&env, 1, &steel, 800, 0);
+    you.contract.assign_waiting(&root, &bill, &ore, &500);
+    you.contract.pass_on(&bill.keys, &ore, &mine, &400);
+    you.contract.pass_on(&bill.keys, &mine, &power, &250);
+    you.contract.pass_on(&bill.keys, &power, &cable, &200);
+    let bills = vec![
+        &env,
+        Bills {
+            company: you.at.clone(),
+            batch: root,
+            lines: vec![&env, bill],
+        },
+    ];
+    let held =
+        || [&customer, &you.at, &steel, &ore, &mine, &power, &cable].map(|who| money.balance(who));
+    assert!(relay
+        .try_collect(&customer, &token, &you.at, &799, &bills)
+        .is_err());
+    assert_eq!(held(), [1000, 0, 0, 0, 0, 0, 0]);
+    relay.collect(&customer, &token, &you.at, &1000, &bills);
+    assert_eq!(held(), [0, 200, 300, 100, 150, 50, 200]);
+}

@@ -107,7 +107,7 @@ pub fn collect(
 }
 ```
 
-If one company refuses, the customer keeps its money, and can pay the invoice alone. On 1 January 2027 [one payment of a customer](https://stellar.expert/explorer/testnet/tx/ca722f8e9b77a985648b51641507d11f2572190dda2cabc672dec69069813399) of 1000 left 200 with the first company and paid five others through three contracts. [`online/minute.js`](../../online/minute.js) does it from a plain web page, without a server.
+If one company refuses, the customer keeps its money, and can pay the invoice alone. On 1 January 2027 [one payment of a customer](https://stellar.expert/explorer/testnet/tx/ca722f8e9b77a985648b51641507d11f2572190dda2cabc672dec69069813399) of 1000 left 200 with the first company and paid five others through three contracts. When only the first company has a contract, one list is enough: [`online/minute.js`](../../online/minute.js) does that from a plain web page, without a server.
 
 * **The lock is a promise to Ore, not to Ore's supplier.** That one is sure of its money only when Ore's own contract has locked its part too.
 * **Anybody may also send Ore's part alone**, with `pay_part`. It is then Ore's free money, and Ore pays its suppliers with a payment of its own.

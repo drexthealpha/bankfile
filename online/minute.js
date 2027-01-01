@@ -1,13 +1,14 @@
-// The first minute: one payment of a customer pays six companies through three contracts on Stellar's test network.
-// It needs no server. Every company has its own copy of BankFile's contract (contract/INTERFACE.md). All keys are made
+// The first minute: one payment of a customer pays you and five companies below you, on Stellar's test network.
+// It needs no server. Only you have a contract (contract/INTERFACE.md), and the others have a wallet. All keys are made
 // here and forgotten.
 "use strict";
 (() => {
-  const { Account, Address, Asset, Keypair, Networks, Operation, TransactionBuilder, authorizeEntry, nativeToScVal, rpc, scValToNative } = StellarSdk;
+  const { Account, Address, Asset, Keypair, Networks, Operation, StrKey, TransactionBuilder, authorizeEntry, nativeToScVal, rpc, scValToNative } = StellarSdk;
   const NET = Networks.TESTNET, EXPLORER = "https://stellar.expert/explorer/testnet/tx/", LUMEN = 10000000n;
   const MOST = 5000; // test lumens. The customer gets 10000 from the test network
   const CODE = "da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4"; // contract/wasm/bankfile.wasm
   const RELAY = "CCYNGJFNHY2U6O23AZNCIMFFGMCYZC46RO77V3W53NB3YRPAKRIXDR22"; // server/bankfile/ledger/network.json
+  const INVOICE = 42; // its number is a part of the address that your customer pays to
   const COIN = Asset.native().contractId(NET), server = new rpc.Server("https://soroban-testnet.stellar.org");
 
   // ---- values as the contract wants them ----
@@ -74,31 +75,28 @@
   const held = (who) => view(COIN, "balance", address(who));
 
   // ---- the companies ----
-  /** Three companies with a contract each, and a supplier of each that is let in. Nothing here depends on the bill. */
+  /** You, with a contract, and Steel Ltd, which is let in. The four companies below it have a wallet and nothing else. */
   const prepare = async () => {
     const people = () => ({ wallet: Keypair.random(), page: Keypair.random() });
-    const bank = Keypair.random(), companies = Array.from({ length: 3 }, () => ({ ana: people(), ben: people(), supplier: Keypair.random(), payee: chance(), key: chance() }));
-    await Promise.all([bank, ...companies.map((c) => c.ana.wallet)].map((who) => patient(() => server.fundAddress(who.publicKey()))));
-    const others = companies.flatMap((c) => [c.ana.page, c.ben.wallet, c.ben.page, c.supplier]);
-    const open = async (c) => {
-      const settings = [nativeToScVal([person(c.ana), person(c.ben)]), address(COIN), whole(BigInt(MOST) * LUMEN), whole(60, "u64"), whole(86400, "u64")];
-      const made = await send(c.ana.wallet, (auth) => [Operation.createCustomContract({
-        address: new Address(c.ana.wallet.publicKey()), wasmHash: unhex(CODE), salt: chance(), constructorArgs: settings, auth,
-      })]);
-      c.contract = scValToNative(made.value);
-    };
-    await Promise.all([...companies.map(open), send(bank, () => others.map((who) =>
-      Operation.createAccount({ destination: who.publicKey(), startingBalance: "20" })), { simple: true })]);
-    const allow = (c, who) => send(who.wallet, call(c.contract, "allow_set_aside", bytes(c.payee), whole(BigInt(MOST) * LUMEN), address(who.wallet.publicKey())), { page: who.page });
-    await Promise.all(companies.flatMap((c) => {
-      c.code = Keypair.random();
-      return [allow(c, c.ana), send(c.ben.wallet, call(c.contract, "vouch", bytes(c.payee), bytes(c.code.rawPublicKey()), address(c.ben.wallet.publicKey())), { page: c.ben.page })];
-    }));
-    await Promise.all(companies.flatMap((c) => {
-      const to = address(c.supplier.publicKey()), said = c.code.sign(join(address(c.contract).toXDR(), c.payee, to.toXDR()));
-      return [allow(c, c.ben), send(c.supplier, call(c.contract, "link_payee", bytes(c.payee), to, bytes(said)))];
-    }));
-    return { bank, companies };
+    const bank = Keypair.random(), you = { ana: people(), ben: people(), supplier: Keypair.random(), payee: chance(), key: chance() };
+    const below = Array.from({ length: 4 }, () => Keypair.random());
+    await Promise.all([bank, you.ana.wallet].map((who) => patient(() => server.fundAddress(who.publicKey()))));
+    const settings = [nativeToScVal([person(you.ana), person(you.ben)]), address(COIN), whole(BigInt(MOST) * LUMEN), whole(60, "u64"), whole(86400, "u64")];
+    const [made] = await Promise.all([
+      send(you.ana.wallet, (auth) => [Operation.createCustomContract({
+        address: new Address(you.ana.wallet.publicKey()), wasmHash: unhex(CODE), salt: chance(), constructorArgs: settings, auth,
+      })]),
+      send(bank, () => [you.ana.page, you.ben.wallet, you.ben.page, you.supplier, ...below].map((who) =>
+        Operation.createAccount({ destination: who.publicKey(), startingBalance: "20" })), { simple: true }),
+    ]);
+    you.contract = scValToNative(made.value);
+    const allow = (who) => send(who.wallet, call(you.contract, "allow_set_aside", bytes(you.payee), whole(BigInt(MOST) * LUMEN), address(who.wallet.publicKey())), { page: who.page });
+    const code = Keypair.random(), to = address(you.supplier.publicKey());
+    await Promise.all([allow(you.ana),
+      send(you.ben.wallet, call(you.contract, "vouch", bytes(you.payee), bytes(code.rawPublicKey()), address(you.ben.wallet.publicKey())), { page: you.ben.page })]);
+    const said = code.sign(join(address(you.contract).toXDR(), you.payee, to.toXDR()));
+    await Promise.all([allow(you.ben), send(you.supplier, call(you.contract, "link_payee", bytes(you.payee), to, bytes(said)))]);
+    return { bank, you, below };
   };
 
   // ---- the page ----
@@ -110,30 +108,33 @@
   };
   /** What you keep and what each of the five gets, in test lumens. All of it together is your customer's invoice. */
   const sharesOf = (bill) => {
-    const ore = bill * 5n / 8n, mine = bill / 2n, power = bill * 5n / 16n, cable = bill / 4n;
-    return { bills: [bill, mine, cable], parts: [ore, power], gets: [bill / 4n, bill - ore, ore - mine, mine - power, power - cable, cable] };
+    const parts = [bill * 5n / 8n, bill / 2n, bill * 5n / 16n, bill / 4n]; // what each company below Steel Ltd gets passed on
+    return { parts, gets: [bill / 4n, ...[bill, ...parts].map((part, i) => part - (parts[i] ?? 0n))] };
   };
   const play = async (ready) => {
-    const bill = BigInt(at("minute-amount").value) * LUMEN, { bills, parts, gets } = sharesOf(bill), { bank, companies } = await ready;
-    const [you, ore, power] = companies;
-    await Promise.all(companies.map(async (c, i) => {
-      c.amount = bills[i];
-      c.root = await codeOf(c);
-      const total = [bytes(c.root), whole(c.amount), whole(1, "u32"), whole(Math.floor(Date.now() / 1000) + 86400, "u64")];
-      c.approved = await send(c.ana.wallet, call(c.contract, "approve", ...total, address(c.ana.wallet.publicKey()), nativeToScVal([])), { page: c.ana.page });
-    }));
-    say(`You approved a bill of ${show(bill)} from Steel Ltd. You do not have the money yet.`, you.approved.hash);
-    const pass = (from, to, amount) => send(from.supplier, call(from.contract, "assign_waiting", bytes(from.root), lineOf(from), address(to.contract), whole(amount)));
-    const [passed] = await Promise.all([pass(you, ore, parts[0]), pass(ore, power, parts[1])]);
-    say(`Steel Ltd paid Ore Ltd with ${show(parts[0])} of your bill, and Mine Co paid Power Co with ${show(parts[1])} of Ore's bill. Both parts wait.`, passed.hash);
-    const all = nativeToScVal(companies.map((c) => fields({ batch: c.root, company: c.contract, lines: [lineOf(c)] }, { batch: "bytes", company: "address", lines: null })));
-    const everybody = [you.contract, you.supplier.publicKey(), ore.contract, ore.supplier.publicKey(), power.contract, power.supplier.publicKey()];
+    const bill = BigInt(at("minute-amount").value) * LUMEN, { parts, gets } = sharesOf(bill), { bank, you, below } = await ready;
+    you.amount = bill;
+    you.root = await codeOf(you);
+    const total = [bytes(you.root), whole(bill), whole(1, "u32"), whole(Math.floor(Date.now() / 1000) + 86400, "u64")];
+    const approved = await send(you.ana.wallet, call(you.contract, "approve", ...total, address(you.ana.wallet.publicKey()), nativeToScVal([])), { page: you.ana.page });
+    say(`You approved a bill of ${show(bill)} from Steel Ltd. You do not have the money yet.`, approved.hash);
+    const [ore, mine, power, cable] = below, keys = nativeToScVal([you.key], { type: "bytes" });
+    const first = await send(you.supplier, call(you.contract, "assign_waiting", bytes(you.root), lineOf(you), address(ore.publicKey()), whole(parts[0])));
+    say(`Steel Ltd paid Ore Ltd with ${show(parts[0])} of your bill. That part waits for your customer.`, first.hash);
+    const names = ["Ore Ltd", "Mine Co", "Power Co", "Cable Ltd"];
+    for (const [i, [from, to]] of [[ore, mine], [mine, power], [power, cable]].entries()) {
+      const passed = await send(from, call(you.contract, "pass_on", keys, address(from.publicKey()), address(to.publicKey()), whole(parts[i + 1])));
+      say(`${names[i]} paid ${names[i + 1]} with ${show(parts[i + 1])} of its part.`, passed.hash);
+    }
+    const list = nativeToScVal([fields({ batch: you.root, company: you.contract, lines: [lineOf(you)] }, { batch: "bytes", company: "address", lines: null })]);
+    const everybody = [you.contract, ...[you.supplier, ...below].map((who) => who.publicKey())];
+    const to = StrKey.encodeMuxedContract(join(StrKey.decodeContract(you.contract), number(INVOICE, 8))); // the address of this one invoice
     const invoice = bill + gets[0], before = await Promise.all(everybody.map(held));
-    const done = await send(bank, call(RELAY, "collect", address(bank.publicKey()), address(COIN), address(you.contract), whole(invoice), all));
+    const done = await send(bank, call(RELAY, "collect", address(bank.publicKey()), address(COIN), address(to), whole(invoice), list));
     const got = (await Promise.all(everybody.map(held))).map((now, i) => now - before[i]);
     got.forEach((amount, i) => { at("minute-paid").children[i].querySelector("output").textContent = `+${show(amount)}`; });
     if (got.some((amount, i) => amount !== gets[i])) throw new Error("The ledger shows other amounts than the bill.");
-    say(`Your customer paid its invoice of ${show(invoice)}. That one payment paid you and all five companies below you, in the same second.`, done.hash);
+    say(`Your customer paid its invoice of ${show(invoice)}. That one payment paid you and all five companies below you. Only you have a contract.`, done.hash);
     at("minute-again").hidden = false;
     at("minute-again").onclick = async () => {
       at("minute-again").hidden = true;
@@ -181,7 +182,7 @@
     clearInterval(timer);
     button.disabled = false;
     button.textContent = "Play it again";
-    ready = prepare(); // new companies, because a bill is paid once
+    ready = prepare(); // a new company, because a bill is paid once
     ready.catch(() => {});
   };
   button.disabled = false;

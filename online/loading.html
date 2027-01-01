@@ -26,7 +26,7 @@
 </style>
 <section id="loading">
   <h2>Your customer pays once. Everybody below you is paid in the same second.</h2>
-  <p>For an agency that pays studios and freelancers out of what its client pays, and for contractors and importers. Type what you owe your supplier and press. Your supplier owes others too, and they owe others. Your customer signs one payment, and you and all five companies below you are paid in it. It is real on Stellar's test network, with free test money. No wallet, no sign-up.</p>
+  <p>For an agency that pays studios and freelancers out of what its client pays, and for contractors and importers. Type what you owe your supplier and press. Your supplier owes others too, and they owe others. Your customer signs one payment, and you and all five companies below you are paid in it. Only you need BankFile. The others need a link. It is real on Stellar's test network, with free test money. No wallet, no sign-up.</p>
   <div class="box ask">
     <label>Your bill, in test lumens <input id="minute-amount" type="number" value="800" step="1" inputmode="numeric" required></label>
     <button id="minute-go" disabled>Let my customer pay</button>
@@ -35,9 +35,9 @@
   <ol id="minute-paid">
     <li><b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>You</b>what you keep<output></output></li>
     <li><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16h.01"/><path d="M16 16h.01"/><path d="M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5a.5.5 0 0 0-.769-.422l-4.462 2.844A.5.5 0 0 1 15 10.5v-2a.5.5 0 0 0-.769-.422L9.77 10.922A.5.5 0 0 1 9 10.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M8 16h.01"/></svg>Steel Ltd</b>your supplier<output></output></li>
-    <li><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3 4 8 5-5 5 15H2z"/></svg>Ore Ltd</b>its supplier, with its own contract<output></output></li>
+    <li><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3 4 8 5-5 5 15H2z"/></svg>Ore Ltd</b>its supplier<output></output></li>
     <li><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 13-8.381 8.38a1 1 0 0 1-3.001-3L11 9.999"/><path d="M15.973 4.027A13 13 0 0 0 5.902 2.373c-1.398.342-1.092 2.158.277 2.601a19.9 19.9 0 0 1 5.822 3.024"/><path d="M16.001 11.999a19.9 19.9 0 0 1 3.024 5.824c.444 1.369 2.26 1.676 2.603.278A13 13 0 0 0 20 8.069"/><path d="M18.352 3.352a1.205 1.205 0 0 0-1.704 0l-5.296 5.296a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l5.296-5.296a1.205 1.205 0 0 0 0-1.704z"/></svg>Mine Co</b>supplier of Ore Ltd<output></output></li>
-    <li><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/></svg>Power Co</b>its supplier, with its own contract<output></output></li>
+    <li><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/></svg>Power Co</b>supplier of Mine Co<output></output></li>
     <li><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z"/><path d="M17 21v-2"/><path d="M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10"/><path d="M21 21v-2"/><path d="M3 5V3"/><path d="M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z"/><path d="M7 5V3"/></svg>Cable Ltd</b>the fifth company below you<output></output></li>
   </ol>
   <ol id="minute-steps" class="steps"></ol>

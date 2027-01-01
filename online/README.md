@@ -1,6 +1,6 @@
 # The demo without a server
 
-The page opens with the first minute, `minute.js`: type a bill, press once, and one payment goes through three companies' contracts. It needs no server and no wallet.
+The page opens with the first minute, `minute.js`: type a bill, press once, and one payment pays you and five companies below you. Only you have a contract. It needs no server and no wallet.
 
 A second button runs the whole guided demo in the browser: the same Python server, the same pages, and the real contract on Stellar's test network. Nothing to install and no sign-up for who opens it. [Open it](https://drexthealpha.github.io/bankfile/).
 

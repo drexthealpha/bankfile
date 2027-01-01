@@ -1,5 +1,5 @@
-"""Plays the first minute of the hosted page in Chromium, on Stellar's test network: one press, one payment through three
-companies' contracts, and a second payment that is refused. It changes nothing and needs no key.
+"""Plays the first minute of the hosted page in Chromium, on Stellar's test network: one press, one payment that pays
+you and five companies below you from your one contract, and a second payment that is refused. It changes nothing and needs no key.
 
 python tests/browser/minute.py"""
 
@@ -47,14 +47,17 @@ def play(page):
     while (state := page.inner_text("#minute-state")).startswith("It takes") and time.time() - began < 150:
         time.sleep(0.5)
     expect("one press pays the chain", state.startswith("Done"), state)
+    expect("in less than a minute", time.time() - began < 60, state)
     print(f"      {state}")
     got = [one.inner_text() for one in page.query_selector_all("#minute-paid output")]
     expect("the ledger shows what you and each of the five got", got == GETS, got)
     for link in page.query_selector_all("#minute-steps a"):
         print("     ", link.get_attribute("href"))
+    steps = page.locator("#minute-steps li")
+    before = steps.count()
     page.click("#minute-again")
-    page.wait_for_selector("#minute-steps li:nth-child(4)", timeout=30_000)
-    said = page.inner_text("#minute-steps li:nth-child(4)")
+    steps.nth(before).wait_for(timeout=30_000)
+    said = steps.last.inner_text()
     expect("the same bill is refused", "AlreadyPaid" in said, said)
 
 
