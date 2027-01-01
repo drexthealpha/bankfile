@@ -3,6 +3,7 @@ import { ArrowDownLeftIcon, ArrowUpRightIcon, CopyIcon, DownloadIcon, FileTextIc
 import { useEffect, useState } from "react"
 import { Address, Ask, day, Do, Facts, Ledger, money, Notice, Rows, Task, Title, useServer, Waiting } from "@/components/parts"
 import type { About, PayAnswer, Statements as Answer } from "@/lib/answers"
+import { payNow } from "@/lib/pay"
 import { api, save } from "@/lib/server"
 import type { Props } from "@/pages/home"
 
@@ -89,8 +90,12 @@ const get = (id: number) => save(`statements/${id}.xml`, `statement-${id}.camt.0
 
 export function Pay({ about, query }: { about: About; query: URLSearchParams }) {
   const [asked, set] = useState<PayAnswer>(),
+    [paid, pay] = useState<Awaited<ReturnType<typeof payNow>>>(),
     given = { reference: query.get("reference") ?? "", amount: query.get("amount") ?? "" }
-  const ask = async (said: Record<string, string>) => set(await api<PayAnswer>(`pay?${new URLSearchParams(said)}`))
+  const ask = async (said: Record<string, string>) => {
+    pay(undefined)
+    set(await api<PayAnswer>(`pay?${new URLSearchParams(said)}`))
+  }
   useEffect(() => {
     if (given.reference) ask(given).catch(() => {})
   }, []) // eslint-disable-line
@@ -109,15 +114,29 @@ export function Pay({ about, query }: { about: About; query: URLSearchParams }) 
         />
       </Task>
       {asked && !asked.address && <Notice kind="bad" title="This company cannot be paid here yet" />}
-      {asked?.address && (
+      {paid && (
+        <Notice kind="good" title={`You paid ${asked!.amount}`}>
+          {paid.bills > 0 &&
+            `The same payment also paid ${paid.bills === 1 ? "one bill" : `${paid.bills} bills`} that ${about.company} owes. `}
+          <Ledger href={`${about.explorer}/tx/${paid.tx}`}>See it</Ledger>
+        </Notice>
+      )}
+      {asked?.address && !paid && (
         <Task
           icon={WalletIcon}
           title={`Send ${asked.amount} ${asked.asset.split(":")[0]} to this address`}
-          text="It is made for this invoice only, so you need no memo. What you send goes straight into the company's account."
+          text="It is made for this invoice only, so you need no memo. Pay here, and the same payment also pays what the company owes others for its work."
           action={
-            <Do icon={CopyIcon} act={() => navigator.clipboard.writeText(asked.address!)}>
-              Copy the address
-            </Do>
+            <>
+              {!about.practice && (
+                <Do icon={WalletIcon} act={async () => pay(await payNow(asked))} busy="Your wallet asks you">
+                  Pay with my wallet
+                </Do>
+              )}
+              <Do variant="outline" icon={CopyIcon} act={() => navigator.clipboard.writeText(asked.address!)}>
+                Copy the address
+              </Do>
+            </>
           }
         >
           <p className="font-mono text-sm break-all">{asked.address}</p>

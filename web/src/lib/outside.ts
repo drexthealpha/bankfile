@@ -1,6 +1,6 @@
 // The programs that the page loads beside its own: Stellar's library, the page library of the wallet, and our check (../../../pages).
 // Only what is used here has a type.
-import type { CheckedLine, SignRequest } from "./answers"
+import type { CheckedLine, PayAnswer, SignRequest } from "./answers"
 
 type Signed = { signature: { value(): Uint8Array } }
 export type Envelope = { sign(key: Pair): void; toXDR(): string; signatures: Signed[] }
@@ -24,7 +24,6 @@ interface Network {
 }
 /** The plain text form of a signed call: names, and values that stand under the name of their kind. */
 export type Call = { function: { contract_fn?: { contract_address: string; function_name: string; args: Record<string, unknown>[] } } }
-
 type Stellar = {
   Keypair: { random(): Pair; fromSecret(secret: string): Pair; fromPublicKey(address: string): Pair }
   TransactionBuilder: {
@@ -52,6 +51,7 @@ type Wallet = {
 /** What this browser remembers of a company, so that a later change is seen. */
 export type Known = { contract: string; company: string; secret: string; names: Record<string, string> }
 type Check = {
+  pays(written: string, wallet: string, asked: PayAnswer): void
   check(what: { request: SignRequest; purpose: string; me: string; page: string; code: string; known?: Known }): Promise<{
     facts: [string, string][]
     lines: CheckedLine[]

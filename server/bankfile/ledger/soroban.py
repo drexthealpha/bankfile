@@ -63,6 +63,7 @@ from .testnet import (
 if TYPE_CHECKING:
     from . import PayLine
 
+CUSTOMER_SECONDS = 300  # a person reads what the wallet shows before signing
 RESERVE = 20 * LUMEN  # an account must always keep a little
 KEYS = ("sender", "test_token_issuer")
 
@@ -184,13 +185,7 @@ class SorobanLedger(Signatures, Opening, Receiver):
         """Build, simulate and sign. `ours`: the call goes to our contract. `unasked`: refuse when a contract asks for
         anybody's signature. The dry run writes down what they ask for, and the server's own would count as given."""
         source, held = self._account(key.public_key)
-        builder = TransactionBuilder(source, PASSPHRASE, BASE_FEE).set_timeout(SEND_SECONDS)
-        build(builder)
-        try:
-            built = builder.build()
-            envelope = self._call(self.rpc.prepare_transaction, built, self._try_out(built))
-        except PrepareTransactionException as e:
-            raise self._refusal(e.simulate_transaction_response.error, ours) from None
+        envelope = self._built(source, build, ours)
         if unasked and any(operation.auth for operation in envelope.transaction.operations):
             raise LedgerRefused("a contract asked for a signature that this payment does not need")
         until, fee = envelope.transaction.preconditions.time_bounds.max_time, envelope.transaction.fee
@@ -205,6 +200,16 @@ class SorobanLedger(Signatures, Opening, Receiver):
             envelope = FeeBumpTransactionEnvelope(FeeBumpTransaction(key, fee, envelope), PASSPHRASE)
         envelope.sign(key)
         return Prepared(envelope.hash_hex(), envelope.to_xdr(), until, fee)
+
+    def _built(self, source: Any, build: Callable, ours: bool, seconds: int = SEND_SECONDS) -> Any:
+        """A transaction that was tried out, and that nobody signed yet."""
+        builder = TransactionBuilder(source, PASSPHRASE, BASE_FEE).set_timeout(seconds)
+        build(builder)
+        built = builder.build()
+        try:
+            return self._call(self.rpc.prepare_transaction, built, self._try_out(built))
+        except PrepareTransactionException as e:
+            raise self._refusal(e.simulate_transaction_response.error, ours) from None
 
     def _sign_plain(self, key: Keypair, build: Callable, *others: Any) -> Prepared:
         """A transaction that calls no contract. `others` are further keys that must sign it."""
@@ -326,15 +331,9 @@ class SorobanLedger(Signatures, Opening, Receiver):
         if not (next_ones := follows.get(root.hex())):
             return None
 
-        def bill(company: str, batch: Any, lines: Any) -> Any:
-            return scval.to_struct({"company": scval.to_address(company), "batch": batch, "lines": lines})
-
         def together(companies: list) -> Prepared | None:
-            theirs = [
-                bill(c, scval.to_bytes(bytes.fromhex(next_ones[c][0])), X.SCVal.from_xdr(next_ones[c][1]))
-                for c in companies
-            ]
-            call = self._invoke("pay_all", [scval.to_vec([bill(self.address, *ours), *theirs])], contract=RELAY)
+            bills = [_bills(self.address, *ours), *(_next_bills(c, *next_ones[c]) for c in companies)]
+            call = self._invoke("pay_all", [scval.to_vec(bills)], contract=RELAY)
             try:
                 return self._sign(self._key("sender"), call, ours=False, unasked=True)
             except LedgerRefused:
@@ -357,6 +356,31 @@ class SorobanLedger(Signatures, Opening, Receiver):
             if len(lines) == 1 and self.needs_token(lines[0].address):
                 raise LedgerRefused("the supplier's wallet does not accept this token yet") from None
             raise refusal
+
+    def ask_customer(self, payer: str, cents: int, address: str, bills: Sequence[tuple]) -> tuple[str, int]:
+        """What a customer signs: (the transaction, how many of our bills it pays). With its invoice go `bills`, each as
+        `prepare_pay` takes it, and those of the companies that follow. If one contract refuses them, it is the invoice alone."""
+        try:
+            source, _ = self._account(payer)
+        except AccountNotFoundException:
+            raise LedgerRefused("this wallet has no lumens yet, and the network takes its fee in them") from None
+        who, to, much = scval.to_address(payer), scval.to_address(address), scval.to_int128(cents * UNITS_PER_CENT)
+        token, follows = scval.to_address(self.state["token"]), self.state.get("follows", {})
+        ours = [_bills(self.address, *self._pay_arguments(*bill)) for bill in bills]
+        theirs = [_next_bills(c, *told) for bill in bills for c, told in follows.get(bill[0].hex(), {}).items()]
+        for along in ([*ours, *theirs], ours):
+            if along:
+                call = self._invoke("collect", [who, token, to, much, scval.to_vec(along)], contract=RELAY)
+                try:
+                    envelope = self._built(source, call, False, CUSTOMER_SECONDS)
+                    return envelope.to_xdr(), sum(len(lines) for _, lines, _ in bills)
+                except LedgerRefused:
+                    source, _ = self._account(payer)  # building took a number of this account
+        call = self._invoke("transfer", [who, to, much], contract=self.state["token"])
+        try:
+            return self._built(source, call, False, CUSTOMER_SECONDS).to_xdr(), 0
+        except LedgerRefused:
+            raise LedgerRefused(f"this wallet does not hold {cents / 100:.2f} {self.asset.split(':')[0]}") from None
 
     def prepare_lock(self, root: bytes, line: PayLine, batch: Sequence[PayLine]) -> Prepared:
         root, lines = self._pay_arguments(root, [line], batch)
@@ -513,6 +537,15 @@ class SorobanLedger(Signatures, Opening, Receiver):
             if value["seq"] == seq and key in value["keys"]:
                 return event.transaction_hash
         return ""
+
+
+def _bills(company: str, batch: Any, lines: Any) -> Any:
+    """Approved bills of one company, as the relay takes them (contract/relay)."""
+    return scval.to_struct({"company": scval.to_address(company), "batch": batch, "lines": lines})
+
+
+def _next_bills(company: str, batch: str, lines: str) -> Any:
+    return _bills(company, scval.to_bytes(bytes.fromhex(batch)), X.SCVal.from_xdr(lines))
 
 
 def _write(path: Path, values: dict) -> None:

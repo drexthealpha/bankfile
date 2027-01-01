@@ -9,7 +9,7 @@ description = "Carries money through several companies in one transaction"
 crate-type = ["cdylib"]
 
 [dependencies]
-bankfile-client = { path = "../.." }
+bankfile-client = { path = "../client" }
 soroban-sdk = ">=30.0.0, <31"
 
 [profile.release]

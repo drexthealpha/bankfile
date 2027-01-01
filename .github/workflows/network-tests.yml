@@ -17,6 +17,7 @@ jobs:
           - python tests/browser/minute.py
           - python tests/people/approvers.py
           - python tests/people/bank.py
+          - python tests/people/customer.py
           - python tests/wallet/run.py "$RUNNER_TEMP/varial"
           - cd server && BANKFILE_TESTNET=1 python -m pytest -q tests/test_testnet.py
     steps:

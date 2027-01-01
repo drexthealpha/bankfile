@@ -66,6 +66,12 @@
    "1.5000000"
   ]
  },
+ "one_payment": {
+  "about": "a customer signed once on the server's payment page: its invoice and two approved bills were paid in it, made by tests/people/customer.py",
+  "contract": "CAYDZDOZEUHJW6X5HALXG5D7OAELFXP56AHUK4ZKTORMXBITXRODOLOH",
+  "tx": "43a28353e58cd62c69f145b8138c340b082ed3a4e956941f1b0c8a91d75445dc",
+  "amounts": ["1000.0000000", "500.0000000", "300.0000000"]
+ },
  "three_companies": {
   "about": "one payment of a customer paid six companies through three companies' contracts, made by online/minute.js",
   "tx": "ca722f8e9b77a985648b51641507d11f2572190dda2cabc672dec69069813399",

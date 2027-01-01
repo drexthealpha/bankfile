@@ -16,12 +16,13 @@ if TYPE_CHECKING:
 
     from .batches import Batches
     from .core import Shared
-    from .ledger import Aside, PayLine
+    from .ledger import Aside, Paid, PayLine
     from .sending import Sending
 
 LINES_PER_PAYMENT = 25  # measured on testnet: 30 lines fit with one invoice each, 28 with two, 9 with twenty
 KEYS_PER_PAYMENT = 60
 MOST_TO_FOLLOW = 8  # bills of the next company, in one payment with ours
+WAITS = "There is not enough money for it yet. It is paid as soon as a customer pays, in the customer's own payment."
 # Errors that concern the whole batch, not one line. Trying the lines one by one would not help.
 BATCH_ERRORS = {
     "Paused",
@@ -37,6 +38,20 @@ class Paying(Part):
     def __init__(self, shared: Shared, sending: Sending, batches: Batches) -> None:
         super().__init__(shared)
         self.sending, self.batches = sending, batches
+        self.short: set[int] = set()  # lines that there was no money for in this round
+
+    def with_customer(self, cents: int) -> list[tuple]:
+        """The approved bills that a customer's payment of `cents` can pay in the same transaction, the oldest first. Each
+        as `prepare_pay` takes it."""
+        left, room, found = cents + self.batches.free(), LINES_PER_PAYMENT, []
+        for batch in self.store.all("SELECT * FROM batches WHERE state='approved' ORDER BY id"):
+            frozen = self.batches.lines(batch["id"])
+            lines = [frozen[i] for i in self.next_lines(batch["id"])]
+            total = sum(line.cents for line in lines)
+            if lines and total <= left and len(lines) <= room:
+                left, room = left - total, room - len(lines)
+                found.append((bytes.fromhex(batch["root"]), lines, list(frozen.values())))
+        return found
 
     def pay(self, batch_id: int) -> None:
         """Pay every line of an approved batch. May be called again at any time; it continues where it stopped."""
@@ -47,9 +62,10 @@ class Paying(Part):
             if only == []:
                 return
             self.store.run("UPDATE batches SET problem=NULL WHERE id=?", batch_id)
+            self.short.clear()
             frozen = self.batches.lines(batch_id)
             try:
-                while waiting := self.next_lines(batch_id, only):
+                while waiting := [i for i in self.next_lines(batch_id, only) if i not in self.short]:
                     self._pay_lines(batch, waiting, frozen)
                     if self.store.one("SELECT 1 FROM sends WHERE state='sending'"):
                         break  # no final answer yet; the next round asks again
@@ -61,6 +77,8 @@ class Paying(Part):
                 )
             except LedgerRefused as e:
                 self.store.run("UPDATE batches SET problem=? WHERE id=?", f"The ledger refused: {e}", batch_id)
+            if self.short:
+                self.store.run("UPDATE batches SET problem=? WHERE id=?", WAITS, batch_id)
             self._finish_batch(batch_id)
 
     def _by_now(self) -> str:
@@ -128,9 +146,9 @@ class Paying(Part):
                 for line_id in line_ids:
                     self._pay_lines(batch, [line_id], frozen)
             elif self._is_paid(lines[0], self.ledger.paid_many(lines[0].keys)):
-                record_paid(
-                    self.store, line_ids[0], self.ledger.find_payment(lines[0].payee, lines[0].keys[0], lines[0].seq)
-                )
+                self._record_line(line_ids[0], self.ledger.find_payment(lines[0].payee, lines[0].keys[0], lines[0].seq))
+            elif e.name == "NotCovered":
+                self.short.add(line_ids[0])
             else:
                 self.store.run(
                     "UPDATE lines SET state='held', hold='ledger', code='NARR', reason=? WHERE id=?",
@@ -253,10 +271,7 @@ class Paying(Part):
         with self.store.change():
             for line_id in line_ids:
                 if self._is_paid(frozen[line_id], paid):
-                    kept = 0
-                    if self.batches.passed_on(line_id):
-                        kept = sum(self.batches.read_parts(line_id, send["tx"])[1].parts.values())
-                    record_paid(self.store, line_id, send["tx"], paid[frozen[line_id].keys[0]], kept)
+                    self._record_line(line_id, send["tx"], paid[frozen[line_id].keys[0]])
                 elif result == "failed" and len(line_ids) == 1:
                     self.store.run(
                         "UPDATE lines SET state='held', hold='ledger', code='NARR', reason=? WHERE id=?",
@@ -270,6 +285,12 @@ class Paying(Part):
                 {"done": "done", "failed": "failed"}.get(result, "lost"),
                 send["id"],
             )
+
+    def _record_line(self, line_id: int, tx: str, paid: Paid | None = None) -> None:
+        kept = 0
+        if self.batches.passed_on(line_id):
+            kept = sum(self.batches.read_parts(line_id, tx)[1].parts.values())
+        record_paid(self.store, line_id, tx, paid, kept)
 
     @staticmethod
     def _is_paid(line: PayLine, paid: dict) -> bool:

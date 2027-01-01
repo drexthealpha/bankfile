@@ -272,8 +272,11 @@ class Ledger:
     asset = ""  # "CODE:ISSUER", what customers pay with
     bank = None  # the service that pays this coin out to a bank: {"name", "coin", "issuer"}
 
-    def play_customer(self, cents: int, address: str) -> str:
-        raise NotImplementedError  # demo and tests: someone pays with test money
+    def ask_customer(self, payer: str, cents: int, address: str, bills: Sequence[tuple]) -> tuple[str, int]:
+        raise NotImplementedError  # (what the customer's wallet signs, how many of `bills` it pays)
+
+    def play_customer(self, cents: int, address: str, bills: Sequence[tuple] = ()) -> str:
+        raise NotImplementedError  # demo and tests: someone pays with test money, and `bills` with it
 
     def needs_token(self, address: str) -> bool:
         """True when the address must first accept the token (a trustline) before it can be paid."""

@@ -1,7 +1,7 @@
 """Customers pay invoices: the reference travels from the payment page to the statement, and nothing a stranger sends does harm."""
 
 import pytest
-from helpers import STEEL, pain
+from helpers import BOLT, STEEL, pain
 from lxml import etree
 from stellar_sdk import StrKey
 
@@ -177,3 +177,61 @@ def test_an_older_database_gets_the_new_columns(tmp_path):
     old.close()
     for _ in range(2):
         assert tuple(Store(tmp_path / "db").one("SELECT payer, memo FROM movements")) == ("", "")
+
+
+def waits_for_the_customer(service, people):
+    """Two approved bills of today, 250.00 and 730.50, in an account that holds 100.00."""
+    service.ledger.db.execute("UPDATE received SET units=? WHERE id=1", (100_00 * 100_000,))
+    service.ledger.opening = 100_00
+    return people.pay_file(pain([(STEEL, "Steel", "250.00", "INV-7"), (BOLT, "Bolt", "730.50", "B-8")]))
+
+
+def test_one_payment_of_the_customer_pays_the_approved_bills_too(service, people):
+    bills = waits_for_the_customer(service, people)
+    assert people.states(bills) == [("batched", None)] * 2
+    assert "as soon as a customer pays" in service.store.one("SELECT problem FROM batches")["problem"]
+    along = service.paying.with_customer(1200_00)
+    assert [line.cents for _, lines, _ in along for line in lines] == [250_00, 730_50]
+    tx = service.ledger.play_customer(1200_00, service.receiving.payment_request(RF, "1200")[2], along)
+    service.recover()
+    service.recover()  # what was seen is not written down again
+    assert [(line["state"], line["tx"]) for line in people.lines(bills)] == [("paid", tx)] * 2
+    assert service.ledger.balance() == 100_00 + 1200_00 - 980_50
+    assert credits(service) == [("1200.00", RF, RF, service.store.one("SELECT payer FROM movements")["payer"])]
+    row = service.store.one("SELECT * FROM statements")
+    assert (row["opening"], row["closing"]) == (100_00, service.ledger.balance())
+
+
+def test_the_customer_pays_its_invoice_alone_when_a_bill_cannot_go_along(service, people):
+    bills = waits_for_the_customer(service, people)
+    assert service.paying.with_customer(880_49) == []  # one cent short
+    along, address = service.paying.with_customer(880_50), service.receiving.payment_request(RF, "880.50")[2]
+    people.signs("ben", "cancel", service.store.one("SELECT id FROM batches")["id"])
+    service.ledger.play_customer(880_50, address, along)
+    service.recover()
+    assert service.ledger.balance() == 980_50 and "paid" not in [state for state, _ in people.states(bills)]
+
+
+def test_bills_wait_for_a_plain_payment_too(service, people):
+    bills = waits_for_the_customer(service, people)
+    service.recover()
+    assert people.states(bills) == [("batched", None)] * 2
+    service.ledger.deposit(200_00, PAYER, RF)
+    service.recover()
+    assert people.states(bills) == [("paid", None), ("batched", None)]  # what there is money for is paid
+    service.ledger.deposit(900_00, PAYER, RF)
+    service.recover()
+    assert people.states(bills) == [("paid", None)] * 2
+
+
+def test_the_page_asks_a_wallet_to_sign(service, people):
+    waits_for_the_customer(service, people)
+    asked = []
+    service.ledger.ask_customer = lambda *what: asked.append(what) or ("XDR", 2)
+    client = create_app(service).test_client()
+    said = {"reference": RF, "amount": "1200", "wallet": PAYER}
+    assert client.post("/api/pay", json=said).json == {"transaction": "XDR", "bills": 2}
+    ((wallet, cents, _, bills),) = asked
+    assert (wallet, cents, len(bills)) == (PAYER, 1200_00, 1)
+    for wrong in ({"wallet": "G123"}, {"amount": "0"}, {"reference": ""}):
+        assert client.post("/api/pay", json=said | wrong).status_code == 400

@@ -35,6 +35,7 @@ Have three approvers. With two, a lost wallet or browser cannot be replaced.
 - The guided demo has no sign-in. It refuses to run on anything but your own computer.
 - A supplier's private link stays open as the list of its paid bills. Who has the link can read them, and can change nothing.
 - Amounts, times, Stellar addresses and the references that customers write are public on the ledger.
+- Whoever asks the payment page for a transaction sees in it the amounts of the approved bills that it would pay. They stand on the ledger anyway once they are paid. Names and invoice numbers are not in it.
 - The payment page shows the customer where to pay. A hacked server could show another address there, as any website could.
 
 ## Keys and secrets in this repository

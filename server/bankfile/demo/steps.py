@@ -54,7 +54,7 @@ def steps(service: Service, person: Callable[[str], Any], pages: str) -> dict[st
         """The customer is played here. Everything after the payment is the server's normal work."""
         reference, cents, address = service.receiving.payment_request(CUSTOMER_REFERENCE, CUSTOMER_AMOUNT)
         with service.shared.one_at_a_time:
-            tx = ask_ledger(ledger.play_customer, cents, address)
+            tx = ask_ledger(ledger.play_customer, cents, address, service.paying.with_customer(cents))
             locked = service.paying.lock_parts()
         return {
             "tx": ledger.explorer(tx),

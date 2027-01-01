@@ -123,19 +123,32 @@ class PracticeLedger(Ledger):
     def opening_cents(self) -> int:
         return self.opening
 
-    def deposit(self, cents: int, payer: str = "", memo: str = "", parts: int = 0) -> str:
+    def deposit(self, cents: int, payer: str = "", memo: str = "", parts: int = 0, tx: str = "") -> str:
         """`parts` are units below a cent, which a stranger can send."""
         n = self._one("SELECT COUNT(*) FROM received")[0]
-        tx = hashlib.sha256(b"d%d" % n).hexdigest()
+        tx = tx or hashlib.sha256(b"d%d" % n).hexdigest()
         self.db.execute(
             "INSERT INTO received(units, tx, payer, memo) VALUES(?,?,?,?)",
             (cents * merkle.UNITS_PER_CENT + parts, tx, payer, memo),
         )
         return tx
 
-    def play_customer(self, cents: int, address: str) -> str:
-        number = StrKey.decode_muxed_contract(address)[32:]
-        return self.deposit(cents, Keypair.random().public_key, unpack(int.from_bytes(number)))
+    def play_customer(self, cents: int, address: str, bills: Sequence[tuple] = ()) -> str:
+        """The invoice and `bills` in one step, or the invoice alone when a bill is refused, as `ask_customer` does."""
+        memo = unpack(int.from_bytes(StrKey.decode_muxed_contract(address)[32:]))
+        paid: dict[str, Any] = {"cents": cents, "payer": Keypair.random().public_key, "memo": memo}
+        rows = [{"root": root.hex(), "lines": self._rows(a), "batch": self._rows(b)} for root, a, b in bills]
+        try:
+            prepared = self._unsigned("collect", paid | {"bills": rows})
+        except LedgerRefused:
+            return self.deposit(**paid)
+        self.send(prepared)
+        return prepared.tx
+
+    def _do_collect(self, op: dict, tx: str, cents: int, payer: str, memo: str, bills: list[dict]) -> None:
+        self.deposit(cents, payer, memo, tx=tx)
+        for bill in bills:
+            self._do_pay(op, tx, **bill)
 
     # signing
     def batch_root(self, lines: Sequence[PayLine]) -> bytes:

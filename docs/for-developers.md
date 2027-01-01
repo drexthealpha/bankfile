@@ -7,6 +7,7 @@
 | `web/` | every page, made with React and shadcn/ui. `pages/` is what `npm run build` makes of it, so nobody needs Node.js to run it | TypeScript |
 | `server/bankfiles/` | reads payment files and writes the answers; [works without the rest](../server/bankfiles/README.md) | Python |
 | `contract/client/` | the contract for use in [your own contract](../contract/client/README.md) | Rust |
+| `contract/relay/` | carries one payment through several contracts. It holds nothing and has no owner | Rust |
 | [`online/`](../online/README.md) | the whole demo in one web page, without a server | JavaScript, Python |
 | [`tests/attack/`](../tests/attack/README.md) | 90 attacks, crashes and honest payments on the whole system | Python |
 | [`tests/accounting/`](../tests/accounting/README.md) | the proof with two real accounting systems, downloaded unedited | Python |
@@ -27,6 +28,7 @@ python tests/browser/run.py              # the demo and every page in Chromium, 
 python tests/browser/minute.py           # the first minute of the hosted page, on testnet: one press, three companies' contracts
 python tests/wallet/run.py FOLDER        # approvers and a supplier with the real Varial extension, then a thief's page
 python tests/people/approvers.py         # three approvers and a supplier with keys in their browsers, on testnet, about 4 minutes
+python tests/people/customer.py          # a customer signs once: its invoice and two approved bills are paid, on testnet, about 3 minutes
 python tests/people/bank.py              # a paid invoice ends at the supplier's bank (a test service), and a part of the next one too, about 5 minutes
 python3 docs/check_claims.py             # does README.md still tell the truth?
 ```

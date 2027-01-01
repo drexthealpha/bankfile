@@ -81,8 +81,9 @@ def check_files(readme, evidence):
     costs = [stated(r"cost ([\d.]+) (?:test )?lumens", text(page)) for page in ("README.md", "docs/real-money.md")]
     check("every page gives the same cost of the payment", costs[0] and costs[0] == costs[1], costs)
 
-    minute, relay = text("online/minute.js"), stated(r'RELAY = "(\w+)"', text("server/bankfile/ledger/testnet.py"))
-    check("the hosted page uses this contract code and the server's relay", code in minute and relay in minute, relay)
+    minute, relay = text("online/minute.js"), json.loads(text("server/bankfile/ledger/network.json"))["relay"]
+    everywhere = code in minute and relay in minute and relay in text("pages/check.js")
+    check("the hosted page uses this contract code and the server's relay", everywhere, relay)
 
     first, end = map(
         int, re.search(r"ISO_VERSIONS = .*range\((\d+), (\d+)\)", text("server/bankfiles/pain001.py")).groups()
@@ -144,6 +145,7 @@ def evidence_links(evidence):
     if "by_server" in evidence:
         yield "the server's own payment through two companies", evidence["by_server"]["tx"]
     yield "the payment through three companies", evidence["three_companies"]["tx"]
+    yield "the one payment of a customer", evidence["one_payment"]["tx"]
     yield from evidence["refused"].items()
     yield from evidence["also"].items()
 
@@ -203,6 +205,20 @@ def check_by_server(one):
     )
 
 
+def check_one_payment(one):
+    """The customer's money comes in, and the company's approved bills are paid, in one transaction."""
+    (called,) = ask(LEDGER + one["tx"] + "/operations")["_embedded"]["records"]
+    moves = [
+        (c["from"] == one["contract"], c["to"] == one["contract"], c["amount"]) for c in called["asset_balance_changes"]
+    ]
+    due = [(False, True, one["amounts"][0]), *((True, False, amount) for amount in one["amounts"][1:])]
+    check(
+        "ledger: a customer paid its invoice and the approved bills with one signature",
+        called["transaction_successful"] and moves == due,
+        moves,
+    )
+
+
 def check_three_companies(three):
     """One payment of a customer, and in the same transaction three contracts pay on. The first company keeps the rest."""
     (called,) = ask(LEDGER + three["tx"] + "/operations")["_embedded"]["records"]
@@ -245,6 +261,7 @@ def check_ledger(evidence):
         check_chain(evidence["chain"])
         check_two_companies(evidence["two_companies"])
         check_three_companies(evidence["three_companies"])
+        check_one_payment(evidence["one_payment"])
         if "by_server" in evidence:
             check_by_server(evidence["by_server"])
         for label, tx in evidence["also"].items():

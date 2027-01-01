@@ -10,7 +10,7 @@ use soroban_sdk::{
     Address, BytesN, Env,
 };
 
-#[path = "relay/src/lib.rs"]
+#[path = "../../relay/src/lib.rs"]
 mod relay;
 use relay::{Bills, Relay, RelayClient};
 

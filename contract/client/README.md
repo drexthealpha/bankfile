@@ -62,7 +62,7 @@ On the test network, on 30 December 2026, [a supplier paid 25 with an approved b
 
 ## Through several companies, in one transaction
 
-Ore Ltd gets a part of your bill, and pays its own suppliers from a payout contract of its own. [`tests/relay`](tests/relay/src/lib.rs) is a small contract that connects the two. On the bill's day BankFile's server calls `pay_all`: your contract pays the whole bill, with Ore's part, and Ore's contract pays its own bills from it. [Done on the test network by two companies, each with its own server](https://stellar.expert/explorer/testnet/tx/26be17496d6bb6239e1b1251a015d79eb3d8e897b4ec00db1ba9886d7919c4ec).
+Ore Ltd gets a part of your bill, and pays its own suppliers from a payout contract of its own. [`contract/relay`](../relay/src/lib.rs) is a small contract that connects the two. On the bill's day BankFile's server calls `pay_all`: your contract pays the whole bill, with Ore's part, and Ore's contract pays its own bills from it. [Done on the test network by two companies, each with its own server](https://stellar.expert/explorer/testnet/tx/26be17496d6bb6239e1b1251a015d79eb3d8e897b4ec00db1ba9886d7919c4ec).
 
 ```rust
 pub fn pay_all(env: Env, bills: Vec<Bills>) {

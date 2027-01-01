@@ -8,7 +8,7 @@
 
 **What BankFile does.** You approve what you owe. Your supplier pays its suppliers with parts of it. Your customer signs one payment: you keep your share, and everybody below you gets theirs. Nobody lends, and no money waits. If one contract refuses, your customer keeps its money and can pay you alone.
 
-**What is new.** [One customer payment](https://stellar.expert/explorer/testnet/tx/ca722f8e9b77a985648b51641507d11f2572190dda2cabc672dec69069813399) paid six companies through three companies' [own contracts](contract/client/README.md#through-several-companies-in-one-transaction). The server can also carry a payment on ([two companies](https://stellar.expert/explorer/testnet/tx/26be17496d6bb6239e1b1251a015d79eb3d8e897b4ec00db1ba9886d7919c4ec), [first run](https://stellar.expert/explorer/testnet/tx/5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff)). [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but each company collects its part after the buyer pays. No [compared project](docs/how-it-works.md#similar-projects) does this.
+**What is new.** On the [payment page](server/README.md#customers-pay-you) a customer [signed once](https://stellar.expert/explorer/testnet/tx/43a28353e58cd62c69f145b8138c340b082ed3a4e956941f1b0c8a91d75445dc): that paid its invoice and two approved bills. [Another payment](https://stellar.expert/explorer/testnet/tx/ca722f8e9b77a985648b51641507d11f2572190dda2cabc672dec69069813399) went through three companies' [own contracts](contract/client/README.md#through-several-companies-in-one-transaction) ([by the server](https://stellar.expert/explorer/testnet/tx/26be17496d6bb6239e1b1251a015d79eb3d8e897b4ec00db1ba9886d7919c4ec), [first run](https://stellar.expert/explorer/testnet/tx/5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff)). [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but each company collects its part after the buyer pays. No [compared project](docs/how-it-works.md#similar-projects) does this.
 
 **[Try it in under a minute](https://drexthealpha.github.io/bankfile/)**: one press, no install. "As Ana" takes your own bank file; it stays in your browser.
 
@@ -37,11 +37,11 @@ Offline: `./start.sh practice`.
 
 ## Who it is for
 
-**First: agencies that pay freelancers from what their client pays, in digital dollars.** Contractors and importers too. Companies pay each other [about $226 billion a year](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins.
+**First: agencies that pay freelancers from what their client pays, in digital dollars.** One contract is enough, and a freelancer only opens a link. Companies pay each other [about $226 billion a year](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins.
 
 **Some must already be this fast.** On US government construction contracts, subcontractors are paid within 7 days of the contractor, [at every level](https://www.acquisition.gov/far/52.232-27).
 
-For a later day you can [lock the money](docs/is-it-for-you.md), for good. The last company opens a link: 2 presses, 1 field. All of them must accept digital dollars ([send to your bank](docs/how-it-works.md#from-coins-to-cash-or-a-bank)).
+[Is it for you?](docs/is-it-for-you.md) The last company opens a link: 2 presses, 1 field. All of them must accept digital dollars ([send to your bank](docs/how-it-works.md#from-coins-to-cash-or-a-bank)).
 
 - **The clerk** uploads the file (pain.001 versions 03 to 11, CSV, Excel) and pays in digital dollars or euros (`BANKFILE_ASSET=USDC ./start.sh server`, or `EURC`). [Three invoices](https://stellar.expert/explorer/testnet/tx/170197ea352958e16482b623b639310ae1290bdc3b574957797da83ba0ad3a35) cost 0.019 test lumens.
 - **Approvers and every company in the chain** need [only a browser](docs/how-it-works.md#people-without-a-wallet) ([paid](https://stellar.expert/explorer/testnet/tx/7dd0a1b370213dba0566709b37eafa3554ac80496dd43aa591482e010ba3c142), [paid after one was lost](https://stellar.expert/explorer/testnet/tx/82c69704d65a601ad0795a12a81bd87c73580bbd2d2fda8e18d17d6e25a5d2e4)).
@@ -61,7 +61,7 @@ For a later day you can [lock the money](docs/is-it-for-you.md), for good. The l
 | Two approvers took money out | [60.00](https://stellar.expert/explorer/testnet/tx/06ff054beb1f3b1df2a51375ed3a92546d8b04e7d413d89fdea8a16964665b2f) ([how](docs/how-it-works.md#taking-your-own-money-out)) |
 | It pays Circle's test USDC | [a payment](https://stellar.expert/explorer/testnet/tx/3ef6fe278a6c322ad17511e76c1260b5958f7a0b7fa7d6890cf42712aa0437ea) |
 | Two accounting systems | [Tryton](https://stellar.expert/explorer/testnet/tx/e06be0b477014867454ff2c5f52e39ca0e467eed3fd455de60f7b38bcfbd0389), [Odoo](https://stellar.expert/explorer/testnet/tx/44e75d1664a5c5515ee392623d280ac809ef1763ccc1e99a9b51201480f962e1) ([how](tests/accounting/README.md)) |
-| 400 server tests, 12 on testnet, 123 contract tests | `./start.sh test`, `cd contract && cargo test` |
+| 417 server tests, 13 on testnet, 123 contract tests | `./start.sh test`, `cd contract && cargo test` |
 | 312 wrong changes to the payment code, each caught by a test | [Run](https://github.com/drexthealpha/bankfile/actions/runs/53116599718) |
 | 90 attacks, crashes and honest payments end right | [each one](tests/attack/README.md) |
 
@@ -70,7 +70,7 @@ Contract code: `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4
 ## Real and simulated
 
 - **Real:** the contract, the signatures and every linked transaction, on Stellar's test network.
-- **Not in the server yet:** the customer's one payment. The hosted first page does it. In the twelve steps the server locks or pays after the customer.
+- **One payment:** on the server's payment page and the hosted first page. The twelve steps lock or pay after the customer.
 - **Simulated:** the companies, played by the page, the server or you, and the demo's dollars, our test token. The bank that pays out is Stellar's test service. `practice` runs the contract's rules in Python.
 
 ## Limits

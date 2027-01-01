@@ -1,5 +1,6 @@
 {
   "rpc": "https://soroban-testnet.stellar.org",
   "friendbot": "https://friendbot.stellar.org",
-  "passphrase": "Test SDF Network ; September 2015"
+  "passphrase": "Test SDF Network ; September 2015",
+  "relay": "CCYNGJFNHY2U6O23AZNCIMFFGMCYZC46RO77V3W53NB3YRPAKRIXDR22"
 }

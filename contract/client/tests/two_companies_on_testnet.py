@@ -23,7 +23,7 @@ def main():
     wasm = (HERE.parents[1] / "wasm/bankfile.wasm").read_bytes()
     buyer = Payouts.create(wasm, "Buyer", os.urandom(32), runner, [ana, ben, carla])
     ore = Payouts.create(wasm, "Ore Ltd", os.urandom(32), runner, [ana, ben, carla])
-    relay = net.deploy(runner, (HERE / "relay/relay.wasm").read_bytes(), [])[1]
+    relay = net.deploy(runner, (HERE.parents[1] / "relay/relay.wasm").read_bytes(), [])[1]
     print("buyer", buyer.contract, "\nore", ore.contract, "\nrelay", relay)
     buyer.link("Steel", steel, carla)
     ore.link("Mine", mine, carla)

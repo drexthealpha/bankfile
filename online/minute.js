@@ -7,7 +7,7 @@
   const NET = Networks.TESTNET, EXPLORER = "https://stellar.expert/explorer/testnet/tx/", LUMEN = 10000000n;
   const MOST = 5000; // test lumens. The customer gets 10000 from the test network
   const CODE = "da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4"; // contract/wasm/bankfile.wasm
-  const RELAY = "CCYNGJFNHY2U6O23AZNCIMFFGMCYZC46RO77V3W53NB3YRPAKRIXDR22"; // server/bankfile/ledger/testnet.py
+  const RELAY = "CCYNGJFNHY2U6O23AZNCIMFFGMCYZC46RO77V3W53NB3YRPAKRIXDR22"; // server/bankfile/ledger/network.json
   const COIN = Asset.native().contractId(NET), server = new rpc.Server("https://soroban-testnet.stellar.org");
 
   // ---- values as the contract wants them ----

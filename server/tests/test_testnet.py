@@ -122,6 +122,28 @@ def test_each_invoice_has_its_own_address_on_the_contract(people):
     assert closing - opening == 12_645 and [(a, d) for a, d, _ in entries] == [(12_345, "CRDT"), (300, "CRDT")]
 
 
+def test_one_payment_of_a_customer_pays_the_invoice_and_the_approved_bills(tmp_path):
+    """A company without money approves two bills. Its customer signs once: the invoice and both bills are paid in it."""
+    company = Company("c4", "Agency", COMPANY.account, "EUR", 200_000, b"v" * 32)
+    ledger = SorobanLedger(tmp_path, WASM / "bankfile.wasm", change_wait=5, window=1, opening=0)
+    people = People(Service(Store(tmp_path / "db"), ledger, company, wait_seconds=75))
+    service = people.service
+    service.people.open_account("ben")
+    for account, name in ((STEEL, "Steel Ltd"), (BOLT, "Bolt SA")):
+        service.suppliers.of_account(account, name)
+        people.enrol(account)
+    bills = people.pay_file(pain([(STEEL, "Steel", "500.00", "INV-7"), (BOLT, "Bolt", "300.00", "B-8")]))
+    assert people.states(bills) == [("batched", None)] * 2 and ledger.balance() == 0
+    along = service.paying.with_customer(1000_00)
+    tx = ledger.play_customer(1000_00, service.receiving.payment_request("RF18539007547034", "1000")[2], along)
+    print("one payment: contract", ledger.address, "transaction", tx)
+    assert ledger.balance() == 200_00
+    time.sleep(6)
+    service.recover()
+    assert [(line["state"], line["tx"]) for line in people.lines(bills)] == [("paid", tx)] * 2
+    assert balanced(service, service.books.make_statement("ana"))[:2] == (0, 200_00)
+
+
 def test_a_joined_line_uses_up_every_invoice(people):
     service = people.service
     first = people.pay_file(pain([(STEEL, "Steel", "110.00", "G-1 - G-2")], msg="G1"))

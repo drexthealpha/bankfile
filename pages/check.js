@@ -13,6 +13,7 @@
   const RPC = "https://soroban-testnet.stellar.org"; // fixed here, so the server cannot choose who answers
   const PRACTICE_TOKEN = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABSC4";
   const UNITS_PER_CENT = 100000n;
+  const RELAY = "CCYNGJFNHY2U6O23AZNCIMFFGMCYZC46RO77V3W53NB3YRPAKRIXDR22"; // contract/relay
   const EMPTY = ["", "NOTPROVIDED", "NOTSPECIFIED", "NONE", "NA", "NULL", "UNKNOWN"];
 
   // Words that some leave out.
@@ -252,5 +253,21 @@
     return { facts, lines: lines.map((l, i) => ({ ...l, looks: paid[i] })), onNetwork: !!ask, known: { contract: call.contract, company: company.id, secret, names } };
   };
   const paidSpellings = (contract, company, lines) => paidBefore(company, lines, network(contract));
-  return { check, batchCode, paidSpellings, invoiceKey, payeeHash, hex, NETWORK_ID };
+
+  // ---- a customer's payment ----
+  /** The server wrote the transaction `written`. Throws unless it takes `amount` from `wallet` for `address`, once, and
+   *  nothing else. Which bills the company pays with it is up to the company: its contract checks its approvals. */
+  const pays = (written, wallet, { address, asset, amount }) => {
+    const transaction = TransactionBuilder.fromXDR(written, PASSPHRASE);
+    const token = new sdk.Asset(...asset.split(":")).contractId(PASSPHRASE), units = BigInt(amount.replace(".", "")) * UNITS_PER_CENT;
+    const transfer = `${token} transfer ${wallet} ${address} ${units}`, together = `${RELAY} collect ${wallet} ${token} ${address} ${units} bills`;
+    const words = (call) => call && [call.contract_address, call.function_name, ...call.args.map((a) => a.vec ? "bills" : Object.values(a)[0])].join(" ");
+    const [{ func, auth }, ...others] = JSON.parse(JSON.stringify(transaction.operations));
+    const asked = words(func?.invoke_contract), [signed, ...more] = auth || [], { function: call, sub_invocations: inner = [] } = signed?.root_invocation || {};
+    const right = asked === transfer ? !inner.length
+      : asked === together && inner.length === 1 && words(inner[0].function.contract_fn) === transfer && !inner[0].sub_invocations.length;
+    if (!right || others.length || more.length || transaction.source !== wallet || signed.credentials !== "source_account" || words(call.contract_fn) !== asked)
+      stop("The company's server asked for something else than this payment.");
+  };
+  return { check, pays, batchCode, paidSpellings, invoiceKey, payeeHash, hex, NETWORK_ID };
 });

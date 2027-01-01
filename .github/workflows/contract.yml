@@ -30,10 +30,10 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings
           cd client && cargo clippy --locked --all-targets -- -D warnings
           cd tests/seller && cargo clippy --locked --all-targets -- -D warnings
-          cd ../relay && cargo clippy --locked --all-targets -- -D warnings
+          cd ../../../relay && cargo clippy --locked --all-targets -- -D warnings
       - name: Another contract can use it, as client/README.md says
         run: cd client && cargo test --locked
       - name: The source gives exactly the file in wasm/
         run: |
           ./build.sh && git diff --exit-code -- wasm
-          cd client/tests/relay && stellar contract build --locked --out-dir . && git diff --exit-code -- relay.wasm
+          cd relay && stellar contract build --locked --out-dir . && git diff --exit-code -- relay.wasm

@@ -93,7 +93,9 @@ def test_the_supplier_pays_two_of_its_own_suppliers_with_one_bill_and_keeps_the_
     rest = service.ledger.balance() - 850_00
     big = [(OTHER, "New BV", f"{(rest + 1) / 100:.2f}", "INV-8")]
     other = people.lines(people.pay_file(pain(big, msg="M2"), approvers=("ben", "carla")))[0]
-    assert other["state"] == "held" and "set aside" in other["reason"]
+    assert other["state"] == "batched"
+    waits = service.store.one("SELECT problem FROM batches WHERE id=?", other["batch_id"])
+    assert "not enough money" in waits["problem"]
     later = time.time() + 60 * DAY
     monkeypatch.setattr(time, "time", lambda: later)
     service.recover()
