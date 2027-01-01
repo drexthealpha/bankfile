@@ -14,6 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         run:
+          - python tests/browser/minute.py
           - python tests/people/approvers.py
           - python tests/people/bank.py
           - python tests/wallet/run.py "$RUNNER_TEMP/varial"

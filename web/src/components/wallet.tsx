@@ -120,7 +120,10 @@ export async function askWallet(path: string, said: object) {
 
 /** The company behind such a link accepts the money at `address`, and signs that address with the code in the link. */
 export async function acceptAt(token: string, code: string, contract: string, address: string, secret = "") {
-  const request = await api<Request & { done?: boolean }>(`wallet/${token}/next`, { address, said: signedWithCode(code, contract, "", address) })
+  const request = await api<Request & { done?: boolean }>(`wallet/${token}/next`, {
+    address,
+    said: signedWithCode(code, contract, "", address),
+  })
   if (request.done) return ""
   const signature = await signRequest(request, address, secret)
   return (await api<Done>(`wallet/${token}/signed`, { id: request.id, address, signature })).tx
@@ -159,7 +162,9 @@ export function PayOwn(of: {
     keep(slot, { link })
     set(link)
   }
-  const url = link ? `${location.href.split("#")[0]}#/wallet/${link.token}.${link.code}${window.bankfileAsk ? "" : `?server=${server}`}` : ""
+  const url = link
+    ? `${location.href.split("#")[0]}#/wallet/${link.token}.${link.code}${window.bankfileAsk ? "" : `?server=${server}`}`
+    : ""
   return (
     <div className="space-y-4">
       {address && (

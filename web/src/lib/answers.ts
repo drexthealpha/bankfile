@@ -1,7 +1,16 @@
 // What the server answers, by the page that asks. The server makes them in ../../../server/bankfile/api. A signature never depends on these types:
 // what a person signs is checked again in ../../../pages/check.js.
 
-export type About = { company: string; id: string; currency: string; practice: boolean; explorer: string; open: boolean; contract: string; demo: boolean }
+export type About = {
+  company: string
+  id: string
+  currency: string
+  practice: boolean
+  explorer: string
+  open: boolean
+  contract: string
+  demo: boolean
+}
 export type Person = { name: string; role: string; address: string; page: string }
 export type Me = Person & { known: boolean; page_words: string }
 
@@ -34,7 +43,14 @@ export type Batch = {
 }
 export type Approval = { address: string; who: string; link: string }
 export type LaterBill = { reference: string; cents: number; date: string; days: number; locked: number }
-export type Limit = { id: string; name: string; now: number; most: number; asked: { cents: number; who: string } | null; bills: LaterBill[] }
+export type Limit = {
+  id: string
+  name: string
+  now: number
+  most: number
+  asked: { cents: number; who: string } | null
+  bills: LaterBill[]
+}
 export type FileRow = {
   id: number
   filename: string
@@ -98,7 +114,12 @@ export type FileAnswer = {
 }
 export type Question = { about: string; text: string; choices: string[] }
 export type Columns = {
-  look?: { header_row: number | null; headers: [at: number, letter: string, text: string, below: string[]][]; questions: Question[]; notes: string[] }
+  look?: {
+    header_row: number | null
+    headers: [at: number, letter: string, text: string, below: string[]][]
+    questions: Question[]
+    notes: string[]
+  }
   chosen: Record<string, number>
   answers: Record<string, string>
 }

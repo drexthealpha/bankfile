@@ -24,6 +24,7 @@ Practice mode has the payment rules a second time, in `server/bankfile/ledger/pr
 cd contract && cargo test                # contract, no network. The first build takes some minutes
 cd contract && ./build.sh                # builds the contract file; needs stellar-cli 30.0.1 and: rustup target add wasm32v1-none
 python tests/browser/run.py              # the demo and every page in Chromium, in practice mode, about a minute
+python tests/browser/minute.py           # the first minute of the hosted page, on testnet: one press, three companies' contracts
 python tests/wallet/run.py FOLDER        # approvers and a supplier with the real Varial extension, then a thief's page
 python tests/people/approvers.py         # three approvers and a supplier with keys in their browsers, on testnet, about 4 minutes
 python tests/people/bank.py              # a paid invoice ends at the supplier's bank (a test service), and a part of the next one too, about 5 minutes

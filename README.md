@@ -8,13 +8,13 @@
 
 **What BankFile does.** Your supplier pays its suppliers with parts of your approved bill, and they pass theirs on. When your customer pays you, a contract on Stellar locks the money for all of them. On the bill's day each is paid.
 
-**What is new.** Money locked in one company's contract pays the next company's supplier. [One transaction](https://stellar.expert/explorer/testnet/tx/5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff) went [through two companies' own contracts](contract/client/README.md#through-several-companies-in-one-transaction). [Two companies did it](https://stellar.expert/explorer/testnet/tx/26be17496d6bb6239e1b1251a015d79eb3d8e897b4ec00db1ba9886d7919c4ec): the second pasted its customer's link and pressed one button. The demo plays both (step 12). [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but holds none of the buyer's money until it pays. No [compared project](docs/how-it-works.md#similar-projects) does this.
+**What is new.** Money locked in one company's contract pays the next company's supplier. [One transaction](https://stellar.expert/explorer/testnet/tx/aef4705f5b66c4ce0121d4585f903b8b2ec46771d813d27295834481f306959e) paid five companies [through three companies' own contracts](contract/client/README.md#through-several-companies-in-one-transaction) ([first run](https://stellar.expert/explorer/testnet/tx/5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff)). [Two companies did it](https://stellar.expert/explorer/testnet/tx/26be17496d6bb6239e1b1251a015d79eb3d8e897b4ec00db1ba9886d7919c4ec): the second pasted its customer's link and pressed one button. [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but holds none of the buyer's money until it pays. No [compared project](docs/how-it-works.md#similar-projects) does this.
 
-**[Play it in your browser](https://drexthealpha.github.io/bankfile/)**: 6 minutes, no install. "As Ana" takes your own bank file; it stays in your browser.
+**[Try it in under a minute](https://drexthealpha.github.io/bankfile/)**: one press, no install. "As Ana" takes your own bank file; it stays in your browser.
 
 ![Mine Co sees that 300.00 is set aside for it](docs/chain.png)
 
-It reads your accounting system's bank file and returns a statement. A hacked server cannot pay a supplier's invoice twice without a second person ([limits](SECURITY.md#known-weak-points)).
+A hacked server cannot pay a supplier's invoice twice without a second person ([limits](SECURITY.md#known-weak-points)).
 
 ## How to run
 
@@ -37,7 +37,7 @@ Offline: `./start.sh practice`.
 
 ## Who it is for
 
-**Importers that pay suppliers abroad in digital dollars, and whose own customer pays before the bill's day.** Companies paid each other [about $226 billion](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins in 2025.
+**Importers that pay suppliers abroad in digital dollars, and whose own customer pays before the bill's day.** Companies pay each other [about $226 billion a year](https://www.mckinsey.com/industries/financial-services/our-insights/stablecoins-in-payments-what-the-raw-transaction-numbers-miss) in stablecoins.
 
 **Buyers already lock money for the companies below their supplier.** Scottish public bodies must put [project bank accounts](https://www.gov.scot/publications/construction-projects-implementing-project-bank-accounts/) in tenders for buildings from £2 million, to keep subcontractors' money apart.
 
@@ -70,12 +70,12 @@ Contract code: `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4
 ## Real and simulated
 
 - **Real:** the contract, the signatures and every linked transaction, on Stellar's test network.
-- **Simulated:** the demo's companies, played by you (Ore Ltd's approvers by the server), and its dollars, our test token. The bank that pays out is Stellar's test service. `practice` runs the contract's rules in Python.
+- **Simulated:** the companies, played by the page, the server or you, and the demo's dollars, our test token. The bank that pays out is Stellar's test service. `practice` runs the contract's rules in Python.
 
 ## Limits
 
 - Begun 22 December 2026. No outside audit. [The way to real money](docs/real-money.md).
-- A bill under another number looks new.
+- Only the server, not the contract, spots a bill under another number (same supplier and amount, 90 days).
 - One approver alone: up to 1000.00 in 24 hours.
 - A new supplier's first bill with no older order is [paid at your bank](docs/how-it-works.md#what-it-cannot-do).
 - Amounts and addresses are public.

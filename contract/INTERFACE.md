@@ -256,7 +256,7 @@ A refused call changes nothing, so it leaves no event: the error code is the rec
 | Network | Stellar testnet |
 | Contract | `CDYJALDVKGO7QEF3Y2VKEKMX55VYX4M3AWWDUVBHS7CVLLPR6PTYGMMT` |
 | Token | the demo's test euro, `CC67WVMVLORZQLZPVLC34D2XT53WHGV5QRGSROYJGNHOLT4HLRCUOU7K` |
-| Code | `wasm/bankfile.wasm`, 47,671 bytes, SHA-256 `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4` |
+| Code | `wasm/bankfile.wasm`, 48,979 bytes, SHA-256 `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4` |
 
 Its approvers were throwaway keys that no longer exist. Deploy your own copy to use it.
 
@@ -287,7 +287,7 @@ The table is of 31 December, with the contract above; the costs below are of 27 
 ## Build and test
 
 ```
-cargo test                                   # 120 tests
+cargo test                                   # 123 tests
 ./build.sh                                   # writes wasm/, needs stellar-cli 30.0.1
 pip install -r testnet/requirements.txt
 python testnet/run_testnet.py result.json    # every rule, about 20 minutes, makes its own keys

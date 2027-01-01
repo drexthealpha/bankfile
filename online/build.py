@@ -51,7 +51,7 @@ def python_for_browsers(folder):
 def main(folder):
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copytree(HERE.parent / "pages", folder, dirs_exist_ok=True)
-    for name in ("page.js", "worker.js", "in_browser.py"):
+    for name in ("page.js", "minute.js", "worker.js", "in_browser.py"):
         shutil.copy(HERE / name, folder)
     index = folder / "index.html"
     # What it is comes first on the screen, and nothing holds it up.
@@ -59,6 +59,7 @@ def main(folder):
         index.read_text()
         .replace("<script src=", "<script defer src=")
         .replace("<script defer src=", '<script defer src="./page.js"></script>\n<script defer src=', 1)
+        .replace("</head>", '<script defer src="./minute.js"></script>\n</head>')
         .replace("<body>", f"<body>{(HERE / 'loading.html').read_text()}")
     )
     python_for_browsers(folder / "python")

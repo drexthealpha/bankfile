@@ -18,8 +18,6 @@ from ..ledger.testnet import PASSPHRASE
 if TYPE_CHECKING:
     from ..ledger import PayLine
 
-    pass
-
 
 class DemoLedger(SorobanLedger):
     """The real ledger with the demo's tricks."""

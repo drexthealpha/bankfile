@@ -13,7 +13,7 @@ import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from stellar_sdk import Keypair, StrKey
 from stellar_sdk.exceptions import BadSignatureError
@@ -36,9 +36,6 @@ from . import (
     signed_digest,
 )
 from .errors import ERRORS
-
-if TYPE_CHECKING:
-    pass
 
 TABLES = """
 CREATE TABLE IF NOT EXISTS setting(name TEXT PRIMARY KEY, value TEXT);

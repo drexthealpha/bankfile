@@ -66,6 +66,11 @@
    "1.5000000"
   ]
  },
+ "three_companies": {
+  "about": "one press paid five companies through three companies' contracts, made by online/minute.js",
+  "tx": "aef4705f5b66c4ce0121d4585f903b8b2ec46771d813d27295834481f306959e",
+  "amounts": ["500.0000000", "300.0000000", "250.0000000", "150.0000000", "200.0000000"]
+ },
  "refused": {
   "a signature from a page of a thief": "86211515b273c91efb59666f2c79a5402d01b96e078a0695daaf7d43789d2c7e",
   "more than is left of a bill, at another seller": "58e7de513f4f1e0d8cd229f71ad6752b252215f4f3a91d97d7acce0077afb2af",

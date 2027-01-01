@@ -83,22 +83,22 @@ export function Cheats({
 
   return (
     <>
-          <Title icon={ShieldXIcon}>Now cheat, as if this server were hacked</Title>
-          <div className="grid gap-4 md:grid-cols-2">
-            {cheats.map(([id, title, text, icon]) => {
-              const said = memory.tries[id]
-              return (
-                <Task key={id} icon={icon} title={title} text={text} action={press(id, title, icon)}>
-                  {said?.refusal && (
-                    <Notice kind="good" title="Refused: no money moved">
-                      {said.refusal.text[0].toUpperCase() + said.refusal.text.slice(1).replace(/\.$/, "")}.{" "}
-                      {said.tx ? <Ledger href={said.tx}>The refused transaction</Ledger> : null}
-                    </Notice>
-                  )}
-                </Task>
-              )
-            })}
-          </div>
+      <Title icon={ShieldXIcon}>Now cheat, as if this server were hacked</Title>
+      <div className="grid gap-4 md:grid-cols-2">
+        {cheats.map(([id, title, text, icon]) => {
+          const said = memory.tries[id]
+          return (
+            <Task key={id} icon={icon} title={title} text={text} action={press(id, title, icon)}>
+              {said?.refusal && (
+                <Notice kind="good" title="Refused: no money moved">
+                  {said.refusal.text[0].toUpperCase() + said.refusal.text.slice(1).replace(/\.$/, "")}.{" "}
+                  {said.tx ? <Ledger href={said.tx}>The refused transaction</Ledger> : null}
+                </Notice>
+              )}
+            </Task>
+          )
+        })}
+      </div>
     </>
   )
 }

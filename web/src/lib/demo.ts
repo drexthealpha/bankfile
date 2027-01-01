@@ -49,8 +49,8 @@ export const load = (company: string): Memory => {
   }
   return { company, done: [], tries: {}, me: {} }
 }
-export const act = <T = object,>(step: string, body: object = {}) => api<T>(`demo/do/${step}`, body)
-export const as = async <T,>(name: string, path: string, body?: object) => {
+export const act = <T = object>(step: string, body: object = {}) => api<T>(`demo/do/${step}`, body)
+export const as = async <T>(name: string, path: string, body?: object) => {
   play(name)
   try {
     return await api<T>(path, body)

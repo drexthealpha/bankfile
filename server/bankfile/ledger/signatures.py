@@ -20,8 +20,6 @@ from .testnet import BASE_FEE, LEDGERS_PER_DAY, PASSPHRASE, UNITS_PER_CENT
 if TYPE_CHECKING:
     from . import PayLine
 
-    pass
-
 SIGNATURE_LEDGERS = 8 * LEDGERS_PER_DAY  # a supplier's signature waits for the approver
 
 

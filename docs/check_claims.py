@@ -81,6 +81,9 @@ def check_files(readme, evidence):
     costs = [stated(r"cost ([\d.]+) (?:test )?lumens", text(page)) for page in ("README.md", "docs/real-money.md")]
     check("every page gives the same cost of the payment", costs[0] and costs[0] == costs[1], costs)
 
+    minute, relay = text("online/minute.js"), stated(r'RELAY = "(\w+)"', text("server/bankfile/ledger/testnet.py"))
+    check("the hosted page uses this contract code and the server's relay", code in minute and relay in minute, relay)
+
     first, end = map(
         int, re.search(r"ISO_VERSIONS = .*range\((\d+), (\d+)\)", text("server/bankfiles/pain001.py")).groups()
     )
@@ -140,6 +143,7 @@ def evidence_links(evidence):
     yield "the payment through two companies", evidence["two_companies"]["carried"]
     if "by_server" in evidence:
         yield "the server's own payment through two companies", evidence["by_server"]["tx"]
+    yield "the payment through three companies", evidence["three_companies"]["tx"]
     yield from evidence["refused"].items()
     yield from evidence["also"].items()
 
@@ -199,6 +203,20 @@ def check_by_server(one):
     )
 
 
+def check_three_companies(three):
+    """One transaction in which three contracts pay five companies. A contract that gets a part pays on in the same one."""
+    (called,) = ask(LEDGER + three["tx"] + "/operations")["_embedded"]["records"]
+    moves = called["asset_balance_changes"]
+    check(
+        "ledger: one transaction went through three companies' contracts and paid five",
+        called["transaction_successful"]
+        and [c["amount"] for c in moves] == three["amounts"]
+        and len({c["from"] for c in moves}) == 3
+        and len({c["to"] for c in moves}) == 5,
+        [(c["from"], c["to"], c["amount"]) for c in moves],
+    )
+
+
 def check_ledger(evidence):
     try:
         made = ask(LEDGER + evidence["created"])
@@ -226,6 +244,7 @@ def check_ledger(evidence):
         )
         check_chain(evidence["chain"])
         check_two_companies(evidence["two_companies"])
+        check_three_companies(evidence["three_companies"])
         if "by_server" in evidence:
             check_by_server(evidence["by_server"])
         for label, tx in evidence["also"].items():

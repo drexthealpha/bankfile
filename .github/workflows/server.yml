@@ -54,7 +54,7 @@ jobs:
         with:
           node-version: 22
       - name: The source gives exactly the files in pages/
-        run: cd web && npm ci && npm run lint && npm run build && git diff --exit-code -- ../pages
+        run: cd web && npm ci && npx prettier@3.3.3 --check src && npm run lint && npm run build && git diff --exit-code -- ../pages
       - name: The guided demo and every page in Chromium, in practice mode
         run: |
           pip install -r server/requirements.txt playwright==1.63.0

@@ -35,8 +35,7 @@ export const go = (path: string) => {
 }
 
 /** A link to a page of this server, for somebody on another computer. */
-export const linkTo = (path: string) =>
-  `${location.href.split("#")[0]}#/${path}${window.bankfileAsk || !server ? "" : `?server=${server}`}`
+export const linkTo = (path: string) => `${location.href.split("#")[0]}#/${path}${window.bankfileAsk || !server ? "" : `?server=${server}`}`
 
 // A link names the server once. On one computer it is at the next port.
 const local = ["localhost", "127.0.0.1"].includes(location.hostname)
