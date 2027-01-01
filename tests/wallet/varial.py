@@ -25,6 +25,7 @@ WORD = "only-for-tests-1A!"
 def download(folder):
     """Unpacks the extension, unchanged, and says which version it is."""
     package = Path(folder) / "varial.crx"
+    package.parent.mkdir(parents=True, exist_ok=True)
     if not package.exists():
         with urllib.request.urlopen(STORE, timeout=300) as answer:
             package.write_bytes(answer.read())

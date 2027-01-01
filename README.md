@@ -8,7 +8,7 @@
 
 **What BankFile does.** You approve what you owe. Your supplier pays its suppliers with parts of it. Your customer signs one payment: you keep your share, and everybody below you gets theirs. Nobody lends. If one contract refuses, your customer keeps its money and can pay you alone.
 
-**What is new.** On the [payment page](server/README.md#customers-pay-you) a customer [signed once](https://stellar.expert/explorer/testnet/tx/43a28353e58cd62c69f145b8138c340b082ed3a4e956941f1b0c8a91d75445dc): that paid its invoice and two approved bills. [Another payment](https://stellar.expert/explorer/testnet/tx/cf07c2c748bd992a8a1656be447524f1afe6735e41a95171477a9c1371e6593e) paid a chain of five companies that have only a wallet. Also [through three companies](https://stellar.expert/explorer/testnet/tx/ca722f8e9b77a985648b51641507d11f2572190dda2cabc672dec69069813399) with [own contracts](contract/client/README.md#through-several-companies-in-one-transaction) ([by the server](https://stellar.expert/explorer/testnet/tx/26be17496d6bb6239e1b1251a015d79eb3d8e897b4ec00db1ba9886d7919c4ec), [first run](https://stellar.expert/explorer/testnet/tx/5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff)). [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but each company collects its part after the buyer pays. No [compared project](docs/how-it-works.md#similar-projects) does this.
+**What is new.** On the [payment page](server/README.md#customers-pay-you) a customer [signed once with Varial](https://stellar.expert/explorer/testnet/tx/c8bd2b0d65576eb66c33647c608f9e8b518de92e4970e207abed16e731781c0e), paying its invoice and two approved bills. [Another payment](https://stellar.expert/explorer/testnet/tx/cf07c2c748bd992a8a1656be447524f1afe6735e41a95171477a9c1371e6593e) paid a chain of five companies that have only a wallet. Also [through three companies](https://stellar.expert/explorer/testnet/tx/ca722f8e9b77a985648b51641507d11f2572190dda2cabc672dec69069813399) with [own contracts](contract/client/README.md#through-several-companies-in-one-transaction) ([by the server](https://stellar.expert/explorer/testnet/tx/26be17496d6bb6239e1b1251a015d79eb3d8e897b4ec00db1ba9886d7919c4ec), [first run](https://stellar.expert/explorer/testnet/tx/5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff)). [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but each company collects its part after the buyer pays. No [compared project](docs/how-it-works.md#similar-projects) does this.
 
 **[Try it in under a minute](https://drexthealpha.github.io/bankfile/)**: one press, no install. "As Ana" takes your own bank file; it stays in your browser.
 
@@ -70,7 +70,7 @@ Contract code: `da832a32d345d4f58f41cd740481b899aa53dbdd1e2a7bf4e1a550e204ea6fc4
 ## Real and simulated
 
 - **Real:** the contract, the signatures and every linked transaction, on Stellar's test network.
-- **One payment:** on the payment page and the first page, not in the twelve steps.
+- **One payment:** on the payment page and first page, not in the twelve steps.
 - **Simulated:** the companies, played by the page, the server or you, and the demo's dollars, our test token. The bank that pays out is Stellar's test service. `practice` runs the contract's rules in Python.
 
 ## Limits

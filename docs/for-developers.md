@@ -28,7 +28,7 @@ python tests/browser/run.py              # the demo and every page in Chromium, 
 python tests/browser/minute.py           # the first minute of the hosted page, on testnet: one press, one contract, six companies paid
 python tests/wallet/run.py FOLDER        # approvers and a supplier with the real Varial extension, then a thief's page
 python tests/people/approvers.py         # three approvers and a supplier with keys in their browsers, on testnet, about 4 minutes
-python tests/people/customer.py          # a customer signs once: its invoice and two approved bills are paid, on testnet, about 3 minutes
+python tests/people/customer.py FOLDER   # a customer signs once with Varial: its invoice and two approved bills are paid, on testnet, about 3 minutes
 python tests/people/bank.py              # a paid invoice ends at the supplier's bank (a test service), and a part of the next one too, about 5 minutes
 python3 docs/check_claims.py             # does README.md still tell the truth?
 ```

@@ -67,9 +67,9 @@
   ]
  },
  "one_payment": {
-  "about": "a customer signed once on the server's payment page: its invoice and two approved bills were paid in it, made by tests/people/customer.py",
-  "contract": "CAYDZDOZEUHJW6X5HALXG5D7OAELFXP56AHUK4ZKTORMXBITXRODOLOH",
-  "tx": "43a28353e58cd62c69f145b8138c340b082ed3a4e956941f1b0c8a91d75445dc",
+  "about": "a customer signed once with the Varial wallet on the server's payment page: its invoice and two approved bills were paid in it, made by tests/people/customer.py",
+  "contract": "CBPMXBTPPKJK6GK3QCXPDR2FZTBUNDGAF4FUXN6N6BVO5T5RCRQAPEPN",
+  "tx": "c8bd2b0d65576eb66c33647c608f9e8b518de92e4970e207abed16e731781c0e",
   "amounts": ["1000.0000000", "500.0000000", "300.0000000"]
  },
  "one_contract": {
