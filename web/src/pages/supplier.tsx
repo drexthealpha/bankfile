@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { KeepKey, PayOwn, ToBank } from "@/components/wallet"
 import { keep, kept, newSecret, publicOf, signedWithCode, signRequest, sureOf, walletAddress } from "@/lib/keys"
 import type { About, Done, KnownSupplier, NewSupplier, PassedOn, Request, WaitingBill } from "@/lib/answers"
-import { api } from "@/lib/server"
+import { api, linkTo } from "@/lib/server"
 
 /** Signs in a Stellar wallet that the supplier has, or with a test key: first the token, then where to be paid. */
 export async function sayWhere(token: string, info: Pick<NewSupplier, "address" | "payee">, code: string, address: string, secret = "") {
@@ -50,7 +50,7 @@ export const Parts = ({ of, bill }: { of: PassedOn[]; bill?: string }) =>
       {bill && (
         <>
           {". "}
-          <a className="underline" href={`#/part/${bill}/${part.to}`}>
+          <a className="underline" href={linkTo(`part/${bill}/${part.to}`)}>
             What it sees
           </a>
         </>

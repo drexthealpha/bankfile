@@ -8,13 +8,13 @@
 
 **What BankFile does.** Your supplier pays its suppliers with parts of your approved bill, and they pass theirs on. When your customer pays you, a contract on Stellar locks the money for all of them. On the bill's day each is paid.
 
-**What is new.** Money locked in one company's contract pays the next company's supplier. [One transaction](https://stellar.expert/explorer/testnet/tx/5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff) went [through two companies' own contracts](contract/client/README.md#through-several-companies-in-one-transaction). [The server does it by itself](https://stellar.expert/explorer/testnet/tx/f51ec8e5704073c02fc74402772057833a37209258a30d6814625db8d63e83e3): step 12 of the demo. [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but holds none of the buyer's money until it pays. No [project we compared](docs/how-it-works.md#similar-projects) does this.
+**What is new.** Money locked in one company's contract pays the next company's supplier. [One transaction](https://stellar.expert/explorer/testnet/tx/5576fcaa0e3d038d58b20f569afb671f50f109138f5a1a3b67684b76169f20ff) went [through two companies' own contracts](contract/client/README.md#through-several-companies-in-one-transaction). [Two companies did it](https://stellar.expert/explorer/testnet/tx/26be17496d6bb6239e1b1251a015d79eb3d8e897b4ec00db1ba9886d7919c4ec): the second pasted its customer's link and pressed one button. The demo plays both (step 12). [Airswift](https://github.com/airswiftio/scf) splits bills on Stellar, but holds none of the buyer's money until it pays. No [compared project](docs/how-it-works.md#similar-projects) does this.
 
-**[Play it in your browser](https://drexthealpha.github.io/bankfile/)**: about 6 minutes, no install. Then "As Ana" takes your own bank file; it stays in your browser.
+**[Play it in your browser](https://drexthealpha.github.io/bankfile/)**: 6 minutes, no install. "As Ana" takes your own bank file; it stays in your browser.
 
 ![Mine Co sees that 300.00 is set aside for it](docs/chain.png)
 
-It reads your accounting system's bank file and returns a statement. Even a hacked server cannot pay a supplier's invoice number twice without a second person ([limits](SECURITY.md#known-weak-points)).
+It reads your accounting system's bank file and returns a statement. A hacked server cannot pay a supplier's invoice twice without a second person ([limits](SECURITY.md#known-weak-points)).
 
 ## How to run
 
@@ -24,7 +24,7 @@ It reads your accounting system's bank file and returns a statement. Even a hack
 
 Offline: `./start.sh practice`.
 
-**Check it:** `python3 docs/check_claims.py --ledger`, the linked transactions. Everything: `./start.sh check`, 10 minutes.
+**Check it:** `python3 docs/check_claims.py --ledger`. Everything: `./start.sh check`, 10 minutes.
 
 ## How the lock works
 
@@ -61,7 +61,7 @@ Offline: `./start.sh practice`.
 | Two approvers took money out | [60.00](https://stellar.expert/explorer/testnet/tx/06ff054beb1f3b1df2a51375ed3a92546d8b04e7d413d89fdea8a16964665b2f) ([how](docs/how-it-works.md#taking-your-own-money-out)) |
 | It pays Circle's test USDC | [a payment](https://stellar.expert/explorer/testnet/tx/3ef6fe278a6c322ad17511e76c1260b5958f7a0b7fa7d6890cf42712aa0437ea) |
 | Two accounting systems | [Tryton](https://stellar.expert/explorer/testnet/tx/e06be0b477014867454ff2c5f52e39ca0e467eed3fd455de60f7b38bcfbd0389), [Odoo](https://stellar.expert/explorer/testnet/tx/44e75d1664a5c5515ee392623d280ac809ef1763ccc1e99a9b51201480f962e1) ([how](tests/accounting/README.md)) |
-| 399 server tests, 11 on testnet, 123 contract tests | `./start.sh test`, `cd contract && cargo test` |
+| 400 server tests, 12 on testnet, 123 contract tests | `./start.sh test`, `cd contract && cargo test` |
 | 312 wrong changes to the payment code, each caught by a test | [`mutants.yml`](.github/workflows/mutants.yml) |
 | 90 attacks, crashes and honest payments end right | [each one](tests/attack/README.md) |
 

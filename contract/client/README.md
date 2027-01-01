@@ -62,7 +62,7 @@ On the test network, on 30 December 2026, [a supplier paid 25 with an approved b
 
 ## Through several companies, in one transaction
 
-Ore Ltd gets a part of your bill, and pays its own suppliers from a payout contract of its own. [`tests/relay`](tests/relay/src/lib.rs) is a small contract that connects the two. On the bill's day BankFile's server calls `pay_all`: your contract pays the whole bill, with Ore's part, and Ore's contract pays its own bills from it. [Done by the server on the test network](https://stellar.expert/explorer/testnet/tx/f51ec8e5704073c02fc74402772057833a37209258a30d6814625db8d63e83e3).
+Ore Ltd gets a part of your bill, and pays its own suppliers from a payout contract of its own. [`tests/relay`](tests/relay/src/lib.rs) is a small contract that connects the two. On the bill's day BankFile's server calls `pay_all`: your contract pays the whole bill, with Ore's part, and Ore's contract pays its own bills from it. [Done on the test network by two companies, each with its own server](https://stellar.expert/explorer/testnet/tx/26be17496d6bb6239e1b1251a015d79eb3d8e897b4ec00db1ba9886d7919c4ec).
 
 ```rust
 pub fn pay_all(env: Env, bills: Vec<Bills>) {
@@ -72,7 +72,7 @@ pub fn pay_all(env: Env, bills: Vec<Bills>) {
 }
 ```
 
-Ore says which of its bills follow, at `POST /api/part/<key>/next`. Your server takes them only from a contract that has a part of the bill, this code and this coin, and it never signs for what another contract asks. If Ore's contract refuses, your bill is paid alone, as always.
+With a BankFile of its own, Ore opens the file with its approved bill, pastes the link that Steel sent it, and presses one button. Without one, its program says which of its bills follow, at `POST /api/part/<key>/next`. Your server takes them only from a contract that has a part of the bill, this code and this coin, and it never signs for what another contract asks. If Ore's contract refuses, your bill is paid alone, as always.
 
 If you have no server, or only the part is to be paid, anybody calls `run`:
 

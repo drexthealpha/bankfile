@@ -110,6 +110,11 @@ def add_files(app: Flask, service: Service, needs: Callable) -> Any:
     def make_batch(file_id: int) -> dict:
         return {"batch": service.batches.make(g.user["name"], file_id)}
 
+    @app.get("/api/batches/<int:batch_id>/to-follow")
+    @needs("preparer", "approver")
+    def to_follow(batch_id: int) -> dict:
+        return service.paying.to_follow(batch_id)
+
     @app.post("/api/batches/<int:batch_id>/withdraw")
     @needs("preparer")
     def withdraw(batch_id: int) -> dict:

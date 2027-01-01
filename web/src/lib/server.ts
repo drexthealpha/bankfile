@@ -34,10 +34,21 @@ export const go = (path: string) => {
   location.hash = path
 }
 
+/** A link to a page of this server, for somebody on another computer. */
+export const linkTo = (path: string) =>
+  `${location.href.split("#")[0]}#/${path}${window.bankfileAsk || !server ? "" : `?server=${server}`}`
+
 // A link names the server once. On one computer it is at the next port.
 const local = ["localhost", "127.0.0.1"].includes(location.hostname)
 const named = place().query.get("server")
-if (named) remember("bankfile-server", new URL(named).origin)
+if (named && remembered("bankfile-server") !== new URL(named).origin) {
+  remember("bankfile-server", new URL(named).origin)
+  try {
+    sessionStorage.removeItem("bankfile-token") // it is for the other server
+  } catch {
+    /* nothing was kept */
+  }
+}
 export const server = named
   ? new URL(named).origin
   : local

@@ -48,6 +48,8 @@ flowchart LR
     R -.-> O
 ```
 
+In Ore Ltd's own BankFile this is one button: on the page of the file with its approved bill, it pastes the link to its part of your bill. At most 8 of its bills can go along, they may not be due later than yours, and both companies must use the same coin, such as USDC.
+
 If one of the two contracts refuses, nothing moves in either. [The code, the test and its limits](../contract/client/README.md#through-several-companies-in-one-transaction).
 
 ## What the server does before that

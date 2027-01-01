@@ -167,6 +167,7 @@ def create_app(service: Service, pages: str = "", demo: bool = False) -> Flask:
             "practice": ledger.practice,
             "explorer": ledger.explorer_site,
             "open": ledger.is_open(),
+            "contract": ledger.address if ledger.is_open() else "",
             "demo": demo,
         }
 

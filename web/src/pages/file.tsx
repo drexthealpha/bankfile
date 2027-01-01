@@ -13,12 +13,29 @@ import {
   UnlockIcon,
 } from "lucide-react"
 import { useEffect, useState } from "react"
-import { day, Do, Ledger, money, Notice, plainAmount, Rows, Sign, State, Task, Title, useServer, Waiting } from "@/components/parts"
+import {
+  Address,
+  Ask,
+  day,
+  Do,
+  Facts,
+  Ledger,
+  money,
+  Notice,
+  plainAmount,
+  Rows,
+  Sign,
+  State,
+  Task,
+  Title,
+  useServer,
+  Waiting,
+} from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import type { Columns as ColumnsAnswer, FileAnswer, Line, Me } from "@/lib/answers"
+import type { Columns as ColumnsAnswer, FileAnswer, Line, Me, ToFollow } from "@/lib/answers"
 import { api, post, save } from "@/lib/server"
 import type { Props } from "@/pages/home"
 import { Parts } from "@/pages/supplier"
@@ -37,6 +54,37 @@ function CouldPay({ lines, currency }: { lines: Line[]; currency: string }) {
       {later.length === 1 ? "it" : "them"} today. What they use stays locked in your account until the day of the bill, so for{" "}
       {longest === 1 ? "1 day" : `${longest} days`} at most. You decide how much, for each supplier.
     </Notice>
+  )
+}
+
+/** This company is paid with a part of a customer's bill: its own approved bills can be paid in that same payment. The
+ * customer's page gets them in the link, so the two servers never talk to each other. */
+function PayAlong({ batch, contract }: { batch: number; contract: string }) {
+  return (
+    <Task
+      icon={LinkIcon}
+      title="Pay these in the same payment as your customer's"
+      text="Does a customer pay you with a part of its bill? Then your suppliers can get their money in that same moment."
+    >
+      <Facts of={[["Your customer pays to", <Address>{contract}</Address>]]} />
+      <Ask
+        label="Pay these together"
+        icon={LinkIcon}
+        fields={[{ name: "link", label: "The link that your customer sent you" }]}
+        send={async ({ link }) => {
+          const [page, place = ""] = link.trim().split("#"),
+            [path, query] = place.split("?"),
+            [, kind, bill, to] = path.split("/")
+          if (!/^https?:\/\//.test(page) || kind !== "part" || !bill || !to)
+            throw new Error("This is not the link to your part of a bill. Ask your customer for it.")
+          if (to !== contract) throw new Error("That part goes to another address. Ask your customer to pay to the address above.")
+          const follow = new URLSearchParams(query)
+          for (const [name, value] of Object.entries(await api<ToFollow>(`batches/${batch}/to-follow`))) follow.set(name, String(value))
+          location.assign(`${page}#${path}?${follow}`)
+          if (page === location.href.split("#")[0]) location.reload() // the same pages, and another server
+        }}
+      />
+    </Task>
   )
 }
 
@@ -323,6 +371,11 @@ export function File({ home, about, at, reload }: Props) {
                 </Notice>
               )}
               <CouldPay lines={lines} currency={about.currency} />
+              {!about.practice &&
+                me.role !== "colleague" &&
+                batches
+                  .filter((b) => b.state === "approved" && lines.some((l) => l.batch_id === b.id && l.state === "batched"))
+                  .map((b) => <PayAlong key={b.id} batch={b.id} contract={about.contract} />)}
               {lines.length > 0 && (
                 <Task
                   icon={FileTextIcon}

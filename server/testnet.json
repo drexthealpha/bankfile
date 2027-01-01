@@ -56,14 +56,14 @@
   ]
  },
  "by_server": {
-  "about": "the server paid a bill of 90 by itself, and the next company's contract paid its own supplier in the same transaction, made by the guided demo",
-  "first": "CCFATR2HDKU5LV75MXKBSPKEVMFRO4SXJU5W5ZDJO7OYNSEKXVHEBYEZ",
-  "second": "CAQCZWHJPGF5IBHCVBYLHDO5HKBH4ZKZP2C5N6DFSIF3ZDZDMXKR67AA",
-  "tx": "f51ec8e5704073c02fc74402772057833a37209258a30d6814625db8d63e83e3",
+  "about": "the server paid a bill of 3.00 by itself, and the next company's contract paid its own supplier in the same transaction. Two companies, each with its own server, and the second pressed the button on its page",
+  "first": "CBZ7SS7RTKA2ZSUXSCMGEE75LFHAHK5UNJOBCKMFGUV2GXK47GSYHUFK",
+  "second": "CCRGREPE4B35E2HELABKGTFFOXPUY463DW64II3XKOHEHNN2TOUPUTNJ",
+  "tx": "26be17496d6bb6239e1b1251a015d79eb3d8e897b4ec00db1ba9886d7919c4ec",
   "amounts": [
-   "30.0000000",
-   "60.0000000",
-   "40.0000000"
+   "1.0000000",
+   "2.0000000",
+   "1.5000000"
   ]
  },
  "refused": {

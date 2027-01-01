@@ -7,7 +7,7 @@ import os
 import time
 from typing import TYPE_CHECKING
 
-from .core import Part, Problem
+from .core import Part, Problem, ask_ledger
 from .ledger import LedgerDown, LedgerRefused, Prepared
 from .store import record_paid, record_part
 
@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 
 LINES_PER_PAYMENT = 25  # measured on testnet: 30 lines fit with one invoice each, 28 with two, 9 with twenty
 KEYS_PER_PAYMENT = 60
+MOST_TO_FOLLOW = 8  # bills of the next company, in one payment with ours
 # Errors that concern the whole batch, not one line. Trying the lines one by one would not help.
 BATCH_ERRORS = {
     "Paused",
@@ -89,6 +90,32 @@ class Paying(Part):
                 break
             chosen.append(row["id"])
         return chosen
+
+    def to_follow(self, batch_id: int) -> dict:
+        """What a customer's BankFile needs to pay our suppliers in the same transaction as us: our approved bills that
+        are not paid yet. They must fit in one payment beside the customer's own."""
+        batch = self.batches.read(batch_id)
+        ids = [
+            row["id"]
+            for row in self.store.all(
+                "SELECT id FROM lines WHERE batch_id=? AND state='batched' ORDER BY number, part", batch_id
+            )
+        ]
+        if batch["state"] != "approved" or not ids:
+            raise Problem("Only approved bills that are not paid yet can go along.")
+        if len(ids) > MOST_TO_FOLLOW:
+            raise Problem(f"At most {MOST_TO_FOLLOW} bills can go along. Upload those in a file of their own.")
+        if any(self.batches.passed_on(line_id) for line_id in ids):
+            raise Problem("A supplier has paid others with one of these bills already, so they are paid by themselves.")
+        frozen = self.batches.lines(batch_id)
+        lines = [frozen[line_id] for line_id in ids]
+        told = ask_ledger(self.ledger.to_follow, bytes.fromhex(batch["root"]), lines, list(frozen.values()))
+        return {
+            "batch": batch["root"],
+            "lines": told,
+            "due": max(line.due for line in lines),
+            "cents": sum(line.cents for line in lines),
+        }
 
     def _pay_lines(self, batch: Row, line_ids: list[int], frozen: dict[int, PayLine]) -> None:
         lines = [frozen[i] for i in line_ids]

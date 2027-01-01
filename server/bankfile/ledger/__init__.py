@@ -181,6 +181,10 @@ class Ledger:
         """When our batch `root` is paid, `company` pays its own approved `batch` in the same transaction."""
         raise LedgerRefused("this needs the test network: practice mode has one company only")
 
+    def to_follow(self, root: bytes, lines: Sequence[PayLine], batch: Sequence[PayLine]) -> str:
+        """The `lines` that `follow` of the company that pays us asks for: our approved bills, as our contract reads them."""
+        raise LedgerRefused("this needs the test network: practice mode has one company only")
+
     def prepare_pay(self, root: bytes, lines: Sequence[PayLine], batch: Sequence[PayLine]) -> Prepared:
         raise NotImplementedError
 

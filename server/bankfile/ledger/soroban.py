@@ -303,6 +303,9 @@ class SorobanLedger(Signatures, Opening, Receiver):
         follows = self.state.get("follows", {})
         self._save(follows=follows | {root.hex(): follows.get(root.hex(), {}) | {company: [batch, lines]}})
 
+    def to_follow(self, root: bytes, lines: Sequence[PayLine], batch: Sequence[PayLine]) -> str:
+        return self._pay_arguments(root, lines, batch)[1].to_xdr()
+
     def code_of(self, contract: str) -> str:
         """The fingerprint of the code that a contract runs, "" when there is none."""
         key = X.LedgerKey(

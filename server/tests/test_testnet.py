@@ -1,5 +1,6 @@
 """Every kind of request against the real contract on Stellar testnet. Runs only with BANKFILE_TESTNET=1 (some minutes)."""
 
+import json
 import os
 import shutil
 import time
@@ -21,7 +22,8 @@ from bankfile.service import Company, Problem, Service
 from bankfile.store import Store
 
 pytestmark = pytest.mark.skipif(not os.environ.get("BANKFILE_TESTNET"), reason="set BANKFILE_TESTNET=1")
-THIRD = "NO9386011117947"  # a supplier of its own for one test
+OWN_BOOKS = (COMPANY.account, "EUR", 100_000, b"o" * 32)
+THIRD, FOURTH = "NO9386011117947", "GB29NWBK60161331926819"  # a supplier of its own for one test each
 WASM = Path(__file__).resolve().parents[2] / "contract" / "wasm"
 
 
@@ -317,6 +319,46 @@ def test_the_company_after_the_next_one_is_paid_in_the_same_transaction(people):
             service.recover()
         assert [ledger.holds(who) - had for who, had in zip(three, before, strict=True)] == expected
         assert (ore.paid_in() == people.lines(file_id)[0]["tx"]) is not cancels
+
+
+def test_a_second_company_sends_its_own_approved_bills_along(people, tmp_path):
+    """What its page hands to ours (web/src/pages/file.tsx): its supplier is paid in our payment, and both books say so."""
+    ours, steel = people.service, Keypair.random()
+    ours.ledger._key("sender")
+    (tmp_path / "server-keys.json").write_bytes(ours.ledger.key_file.read_bytes())  # one fee account for the test
+    same = {k: ours.ledger.state[k] for k in ("wasm_hash", "token", "asset")}
+    (tmp_path / "stellar.json").write_text(json.dumps(same))
+    ledger = SorobanLedger(tmp_path, ours.ledger.wasm, change_wait=5, window=1, opening=0)
+    ore = People(Service(Store(tmp_path / "db"), ledger, Company("c3", "Ore Ltd", *OWN_BOOKS), wait_seconds=75))
+    ore.service.people.open_account("ben")
+    ore.service.suppliers.of_account(BOLT, "Mine Co")
+    mine = ore.enrol(BOLT)
+    ours.suppliers.of_account(FOURTH, "Fourth Ltd")
+    token = people.sends_link(FOURTH, by="carla")
+    people.supplier_says(FOURTH, token, steel)
+    for who in ("ben", "carla"):
+        people.signs(who, "allow", f"{FOURTH}|100000")
+    hour = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 120)).encode()
+    day = b"<Dt>2026-01-02</Dt>", b"<DtTm>%s</DtTm>" % hour
+    bill = people.pay_file(pain([(FOURTH, "Fourth Ltd", "90.00", "ALONG-1")], msg="ALONG", version="09").replace(*day))
+    own = ore.service.files.upload("ana", "o.xml", pain([(BOLT, "Mine", "40.00", "O-1")], version="09").replace(*day))
+    batch = ore.service.batches.make("ana", own)
+    with pytest.raises(Problem, match="Only approved bills"):
+        ore.service.paying.to_follow(batch)
+    ore.signs("ben", "approve", batch)
+    line = people.lines(bill)[0]
+    request = ours.supplier_page.about_bill(token, line["id"], 60_00, ledger.address)
+    ours.supplier_page.signed_bill(token, request["id"], steel.public_key, sign(steel, request))
+    along = ore.service.paying.to_follow(batch)
+    assert along["cents"] == 40_00
+    assert along["due"] == ours.batches.lines(line["batch_id"])[line["id"]].due
+    ours.supplier_page.follow(line["key"], ledger.address, along["batch"], along["lines"])
+    while people.states(bill) != [("paid", None)]:
+        time.sleep(3)
+        ours.recover()
+    assert (ledger.holds(ledger.address), ledger.holds(mine.public_key)) == (20_00, 40_00)
+    ore.service.recover()
+    assert ore.states(own) == [("paid", None)] and ore.lines(own)[0]["tx"] == people.lines(bill)[0]["tx"]
 
 
 def test_a_contract_in_the_payment_cannot_use_the_servers_own_signature(people):

@@ -1,7 +1,7 @@
 // What the server answers, by the page that asks. The server makes them in ../../../server/bankfile/api. A signature never depends on these types:
 // what a person signs is checked again in ../../../pages/check.js.
 
-export type About = { company: string; id: string; currency: string; practice: boolean; explorer: string; open: boolean; demo: boolean }
+export type About = { company: string; id: string; currency: string; practice: boolean; explorer: string; open: boolean; contract: string; demo: boolean }
 export type Person = { name: string; role: string; address: string; page: string }
 export type Me = Person & { known: boolean; page_words: string }
 
@@ -153,6 +153,8 @@ export type PartAnswer = {
   contract: string
   bank: Bank | null
 }
+/** The approved bills of a company that is paid with a part, as they go along in its customer's payment. */
+export type ToFollow = { batch: string; lines: string; due: number; cents: number }
 export type WalletAnswer = { address: string; said: string; key: string; company: string; contract: string }
 
 /** Something to sign. In practice the payload is plain text. */

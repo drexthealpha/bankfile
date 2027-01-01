@@ -1,8 +1,12 @@
 """CSV and Excel lists through the core and the screens, and the same invoice in two kinds of file."""
 
+import time
+
 import pytest
 from helpers import BOLT, STEEL, pain
 
+from bankfile import paying as paying_module
+from bankfile.core import DAY
 from bankfile.service import Problem
 from bankfile.web import create_app, hash_password
 from bankfiles import table
@@ -121,3 +125,21 @@ def test_the_column_screen(service, people):
     assert web.get("/api/files/1/results", **asks).data.startswith(HEAD.encode())
     web.post("/api/files/1/columns/again", **asks)
     assert people.lines(1) == [] and web.get("/api/files/1/columns", **asks).json["look"]
+
+
+def test_only_approved_bills_that_wait_can_go_along_with_a_customers_payment(people, monkeypatch):
+    paying, batches = people.service.paying, people.service.batches
+    day = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 30 * DAY))
+    later = pain([(STEEL, "Steel", "20.00", "LATER-1")], msg="L1", date=day)
+    batch = batches.make("ana", people.service.files.upload("ana", "l.xml", later))
+    with pytest.raises(Problem, match="Only approved bills"):
+        paying.to_follow(batch)
+    people.signs("ben", "approve", batch)
+    with pytest.raises(Problem, match="one company only"):  # practice mode: approved, but there is no second company
+        paying.to_follow(batch)
+    monkeypatch.setattr(paying_module, "MOST_TO_FOLLOW", 1)
+    two = [(STEEL, "Steel", "31.00", "SEP-77"), (BOLT, "Bolt", "42.00", "BOLT-91")]
+    batch = batches.make("ana", people.service.files.upload("ana", "m.xml", pain(two, msg="L2", date=day)))
+    people.signs("ben", "approve", batch)
+    with pytest.raises(Problem, match="At most 1"):
+        paying.to_follow(batch)
