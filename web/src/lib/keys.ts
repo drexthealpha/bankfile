@@ -76,7 +76,7 @@ export async function signRequest(request: Request, address: string, secret = ""
   if (secret) return signBytes(secret, request.payload)
   if (!request.transaction) return walletSigns(request.payload, address)
   const signed = StellarSdk.TransactionBuilder.fromXDR(await walletSignsTransaction(request.transaction, address), NETWORK)
-  return base64(signed.signatures.at(-1)!.signature.value())
+  return base64(signed.signatures.at(-1)!.signature.value)
 }
 
 /** The contract call that a request asks to sign. */

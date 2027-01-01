@@ -2,7 +2,7 @@
 // Only what is used here has a type.
 import type { CheckedLine, PayAnswer, SignRequest } from "./answers"
 
-type Signed = { signature: { value(): Uint8Array } }
+type Signed = { signature: { value: Uint8Array } }
 export type Envelope = { sign(key: Pair): void; toXDR(): string; signatures: Signed[] }
 export type Pair = {
   secret(): string

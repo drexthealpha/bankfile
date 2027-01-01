@@ -52,6 +52,8 @@ class Person:
             viewport={"width": 1280, "height": 900},
         )
         self.context.set_default_timeout(60_000)
+        self.opened = []  # every page so far: the wallet's next window can be there before the last press returns
+        self.context.on("page", lambda page: self.opened.append(page))
         worker = self.context.service_workers or [self.context.wait_for_event("serviceworker")]
         self.home = worker[0].url.rsplit("/", 1)[0] + "/index.html#"
         self.warned = False  # a wallet that was never used says that its funds are insufficient
@@ -76,11 +78,16 @@ class Person:
 
     def says_yes(self, press, times=1):
         """Presses something in the page, then the wallet's own button in each window that the wallet opens."""
+        before = len(self.opened)
+        press()
         for turn in range(times):
-            with self.context.expect_page() as opened:
-                if not turn:
-                    press()
-            window = opened.value
+            for _ in range(600):
+                if len(self.opened) > before + turn:
+                    break
+                self.page.wait_for_timeout(100)
+            else:
+                raise AssertionError(f"The wallet opened {turn} of {times} windows in a minute.")
+            window = self.opened[before + turn]
             button, warned = window.locator(YES).first, window.get_by_text("Got it", exact=True)
             try:
                 button.or_(warned).first.wait_for()
