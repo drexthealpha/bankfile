@@ -106,8 +106,7 @@ def add_suppliers(app: Flask, service: Service, needs: Callable, pages: str) -> 
                 for b in paid
             ]
             waiting: list[dict[str, Any]] = [
-                dict(b) | {"offer": service.batches.offered(b["id"]), "parts": service.batches.passed_on(b["id"])}
-                for b in service.suppliers.waiting_bills(token)
+                dict(b) | {"parts": service.batches.passed_on(b["id"])} for b in service.suppliers.waiting_bills(token)
             ]
             return {
                 "company": service.company.name,
@@ -177,6 +176,9 @@ def add_suppliers(app: Flask, service: Service, needs: Callable, pages: str) -> 
             if owner not in service.batches.read_parts(line["id"])[1].parts:
                 raise Problem("Only a company that has a part of this bill can do this.")
             return {"token": service.supplier_page.ask_wallet(line["id"], str(body.get("code", "")))}
+        if step == "next":  # `address` is the company's own contract. What it pays, its own approvers signed for
+            service.supplier_page.follow(key, owner, str(body.get("batch", "")), str(body.get("lines", "")))
+            return {}
         if step == "signed":
             tx = service.supplier_page.signed_part(str(body.get("id", "")), owner, signature_in(body))
             return {"tx": ledger.explorer(tx)}

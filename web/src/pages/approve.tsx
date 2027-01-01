@@ -1,7 +1,7 @@
 // The approver's page: who gets how much, and one button. This browser worked the list out.
-import { CheckCheckIcon, CoffeeIcon, FileTextIcon, HandCoinsIcon, XIcon } from "lucide-react"
+import { CheckCheckIcon, CoffeeIcon, FileTextIcon, XIcon } from "lucide-react"
 import { useEffect, useState } from "react"
-import { checkedBy, dayOnly, Do, List, money, Notice, Rows, Sign, Task, Title, useServer, Waiting } from "@/components/parts"
+import { checkedBy, Do, List, money, Notice, Rows, Sign, Task, Title, useServer, Waiting } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { prepare, type Checked } from "@/lib/keys"
@@ -107,26 +107,6 @@ export function Approve(props: Props) {
       {last && <Notice kind="good" title={`You approved ${last}`} />}
       {home.me.known &&
         home.waiting.map((batch) => <Batch key={batch.id} batch={batch} me={home.me} currency={about.currency} done={reload} say={say} />)}
-      {home.me.known &&
-        home.offers.map((bill) => (
-          <Task
-            key={bill.id}
-            icon={HandCoinsIcon}
-            title={`${bill.name} takes ${money(bill.offer)} now for ${bill.reference}`}
-            text={`It is ${money(bill.cents)} on ${dayOnly(bill.date)}. You save ${money(bill.cents - bill.offer)}.`}
-            action={
-              <Sign
-                me={home.me}
-                purpose="early"
-                subject={bill.id}
-                icon={HandCoinsIcon}
-                title="Pay this bill now?"
-                label={`Pay ${money(bill.offer)} now`}
-                done={reload}
-              />
-            }
-          />
-        ))}
       {doubts.map((f) => (
         <Notice key={f.id} kind="todo" title={`${f.doubts} on hold in ${f.filename}`}>
           Perhaps paid before. Only an approver can release {f.doubts === 1 ? "it" : "them"}.{" "}
@@ -135,7 +115,7 @@ export function Approve(props: Props) {
           </a>
         </Notice>
       ))}
-      {!home.waiting.length && !home.offers.length && !doubts.length && (
+      {!home.waiting.length && !doubts.length && (
         <Empty>
           <EmptyHeader>
             <EmptyMedia>

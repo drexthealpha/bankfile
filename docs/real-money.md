@@ -5,7 +5,7 @@ BankFile runs on Stellar's test network today. This is what has to happen before
 | Step | State |
 |---|---|
 | 1. The same rules in two independent places give the same answers: the contract and the practice ledger, 3000 random steps | done, in every test run |
-| 2. Attacks, crashes and honest payments on the whole system end right | done: 94 in practice mode, 39 of them also on the test network. See [tests/attack](../tests/attack/README.md) |
+| 2. Attacks, crashes and honest payments on the whole system end right | done: 90 in practice mode, 39 of them also on the test network. See [tests/attack](../tests/attack/README.md) |
 | 3. Anybody can build the contract from its source and get the same file | done: `contract/build.sh` |
 | 4. An outside expert checks the contract, and what is found is repaired | not done. No real money before this |
 | 5. A bank service that moves real money is tried in place of the test one | not done. The page speaks its standards (SEP-1, SEP-10, SEP-24) |

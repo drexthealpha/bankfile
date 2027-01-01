@@ -89,7 +89,9 @@ class Opening(Connection):
                 sender, lambda b: b.append_create_contract_op(self.state["wasm_hash"], sender.public_key, arguments)
             )
             self._save(contract=scval.from_address(result).address)
-        if not self.balance() and self.own_asset().issuer == issuer.public_key:  # others' money comes from a payment
+        if (
+            self.opening and not self.balance() and self.own_asset().issuer == issuer.public_key
+        ):  # others' money comes from a payment
             self._run(
                 issuer,
                 lambda b: b.append_invoke_contract_function_op(

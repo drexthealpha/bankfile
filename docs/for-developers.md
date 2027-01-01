@@ -8,7 +8,7 @@
 | `server/bankfiles/` | reads payment files and writes the answers; [works without the rest](../server/bankfiles/README.md) | Python |
 | `contract/client/` | the contract for use in [your own contract](../contract/client/README.md) | Rust |
 | [`online/`](../online/README.md) | the whole demo in one web page, without a server | JavaScript, Python |
-| [`tests/attack/`](../tests/attack/README.md) | 94 attacks, crashes and honest payments on the whole system | Python |
+| [`tests/attack/`](../tests/attack/README.md) | 90 attacks, crashes and honest payments on the whole system | Python |
 | [`tests/accounting/`](../tests/accounting/README.md) | the proof with two real accounting systems, downloaded unedited | Python |
 | [`tests/files/`](../tests/files/SOURCES.md) | 20 public payment files with their sources, read by our server and by a second reader | Python |
 

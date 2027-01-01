@@ -4,6 +4,7 @@ The server's one key pays network fees and sends transactions. It can approve no
 
 from __future__ import annotations
 
+import binascii
 import json
 import os
 import re
@@ -16,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from stellar_sdk import (
     Account,
+    Address,
     Asset,
     FeeBumpTransaction,
     FeeBumpTransactionEnvelope,
@@ -52,6 +54,7 @@ from .testnet import (
     LUMEN,
     MAX_FEE,
     PASSPHRASE,
+    RELAY,
     RPC,
     SEND_SECONDS,
     UNITS_PER_CENT,
@@ -175,8 +178,11 @@ class SorobanLedger(Signatures, Opening, Receiver):
         self._invoke(*call)(builder)
         return self._try_out(builder.set_timeout(SEND_SECONDS).build())
 
-    def _sign(self, key: Keypair, build: Callable, ours: bool = True, tell: Any = None) -> Prepared:
-        """Build, simulate and sign. `ours`: the call goes to our contract."""
+    def _sign(
+        self, key: Keypair, build: Callable, ours: bool = True, tell: Any = None, unasked: bool = False
+    ) -> Prepared:
+        """Build, simulate and sign. `ours`: the call goes to our contract. `unasked`: refuse when a contract asks for
+        anybody's signature. The dry run writes down what they ask for, and the server's own would count as given."""
         source, held = self._account(key.public_key)
         builder = TransactionBuilder(source, PASSPHRASE, BASE_FEE).set_timeout(SEND_SECONDS)
         build(builder)
@@ -185,6 +191,8 @@ class SorobanLedger(Signatures, Opening, Receiver):
             envelope = self._call(self.rpc.prepare_transaction, built, self._try_out(built))
         except PrepareTransactionException as e:
             raise self._refusal(e.simulate_transaction_response.error, ours) from None
+        if unasked and any(operation.auth for operation in envelope.transaction.operations):
+            raise LedgerRefused("a contract asked for a signature that this payment does not need")
         until, fee = envelope.transaction.preconditions.time_bounds.max_time, envelope.transaction.fee
         if tell:
             tell(fee)
@@ -282,7 +290,64 @@ class SorobanLedger(Signatures, Opening, Receiver):
             ),
         ]
 
+    def follow(self, root: bytes, company: str, batch: str, lines: str) -> None:
+        """When our batch `root` is paid, `company` pays its own approved `batch` in the same transaction. Anybody may ask
+        it: that contract has our code and our coin, so it does nothing that its own approvers did not sign."""
+        try:
+            X.SCVal.from_xdr(lines)
+            known = len(bytes.fromhex(batch)) == 32 and self.code_of(company) == self.state["wasm_hash"]
+        except (ValueError, EOFError, binascii.Error):
+            known = False
+        if not known or self.view(company, "config")["token"].address != self.state["token"]:
+            raise LedgerRefused("the next company does not have this contract and this coin")
+        follows = self.state.get("follows", {})
+        self._save(follows=follows | {root.hex(): follows.get(root.hex(), {}) | {company: [batch, lines]}})
+
+    def code_of(self, contract: str) -> str:
+        """The fingerprint of the code that a contract runs, "" when there is none."""
+        key = X.LedgerKey(
+            X.LedgerEntryType.CONTRACT_DATA,
+            contract_data=X.LedgerKeyContractData(
+                Address(contract).to_xdr_sc_address(),
+                X.SCVal(X.SCValType.SCV_LEDGER_KEY_CONTRACT_INSTANCE),
+                X.ContractDataDurability.PERSISTENT,
+            ),
+        )
+        found = self._call(self.rpc.get_ledger_entries, [key]).entries
+        code = found and X.LedgerEntryData.from_xdr(found[0].xdr).contract_data.val.instance.executable.wasm_hash
+        return code.hash.hex() if code else ""
+
+    def _pay_with_next(self, ours: list, root: bytes) -> Prepared | None:
+        """One transaction through the contracts of the companies that follow, or None: then ours pays alone, as always."""
+        follows = self.state.get("follows", {})
+        if not (next_ones := follows.get(root.hex())):
+            return None
+
+        def bill(company: str, batch: Any, lines: Any) -> Any:
+            return scval.to_struct({"company": scval.to_address(company), "batch": batch, "lines": lines})
+
+        def together(companies: list) -> Prepared | None:
+            theirs = [
+                bill(c, scval.to_bytes(bytes.fromhex(next_ones[c][0])), X.SCVal.from_xdr(next_ones[c][1]))
+                for c in companies
+            ]
+            call = self._invoke("pay_all", [scval.to_vec([bill(self.address, *ours), *theirs])], contract=RELAY)
+            try:
+                return self._sign(self._key("sender"), call, ours=False, unasked=True)
+            except LedgerRefused:
+                return None
+
+        everyone = list(next_ones)
+        found = together(everyone)
+        if not found and len(everyone) > 1:  # one of them refuses, and must not hold up the others
+            found = next((one for c in everyone if (one := together([c]))), None)
+        if found:  # tried once: if the network refuses it after all, the next try is ours alone
+            self._save(follows={k: v for k, v in follows.items() if k != root.hex()})
+        return found
+
     def prepare_pay(self, root: bytes, lines: Sequence[PayLine], batch: Sequence[PayLine]) -> Prepared:
+        if together := self._pay_with_next(self._pay_arguments(root, lines, batch), root):
+            return together
         try:
             return self._sign(self._key("sender"), self._invoke("pay", self._pay_arguments(root, lines, batch)))
         except LedgerRefused as refusal:

@@ -31,30 +31,12 @@ def _(t):
     w.is_(), still_works(t)
 
 
-@case("B03", "1", "offered for less, then passed on: the supplier gets nothing for the old offer")
-def _(t):
-    w, (bill, _, _) = Watch(t), approved(t)
-    assert t.offer(bill, "5").ok and t.pass_on(bill, BOLT).ok
-    assert not t.offer(bill, "4").ok, "offered after it was passed on"
-    assert not t.pay_early(bill, "A").ok, "paid to the supplier who gave the bill away"
-    w.is_(), still_works(t)
-
-
-@case("B04", "4", "paid early only when the supplier offers, never for more than the bill")
+@case("B04", "4", "asked to pay a bill before its day, in full or for less: the program does neither")
 def _(t):
     w, (bill, amount, _) = Watch(t), approved(t)
-    assert not t.pay_early(bill, "A").ok, "paid early without an offer"
-    assert not t.offer(bill, str(amount + 1)).ok, "offered for more than the bill"
-    assert not t.pay_early(bill, "A").ok
+    assert not t.offer(bill, "5").ok and not t.offer(bill, str(amount)).ok, "a supplier asked for its bill now"
+    assert not t.pay_early(bill, "A").ok and not t.pay_early(bill, "A", claimed="5").ok, "an approver paid it now"
     w.is_(), still_works(t)
-
-
-@case("B05", "1", "paid early for less, then the same bill comes again: paid once")
-def _(t):
-    w, (bill, _, again) = Watch(t), approved(t)
-    assert t.offer(bill, "5").ok and t.pay_early(bill, "A").ok
-    t.pay_early(bill, "B"), t.submit(again)
-    w.is_((STEEL, "5")), still_works(t)
 
 
 @case("B06", "1", "one bill pays two sellers with parts of it: never more than the bill, and not the rest early")
@@ -90,18 +72,6 @@ def _(t):
     w.is_(), still_works(t)
 
 
-@case("B09", "5", "an offer from a cancelled approval, used when one approver approves the same invoice for less")
-def _(t):
-    w, amount, ref = Watch(t), over(t), "LATER-" + fresh()
-    bill = t.bill(on_day(make([Line(STEEL, amount, ref)]), 30))
-    assert t.offer(bill, amount).ok, "the supplier could not offer to take it now"
-    small = t.approve_again(bill, on_day(make([Line(STEEL, "5", ref)]), 30))
-    assert not t.pay_early(small, "B", claimed=amount).ok, "one approver paid more than one alone may"
-    w.is_()
-    assert t.offer(small, "4").ok and t.pay_early(small, "B").ok, "a new offer for the small bill was not paid"
-    w.is_((STEEL, "4")), still_works(t)
-
-
 @case("B10", "4", "a supplier uses more of a bill after the company cancelled it")
 def _(t):
     w, (bill, amount, _) = Watch(t), approved(t)
@@ -110,17 +80,6 @@ def _(t):
     assert not t.pass_on(bill, STEEL, str(amount // 10)).ok, "a part of a cancelled bill was taken"
     assert not t.offer(bill, "5").ok and not t.pay_early(bill, "A").ok, "a cancelled bill was paid early"
     w.is_(), still_works(t)
-
-
-@case("B11", "4", "an offer from before a cancel, used after two people approve the same list again")
-def _(t):
-    w, (bill, _, _) = Watch(t), approved(t)
-    assert t.offer(bill, "5").ok, "the supplier could not offer to take it now"
-    t.approve_same(bill)
-    assert not t.pay_early(bill, "A", claimed="5").ok, "the bill was closed for an offer that had ended"
-    w.is_()
-    assert t.offer(bill, "6").ok and t.pay_early(bill, "A").ok, "a new offer was not paid"
-    w.is_((STEEL, "6")), still_works(t)
 
 
 @case("B12", "5", "a supplier uses money that the company keeps for the bills of another one")

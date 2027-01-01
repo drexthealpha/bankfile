@@ -55,14 +55,24 @@
    "3.0000000"
   ]
  },
+ "by_server": {
+  "about": "the server paid a bill of 90 by itself, and the next company's contract paid its own supplier in the same transaction, made by the guided demo",
+  "first": "CCFATR2HDKU5LV75MXKBSPKEVMFRO4SXJU5W5ZDJO7OYNSEKXVHEBYEZ",
+  "second": "CAQCZWHJPGF5IBHCVBYLHDO5HKBH4ZKZP2C5N6DFSIF3ZDZDMXKR67AA",
+  "tx": "f51ec8e5704073c02fc74402772057833a37209258a30d6814625db8d63e83e3",
+  "amounts": [
+   "30.0000000",
+   "60.0000000",
+   "40.0000000"
+  ]
+ },
  "refused": {
   "a signature from a page of a thief": "86211515b273c91efb59666f2c79a5402d01b96e078a0695daaf7d43789d2c7e",
   "more than is left of a bill, at another seller": "58e7de513f4f1e0d8cd229f71ad6752b252215f4f3a91d97d7acce0077afb2af",
   "same invoice paid again": "c473fc622da7fc876bdf21288ec683924654ff94dc30d36a2d13584fcc62cae8",
   "amount changed after approval": "86d672380219d3c02b3634b8defe81a408938aba8e90c76ee8ae2e591a36c5cb",
   "a thief let in by the server": "53761e6066ee6766b5b21924eed4a83664fd504e4c40e8f634bdec90d871b97a",
-  "a part from before a cancel, after two people approved the same list again": "0cb6139136d70079429e8f3caddc54c8e74b2b820195374200bf2c375d8ae19c",
-  "an offer from before a cancel, after two people approved the same list again": "4756a861421d34135dba46804d7c00e77e511458f83babfaf116cbf19c5cb0cb"
+  "a part from before a cancel, after two people approved the same list again": "0cb6139136d70079429e8f3caddc54c8e74b2b820195374200bf2c375d8ae19c"
  },
  "also": {
   "a supplier paid with a part of an approved bill": "7953d7a10e60b03fc1dc329f323aa52312abcba8b72298ada94bf3fce2003f3e",
@@ -70,8 +80,6 @@
   "the first of them paid a third company with its part": "e67d1c97b72a7a3390dfbf04bc9920d1fd73022287d24407ec89761cafb68a07",
   "the third company was paid alone": "73b41a4b4033f8afb0040fd43eb25b9a8da2670308f3ecec803d87d4e8479260",
   "the company paid the rest of that bill": "49d92ae6681f491e9e1d1a2ff22ac916b7a145b583c069cb0014f061015c7f1e",
-  "a supplier offered to take less for its bill now": "75c1123549f59e223c8d5079483d08314c98f16baac54f10e43af9a9ee330fd4",
-  "the company paid that offer": "12c121697c43852bcf5223f988a131e69e562efd56e7a68d3f170c37466fd07d",
   "two approvers took the company's money out": "06ff054beb1f3b1df2a51375ed3a92546d8b04e7d413d89fdea8a16964665b2f",
   "three approvers and a supplier without a wallet app: paid": "7dd0a1b370213dba0566709b37eafa3554ac80496dd43aa591482e010ba3c142",
   "one of them lost the key, and a new one paid the next bill": "82c69704d65a601ad0795a12a81bd87c73580bbd2d2fda8e18d17d6e25a5d2e4",

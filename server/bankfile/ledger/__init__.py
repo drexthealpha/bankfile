@@ -177,6 +177,10 @@ class Ledger:
     def batch_root(self, lines: Sequence[PayLine]) -> bytes:
         raise NotImplementedError
 
+    def follow(self, root: bytes, company: str, batch: str, lines: str) -> None:
+        """When our batch `root` is paid, `company` pays its own approved `batch` in the same transaction."""
+        raise LedgerRefused("this needs the test network: practice mode has one company only")
+
     def prepare_pay(self, root: bytes, lines: Sequence[PayLine], batch: Sequence[PayLine]) -> Prepared:
         raise NotImplementedError
 

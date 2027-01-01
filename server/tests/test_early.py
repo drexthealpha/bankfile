@@ -1,11 +1,11 @@
-"""Bills that are approved before their day: they wait, and a supplier can be paid now for what it offers itself."""
+"""Bills that are approved before their day: they wait, and a supplier can pay its own suppliers with them."""
 
 import base64
 import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from helpers import BOLT, OTHER, STEEL, pain, sign
+from helpers import OTHER, STEEL, pain, sign
 from stellar_sdk import Keypair
 
 from bankfile.core import DAY, Problem
@@ -28,11 +28,6 @@ def bill(service, people, amount="1000.00"):
     return people.pay_file(data, approvers=("ben",)), token, key
 
 
-def offer(service, token, key, line, cents):
-    request = service.supplier_page.about_bill(token, line, cents)
-    return service.supplier_page.signed_bill(token, request["id"], key.public_key, sign(key, request))
-
-
 def test_a_bill_is_approved_early_and_paid_on_its_day(service, people, monkeypatch):
     file_id, _, key = bill(service, people)
     batch = service.store.one("SELECT * FROM batches")
@@ -45,44 +40,14 @@ def test_a_bill_is_approved_early_and_paid_on_its_day(service, people, monkeypat
     assert people.states(file_id) == [("paid", None)] and service.ledger.holds(key.public_key) == 1000_00
 
 
-def test_the_supplier_offers_less_and_an_approver_pays_now(service, people, monkeypatch):
+def test_nobody_is_paid_before_the_day_and_nobody_pays_less(service, people):
     file_id, token, key = bill(service, people)
     line = people.lines(file_id)[0]["id"]
-    with pytest.raises(Problem, match="did not offer"):
+    with pytest.raises(Problem, match="not a Stellar address"):  # it says how much, and not whom it pays
+        service.supplier_page.about_bill(token, line, 900_00)
+    with pytest.raises(Problem, match="Unknown request"):
         people.signs("ben", "early", line)
-    offer(service, token, key, line, 900_00)
-    offer(service, token, key, line, 950_00)
-    assert [b["cents"] for b in service.suppliers.waiting_bills(token)] == [1000_00]
-    people.signs("ben", "early", line)
-    assert people.states(file_id) == [("paid", None)] and service.ledger.holds(key.public_key) == 950_00
-    assert service.store.one("SELECT state FROM batches")["state"] == "done"
-    assert [b["cents"] for b in service.suppliers.paid_bills(token)] == [950_00]
-    opening, moves = service.books.book_balance()
-    assert opening - moves[0]["cents"] == service.ledger.balance()  # so the bank statement closes
-    service.books.make_statement("ana")
-    later = time.time() + 61 * DAY
-    monkeypatch.setattr(time, "time", lambda: later)
-    service.recover()
-    again = service.files.upload("ana", "b.xml", pain([(OTHER, "New BV", "1000.00", "INV-7")], msg="M2"))
-    assert people.states(again) == [("held", "repeat")] and service.ledger.holds(key.public_key) == 950_00
-
-
-def test_nobody_else_offers_and_no_offer_is_more_than_the_bill(service, people):
-    file_id, token, key = bill(service, people)
-    line = people.lines(file_id)[0]["id"]
-    for cents in (0, -1, 1000_01):
-        with pytest.raises(Problem):
-            offer(service, token, key, line, cents)
-    with pytest.raises(Problem, match="signature"):
-        offer(service, token, Keypair.random(), line, 900_00)
-    service.suppliers.of_account(BOLT, "Bolt SA")
-    other = people.sends_link(BOLT, by="carla")
-    with pytest.raises(Problem, match="does not wait"):
-        offer(service, other, key, line, 900_00)
-    request = service.supplier_page.about_bill(token, line, 900_00)
-    with pytest.raises(Problem, match="too old"):
-        service.supplier_page.signed_bill(other, request["id"], key.public_key, sign(key, request))
-    assert service.batches.offered(line) == 0
+    assert people.states(file_id) == [("batched", None)] and service.ledger.holds(key.public_key) == 0
 
 
 def test_a_day_too_far_ahead_waits_without_an_approval(service, people):
@@ -93,7 +58,6 @@ def test_a_day_too_far_ahead_waits_without_an_approval(service, people):
 def test_the_supplier_pays_its_own_supplier_with_the_bill_at_full_value(service, people, monkeypatch):
     file_id, token, key = bill(service, people)
     line, own = people.lines(file_id)[0]["id"], Keypair.random().public_key
-    offer(service, token, key, line, 900_00)
     with pytest.raises(Problem, match="does not accept"):
         service.supplier_page.about_bill(token, line, to=own)
     service.ledger._do_accept_token(None, "", own)
@@ -103,11 +67,8 @@ def test_the_supplier_pays_its_own_supplier_with_the_bill_at_full_value(service,
         service.supplier_page.about_bill(token, line, 1000_01, to=own)
     assert pass_on(service, token, key, line, own) == own
     assert service.batches.passed_on(line) == [{"to": own, "cents": 1000_00, "tx": "", "locked": True}]
-    assert not service.batches.offered(line)
     with pytest.raises(Problem, match="used up already"):  # all of it is used
         service.supplier_page.about_bill(token, line, to=own)
-    with pytest.raises(Problem):
-        people.signs("ben", "early", line)
     later = time.time() + 60 * DAY
     monkeypatch.setattr(time, "time", lambda: later)
     service.recover()
@@ -373,12 +334,11 @@ def test_a_part_that_waits_ends_with_the_approval(service, people):
     assert service.ledger.all_aside() == 0
 
 
-def test_the_same_list_approved_again_brings_back_no_old_offer_and_no_old_part(service, people):
+def test_the_same_list_approved_again_brings_back_no_old_part(service, people):
     file_id, token, key = bill(service, people)
     line = people.lines(file_id)[0]
     batch = service.store.one("SELECT * FROM batches")
     spend_all_but(service, 100_00)
-    offer(service, token, key, line["id"], 300_00)
     pass_on(service, token, key, line["id"], cents=500_00, waits=True)
     people.signs("ben", "cancel", batch["id"])
     service.batches.send_ready()
@@ -390,10 +350,7 @@ def test_the_same_list_approved_again_brings_back_no_old_offer_and_no_old_part(s
     service.ledger.deposit(5000_00)
     service.recover()
     assert service.ledger.all_aside() == 0 and service.ledger.set_aside(bytes.fromhex(line["key"])) is None
-    assert service.batches.passed_on(line["id"]) == [] and service.batches.offered(line["id"]) == 0
-    service.store.put(f"offer {line['id']}", 300_00)  # a changed server still claims the old offer
-    with pytest.raises(Problem, match="did not offer"):
-        people.signs("ben", "early", line["id"])
+    assert service.batches.passed_on(line["id"]) == []
 
 
 def test_a_bill_of_a_later_hour_today_can_be_allowed_too(service, people):

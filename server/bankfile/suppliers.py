@@ -164,44 +164,36 @@ class SupplierPage(Part):
         return "done", tx
 
     def about_bill(self, token: str, line_id: int, cents: int = 0, to: str = "", waits: bool = False) -> dict:
-        """What the supplier does with an approved bill before its day, for it to sign: take `cents` for it now, or pay
-        its own supplier `to` with `cents` of it, 0 for all that is left. `waits`: that part may wait for the money."""
+        """The supplier pays its own supplier `to` with `cents` of an approved bill before its day, for it to sign. 0 is
+        all that is left. `waits`: that part may wait for the money."""
         if line_id not in [bill["id"] for bill in self.suppliers.waiting_bills(token)]:
             raise Problem("This bill does not wait for its day any more.")
-        action, said = "offer", str(cents)
-        what: dict[str, Any] = {"cents": cents}
-        if to:
-            to = rules.stellar_address(to)
-            if not to:
-                raise Problem("This is not a Stellar address. It starts with G or C.")
-            if ask_ledger(self.ledger.needs_token, to):
-                raise Problem("That wallet does not accept this money yet. Its owner must add it first.")
-            bill = next(b for b in self.suppliers.waiting_bills(token) if b["id"] == line_id)
-            left = bill["cents"] - sum(part["cents"] for part in self.batches.passed_on(line_id))
-            if left and not 0 <= cents <= left:
-                raise Problem(f"At most {rules.money(left)} of this bill is left.")
-            if left and (cents or left) > (room := self.batches.room(line_id)):
-                raise Problem(f"{self.company.name} lets you use at most {rules.money(room)} of its bills now.")
-            action, said = "assign_waiting" if waits else "assign", f"{to} {cents or left}"
-            what = {"address": to, "cents": cents or left}
-        operation = self.batches.draft_bill(action, None, line_id, **what)
-        return self.requests.make(action, f"{_hash(token)}|{line_id}|{said}", operation, operation["signers"][0])
+        to = rules.stellar_address(to)
+        if not to:
+            raise Problem("This is not a Stellar address. It starts with G or C.")
+        if ask_ledger(self.ledger.needs_token, to):
+            raise Problem("That wallet does not accept this money yet. Its owner must add it first.")
+        bill = next(b for b in self.suppliers.waiting_bills(token) if b["id"] == line_id)
+        left = bill["cents"] - sum(part["cents"] for part in self.batches.passed_on(line_id))
+        if left and not 0 <= cents <= left:
+            raise Problem(f"At most {rules.money(left)} of this bill is left.")
+        if left and (cents or left) > (room := self.batches.room(line_id)):
+            raise Problem(f"{self.company.name} lets you use at most {rules.money(room)} of its bills now.")
+        action, cents = "assign_waiting" if waits else "assign", cents or left
+        operation = self.batches.draft_bill(action, None, line_id, address=to, cents=cents)
+        return self.requests.make(action, f"{_hash(token)}|{line_id}|{to} {cents}", operation, operation["signers"][0])
 
     def signed_bill(self, token: str, signing_id: str, address: str, signature: bytes) -> str:
         asked = self.store.one(
-            "SELECT * FROM signings WHERE id=? AND purpose IN ('offer','assign','assign_waiting')", signing_id
+            "SELECT * FROM signings WHERE id=? AND purpose IN ('assign','assign_waiting')", signing_id
         )
         link, line_id, said = asked["subject"].split("|") if asked else ("", "0", "")
         if link != _hash(token):
             raise Problem("This request is too old. Start again.")
         tx = self.sending.send_and_wait(self.requests.take(signing_id, {address: signature})[1])
-        if asked["purpose"] == "offer":
-            self.store.put(f"offer {line_id}", int(said))
-            self.store.note("a supplier", f"offered to take {rules.money(int(said))} now, line {line_id}")
-        else:
-            to, cents = said.split()
-            self.batches.read_parts(int(line_id))
-            self.store.note("a supplier", f"paid {to} with {rules.money(int(cents))} of its bill, line {line_id}")
+        to, cents = said.split()
+        self.batches.read_parts(int(line_id))
+        self.store.note("a supplier", f"paid {to} with {rules.money(int(cents))} of its bill, line {line_id}")
         return tx
 
     def about_part(self, key: str, owner: str, to: str, cents: int) -> dict:
@@ -228,6 +220,15 @@ class SupplierPage(Part):
         self.batches.read_parts(int(line_id))
         self.store.note(address, f"paid {to} with {rules.money(int(cents))} of its part, line {line_id}")
         return tx
+
+    def follow(self, key: str, company: str, batch: str, lines: str) -> None:
+        """A company that is paid with this bill at its own contract pays its own approved bills in the same transaction."""
+        line = self.batches.of_key(key)
+        if not line or company not in self.batches.read_parts(line["id"])[1].parts:
+            raise Problem("Only a company that has a part of this bill can do this.")
+        root = self.store.one("SELECT root FROM batches WHERE id=?", line["batch_id"])["root"]
+        ask_ledger(self.ledger.follow, bytes.fromhex(root), company, batch, lines)
+        self.store.note(company, f"pays its own supplier in the same payment, line {line['id']}")
 
     # A company further down has no wallet yet: who pays it sends it a link. It makes one there, and its address comes back.
     def ask_wallet(self, line_id: int, code: str) -> Any:

@@ -1,7 +1,7 @@
 // The supplier's own pages, behind a private link: say where to be paid, then the wallet. Nothing to install.
 import { ForwardIcon, HandCoinsIcon, KeyRoundIcon, ReceiptTextIcon, WalletIcon } from "lucide-react"
 import { useEffect, useState } from "react"
-import { Address, Ask, day, dayOnly, Do, Ledger, money, Notice, Rows, Task, Title, Waiting } from "@/components/parts"
+import { Address, day, dayOnly, Do, Ledger, money, Notice, Rows, Task, Title, Waiting } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { KeepKey, PayOwn, ToBank } from "@/components/wallet"
 import { keep, kept, newSecret, publicOf, signedWithCode, signRequest, sureOf, walletAddress } from "@/lib/keys"
@@ -20,21 +20,18 @@ export async function sayWhere(token: string, info: Pick<NewSupplier, "address" 
   }
 }
 
-/** What the supplier does with a bill before its day: take less now, or pay its own supplier with it. It signs after a look that the request
- *  says just that. */
+/** What the supplier does with a bill before its day: pay its own supplier with it. It signs after a look that the request says
+ *  just that. */
 export async function aboutBill(
   token: string,
   info: { address: string },
   line: number,
-  what: { cents: number; to?: string; waits?: boolean },
+  what: { cents: number; to: string; waits?: boolean },
   secret = kept(`link ${token}`).own,
 ) {
   const request = await api<Request>(`supplier/${token}/bill`, { line, ...what }),
     { address } = request
-  sureOf(request, info.address, what.waits ? "assign_waiting" : what.to ? "assign" : "offer", [
-    ...(what.to ? [what.to] : []),
-    `${what.cents}00000`,
-  ])
+  sureOf(request, info.address, what.waits ? "assign_waiting" : "assign", [what.to, `${what.cents}00000`])
   const signature = await signRequest(request, address, secret)
   return (await api<Done>(`supplier/${token}/bill-signed`, { id: request.id, address, signature })).tx
 }
@@ -86,53 +83,28 @@ const Bills = ({
                   ? `The parts wait until a customer pays ${info.company}. Until then it can still cancel.`
                   : `${info.company} pays each part where you said.`
               }`
-            : b.offer
-              ? `You offered to take ${money(b.offer)} now. ${info.company} pays it when an approver agrees.`
-              : `${info.company} approved it. Until then you can ask for it now${info.room > 0 ? ", or pay your own supplier with it" : ""}.`
+            : `${info.company} approved it.${info.room > 0 ? " Until then you can pay your own supplier with it." : ""}`
         }
       >
         <Parts of={b.parts} bill={b.key} />
-        {left(b) > 0 && left(b) * 20 >= b.cents && (
-          <div className="grid gap-8 md:grid-cols-2">
-            {!b.parts.length && (
-              <Ask
-                icon={HandCoinsIcon}
-                label="Get paid now"
-                fields={[
-                  {
-                    name: `take${b.id}`,
-                    label: "Pay me now, for",
-                    mode: "decimal",
-                    value: money(b.offer || b.cents),
-                    hint: "You decide, and only now: a lower price for early payment is not agreed when you sell. Nobody else gets a part.",
-                  },
-                ]}
-                send={async (said) => {
-                  await aboutBill(token, info, b.id, { cents: Math.round(Number(said[`take${b.id}`]) * 100) })
-                  await again()
-                }}
-              />
-            )}
-            {info.room > 0 && (
-              <PayOwn
-                icon={ForwardIcon}
-                label="Pay my own supplier with this bill"
-                name={`${b.id}`}
-                path={`supplier/${token}/wallet`}
-                about={{ line: b.id }}
-                contract={info.address}
-                amount={{
-                  label: "How much you owe it",
-                  value: money(Math.min(left(b), info.room)),
-                  hint: `${info.company} holds ${money(info.free)} for this now. A part that needs more waits for its next customer. At least ${money(Math.ceil(b.cents / 20))}. It counts in full, and you cannot take it back. It can pay others with it too. Until ${info.company} pays, you still owe your supplier.`,
-                }}
-                send={async (to, cents) => {
-                  await aboutBill(token, info, b.id, { to, cents, waits: mustWait(b, cents, info.free) })
-                  await again()
-                }}
-              />
-            )}
-          </div>
+        {info.room > 0 && left(b) > 0 && left(b) * 20 >= b.cents && (
+          <PayOwn
+            icon={ForwardIcon}
+            label="Pay my own supplier with this bill"
+            name={`${b.id}`}
+            path={`supplier/${token}/wallet`}
+            about={{ line: b.id }}
+            contract={info.address}
+            amount={{
+              label: "How much you owe it",
+              value: money(Math.min(left(b), info.room)),
+              hint: `${info.company} holds ${money(info.free)} for this now. A part that needs more waits for its next customer. At least ${money(Math.ceil(b.cents / 20))}. It counts in full, and you cannot take it back. It can pay others with it too. Until ${info.company} pays, you still owe your supplier.`,
+            }}
+            send={async (to, cents) => {
+              await aboutBill(token, info, b.id, { to, cents, waits: mustWait(b, cents, info.free) })
+              await again()
+            }}
+          />
         )}
       </Task>
     ))}
@@ -171,7 +143,7 @@ export default function Supplier({ link, about }: { link: string; about: About }
   if (done)
     return (
       <Notice kind="good" title="Done. You are paid at your own wallet">
-        Keep your link. It shows your bills, and you can ask there for money before its day.
+        Keep your link. It shows your bills, and there you can pay your own suppliers with them before their day.
       </Notice>
     )
   if (made)

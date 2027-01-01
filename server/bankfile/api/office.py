@@ -46,14 +46,6 @@ def add_office(app: Flask, service: Service, needs: Callable) -> Any:
             "left": ask(ledger.left_for_one),
             "fees": ask(service.sending.fee_report),
             "waiting": rows(store.all("SELECT * FROM batches WHERE state='waiting' ORDER BY id")),
-            "offers": [
-                dict(line) | {"offer": offer}
-                for line in store.all(
-                    "SELECT l.id, l.name, l.reference, l.cents, l.date FROM lines l JOIN batches b ON b.id=l.batch_id"
-                    " WHERE l.state='batched' AND b.state='approved' ORDER BY l.date"
-                )
-                if (offer := service.batches.offered(line["id"]))
-            ],
             "unknown": len(service.orders.unknown_accounts()),
             "files": rows(
                 store.all(

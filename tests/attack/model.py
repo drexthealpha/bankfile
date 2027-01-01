@@ -65,13 +65,9 @@ MUTANTS = {
     "anyone_hands_on": "B07",
     "part_used_twice": "B07",
     "one_allows": "B08",
-    "offer_outlives": "B03",
-    "offer_for_any_approval": "B09",
     "early_without_offer": "B04",
     "cancelled_bill_used": "B10",
-    "old_offer_comes_back": "B11",
     "one_limit_for_all": "B12",
-    "early_not_remembered": "B05",
     "statement_repeats": "S01",
     "opening_fixed": "S01",
     "statement_again": "S03",
@@ -290,7 +286,7 @@ class Model(Target):
 
     def bill(self, xml):
         self.n += 1
-        self.bills[self.n] = {"line": self.read(xml)[0][0], "used": Decimal(0), "offer": None, "parts": {}}
+        self.bills[self.n] = {"line": self.read(xml)[0][0], "used": Decimal(0), "parts": {}}
         return self.n
 
     def cancel_bill(self, bill):
@@ -335,34 +331,15 @@ class Model(Target):
         return Reply(True, "")
 
     def offer(self, bill, amount, by="supplier"):
-        ok = self._signs(bill, by) and 0 < Decimal(amount) <= self.bills[bill]["line"][1]
-        ok = ok and not self.bills[bill]["used"]
-        if ok:
-            self.bills[bill]["offer"] = Decimal(amount)
-        return Reply(ok, "")
-
-    def approve_same(self, bill):
-        if self.bug != "old_offer_comes_back":
-            self.bills[bill]["offer"] = None
-
-    def approve_again(self, bill, xml):
-        self.old_offer = self.bills[bill]["offer"]
-        return self.bill(xml)
+        return Reply(False, "")  # a bill is paid in full, on its day
 
     def pay_early(self, bill, who, claimed=None):
         b = self.bills[bill]
-        if claimed and self.bug == "offer_for_any_approval" and Decimal(claimed) == self.old_offer:
-            b["offer"] = self.old_offer
-        iban, amount, ref, _ = b["line"]
-        key = self.key(b["line"], None)
-        less = b["offer"] or (self.bug == "early_without_offer" and amount)
-        if not less or key in self.paid or (b["used"] and self.bug != "offer_outlives"):
+        iban, amount, _, _ = b["line"]
+        if b["used"] or self.bug != "early_without_offer":
             return Reply(False, "")
-        if self.bug != "early_not_remembered":
-            self.paid[key] = who
-            self.texts.append((iban, named(ref)[0], ref, less))
-        b["offer"], self.n = None, self.n + 1
-        self.chain.append(Entry(self.n, self.address[iban], iban, less))
+        self.n += 1
+        self.chain.append(Entry(self.n, self.address[iban], iban, amount))
         return Reply(True, "")
 
     def statement(self):

@@ -46,7 +46,7 @@ def tricks(service: Service, person: Callable[[str], Any]) -> dict[str, Callable
         return _refused(ledger.try_pay, root, line, batch_lines, sent, line.cents * 10)
 
     def pass_on_twice() -> dict:
-        """Ben approves 100.00 alone. Steel Ltd pays Truck Co with all of that bill, and then somebody else."""
+        """Ben approves 100.00 alone. Steel Ltd pays one company with all of that bill, and then somebody else."""
         said = request.get_json()
         for address, signature in said.get("signed", {}).items():
             passed["asked"] = ask_ledger(ledger.add_signature, passed["asked"], address, base64.b64decode(signature))

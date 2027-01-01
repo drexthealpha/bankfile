@@ -8,6 +8,7 @@ export type Play = {
   state: DemoState
   memory: Memory
   site: string
+  practice: boolean // one company only, no network
   tx: (hash: string) => string
   change: (more: Partial<Memory>) => void
   refresh: () => Promise<DemoState>

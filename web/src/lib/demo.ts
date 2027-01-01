@@ -34,9 +34,8 @@ export type Memory = {
   code?: string
   steel?: string
   allowed?: boolean
-  wallets?: string[] // of Ore Ltd, Truck Co and Mine Co, each made behind a link from who pays it
+  wallets?: string[] // of Ore Ltd and Mine Co, each made behind a link from who pays it
   ore?: string
-  truck?: string
 }
 export const SLOT = "bankfile-demo"
 

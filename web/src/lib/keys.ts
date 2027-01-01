@@ -78,11 +78,12 @@ export function callIn({ payload }: Request) {
   return Object.values(plain)[0].invocation
 }
 
-/** Stops when a request is not for this call of this contract. `last`: its last words, as text. */
-export function sureOf(request: Request, contract: string, name: string, last: string[]) {
+/** Stops when a request is not for this call of this contract. `last`: its last words, as text.
+ *  `after`: how many more words come after those. */
+export function sureOf(request: Request, contract: string, name: string, last: string[], after = 0) {
   if (request.practice) return
   const call = callIn(request).function.contract_fn,
-    asked = call && [call.function_name, ...call.args.slice(-last.length).map((a) => `${Object.values(a)[0]}`)]
+    asked = call && [call.function_name, ...call.args.slice(call.args.length - after - last.length, call.args.length - after).map((a) => `${Object.values(a)[0]}`)]
   if (call?.contract_address !== contract || `${asked}` !== `${[name, ...last]}`)
     throw new Error("The request does not match. Nothing was signed.")
 }

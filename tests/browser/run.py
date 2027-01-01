@@ -313,6 +313,9 @@ def approvers(page):
         page.wait_for_timeout(250)
         settle(page)
 
+    go("Ana", "file/1")
+    page.locator("text=USD 1400.00 of this file is due later").wait_for(timeout=5_000)
+
     go("Ana", "home")
     page.locator("input[type=file]").set_input_files(
         {"name": "big.xml", "mimeType": "text/xml", "buffer": pain(bills, msg="BIG")}

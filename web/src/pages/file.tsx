@@ -4,6 +4,7 @@ import {
   DownloadIcon,
   FileTextIcon,
   LandmarkIcon,
+  LinkIcon,
   RotateCcwIcon,
   SaveIcon,
   SendIcon,
@@ -21,6 +22,23 @@ import type { Columns as ColumnsAnswer, FileAnswer, Line, Me } from "@/lib/answe
 import { api, post, save } from "@/lib/server"
 import type { Props } from "@/pages/home"
 import { Parts } from "@/pages/supplier"
+
+const DAY = 86_400_000
+/** What the bills of a file that are due later could do for the companies below their suppliers. */
+function CouldPay({ lines, currency }: { lines: Line[]; currency: string }) {
+  const days = (line: Line) => (line.date ? Math.ceil((Date.parse(line.date) - Date.now()) / DAY) : 0),
+    later = lines.filter((line) => line.cents > 0 && !["paid", "refused"].includes(line.state) && days(line) > 0)
+  if (!later.length) return null
+  const longest = Math.max(...later.map(days))
+  return (
+    <Notice title={`${currency} ${money(later.reduce((sum, line) => sum + line.cents, 0))} of this file is due later`}>
+      <LinkIcon className="mr-1 inline size-4" />
+      Once {later.length === 1 ? "that bill is" : "those bills are"} approved, your suppliers can pay their own suppliers with{" "}
+      {later.length === 1 ? "it" : "them"} today. What they use stays locked in your account until the day of the bill, so for{" "}
+      {longest === 1 ? "1 day" : `${longest} days`} at most. You decide how much, for each supplier.
+    </Notice>
+  )
+}
 
 /** The clerk says which invoices a line pays. With more than one the parts must add up. */
 function Name({ line, done }: { line: Line; done: () => Promise<void> }) {
@@ -304,6 +322,7 @@ export function File({ home, about, at, reload }: Props) {
                       )}
                 </Notice>
               )}
+              <CouldPay lines={lines} currency={about.currency} />
               {lines.length > 0 && (
                 <Task
                   icon={FileTextIcon}

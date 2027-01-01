@@ -14,6 +14,9 @@ import { chain } from "@/pages/demo/chain"
 import { setup } from "@/pages/demo/setup"
 
 const CHAIN = 6 // steps before one bill pays a chain
+// Two finished payments for who has no time: server/testnet.json, chain.paid and by_server.tx
+const PAID = "02c0ebcae40595948bc6ba7c8407051b61cfaaf415bf71f4b9d9b2e6d2e4b819",
+  THROUGH = "f51ec8e5704073c02fc74402772057833a37209258a30d6814625db8d63e83e3"
 export default function Demo({ about }: { about: About }) {
   const [memory, set] = useState(() => load(about.id)),
     [state, look] = useState<DemoState>(),
@@ -89,7 +92,7 @@ export default function Demo({ about }: { about: About }) {
     tx = (hash: string) => (site && hash ? `${site}/tx/${hash}` : "")
 
   const second = state.files.find((file) => file.name === "bank-file-2.xml")?.batch
-  const play = { state, memory, site, tx, change, refresh, done },
+  const play = { state, memory, site, practice: about.practice, tx, change, refresh, done },
     steps = [...setup(play), ...chain(play), ...after(play)]
   const file = state.files.at(-1)
   return (
@@ -99,7 +102,7 @@ export default function Demo({ about }: { about: About }) {
           Approve one bill, and it pays a whole chain of companies
         </h1>
         <p className="text-lg text-muted-foreground">
-          Play an importer that pays a supplier in Singapore in digital dollars, in thirteen steps
+          Play an importer that pays a supplier in Singapore in digital dollars, in twelve steps
           {about.practice ? "" : " on Stellar's test network"}. The chain starts at step 7. One bill is from a thief: see that it gets no
           money, and then try to cheat.
         </p>
@@ -125,6 +128,13 @@ export default function Demo({ about }: { about: About }) {
               </>
             )}
           </div>
+        )}
+        {!about.practice && !at && (
+          <p className="text-muted-foreground">
+            No time? Two finished payments on the test network:{" "}
+            <Ledger href={`${site}/tx/${PAID}`}>one bill of 800.00 that paid four companies</Ledger> and{" "}
+            <Ledger href={`${site}/tx/${THROUGH}`}>one payment through two companies' contracts</Ledger>.
+          </p>
         )}
       </div>
       <ol>

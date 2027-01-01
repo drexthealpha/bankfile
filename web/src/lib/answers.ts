@@ -35,7 +35,6 @@ export type Batch = {
 export type Approval = { address: string; who: string; link: string }
 export type LaterBill = { reference: string; cents: number; date: string; days: number; locked: number }
 export type Limit = { id: string; name: string; now: number; most: number; asked: { cents: number; who: string } | null; bills: LaterBill[] }
-export type Offer = { id: number; name: string; reference: string; cents: number; date: string; offer: number }
 export type FileRow = {
   id: number
   filename: string
@@ -60,7 +59,6 @@ export type Home = {
   left: number
   fees: { low?: boolean }
   waiting: Batch[]
-  offers: Offer[]
   unknown: number
   files: FileRow[]
 }
@@ -74,6 +72,7 @@ export type Line = {
   reference: string
   amount_text: string
   cents: number
+  date: string | null
   state: string
   hold: string | null
   reason: string
@@ -130,7 +129,7 @@ export type PayAnswer = { address?: string; asset: string; reference: string; am
 
 /** A service that pays coins out to a bank. */
 export type Bank = { name: string; coin: string; issuer: string }
-export type WaitingBill = { id: number; reference: string; cents: number; date: string; key: string; offer: number; parts: PassedOn[] }
+export type WaitingBill = { id: number; reference: string; cents: number; date: string; key: string; parts: PassedOn[] }
 export type PaidBill = { reference: string; cents: number; at: string; number: string; link: string; key: string; parts: PassedOn[] }
 /** The supplier's page before its link was used, and after. */
 export type NewSupplier = { bills?: undefined; supplier: string; company: string; address: string; payee: string; paid_at: string }

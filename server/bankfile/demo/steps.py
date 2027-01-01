@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -10,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 from flask import request
 
 from ..core import DAY, Problem, ask_ledger
+from .next_company import NextCompany
 
 if TYPE_CHECKING:
     from ..service import Service
@@ -33,6 +35,7 @@ def steps(service: Service, person: Callable[[str], Any], pages: str) -> dict[st
     """Each step by its name in the address."""
     store = service.store
     ledger: Any = service.ledger
+    ore: dict[str, Any] = {}  # Ore Ltd, with a contract of its own, and what its supplier was asked to sign
 
     def open_account() -> dict:
         try:
@@ -71,6 +74,33 @@ def steps(service: Service, person: Callable[[str], Any], pages: str) -> dict[st
         service.batches.send_ready(file_id)
         return {"file": file_id}
 
+    def ore_opens() -> dict:
+        """Ore Ltd makes its own contract. Its supplier says there where it is paid."""
+        supplier = str(request.get_json()["supplier"])
+        with service.shared.one_at_a_time:
+            ore["company"] = company = NextCompany(ledger)
+            contract = ask_ledger(company.open)
+            ore["asked"] = asked = ask_ledger(company.ask, supplier)
+        payload = base64.b64encode(ledger.payload(asked, supplier)).decode()
+        return {
+            "contract": contract,
+            "request": {"payload": payload},
+            "tx": ledger.explorer_site + "/contract/" + contract,
+        }
+
+    def ore_approves() -> dict:
+        """The supplier signed. Ore Ltd approves its bill of 40.00, and tells our server that it follows the small bill."""
+        said = request.get_json()
+        company, supplier = ore.get("company"), str(said["supplier"])
+        if not company:
+            raise Problem("The program was started again in the meantime. Press the button once more.")
+        line = store.one("SELECT * FROM lines WHERE key=? ORDER BY id DESC", str(said["key"]))
+        due = service.batches.lines(line["batch_id"])[line["id"]].due
+        with service.shared.one_at_a_time:
+            ask_ledger(company.linked, ore["asked"], supplier, base64.b64decode(said["signature"]))
+            follows = ask_ledger(company.approve, supplier, 40_00, due)
+        return follows | {"tx": ledger.explorer(follows["tx"])}
+
     def small_bill_paid() -> dict:
         """What each company got from the small bill. The server's own worker pays it when its hour comes."""
         service.signing.pay_soon(None)
@@ -82,6 +112,7 @@ def steps(service: Service, person: Callable[[str], Any], pages: str) -> dict[st
             "paid": line["state"] == "paid",
             "key": line["key"],
             "parts": [part | {"tx": ledger.explorer(part["tx"])} for part in parts],
+            "next": ledger.explorer(ask_ledger(ore["company"].paid_in)) if ore and line["state"] == "paid" else "",
         }
 
     def statement() -> dict:
@@ -94,6 +125,8 @@ def steps(service: Service, person: Callable[[str], Any], pages: str) -> dict[st
         "upload": upload,
         "small-bill": small_bill,
         "small-bill-paid": small_bill_paid,
+        "ore-opens": ore_opens,
+        "ore-approves": ore_approves,
         "customer-pays": customer_pays,
         "statement": statement,
     }

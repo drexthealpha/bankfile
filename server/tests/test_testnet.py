@@ -7,19 +7,21 @@ from pathlib import Path
 
 import pytest
 from conftest import COMPANY
-from helpers import BOLT, OTHER, STEEL, People, coded, pain
+from helpers import BOLT, OTHER, STEEL, People, coded, pain, sign
 from stellar_sdk import Address, Keypair, auth, scval
 from stellar_sdk import xdr as X
 from test_approver_check import PAGES, browser
 from test_payments import balanced
 
-from bankfile.ledger import LedgerRefused
+from bankfile.demo.next_company import NextCompany
+from bankfile.ledger import LedgerRefused, signed_digest
 from bankfile.ledger.soroban import PASSPHRASE, UNITS_PER_CENT, SorobanLedger
 from bankfile.ledger.testnet import CIRCLE
 from bankfile.service import Company, Problem, Service
 from bankfile.store import Store
 
 pytestmark = pytest.mark.skipif(not os.environ.get("BANKFILE_TESTNET"), reason="set BANKFILE_TESTNET=1")
+THIRD = "NO9386011117947"  # a supplier of its own for one test
 WASM = Path(__file__).resolve().parents[2] / "contract" / "wasm"
 
 
@@ -269,3 +271,59 @@ def test_an_account_in_circles_usdc(tmp_path):
     assert people.states(paid) == [("paid", None)] and ledger.balance() == 100
     print("USDC round: contract", ledger.state["contract"], "payment", people.lines(paid)[0]["tx"])
     assert balanced(service, service.books.make_statement("ana"))[:2] == (0, 100)
+
+
+def signs(ledger, operation, key):
+    said = key.sign(signed_digest(ledger.payload(operation, key.public_key)))
+    return ledger.add_signature(operation, key.public_key, said)
+
+
+def test_the_company_after_the_next_one_is_paid_in_the_same_transaction(people):
+    """Our supplier pays Ore's contract with a part, and Ore's own supplier gets its money when that part comes. When
+    the next company cancelled, ours pays as always."""
+    service, ledger, ours, mine = people.service, people.service.ledger, Keypair.random(), Keypair.random()
+    service.suppliers.of_account(THIRD, "Next AS")
+    token = people.sends_link(THIRD, by="carla")
+    people.supplier_says(THIRD, token, ours)
+    for who in ("ben", "carla"):
+        people.signs(who, "allow", f"{THIRD}|100000")
+    ore = NextCompany(ledger)
+    company = ore.open()
+    ledger._confirmed(ledger.prepare(signs(ledger, ledger.draft("accept_token", [], address=mine.public_key), mine)))
+    asked = ore.ask(mine.public_key)
+    ore.linked(asked, mine.public_key, mine.sign(signed_digest(ore.ledger.payload(asked, mine.public_key))))
+    # (what our bill pays, whether the next company cancels its own bill, what the three get)
+    for amount, cancels, expected in (("90.00", False, [3000, 2000, 4000]), ("120.00", True, [6000, 6000, 0])):
+        hour = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 120)).encode()
+        file = pain([(THIRD, "Next AS", amount, f"N-{amount}")], msg=amount, version="09")
+        file_id = people.pay_file(file.replace(b"<Dt>2026-01-02</Dt>", b"<DtTm>%s</DtTm>" % hour))
+        line = people.lines(file_id)[0]
+        due = next(iter(service.batches.lines(line["batch_id"]).values())).due
+        request = service.supplier_page.about_bill(token, line["id"], 60_00, company)
+        service.supplier_page.signed_bill(token, request["id"], ours.public_key, sign(ours, request))
+        follows = ore.approve(mine.public_key, 40_00, due)
+        for contract, asks in ((ledger.state["token"], "has a part"), (company, "this contract and this coin")):
+            with pytest.raises(Problem, match=asks):  # a stranger, or a list that nobody can read
+                service.supplier_page.follow(line["key"], contract, "00", follows["lines"])
+        with pytest.raises(LedgerRefused, match="this contract and this coin"):  # the code of another contract
+            ledger.follow(bytes(32), ledger.state["token"], follows["batch"], follows["lines"])
+        service.supplier_page.follow(line["key"], company, follows["batch"], follows["lines"])
+        if cancels:
+            ore.cancel()
+        three = (ours.public_key, company, mine.public_key)
+        before = [ledger.holds(who) for who in three]
+        while people.states(file_id) != [("paid", None)]:
+            time.sleep(3)
+            service.recover()
+        assert [ledger.holds(who) - had for who, had in zip(three, before, strict=True)] == expected
+        assert (ore.paid_in() == people.lines(file_id)[0]["tx"]) is not cancels
+
+
+def test_a_contract_in_the_payment_cannot_use_the_servers_own_signature(people):
+    """The token asks for the server's signature before it lets another take its money: with `unasked` nothing is sent."""
+    ledger = people.service.ledger
+    me = ledger._key("sender")
+    allow = [scval.to_address(me.public_key), scval.to_address(ledger.address), scval.to_int128(0), scval.to_uint32(0)]
+    call = ledger._invoke("approve", allow, contract=ledger.state["token"])
+    with pytest.raises(LedgerRefused, match="does not need"):
+        ledger._sign(me, call, ours=False, unasked=True)

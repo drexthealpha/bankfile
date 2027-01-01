@@ -378,20 +378,6 @@ class Practice(Target):
         assert self.cancel(batch, "B").ok, "one approver could not cancel"
         return batch
 
-    def approve_same(self, bill):
-        number = self.row("SELECT file_id FROM batches WHERE id=?", self.cancel_bill(bill))[0]
-        batch = self.people["P"].post(f"files/{number}/batch")["batch"]
-        for who in "AB":
-            assert self.approve(batch, who).ok, "the same list could not be approved again"
-
-    def approve_again(self, bill, xml):
-        batch = self.cancel_bill(bill)
-        number = self.row("SELECT file_id FROM batches WHERE id=?", batch)[0]
-        self.reject_all(number)
-        batch = self.upload(xml).batch
-        assert self.approve(batch, "B").ok, "one approver could not approve a small bill"
-        return self.row("SELECT id FROM lines WHERE batch_id=?", batch)[0]
-
     # ---- a thief's bill, and what people do about it ----
     def ordered(self, iban, contact, first=True, who="D"):
         """A colleague says which order the bill is for. `first`: it was written down before the bill came."""

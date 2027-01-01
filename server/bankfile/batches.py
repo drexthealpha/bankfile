@@ -133,10 +133,6 @@ class Batches(Part):
         root, all_lines = bytes.fromhex(line["root"]), list(frozen.values())
         return ask_ledger(self.ledger.draft_bill, action, signers, root, frozen[line_id], all_lines, **what)
 
-    def offered(self, line_id: int) -> int:
-        """Cents that the supplier takes for this bill now, 0 without an offer."""
-        return 0 if self.passed_on(line_id) else self.store.get(f"offer {line_id}", 0)
-
     def passed_on(self, line_id: int | str) -> list:
         """Who is paid with this bill: [{"to": address, "cents": how much, "tx": the payment, "" before it, "locked": whether
         the contract keeps the money for it}]."""
@@ -263,7 +259,6 @@ class Batches(Part):
             return
         kept = self.promised(batch_id) if state == "expired" else []
         for row in self.store.all("SELECT id FROM lines WHERE batch_id=? AND state='batched'", batch_id):
-            self.store.put(f"offer {row['id']}", 0)
             if parts := self.passed_on(row["id"]):  # those that wait for their money end with the approval
                 self.store.put(f"passed on {row['id']}", [p for p in parts if p["tx"] or p["locked"]])
         self.store.run(

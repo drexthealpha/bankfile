@@ -7,7 +7,7 @@ import os
 import time
 from typing import TYPE_CHECKING
 
-from .core import Part, Problem, ask_ledger
+from .core import Part, Problem
 from .ledger import LedgerDown, LedgerRefused, Prepared
 from .store import record_paid, record_part
 
@@ -193,18 +193,6 @@ class Paying(Part):
             return
         self._record_parts(*self.batches.read_parts(line["id"], tx), tx)
         self.store.note("server", f"paid {to} its part of {line['reference']}, transaction {tx[:12]}")
-
-    def send_early(self, operation: dict, line_id: int) -> str:
-        """An approver pays a bill before its day, for what the supplier offered."""
-        with self.shared.one_at_a_time:
-            self.settle_open_sends()
-            batch = self.batches.get(self.batches.approved_line(line_id)["batch_id"])
-            prepared = ask_ledger(self.ledger.prepare, operation)
-            ask_ledger(self._send_lines, batch, prepared, [line_id])
-            if ask_ledger(self.ledger.outcome, prepared) != "done":
-                raise Problem("The ledger did not confirm this. Look again in a minute before you repeat it.")
-            self._finish_batch(batch["id"])
-            return prepared.tx
 
     def _send_lines(self, batch: Row, prepared: Prepared, line_ids: list[int]) -> None:
         with self.store.change() as db:  # written before sending: after a crash we know what to look for

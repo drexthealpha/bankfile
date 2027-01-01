@@ -32,7 +32,6 @@ SAID = {
     "cancel": "cancelled payment list",
     "vouch": "confirmed the order from supplier",
     "repeat": "let a bill be paid again, line",
-    "early": "paid a bill before its day for what the supplier offered, line",
     "allow": "agreed how much of our money may be locked for the bills of supplier",
     "pause": "stopped all payments",
     "resume": "agreed to start payments again",
@@ -138,10 +137,6 @@ class Signing(Part):
             return material | {
                 "lines": [self._shown(lines[i], p.seq, p.cents, p.address) | {"due": p.due} for i, p in frozen.items()]
             }
-        if purpose == "early":
-            line = self.batches.approved_line(int(subject))
-            approved = self.batches.lines(line["batch_id"])[line["id"]]
-            return material | {"lines": [self._shown(line, 1, approved.cents, approved.address)]}
         if purpose == "repeat":
             line = self.releasing.held(int(subject), "repeat")
             return material | {
@@ -232,8 +227,6 @@ class Signing(Part):
                 cents=line["cents"],
                 payee=bytes.fromhex(supplier["payee_hash"]),
             )
-        if purpose == "early":
-            return self.batches.draft_bill("early", signers, int(subject), cents=self.batches.offered(int(subject)))
         if purpose in ("pause", "resume"):
             return self.ledger.draft(purpose, signers)
         if purpose == "allow":
@@ -255,8 +248,6 @@ class Signing(Part):
         purpose, subject = row["purpose"], row["subject"]
         if purpose == "approve":
             tx = self.paying.send_approval(operation, int(subject))
-        elif purpose == "early":
-            tx = self.paying.send_early(operation, int(subject))
         else:
             tx = self.sending.send_and_wait(operation)
         about = subject.split("|")[0]

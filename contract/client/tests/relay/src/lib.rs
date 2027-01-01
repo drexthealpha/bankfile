@@ -29,6 +29,14 @@ impl Relay {
         }
     }
 
+    /// Each company pays its bills in turn, and the first one its whole bill with every part of it. What one company
+    /// gets here is there when the next one pays.
+    pub fn pay_all(env: Env, bills: Vec<Bills>) {
+        for next in bills.iter() {
+            Client::new(&env, &next.company).pay(&next.batch, &next.lines);
+        }
+    }
+
     /// How much `payer` has locked for `company` in this bill, and from which day it is paid. Zero when nothing is locked.
     pub fn locked(env: Env, payer: Address, key: BytesN<32>, company: Address) -> (i128, u64) {
         let Some(bill) = Client::new(&env, &payer)

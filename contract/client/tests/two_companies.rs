@@ -172,3 +172,41 @@ fn when_the_next_company_refuses_nothing_moves_in_the_first() {
     first.contract.pay_part(&bill.keys, &second.at);
     assert_eq!(money.balance(&second.at), 500);
 }
+
+#[test]
+fn a_whole_bill_and_the_next_companys_bill_are_paid_in_one_call() {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().set_timestamp(NOW);
+    let token = env
+        .register_stellar_asset_contract_v2(Address::generate(&env))
+        .address();
+    let money = TokenClient::new(&env, &token);
+    let (first, second) = (Company::new(&env, &token), Company::new(&env, &token));
+    let relay = RelayClient::new(&env, &env.register(Relay, ()));
+    let [steel, ore] = [(); 2].map(|_| Address::generate(&env));
+    StellarAssetClient::new(&env, &token).mint(&first.at, &800);
+    let (root, bill) = first.bill(&env, 1, &steel, 800, NOW);
+    let (batch, line) = second.bill(&env, 2, &ore, 300, NOW);
+    first.contract.assign(&root, &bill, &second.at, &500);
+    let ours = Bills {
+        company: first.at.clone(),
+        batch: root,
+        lines: vec![&env, bill],
+    };
+    let theirs = Bills {
+        company: second.at.clone(),
+        batch,
+        lines: vec![&env, line],
+    };
+    env.set_auths(&[]);
+    // The other way round the second company has nothing yet, so nothing moves in either.
+    let wrong = vec![&env, theirs.clone(), ours.clone()];
+    assert!(relay.try_pay_all(&wrong).is_err());
+    assert_eq!(money.balance(&first.at), 800);
+    relay.pay_all(&vec![&env, ours, theirs]);
+    assert_eq!(
+        [&first.at, &steel, &second.at, &ore].map(|who| money.balance(who)),
+        [0, 300, 200, 300]
+    );
+}

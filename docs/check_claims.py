@@ -138,6 +138,8 @@ def evidence_links(evidence):
         for tx in chain[step] if step == "waits" else [chain[step]]:
             yield f"the bill that pays a chain, {step}", tx
     yield "the payment through two companies", evidence["two_companies"]["carried"]
+    if "by_server" in evidence:
+        yield "the server's own payment through two companies", evidence["by_server"]["tx"]
     yield from evidence["refused"].items()
     yield from evidence["also"].items()
 
@@ -184,6 +186,19 @@ def check_two_companies(two):
         check(f"ledger: two companies, {step}", ask(LEDGER + two[step])["successful"] is True)
 
 
+def check_by_server(one):
+    """The server paid a whole bill, and the next company's contract paid its own supplier in the same transaction."""
+    (called,) = ask(LEDGER + one["tx"] + "/operations")["_embedded"]["records"]
+    moves = sorted((c["from"], c["amount"]) for c in called["asset_balance_changes"])
+    paid, to_next, on = one["amounts"]  # to the supplier, to the next company's contract, and from there
+    check(
+        "ledger: the server paid through two companies in one transaction",
+        called["transaction_successful"]
+        and moves == sorted([(one["first"], paid), (one["first"], to_next), (one["second"], on)]),
+        moves,
+    )
+
+
 def check_ledger(evidence):
     try:
         made = ask(LEDGER + evidence["created"])
@@ -211,6 +226,8 @@ def check_ledger(evidence):
         )
         check_chain(evidence["chain"])
         check_two_companies(evidence["two_companies"])
+        if "by_server" in evidence:
+            check_by_server(evidence["by_server"])
         for label, tx in evidence["also"].items():
             check(f"ledger: {label}", ask(LEDGER + tx)["successful"] is True)
         for label, tx in evidence["refused"].items():

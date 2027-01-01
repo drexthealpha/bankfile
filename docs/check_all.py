@@ -86,7 +86,7 @@ def main():
         ("Types", types),
         ("The contract", contract_tests),
         (
-            "94 attacks, crashes and honest payments on the whole system, driven like people drive it. About 7 minutes",
+            "90 attacks, crashes and honest payments on the whole system, driven like people drive it. About 7 minutes",
             attacks,
         ),
     ):
