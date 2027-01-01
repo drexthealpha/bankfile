@@ -111,26 +111,34 @@
     const parts = [bill * 5n / 8n, bill / 2n, bill * 5n / 16n, bill / 4n]; // what each company below Steel Ltd gets passed on
     return { parts, gets: [bill / 4n, ...[bill, ...parts].map((part, i) => part - (parts[i] ?? 0n))] };
   };
+  /** One approver signs the bill. It is paid within a day or not at all. */
+  const approve = ({ ana, contract, root, amount }) => send(ana.wallet, call(contract, "approve", bytes(root), whole(amount), whole(1, "u32"),
+    whole(Math.floor(Date.now() / 1000) + 86400, "u64"), address(ana.wallet.publicKey()), nativeToScVal([])), { page: ana.page });
+  /** A part of the bill is for `to`, and waits for the customer's money. */
+  const give = (you, to, amount) => send(you.supplier, call(you.contract, "assign_waiting", bytes(you.root), lineOf(you), address(to), whole(amount)));
+  /** The customer pays the invoice, and the contract pays the whole bill from it, in one transaction. */
+  const collect = (customer, you, invoice) => {
+    const list = nativeToScVal([fields({ batch: you.root, company: you.contract, lines: [lineOf(you)] }, { batch: "bytes", company: "address", lines: null })]);
+    const to = StrKey.encodeMuxedContract(join(StrKey.decodeContract(you.contract), number(INVOICE, 8))); // the address of this one invoice
+    return send(customer, call(RELAY, "collect", address(customer.publicKey()), address(COIN), address(to), whole(invoice), list));
+  };
   const play = async (ready) => {
     const bill = BigInt(at("minute-amount").value) * LUMEN, { parts, gets } = sharesOf(bill), { bank, you, below } = await ready;
     you.amount = bill;
     you.root = await codeOf(you);
-    const total = [bytes(you.root), whole(bill), whole(1, "u32"), whole(Math.floor(Date.now() / 1000) + 86400, "u64")];
-    const approved = await send(you.ana.wallet, call(you.contract, "approve", ...total, address(you.ana.wallet.publicKey()), nativeToScVal([])), { page: you.ana.page });
+    const approved = await approve(you);
     say(`You approved a bill of ${show(bill)} from Steel Ltd. You do not have the money yet.`, approved.hash);
     const [ore, mine, power, cable] = below, keys = nativeToScVal([you.key], { type: "bytes" });
-    const first = await send(you.supplier, call(you.contract, "assign_waiting", bytes(you.root), lineOf(you), address(ore.publicKey()), whole(parts[0])));
+    const first = await give(you, ore.publicKey(), parts[0]);
     say(`Steel Ltd paid Ore Ltd with ${show(parts[0])} of your bill. That part waits for your customer.`, first.hash);
     const names = ["Ore Ltd", "Mine Co", "Power Co", "Cable Ltd"];
     for (const [i, [from, to]] of [[ore, mine], [mine, power], [power, cable]].entries()) {
       const passed = await send(from, call(you.contract, "pass_on", keys, address(from.publicKey()), address(to.publicKey()), whole(parts[i + 1])));
       say(`${names[i]} paid ${names[i + 1]} with ${show(parts[i + 1])} of its part.`, passed.hash);
     }
-    const list = nativeToScVal([fields({ batch: you.root, company: you.contract, lines: [lineOf(you)] }, { batch: "bytes", company: "address", lines: null })]);
     const everybody = [you.contract, ...[you.supplier, ...below].map((who) => who.publicKey())];
-    const to = StrKey.encodeMuxedContract(join(StrKey.decodeContract(you.contract), number(INVOICE, 8))); // the address of this one invoice
     const invoice = bill + gets[0], before = await Promise.all(everybody.map(held));
-    const done = await send(bank, call(RELAY, "collect", address(bank.publicKey()), address(COIN), address(to), whole(invoice), list));
+    const done = await collect(bank, you, invoice);
     const got = (await Promise.all(everybody.map(held))).map((now, i) => now - before[i]);
     got.forEach((amount, i) => { at("minute-paid").children[i].querySelector("output").textContent = `+${show(amount)}`; });
     if (got.some((amount, i) => amount !== gets[i])) throw new Error("The ledger shows other amounts than the bill.");
@@ -162,10 +170,95 @@
       at("lock-answer").textContent = said.includes("#36") ? "Refused. The contract answered NotCovered (error 36): that money is for the three companies, and their buyer cannot take it back." : `The contract answered: ${said}.`;
     };
   };
+
+  // ---- your own team: a link that your client opens on any device ----
+  const hex = (value) => [...value].map((one) => one.toString(16).padStart(2, "0")).join("");
+  /** What is wrong with the list, in words, or nothing. */
+  const wrong = (people, bill, keep) => {
+    if (!people.length || keep < 1) return "Give at least one person and yourself an amount.";
+    if (people.some(({ to }) => to && !StrKey.isValidEd25519PublicKey(to))) return "An address is not a Stellar address. It starts with G.";
+    if (new Set(people.map(({ to }, i) => to || i)).size < people.length) return "Two people have the same address.";
+    return people.some(({ amount }) => amount * 20n < bill) ? "Nobody can get less than a twentieth of the whole." : "";
+  };
+  const ownList = () => {
+    const people = [...at("own-people").children].map((row) => [...row.querySelectorAll("input")].map(({ value }) => value.trim()))
+      .map(([name, amount, to]) => ({ name, to, amount: BigInt(amount || 0) * LUMEN })).filter(({ amount }) => amount > 0n);
+    const bill = people.reduce((all, { amount }) => all + amount, 0n), keep = Number(at("own-keep").value);
+    return { people, bill, keep, no: wrong(people, bill, keep) };
+  };
+  const makeLink = async (ready, { people, bill, keep }) => {
+    const { you, below } = await ready;
+    await Promise.all(people.filter(({ to }) => to).map(({ to }) => held(to).catch(() => patient(() => server.fundAddress(to))))); // an address that is new gets an account
+    you.amount = bill;
+    you.root = await codeOf(you);
+    await approve(you);
+    for (const [i, one] of people.entries()) {
+      one.to ||= below[i].publicKey();
+      at("own-state").textContent = `The contract writes down ${one.name}, ${i + 1} of ${people.length}.`;
+      await give(you, one.to, one.amount);
+    }
+    const data = { contract: you.contract, root: hex(you.root), key: hex(you.key), payee: hex(you.payee), keep, names: Object.fromEntries(people.map(({ to, name }) => [to, name])) };
+    return `${location.href.split("#")[0]}#pay=${encodeURIComponent(JSON.stringify(data))}`;
+  };
+  /** The client's side. Who gets how much comes from the contract. Only the names and what the sender keeps come from the link. */
+  const openInvoice = async () => {
+    at("loading").classList.add("paying");
+    at("pay").hidden = false;
+    const { contract, keep, names, ...codes } = JSON.parse(decodeURIComponent(location.hash.slice(5)));
+    const [root, key, payee] = [codes.root, codes.key, codes.payee].map(unhex);
+    const parts = (await view(contract, "set_aside", bytes(key)))?.parts ?? [];
+    if (!parts.length) { at("pay-state").textContent = "This invoice is paid already. Nobody can pay it twice."; return; }
+    const bill = parts.reduce((all, { amount }) => all + amount, 0n), invoice = bill + BigInt(keep) * LUMEN;
+    const rows = [...parts.map(({ to, amount }) => ({ to, amount, name: names[to] ?? to })), { to: contract, amount: invoice - bill, name: "Who sent you this link" }];
+    at("pay-sum").textContent = `Invoice of ${show(invoice)} test lumens`;
+    at("pay-people").replaceChildren(...rows.map(({ name, amount }) => Object.assign(document.createElement("li"), { textContent: `${name}: ${show(amount)}` })));
+    at("pay-state").textContent = "You pay with a test wallet that this page makes for you.";
+    at("pay-go").disabled = false;
+    at("pay-go").onclick = async () => {
+      at("pay-go").disabled = true;
+      at("pay-state").textContent = "Paying.";
+      try {
+        const customer = Keypair.random(), before = await Promise.all(rows.map(({ to }) => held(to)));
+        await patient(() => server.fundAddress(customer.publicKey()));
+        const { hash } = await collect(customer, { contract, root, key, payee, amount: bill }, invoice);
+        const now = await Promise.all(rows.map(({ to }) => held(to)));
+        if (rows.some(({ amount }, i) => now[i] - before[i] !== amount)) throw new Error("The ledger shows other amounts than the invoice.");
+        at("pay-state").textContent = `Paid. All ${rows.length} got their money in this one payment.`;
+        Object.assign(at("pay-proof"), { href: EXPLORER + hash, hidden: false });
+      } catch (error) {
+        at("pay-state").textContent = `It stopped: ${error.message}`;
+        at("pay-go").disabled = false;
+      }
+    };
+  };
+  addEventListener("hashchange", () => { if (location.hash.startsWith("#pay=")) location.reload(); });
+  if (location.hash.startsWith("#pay=")) {
+    openInvoice().catch((error) => { at("pay-state").textContent = `This link cannot be read: ${error.message}`; });
+    return;
+  }
   standing().catch(() => {}); // the box stays away when the test network does not answer
   const button = at("minute-go");
   let ready = prepare();
   ready.catch(() => {}); // said when the button is pressed
+  at("own-go").onclick = async () => {
+    if (![...document.querySelectorAll("#own-people input, #own-keep")].every((one) => one.reportValidity())) return;
+    const list = ownList();
+    at("own-state").textContent = list.no;
+    if (list.no) return;
+    at("own-go").disabled = button.disabled = true;
+    at("own-link").hidden = at("own-copy").hidden = true;
+    at("own-state").textContent = "Asking the contract.";
+    try {
+      at("own-link").href = await makeLink(ready, list);
+      at("own-link").hidden = at("own-copy").hidden = false;
+      at("own-state").textContent = "Your link is ready. It works for 24 hours, on any device.";
+    } catch (error) { at("own-state").textContent = `It stopped: ${error.message} Press again for a new try.`; }
+    ready = prepare(); // a new company, because a bill is paid once
+    ready.catch(() => {});
+    at("own-go").disabled = button.disabled = false;
+  };
+  at("own-copy").onclick = () => navigator.clipboard.writeText(at("own-link").href).then(
+    () => { at("own-state").textContent = "Copied. Send it to your client."; }, () => { at("own-state").textContent = "Hold the link to copy it."; });
   button.onclick = async () => {
     if (!at("minute-amount").reportValidity()) return;
     const from = Date.now(), timer = setInterval(() => { button.textContent = `Working on Stellar's test network, ${Math.round((Date.now() - from) / 1000)} s`; }, 250);

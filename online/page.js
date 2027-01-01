@@ -45,7 +45,7 @@
   };
   addEventListener("DOMContentLoaded", () => {
     document.getElementById("full").onclick = begin;
-    if (location.hash) begin(); // a link to a page of the full demo
+    if (location.hash && !location.hash.startsWith("#pay=")) begin(); // a link to a page of the full demo
   });
 
   // The company lives in this page alone. Once it was made, the browser asks before a reload or a closed tab loses it.

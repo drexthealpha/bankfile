@@ -1,7 +1,7 @@
 """Plays the first minute of the hosted page in Chromium, on Stellar's test network: one press, one payment that pays
 you and five companies below you from your one contract, and a second payment that is refused. It changes nothing and needs no key.
 
-python tests/browser/minute.py"""
+python tests/browser/minute.py [https://address-of-the-live-page/]"""
 
 import functools
 import http.server
@@ -61,6 +61,41 @@ def play(page):
     expect("the same bill is refused", "AlreadyPaid" in said, said)
 
 
+def own_team(page):
+    """Your own list becomes a link, and a client who never saw the first page pays it. Then it cannot be paid again."""
+    page.fill("[aria-label='Address 1']", "GABC")
+    page.click("#own-go")
+    page.locator("#own-state", has_text="not a Stellar address").wait_for()
+    mine = page.evaluate("StellarSdk.Keypair.random().publicKey()")  # new: the network has never seen it
+    page.fill("[aria-label='Address 1']", mine)
+    page.fill("[aria-label='Name 1']", "<b>Amina</b>")
+    began = time.time()
+    page.click("#own-go")
+    page.wait_for_selector("#own-link", timeout=150_000)
+    expect("your own list becomes a link in less than a minute", time.time() - began < 60, time.time() - began)
+    link = page.get_attribute("#own-link", "href")
+    client = page.context.browser.new_context().new_page()  # shares nothing with the first page
+    client.goto(link)
+    client.wait_for_selector("#pay-go:enabled", timeout=60_000)
+    rows = [one.inner_text() for one in client.query_selector_all("#pay-people li")]
+    expect("the client sees who gets what", rows[0] == "<b>Amina</b>: 300" and len(rows) == 4, rows)
+    client.click("#pay-go")
+    client.wait_for_selector("#pay-proof", timeout=90_000)
+    expect(
+        "one payment pays all four",
+        "All 4 got their money" in client.inner_text("#pay-state"),
+        client.inner_text("#pay-state"),
+    )
+    print("     ", client.get_attribute("#pay-proof", "href"), f"{time.time() - began:.0f} s from list to paid")
+    got = client.evaluate(
+        "who => fetch(`https://horizon-testnet.stellar.org/accounts/${who}`).then(a => a.json())", mine
+    )
+    expect("a pasted address got its 300", got["balances"][-1]["balance"] == "10300.0000000", got.get("balances"))
+    client.reload()
+    client.locator("#pay-state", has_text="paid already").wait_for(timeout=60_000)
+    expect("a paid link cannot be paid again", client.is_disabled("#pay-go"))
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         shutil.copy(ROOT / "pages" / SDK, folder)
@@ -73,8 +108,9 @@ def main():
         with sync_playwright() as p:
             browser = p.chromium.launch()
             page = browser.new_page()
-            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            page.goto(sys.argv[1] if sys.argv[1:] else f"http://127.0.0.1:{server.server_port}/")
             page.wait_for_selector("#minute-go:enabled")
+            own_team(page)
             play(page)
             browser.close()
         server.shutdown()

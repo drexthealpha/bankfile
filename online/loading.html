@@ -22,10 +22,38 @@
 #loading output { display: block; font-size: 1.5rem; font-weight: 600; min-height: 2rem; }
 #loading a { text-decoration: underline; }
 #loading progress { width: 100%; height: 0.5rem; accent-color: var(--color-primary); }
+#loading.paying > :not(#pay) { display: none; }
+#own-people { display: grid; gap: 0.5rem; }
+#own-people div { display: grid; grid-template-columns: 1fr 6rem; gap: 0.5rem; }
+#own-people input { width: 100%; }
+#own-people input:last-child { grid-column: 1 / -1; }
 #loading ~ #app:not(:has([role=alert])) { display: none; }
 </style>
 <section id="loading">
+  <div id="pay" class="box" hidden>
+    <h2 id="pay-sum">Invoice</h2>
+    <p>This one payment pays everybody below, or nobody. Test money on Stellar's test network.</p>
+    <ol id="pay-people"></ol>
+    <button id="pay-go" disabled>Pay</button>
+    <p id="pay-state" role="status">Asking the contract.</p>
+    <p><a id="pay-proof" target="_blank" rel="noreferrer" hidden>See the payment on the ledger</a></p>
+  </div>
   <h2>Your customer pays once. Everybody below you is paid in the same second.</h2>
+  <div class="box">
+    <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Pay your own team from one client payment</h3>
+    <p>Type who worked on the job. You get a payment link for your client. Your client pays once, and everybody is paid in that payment. Test money on Stellar's test network. No wallet, no sign-up.</p>
+    <div id="own-people" class="ask">
+      <div><input aria-label="Name 1" value="Designer" maxlength="40"><input aria-label="Amount 1" type="number" min="0" max="1000" step="1" value="300"><input aria-label="Address 1" placeholder="G... address, or leave empty"></div>
+      <div><input aria-label="Name 2" value="Developer" maxlength="40"><input aria-label="Amount 2" type="number" min="0" max="1000" step="1" value="400"><input aria-label="Address 2" placeholder="G... address, or leave empty"></div>
+      <div><input aria-label="Name 3" value="Writer" maxlength="40"><input aria-label="Amount 3" type="number" min="0" max="1000" step="1" value="100"><input aria-label="Address 3" placeholder="G... address, or leave empty"></div>
+    </div>
+    <div class="ask">
+      <label>You keep <input id="own-keep" type="number" min="1" max="1000" step="1" value="200" required></label>
+      <button id="own-go">Make the payment link</button>
+    </div>
+    <p id="own-state" role="status"></p>
+    <p><a id="own-link" target="_blank" rel="noreferrer" hidden>Open it as your client</a> <button id="own-copy" class="second" hidden>Copy the link</button></p>
+  </div>
   <p>For an agency that pays studios and freelancers out of what its client pays, and for contractors and importers. Type what you owe your supplier and press. Your supplier owes others too, and they owe others. Your customer signs one payment, and you and all five companies below you are paid in it. Only you need BankFile. The others need a link. It is real on Stellar's test network, with free test money. No wallet, no sign-up.</p>
   <div class="box ask">
     <label>Your bill, in test lumens <input id="minute-amount" type="number" value="800" step="1" inputmode="numeric" required></label>
